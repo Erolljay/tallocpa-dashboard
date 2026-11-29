@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
-import { runOcr } from "@/lib/ocr/run";
+import { readOrQueue } from "@/lib/ocr/schedule";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { LINK_DOC_TYPES, isLinkToken, type LinkDocType } from "./shared";
 
@@ -52,13 +52,8 @@ export async function finishLinkUpload(input: { token: string; documentId: strin
   const admin = supabaseAdmin();
   const { error } = await admin.rpc("upload_link_confirm", { p_token: input.token, p_document: input.documentId });
   if (error) return { error: error.message };
-  after(async () => {
-    try {
-      await runOcr(supabaseAdmin(), input.documentId);
-    } catch {
-      // The nightly job retries documents OCR has not read.
-    }
-  });
+  // At once, or in the night's batch (lib/ocr/timing.ts).
+  after(() => readOrQueue(supabaseAdmin(), input.documentId));
   revalidatePath("/app", "layout");
   return { ok: true };
 }

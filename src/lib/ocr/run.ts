@@ -15,8 +15,10 @@ import { runPayrollRead, runPendingPayrollReads } from "@/lib/payroll/read/run";
  * format is not read into extractions either: it has its own reader, into the
  * Tallo payroll register for staff review (lib/payroll/read).
  */
-const SKIP: DocType[] = ["filed_return", "payment_proof", "payroll"];
+export const SKIP: DocType[] = ["filed_return", "payment_proof", "payroll"];
 const MAX_ATTEMPTS = 3;
+/** A document left for the night's batch longer than this is read by the safety net. */
+const QUEUE_GIVE_UP_HOURS = 36;
 
 /** Read again on a bundle once some of its invoices are approved: refused, it would duplicate them. */
 export const REREAD_APPROVED = "Some invoices from this PDF are already approved: reading it again would duplicate them. Add or remove invoices by hand instead.";
@@ -44,6 +46,8 @@ export async function runOcr(
 ): Promise<{ ok: true; invoices?: number } | { skipped: string } | { error: string }> {
   const { data: doc, error } = await admin.from("documents").select("id, storage_path, mime_type, doc_type, status, bundle_id").eq("id", documentId).single();
   if (error || !doc) return { error: `Document not found: ${error?.message ?? documentId}` };
+  // Read now: it no longer waits for the night's batch (a late batch reply is then ignored).
+  await admin.from("ocr_queue").delete().eq("document_id", documentId);
   if (doc.doc_type === "payroll") return runPayrollRead(admin, documentId);
   if (doc.bundle_id) return { skipped: "This invoice is part of a bundled PDF: read the PDF again from its bundle." };
   if (!provider) return { skipped: "No OCR key is set (GEMINI_API_KEY)." };
@@ -134,7 +138,15 @@ export async function runPendingOcr(admin: SupabaseClient, limit = 50) {
     .not("doc_type", "in", `(${SKIP.join(",")})`)
     .order("created_at")
     .limit(500);
+  // Documents waiting for the night's batch are left to it, unless they have waited too long.
+  const { data: waiting } = await admin
+    .from("ocr_queue")
+    .select("document_id")
+    .gt("queued_at", new Date(Date.now() - QUEUE_GIVE_UP_HOURS * 3_600_000).toISOString())
+    .limit(5000);
+  const queued = new Set((waiting ?? []).map((w) => w.document_id as string));
   const todo = (docs ?? [])
+    .filter((d) => !queued.has(d.id))
     .filter((d) => {
       const e = (d.extractions as unknown as { status: string; attempts: number } | null) ?? null;
       return !e || (e.status === "failed" && e.attempts < MAX_ATTEMPTS) || (e.status === "pending" && e.attempts < MAX_ATTEMPTS);

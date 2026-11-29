@@ -53,12 +53,14 @@ async function Review({ params }: { params: PageProps<"/app/documents/[id]">["pa
     .maybeSingle();
   if (!doc) notFound();
   const posted = doc.status === "posted";
-  const [{ data: ext }, { data: team }, { data: filed }] = await Promise.all([
+  const [{ data: ext }, { data: team }, { data: filed }, { data: queued }] = await Promise.all([
     supabase.from("extractions").select("status, model, fields, confidence, error, approved_fields, approved_at").eq("document_id", id).maybeSingle(),
     supabase.from("staff_assignments").select("user_id").eq("client_id", doc.client_id).eq("user_id", me.userId),
     posted
       ? supabase.from("filing_instances").select("id, client_id, form, period_label, period_start, period_end, status").eq("client_id", doc.client_id).in("status", LOCKED_STATUSES)
       : Promise.resolve({ data: [] as LockFiling[] }),
+    // Waiting for the night's OCR batch (migration 20270112000002).
+    supabase.from("ocr_queue").select("submitted_at").eq("document_id", id).maybeSingle(),
   ]);
   const canAct = me.staff.role === "owner" || (team ?? []).length > 0;
   // How it came in and who sent it, e.g. "via Telegram · Maria Molo".
@@ -189,6 +191,11 @@ async function Review({ params }: { params: PageProps<"/app/documents/[id]">["pa
           )}
           {doc.client_reply && <Notice tone="waiting">Client replied: “{doc.client_reply}”</Notice>}
           {!ext && <Notice>OCR has not read this document yet{process.env.GEMINI_API_KEY ? "." : " (no GEMINI_API_KEY is set). You can type the figures yourself."}</Notice>}
+          {queued && !ext && (
+            <Notice>
+              {queued.submitted_at ? "Sent to tonight's OCR batch: the reading arrives by morning." : "Waiting for tonight's OCR batch (about half the cost)."} Use “Read again with OCR” if you need it now.
+            </Notice>
+          )}
           {ext?.status === "pending" && <Notice>OCR is reading this document. Refresh in a moment.</Notice>}
           {ext?.status === "failed" && <Notice tone="blocked">OCR could not read it: {ext.error}. Read it again, or type the figures.</Notice>}
           {ext?.approved_at && lock && (

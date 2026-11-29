@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { runOcr } from "@/lib/ocr/run";
+import { readOrQueue } from "@/lib/ocr/schedule";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { getIdentity } from "@/lib/auth";
 import { supabaseServer } from "@/lib/supabase/server";
@@ -93,14 +94,9 @@ export async function finishUpload(documentId: string): Promise<{ ok: true } | {
   const supabase = await supabaseServer();
   const { error } = await supabase.rpc("confirm_document", { p_document: documentId });
   if (error) return { error: error.message };
-  // Read the document with OCR once the client has their answer (spec §3.5).
-  after(async () => {
-    try {
-      await runOcr(supabaseAdmin(), documentId);
-    } catch {
-      // The nightly job retries documents OCR has not read.
-    }
-  });
+  // Read the document with OCR once the uploader has their answer (spec §3.5): at once,
+  // or in the night's batch for a client's own upload (lib/ocr/timing.ts).
+  after(() => readOrQueue(supabaseAdmin(), documentId));
   revalidatePath("/portal", "layout");
   revalidatePath("/app", "layout");
   return { ok: true };
