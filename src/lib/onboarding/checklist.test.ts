@@ -12,6 +12,7 @@ const facts = (over: Partial<OnboardingFacts> = {}): OnboardingFacts => ({
   reviewer: false,
   portalUsers: 0,
   portalSignedIn: false,
+  uploadLink: false,
   booksStart: null,
   openingPosted: false,
   yearStartMonth: 1,
@@ -26,9 +27,9 @@ describe("onboarding checklist", () => {
   it("starts with everything to do, and leaves out what does not apply yet", () => {
     expect(state(facts())).toEqual({
       proposal: "todo", contract: "todo", engagement: "todo", cor: "todo", obligations: "todo", team: "todo",
-      portal: "todo", portal_login: "na", bir_access: "todo", chart: "todo", opening: "na", prior_returns: "na", history: "na", employees: "na", kickoff: "todo",
+      portal: "todo", portal_login: "na", upload_link: "todo", bir_access: "todo", chart: "todo", opening: "na", prior_returns: "na", history: "na", employees: "na", kickoff: "todo",
     });
-    expect(onboardingProgress(onboardingChecklist(facts()))).toEqual({ done: 0, total: 10 });
+    expect(onboardingProgress(onboardingChecklist(facts()))).toEqual({ done: 0, total: 11 });
   });
 
   it("needs the contract both attached and dated", () => {
@@ -55,9 +56,9 @@ describe("onboarding checklist", () => {
   it("is complete when every applicable item is done", () => {
     const f = facts({
       files: { proposal: 1, contract: 1, contractSigned: true }, engagementActive: true, corRecorded: true, obligations: 5, preparer: true, reviewer: true,
-      portalUsers: 1, portalSignedIn: true, booksStart: "2027-01-01", openingPosted: true, batchUploads: 2,
+      portalUsers: 1, portalSignedIn: true, uploadLink: true, booksStart: "2027-01-01", openingPosted: true, batchUploads: 2,
       ticks: new Map([["bir_access", { by: "u", at: "2026-12-01", note: null }], ["kickoff", { by: "u", at: "2026-12-01", note: null }]]),
     });
-    expect(onboardingProgress(onboardingChecklist(f))).toEqual({ done: 13, total: 13 });
+    expect(onboardingProgress(onboardingChecklist(f))).toEqual({ done: 14, total: 14 });
   });
 });
