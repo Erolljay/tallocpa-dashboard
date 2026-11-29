@@ -119,7 +119,7 @@ describe.skipIf(!url)("AI Payment Proof Clerk: payment emails matched to returns
       [OWNER, PREPARER, OTHER_STAFF, brand],
     );
     charlie = (await db.query(`insert into public.clients (brand_id, code, name, taxpayer_type, payment_mode, tin) values ($1, 'TC-9941', 'Charlie Sindol', 'individual', 'firm_remits', '123-456-789-000') returning id`, [brand])).rows[0].id;
-    molo = (await db.query(`insert into public.clients (brand_id, code, name, taxpayer_type, payment_mode, tin) values ($1, 'TC-9942', 'Molo Foods Inc.', 'corporation', 'firm_remits', '123-456-789-000') returning id`, [brand])).rows[0].id;
+    molo = (await db.query(`insert into public.clients (brand_id, code, name, taxpayer_type, payment_mode, tin) values ($1, 'TC-9942', 'Molo Foods Inc.', 'corporation', 'firm_remits', '987-654-321-000') returning id`, [brand])).rows[0].id;
     for (const c of [charlie, molo]) await db.query(`insert into public.staff_assignments (client_id, user_id, role) values ($1, $2, 'preparer')`, [c, PREPARER]);
     await db.query(`insert into public.client_users (user_id, client_id, full_name) values ($1, $2, 'Charlie')`, [CLIENT_USER, charlie]);
 
@@ -131,7 +131,7 @@ describe.skipIf(!url)("AI Payment Proof Clerk: payment emails matched to returns
     filing.molo = await addFiling(molo, moloOb, "October 2026", "2026-10-01", "2026-10-31", "2026-11-10", "owner_approved", 20578.58);
 
     mail.charlie = await ingest("gm-charlie", UNIONBANK_SUBJECT, UNIONBANK_HTML);
-    mail.molo = await ingest("gm-molo", "Successful Bills Payment (MOLO FOODS INC.)", UNIONBANK_HTML.replace("CHARLIE SINDOL", "MOLO FOODS INC.").replace("123456789", "123456789").replace("UB661855", "UB700001"));
+    mail.molo = await ingest("gm-molo", "Successful Bills Payment (MOLO FOODS INC.)", UNIONBANK_HTML.replace("CHARLIE SINDOL", "MOLO FOODS INC.").replace("123456789", "987654321").replace("UB661855", "UB700001"));
 
     await db.query(
       `insert into public.ai_employees (user_id, brand_id, key, name, department, runs_on, books_level, enabled) values
