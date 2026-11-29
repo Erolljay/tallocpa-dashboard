@@ -2100,15 +2100,15 @@
     "semantic_hash": ""
   },
   "src/lib/batch/xlsx.ts": {
-    "mtime": 1795618725.772637,
-    "seen": 1795790037.1951602,
-    "ast_hash": "8f21ca83fb07c2956803e2db09f1dfaa",
+    "mtime": 1795927533.7825248,
+    "seen": 1795927808.399594,
+    "ast_hash": "d28bbeca915c57b5ac2f8b38a333a65d",
     "semantic_hash": ""
   },
   "supabase/tests/batch-upload.test.ts": {
-    "mtime": 1795618725.7842128,
-    "seen": 1795790037.1955333,
-    "ast_hash": "b6f35a47589cb64a9c5cf0f5271457fb",
+    "mtime": 1795927597.5542133,
+    "seen": 1795927808.4097311,
+    "ast_hash": "4b327a157faa1689255d18826286ee70",
     "semantic_hash": ""
   },
   "src/lib/onboarding/checklist.test.ts": {
@@ -3216,9 +3216,9 @@
     "semantic_hash": ""
   },
   "src/app/(platform)/app/clients/[id]/batch/page.tsx": {
-    "mtime": 1795924724.781833,
-    "seen": 1795926439.7627873,
-    "ast_hash": "3cf833b7fb7ba028d0f3b02d6d470481",
+    "mtime": 1795927540.0414293,
+    "seen": 1795927808.3868463,
+    "ast_hash": "66138e6e3ca5e42046669ab83197dbfe",
     "semantic_hash": ""
   },
   "src/app/(platform)/app/clients/[id]/batch/template/route.ts": {

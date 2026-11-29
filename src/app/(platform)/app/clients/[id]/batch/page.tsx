@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { RiDownloadLine } from "@remixicon/react";
 import { Card, LinkButton, Notice, PageHeader, Skeleton } from "@/components/ui";
 import { BATCH_KINDS, type BatchKind } from "@/lib/batch/register";
+import { MAX_ROWS } from "@/lib/batch/xlsx";
 import { payrollAccess } from "@/lib/payroll/data";
 import { formatAmount } from "@/lib/returns/money";
 import { cx } from "@/utils/cx";
@@ -66,7 +67,7 @@ async function Batch({ params, searchParams }: Pick<PageProps<"/app/clients/[id]
           <ol className="list-decimal space-y-1 ps-5 text-body-regular text-text-secondary">
             <li>Download the template. It lists this client&apos;s chart in the account dropdowns.</li>
             <li>Fill one row per invoice. VATable amounts include VAT; individuals need last, first and middle name.</li>
-            <li>Check the rows. Every problem is listed by row; nothing posts until all rows are clean.</li>
+            <li>Check the rows. Every problem is listed by row; nothing posts until all rows are clean. At most {MAX_ROWS} rows a file: a larger register goes in several files.</li>
             <li>Post. The rows go to the register as &ldquo;Batch · no image&rdquo;{books ? `, and those dated from ${String(books.books_start).slice(0, 10)} to the ledger` : ""}.</li>
           </ol>
           <LinkButton href={`/app/clients/${id}/batch/template?kind=${kind}`} variant="secondary" prefetch={false}>

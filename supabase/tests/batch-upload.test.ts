@@ -103,6 +103,29 @@ describe.skipIf(!url)("batch upload posts a checked register whole", () => {
     expect((await db.query(`select count(*)::int as n from public.documents d join public.extractions e on e.document_id = d.id where e.approved_fields ->> 'number' = 'SI 0500'`)).rows[0].n).toBe(0);
   });
 
+  it("stops the whole file on a number repeated within the file, naming the later row", async () => {
+    const sales = await accountId("sales");
+    await expect(post("sales", [
+      { ...sale(3, "SI 0510", "2027-01-06"), account_id: sales },
+      { ...sale(4, "SI 0511", "2027-01-06"), account_id: sales },
+      { ...sale(5, " SI 0510 ", "2027-01-07"), account_id: sales },
+    ])).rejects.toThrow(/Row 5: invoice SI 0510 is already in the register/);
+    expect((await db.query(`select count(*)::int as n from public.extractions where approved_fields ->> 'number' in ('SI 0510', 'SI 0511')`)).rows[0].n).toBe(0);
+  });
+
+  it("counts a purchase as a duplicate only from the same supplier", async () => {
+    const expense = (await db.query(`select id from public.ledger_accounts where client_id = $1 and type = 'expense' and active order by code limit 1`, [client])).rows[0].id;
+    const purchase = (row: number, tin: string) => ({
+      row,
+      account_id: expense,
+      fields: { date: "2026-11-10", number: "OR 7001", party_kind: "non_individual", party_name: `Supplier ${tin}`, party_tin: tin, vatable: "10000.00", vat: "1200.00", total: "11200.00", slp_category: "services", payment_terms: "cash" },
+    });
+    // Two suppliers may both issue OR 7001.
+    await post("purchases", [purchase(3, "222-333-444"), purchase(4, "555-666-777")]);
+    await expect(post("purchases", [purchase(3, "888-999-000"), purchase(4, "555-666-777")])).rejects.toThrow(/Row 4: receipt OR 7001 is already in the register/);
+    await expect(post("purchases", [purchase(3, "111-111-111"), purchase(4, "111-111-111")])).rejects.toThrow(/Row 4: receipt OR 7001 is already in the register/);
+  });
+
   it("refuses an account outside the client's chart, and a month locked by a filed return", async () => {
     await expect(post("sales", [{ ...sale(3, "SI 0600", "2027-01-06"), account_id: "00000000-0000-0000-0000-000000000000" }])).rejects.toThrow(/Row 3: the account title is not in the client's chart/);
     const ob = (await db.query(`select id from public.obligations where client_id = $1 and form = '2550Q'`, [client])).rows[0].id;
