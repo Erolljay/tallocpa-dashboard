@@ -42,13 +42,12 @@ app on the Qwen API.
 
 ## 3. The AI employees
 
-18 AI employees in 6 departments. Org chart:
+17 AI employees in 6 departments. Org chart:
 <https://claude.ai/artifact/2Nj7saPXTEJe1QAJ1KBgrc> (private to the Owner).
 
 | Department | AI employee | Job | Supervisor | Runs on |
 |---|---|---|---|---|
 | Office of the Managing Partner | Chief of Staff | Morning brief: approvals waiting, clients turning red, staff load, receivables at risk | Owner | Cowork |
-| Office of the Managing Partner | Taskman | The Owner's task assistant: adds, changes and closes staff tasks (for the Owner or staff, linked to a client) and the Owner's calendar events, each shown as a draft in Cowork and written only after the Owner approves there | Owner | Cowork |
 | Client Services | Onboarding Officer | Works the client's Onboarding checklist (§4.1): COR, engagement draft, portal invites, chart of accounts, opening balances draft, kickoff brief | Preparer | Cowork; chat replies in the app |
 | Client Services | Client Concierge | Answers clients on Telegram and the portal: deadlines, missing documents, 2307s, registration status; opens tickets for the rest | Preparer | App (Qwen) |
 | Tax Compliance & Bookkeeping | Document Clerk | After OCR: document type, period, account title, duplicates, odd amounts, the return note to the client | Preparer | App (Qwen) first pass; Cowork catch-up |
@@ -376,7 +375,6 @@ granted draft tool that a person confirms.
    Annual Reviewer's tools and desk.
 6. **Pre-Review Assistant** (built): returns waiting for review, prior periods, the app's tie-outs, 2307s, the ₱3M VAT threshold; review memos as drafts on the return's page. **Collections Clerk** (built): receivables aging, payment history, ready to bill, billed vs collected split by tax dues (UnionBank), SSS / PhilHealth / Pag-IBIG remittances (Security Bank), retainers and others (BPI); payment reminders as Owner-only drafts. Billing stays Owner-only: the Clerk reads it through narrow functions only it may call. **BIR Mail Clerk** (built): the app stores the BIR's emails (filing confirmations, notices) in *BIR mail*; the Clerk proposes the client and return, flags LOA / PAN / FAN / FLD with the respond-by date (Owner notified); staff accept and link. **Registration Runner** (built): open cases by days held, Form 1901 / 1903 / 1905 fields from what the app holds, missing documents as client requests (staff send). **Chief of Staff `my_schedule`** (built): the Owner's meetings, discovery calls, returns due, tasks, requests and registration targets in one list; Google Calendar stays through Cowork. **Payment Proof Clerk** (built, added at the Owner's request): the app collects bank payment confirmations and writes a PDF; the Clerk matches them by TIN, form, period and amount; staff click Attach proof.
 7. **Marketing & Growth** (built): one **Marketing Team** connector for the whole department (Owner's choice), used from Claude Code with marketing skill packs; firm profile, fee schedule, website pages, leads pipeline and reports, proposal and follow-up drafts (Owner only). No client data; the advertising rules of the Code of Ethics are in its house rules. The five role rows remain and work through it.
-8. **Taskman** (built, Owner only): the one written exception to drafts-only (AGENTS.md). It may create, update and close staff tasks through gated functions with the same rules as people, after the Owner approves each write in Cowork (tools set to "Ask every time"); the Owner's calendar through Cowork's Google Calendar connector.
 
 Each step ships with its tests and goes live switched off until the Owner turns it on.
 

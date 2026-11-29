@@ -18,7 +18,7 @@ import { resourceMetadataUrl, SCOPE } from "@/lib/oauth/rules";
 import { handleBody, toolError, toolResult, type McpServer, type ToolInfo } from "./protocol";
 import { toolByName, TOOLS } from "./registry";
 import { listResources, readResource } from "./resources";
-import { toolFor, ToolRefusal, WRITE_TOOLS, type AiTool } from "./tool";
+import { toolFor, ToolRefusal, type AiTool } from "./tool";
 import type { AiCaller, Borrowed, Connector, Queryable } from "./types";
 import { z } from "zod";
 
@@ -212,9 +212,7 @@ export function serverFor(conn: Connector, caller: AiCaller, now: Date): McpServ
         return toolError(`${caller.name} is switched off. The Owner switches it on in TalloCPA OS → Settings → AI employees → ${caller.name}.`);
       }
       const tool = toolByName(name);
-      // A writing tool runs only for the one AI employee allowed to write (AGENTS.md), whatever is granted.
-      const writeAllowed = tool?.effect !== "write" || (caller.key === WRITE_TOOLS.employee && (WRITE_TOOLS.tools as readonly string[]).includes(tool.name));
-      if (!tool || !toolFor(tool, caller.key) || !caller.grants.has(name) || !writeAllowed) {
+      if (!tool || !toolFor(tool, caller.key) || !caller.grants.has(name)) {
         await log(conn, caller, now, name, null, "refused", { reason: tool ? "not granted" : "no such tool" });
         return null;
       }

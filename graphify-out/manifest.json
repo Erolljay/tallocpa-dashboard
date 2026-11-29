@@ -276,9 +276,9 @@
     "semantic_hash": "053e9ab459037d20eaddc13f761854b6"
   },
   "AGENTS.md": {
-    "mtime": 1795919946.4645395,
-    "seen": 1795919962.0958192,
-    "ast_hash": "f3eeadb80de0435ecab525deecc6608d",
+    "mtime": 1795792153.4179168,
+    "seen": 1795808181.7066257,
+    "ast_hash": "0ca5dee6aa27c87232490f307499bc6d",
     "semantic_hash": ""
   },
   "README.md": {
@@ -5592,9 +5592,9 @@
     "semantic_hash": ""
   },
   "src/lib/ai/ai.test.ts": {
-    "mtime": 1795919946.46922,
-    "seen": 1795919962.0866914,
-    "ast_hash": "48534346a7ad634ceca672a16c003deb",
+    "mtime": 1795839843.8562002,
+    "seen": 1795840248.4361088,
+    "ast_hash": "947bb79ad251ed23838d851bef3028f6",
     "semantic_hash": ""
   },
   "src/lib/ai/credentials.ts": {
@@ -5610,9 +5610,9 @@
     "semantic_hash": ""
   },
   "src/lib/ai/workforce.ts": {
-    "mtime": 1795919946.46922,
-    "seen": 1795919962.0867643,
-    "ast_hash": "b0ceb36a22a714ffb17a74e0187d9c4f",
+    "mtime": 1795839843.8562002,
+    "seen": 1795840248.4361749,
+    "ast_hash": "f7b10bf989188a8610231ff422fc5355",
     "semantic_hash": ""
   },
   "supabase/tests/ai-employees.test.ts": {
@@ -5622,9 +5622,9 @@
     "semantic_hash": ""
   },
   "docs/AI-WORKFORCE.md": {
-    "mtime": 1795919953.3330626,
-    "seen": 1795919962.0958354,
-    "ast_hash": "9977c570a98d9a1df03a00176b49a222",
+    "mtime": 1795839848.7468164,
+    "seen": 1795840248.4469118,
+    "ast_hash": "994b17f48b44f7f2789866a0f8935362",
     "semantic_hash": ""
   },
   "src/app/api/mcp/[ai]/route.ts": {
@@ -5658,9 +5658,9 @@
     "semantic_hash": ""
   },
   "src/lib/mcp/handler.ts": {
-    "mtime": 1795919946.46922,
-    "seen": 1795919962.0903718,
-    "ast_hash": "fcd9fe89d501c0fdf302e9db6f903788",
+    "mtime": 1795839843.8562002,
+    "seen": 1795840248.440406,
+    "ast_hash": "362c27f22f22caa7993b62ef4fec3030",
     "semantic_hash": ""
   },
   "src/lib/mcp/pool-config.test.ts": {
@@ -5694,15 +5694,15 @@
     "semantic_hash": ""
   },
   "src/lib/mcp/registry.test.ts": {
-    "mtime": 1795919946.46922,
-    "seen": 1795919962.0904906,
-    "ast_hash": "60770219041143d47c196e063673351a",
+    "mtime": 1795839843.8562002,
+    "seen": 1795840248.440502,
+    "ast_hash": "490019dff30a0cb32c622acb645298d6",
     "semantic_hash": ""
   },
   "src/lib/mcp/registry.ts": {
-    "mtime": 1795919946.46922,
-    "seen": 1795919962.0904922,
-    "ast_hash": "bf512ada70e86d02b8ac823edf6a5ff5",
+    "mtime": 1795839843.8562002,
+    "seen": 1795840248.4405038,
+    "ast_hash": "210e0febc4dd36bdf23b073af5630038",
     "semantic_hash": ""
   },
   "src/lib/mcp/resources.ts": {
@@ -5712,9 +5712,9 @@
     "semantic_hash": ""
   },
   "src/lib/mcp/tool.ts": {
-    "mtime": 1795919946.46922,
-    "seen": 1795919962.0905118,
-    "ast_hash": "281cabd7d29f7339464e535864198a75",
+    "mtime": 1795793233.7867956,
+    "seen": 1795808181.7042177,
+    "ast_hash": "a1bb5585c4300ced782ef952df08fc8d",
     "semantic_hash": ""
   },
   "src/lib/mcp/types.ts": {
@@ -5814,9 +5814,9 @@
     "semantic_hash": ""
   },
   "docs/ai-desks/README.md": {
-    "mtime": 1795919946.4685395,
-    "seen": 1795919962.0959258,
-    "ast_hash": "fa7dfd0dde3048bce651d876c29f9f3a",
+    "mtime": 1795839843.8522003,
+    "seen": 1795840248.4470167,
+    "ast_hash": "bed2ced6cfec8ab1b29a7c5e5a4468ee",
     "semantic_hash": ""
   },
   "docs/ai-desks/chief-of-staff/README.md": {
@@ -5832,9 +5832,9 @@
     "semantic_hash": ""
   },
   "docs/ai-desks/chief-of-staff/project-instructions.md": {
-    "mtime": 1795919946.4685395,
-    "seen": 1795919962.0960221,
-    "ast_hash": "6b8f36c5cf1ea4f0f5a545c743fe89d4",
+    "mtime": 1795829832.1177013,
+    "seen": 1795830359.13185,
+    "ast_hash": "c46f23790739740bb876d4966c8593c4",
     "semantic_hash": ""
   },
   "docs/ai-desks/chief-of-staff/schedule.md": {
@@ -6423,42 +6423,6 @@
     "mtime": 1795839843.8522003,
     "seen": 1795840248.447287,
     "ast_hash": "849db14b67e72641079bb345e4ee2184",
-    "semantic_hash": ""
-  },
-  "src/lib/tasks/ai-tools.test.ts": {
-    "mtime": 1795919946.46922,
-    "seen": 1795919962.0937657,
-    "ast_hash": "e911b341dfb86d66a03c3eee7b14ad18",
-    "semantic_hash": ""
-  },
-  "src/lib/tasks/ai-tools.ts": {
-    "mtime": 1795919946.46922,
-    "seen": 1795919962.0937676,
-    "ast_hash": "aac5c5423338f7bd0e808f0e4d74965b",
-    "semantic_hash": ""
-  },
-  "supabase/tests/ai-taskman.test.ts": {
-    "mtime": 1795919946.46922,
-    "seen": 1795919962.0944614,
-    "ast_hash": "954134ab94bd2bafec19e68a066026dd",
-    "semantic_hash": ""
-  },
-  "docs/ai-desks/taskman/README.md": {
-    "mtime": 1795919946.4685395,
-    "seen": 1795919962.0963645,
-    "ast_hash": "e0aa1251554fbc8d60e299211cd942bd",
-    "semantic_hash": ""
-  },
-  "docs/ai-desks/taskman/project-instructions.md": {
-    "mtime": 1795919946.46922,
-    "seen": 1795919962.0963662,
-    "ast_hash": "6da65573d58527cd8ccda222f2e097b0",
-    "semantic_hash": ""
-  },
-  "docs/ai-desks/taskman/taskman/SKILL.md": {
-    "mtime": 1795919946.46922,
-    "seen": 1795919962.0963671,
-    "ast_hash": "392367d099190a588dd20995a57a8067",
     "semantic_hash": ""
   },
   "pnpm-lock.yaml": {

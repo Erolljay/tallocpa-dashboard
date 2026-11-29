@@ -10,7 +10,6 @@ import { z } from "zod";
 import { STANDARD_WORKFORCE } from "@/lib/ai/workforce";
 import { toolInfo } from "./handler";
 import { TOOLS } from "./registry";
-import { WRITE_TOOLS } from "./tool";
 
 const SRC = path.resolve(import.meta.dirname, "../..");
 const KEYS = new Set(STANDARD_WORKFORCE.map((e) => e.key));
@@ -69,23 +68,9 @@ describe("connector tool registry", () => {
 
   it("only reads or drafts, and never signs anything off", () => {
     for (const t of TOOLS) {
-      expect(["read", "draft", "write"]).toContain(t.effect);
+      expect(["read", "draft"]).toContain(t.effect);
       expect(t.name, t.name).not.toMatch(SIGN_OFF);
     }
-  });
-
-  it("writes only through Taskman's task tools, the Owner's written exception (AGENTS.md)", () => {
-    const writers = TOOLS.filter((t) => t.effect === "write");
-    expect(writers.map((t) => t.name).sort()).toEqual([...WRITE_TOOLS.tools].sort());
-    for (const t of writers) {
-      expect(t.employees, t.name).toEqual([WRITE_TOOLS.employee]);
-      expect(t.description, t.name).toMatch(/Only call after the Owner approved/);
-    }
-    // Taskman's own tools are exactly these five; anything else it can use (the shared client tools) only reads or drafts.
-    const own = TOOLS.filter((t) => t.employees !== "all" && t.employees.length === 1 && t.employees[0] === WRITE_TOOLS.employee).map((t) => t.name).sort();
-    expect(own).toEqual(["add_task", "find_staff", "list_tasks", "set_task_status", "update_task"]);
-    const shared = TOOLS.filter((t) => (t.employees === "all" || t.employees.includes(WRITE_TOOLS.employee)) && !own.includes(t.name));
-    for (const t of shared) expect(t.effect, t.name).not.toBe("write");
   });
 
   it("describes each tool and gives it an object input schema", () => {
