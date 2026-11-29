@@ -58,6 +58,10 @@ const role = (
 
 export const STANDARD_WORKFORCE: StandardEmployee[] = [
   role("chief_of_staff", "Chief of Staff", "managing_partner", "cowork", "summary", "Morning brief for the Owner: approvals waiting, clients turning red, staff load and receivables at risk.", { allClients: true }),
+  // The Owner's own task assistant (Owner-only desk in Cowork). The one written exception
+  // to "drafts only": it creates, changes and closes staff tasks the Owner approved in
+  // Cowork, and nothing else (AGENTS.md "AI employees").
+  role("taskman", "Taskman", "managing_partner", "cowork", "none", "The Owner's task assistant: turns what the Owner asks in Cowork into tasks for staff or the Owner, for a client and month, with a due date and priority. Shows each task as a draft and writes it only after the Owner approves it there. Tasks only; the Owner's calendar through Cowork's Google Calendar connector.", { allClients: true }),
   role("onboarding_officer", "Onboarding Officer", "client_services", "both", "full", "Works each new client's onboarding checklist: COR, engagement draft, portal invites, chart of accounts, opening balances draft and kickoff brief."),
   role("client_concierge", "Client Concierge", "client_services", "app", "none", "Answers clients on Telegram and the portal: deadlines, missing documents, 2307s and registration status. Opens a ticket for anything else."),
   role("document_clerk", "Document Clerk", "compliance", "both", "full", "After OCR: document type, period, account title, duplicates and odd amounts, and the note when a document goes back to the client."),
