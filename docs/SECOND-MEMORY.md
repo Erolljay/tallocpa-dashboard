@@ -68,7 +68,7 @@ TalloCPA OS (Supabase) ── source of truth
 | Vault | Contents | Who sees it |
 |---|---|---|
 | **Firm Wiki** | SOPs, BIR deadline rules, fee schedule, chart-of-accounts templates, FS notes library, tone guide, decisions, the AI workforce, **Industry Playbooks** (§10), **BIR benchmarks** (§11), **BIR Audit Rules** (§12) | All staff and all AI employees, Marketing included |
-| **Client Wiki** | One section per client (§5) | Owner and partners on their devices (Obsidian Sync, end-to-end encrypted); staff use the in-app view; AI employees only through the connector |
+| **Client Wiki** | One section per client (§5) | Owner only (solo practice): in-app view, or a vault downloaded to the Owner's device; no Obsidian Sync; staff use the in-app view; AI employees and the Owner's Claude only through the connector |
 
 ## 5. What each client section holds
 
@@ -394,8 +394,9 @@ The Owner approved these nine decisions on 29 Nov 2026. They are recorded in
 [`DECISIONS.md`](DECISIONS.md) as Q85–Q93, in this order.
 
 1. App is the source of truth; the wiki is generated, one way (app → wiki).
-2. Two vaults: Firm Wiki and Client Wiki. Client Wiki on the Owner's and partners'
-   devices through Obsidian Sync with end-to-end encryption; staff use the in-app view.
+2. Two vaults: Firm Wiki and Client Wiki. Client Wiki for the Owner only (solo practice):
+   in-app view or a downloaded vault on the Owner's device, read by Claude through the
+   connector; no Obsidian Sync (Obsidian is free). Staff use the in-app view.
 3. Liquidation, rehabilitation and receivership are not in the app or the memory (§3).
 4. The Client Concierge reads only what the client's portal shows.
 5. Meetings come in by pasting TwinMind summaries or handing over staff minutes — no
@@ -414,7 +415,7 @@ The Owner approved these nine decisions on 29 Nov 2026. They are recorded in
 - **B3** Confirm whether newer or regional (Revenue Region 11 – Iloilo City) benchmarks
   exist.
 - **B4** Recording-consent wording for the engagement letter.
-- **B5** Obsidian Sync plan and which devices hold the Client Wiki.
+- **B5** ~~Obsidian Sync plan~~ Settled 29 Nov 2026: no Sync; the Owner downloads the vault when wanted (Syncthing later if automatic copying is ever needed).
 
 ## 17. Build order
 
@@ -431,7 +432,7 @@ The Owner approved these nine decisions on 29 Nov 2026. They are recorded in
 10. **Audit Risk Check** and **audit cases** with computed deadlines (BIR Mail Clerk link).
 11. **Client Wiki generator** — builds client pages from the app.
 12. **MCP wiki tools** (`wiki_search`, `wiki_read`) and draft tools, with permission tests.
-13. **Obsidian vault sync** and setup on the Owner's devices.
+13. **Client Wiki download** (vault for the Owner, like the Firm Wiki) and Obsidian setup on the Owner's device; no Sync.
 
 ## 18. Sources (first research, 29 Nov 2026)
 
