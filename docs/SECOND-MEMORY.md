@@ -1,0 +1,451 @@
+# TalloCPA OS — Second Memory (design note)
+
+Status: **plan for the Owner's approval** (29 Nov 2026). Nothing here is built yet.
+Companion to [`AI-WORKFORCE.md`](AI-WORKFORCE.md). Decisions the Owner has already made
+are in §15; once approved they move to [`DECISIONS.md`](DECISIONS.md).
+
+---
+
+## 1. The idea in one paragraph
+
+The firm gets a **second memory**: a wiki of everything we know about the firm and each
+client — who they are, what they want from us, their industry, their chart of accounts,
+their filings, books, requests, meetings and every deadline from monthly to annual — that
+people browse in **Obsidian** and every AI employee reads through the TalloCPA OS
+connector. The memory is **generated from the app**, which stays the single source of
+truth; it is never a second copy that drifts. What the app lacks today — the context in
+the Owner's and staff's heads — is added as **notes, meeting minutes, Client Briefs,
+Industry Playbooks, BIR benchmarks and BIR audit rules**, each saved in the app and
+accepted by a person before it becomes memory.
+
+## 2. Principles
+
+1. **The app is the source of truth.** Clients, CORs, filings, deadlines, books, requests
+   and tasks stay in Supabase. The wiki is a read-only view built from them.
+2. **Figures come from code** (house rule 2). Deadlines, tax due, balances, gross profit
+   rates, benchmark gaps and audit-response due dates are calculated by the tested engine.
+   No figure is typed into the memory by an AI employee.
+3. **A person accepts before it becomes memory.** Minutes, notes proposed by an AI
+   employee, Client Brief updates, chart-of-accounts rules, playbook sections and audit
+   rule cards are drafts until accepted.
+4. **Same access rules as the app.** AI employees read the memory only through the
+   connector, filtered by their assigned clients and books access (AI-WORKFORCE §6).
+   Marketing never sees client data. Clients never see internal notes.
+5. **One way only.** App → wiki. Edits are made in the app, never in the Obsidian files.
+6. **Scope.** Bookkeeping, tax compliance and business registration only (Q66).
+   Liquidation, rehabilitation and receivership stay out entirely (§3).
+
+## 3. Scope rule: no liquidation, rehabilitation or receivership
+
+- Nothing about court-appointed engagements enters the app or the memory: no meetings,
+  notes, deadlines, court orders or receiver reports.
+- A business under rehabilitation may still be a bookkeeping or tax client; only that work
+  is recorded, under its normal industry. Nothing about the court case is written.
+- Every meeting starts with a person choosing a client that already exists in the app
+  (§7), so court-case meetings are never pasted in. If a pasted text mentions a court,
+  receiver, creditors or a rehabilitation plan, the Meeting Secretary flags it to the
+  Owner instead of drafting minutes. A meeting that mixes both is flagged, never split by
+  guesswork.
+
+## 4. How it fits together
+
+```
+TalloCPA OS (Supabase) ── source of truth
+   │
+   ├─► Wiki generator (nightly + on change) ──► Markdown pages with [[links]]
+   │                                                  │
+   │                                            Obsidian vaults (people browse:
+   │                                            graph view, backlinks, search)
+   │
+   └─► MCP server: wiki_search / wiki_read ──► AI employees (filtered per employee)
+            ▲
+   Notes, minutes and AI drafts are saved IN the app, accepted by a person,
+   and appear in the wiki on the next build.
+```
+
+### 4.1 Two vaults
+
+| Vault | Contents | Who sees it |
+|---|---|---|
+| **Firm Wiki** | SOPs, BIR deadline rules, fee schedule, chart-of-accounts templates, FS notes library, tone guide, decisions, the AI workforce, **Industry Playbooks** (§10), **BIR benchmarks** (§11), **BIR Audit Rules** (§12) | All staff and all AI employees, Marketing included |
+| **Client Wiki** | One section per client (§5) | Owner and partners on their devices (Obsidian Sync, end-to-end encrypted); staff use the in-app view; AI employees only through the connector |
+
+## 5. What each client section holds
+
+```
+Clients/
+  ABC Trading Corp/
+    Client Brief.md     – the summary every AI employee reads first (§8)
+    Profile.md          – COR details, tax types, RDO, fiscal year, contacts, engagement,
+                          team, industry and benchmark line, last audited year
+    Deadlines.md        – every obligation, monthly → quarterly → annual, with status
+    Filings/2026-10 2550Q.md – what was filed, by whom, proof of payment, BIR mail matched
+    Books/2026-10.md    – month summary: TB totals, open items, adjustments, transaction notes
+    Requests.md         – open and closed client requests, standing requests
+    Meetings/2026-11-20 Kickoff.md – accepted minutes (§7)
+    Notes.md            – the memory: habits, preferences, reasons behind decisions
+    Audit Risk.md       – the Audit Risk Check and the prepared explanations (§12.2)
+    Audit Cases/2025.md – any eLA / TVN / NoD / PAN / FAN with its deadlines (§12.3)
+    Timeline.md         – everything in date order, linked
+```
+
+Transactions are **not** copied one by one into the wiki: volume is too high and the
+books access levels must keep applying. Month pages show the summary and any
+**transaction notes**; AI employees with Full access look up entries through the existing
+tools.
+
+## 6. Notes
+
+A new notes feature in the app: a note attached to a **client, filing, books month,
+transaction or client request**, written by staff (or drafted by an AI employee and
+accepted by staff). Examples:
+
+- "Always sends 2307s late. Follow up on the 5th."
+- "Owner prefers Viber, not email."
+- "Opening balances restated in 2025 because of the previous bookkeeper's error."
+
+Notes are internal: never shown in the client portal or to the Client Concierge.
+
+## 7. Meetings and minutes
+
+No TwinMind connector (paid plan). Two ways in, one place to land:
+
+```
+A. Owner pastes a TwinMind summary          B. Staff hand over their minutes
+   into the Meeting Secretary's                (typed, Word/PDF, or a photo of
+   Cowork desk, naming client and date         handwritten notes): Client →
+                                               Meetings → Add minutes
+        └──────────────┬───────────────────────────┘
+                       ▼
+     Meeting Secretary structures the standard minutes
+                       ▼
+     Saved as a DRAFT on that client (save_meeting_minutes, effect "draft")
+                       ▼
+     Owner or assigned staff accept, edit or reject
+                       ▼
+     Memory: Client Wiki, Client Brief updates, tasks and client requests
+```
+
+- **Path A:** if no client is named, the desk asks; it never guesses.
+- **Path B:** staff choose the client first, then paste or upload; photos and PDFs go
+  through the app's OCR.
+- **Action items** become proposed tasks (through Taskman's existing, Owner-approved flow)
+  or client requests, with owner and due date.
+- **Past meetings:** paste client by client, starting with the largest clients; the
+  Secretary then drafts that client's first Client Brief from all of them.
+- **Consent:** a recording-consent line goes into the engagement letter; minutes record
+  "consent: yes/no" where a recording was used (Data Privacy Act).
+
+Template for staff minutes:
+
+```
+Client:            Date:            Attendees:
+Purpose of meeting:
+What the client asked / wants:
+Decisions made:
+Action items (who · what · by when):
+New information about the client (business, people, accounts, tax):
+Documents received / to follow:
+```
+
+## 8. Client Brief
+
+The page every AI employee reads before working on a client. Redrafted when something
+changes, accepted by the assigned staff.
+
+```
+What they want from us   – scope per engagement, what matters most to them, what annoys them
+The business             – industry, how they earn, where they sell, seasonality, key people
+How they work with us    – preferred channel, who sends documents and when, habits
+Chart of accounts notes  – client-specific titles and the mapping rules (§9)
+Tax profile              – registrations, tax types, special treatments, open BIR matters
+Audit readiness          – Audit Risk Check results and prepared explanations (§12.2)
+Watch-outs               – recurring problems, past findings, sensitive topics
+Decisions log            – what we agreed, when and why (links to minutes)
+```
+
+## 9. Chart-of-accounts mapping rules
+
+The chart of accounts already lives in the books; the memory adds the **reasoning**, as
+plain rules per client:
+
+- "GrabFood / Foodpanda remittances → 4020 Sales – Online, gross; commission → 6150."
+- "Owner's personal GCash payments → Advances to Officer, never Expense."
+
+Rules come from meetings, preparers, and patterns an AI employee spots in past entries
+(proposed as drafts, accepted by the preparer). They guide the Document Clerk's and Batch
+Reviewer's suggestions; **people still choose the account and post**.
+
+## 10. Industry and Industry Playbooks
+
+### 10.1 Industry on the client profile
+
+- New **Industry** field on the client (several allowed, e.g. Retail + Service), chosen
+  from a managed list — no free text. The clients table has no industry today; the COR's
+  line of business is the closest data.
+- New clients: the Onboarding Officer suggests it from the COR; staff confirm.
+- Existing clients start as **Not yet classified**; the Chief of Staff lists those still
+  untagged.
+- It does **not** change filings, deadlines or tax computations (those follow the COR tax
+  types), the books, or existing charts of accounts. Not shown in the client portal.
+
+### 10.2 Playbooks
+
+One per industry, in the Firm Wiki, drafted by the Research Assistant with citations and
+**approved by the Owner** section by section. Every tax point carries its source and a
+"valid as of" date and is re-reviewed yearly and after major issuances. Playbooks explain
+reasoning; figures still come from the engine. First three (most of our clients):
+
+**Retail / Trading**
+- How it runs: buy and sell goods; inventory; cash and e-wallet sales; online platforms.
+- Chart of accounts template: inventory, cost of sales, sales by channel, platform fees,
+  e-wallet clearing.
+- Best practice: inventory counts, cut-off, POS to bank and e-wallet reconciliation,
+  platform remittances gross vs net.
+- Tax points to verify and cite: ₱3M VAT threshold; 8% option for non-VAT individuals;
+  invoicing and POS/CAS registration; withholding by top withholding agents on goods;
+  withholding by e-marketplaces on online sellers; annual inventory list; local business
+  tax.
+- Common audit findings: POS vs declared sales, unsupported inventory, missing 2307s.
+
+**Service**
+- How it runs: fees for services, little or no inventory, labour-driven costs.
+- Chart of accounts template: revenue by service line, receivables, unbilled revenue,
+  professional and contractor fees, salaries.
+- Best practice: billing vs collection, revenue timing, 2307 tracking per customer.
+- Tax points to verify and cite: VAT basis for services under current rules (EOPT);
+  percentage tax for non-VAT; EWT on professional fees and the sworn declaration; 8% and
+  40% OSD options; withholding by top withholding agents on services.
+- Common audit findings: 2307 income above declared, unsupported expenses, under-withheld
+  fees.
+
+**Construction services**
+- How it runs: project-based; progress billings; retention; subcontractors; equipment.
+- Chart of accounts template: contract revenue, contract assets and liabilities,
+  retention receivable and payable, project costs, subcontract costs, equipment rental.
+- Best practice: cost ledger per project, percentage-of-completion (PFRS 15), retention
+  tracking, PCAB licence on file.
+- Tax points to verify and cite: withholding on payments to contractors; final VAT and
+  income tax withholding on government projects; withholding on subcontractors and
+  equipment rental; VAT timing on progress billings; local business tax for contractors.
+- Common audit findings: client 2307s vs declared revenue, unsupported subcontractor
+  costs, retention mishandled in VAT and income.
+
+Playbooks grow along the way: an industry-wide finding from a meeting or review is
+proposed as an addition and accepted by the Owner; a client in a new industry starts a
+new playbook from the same skeleton.
+
+## 11. BIR industry benchmarks
+
+### 11.1 The first set
+
+"Acceptable Benchmark Rates, pursuant to RMO 5-2012, as of October 16, 2012", Annex "B"
+(scan supplied by the Owner, 4 pages). About 80 industry lines by **PSIC**, each split
+**IND** (individual) and **NON-IND**, with Respondents, Model (%), **GPR** (gross profit
+rate), **IT rate** (income tax ÷ sales) and **VAT rate** (VAT ÷ sales). Examples for our
+industries: Construction 4520 NON-IND 30.94 / 1.72 / 3.71, IND 39.83 / 6.01 / 4.78; Other
+building completion 4539 NON-IND 35.74 / 1.29 / 4.29; many retail lines (hardware,
+garments, motor parts, office supplies, stalls and markets) and service lines (BPO,
+consultancy, IT consultancy, security, manpower, advertising, printing).
+
+### 11.2 Limits, written into every benchmark page
+
+1. **Region:** Revenue Regions 5–8 (Caloocan, Manila, Quezon City, Makati) — a reference
+   only for clients registered elsewhere, including Iloilo.
+2. **Age:** 2012, before TRAIN and CREATE. The **IT rate is the least reliable column**;
+   GPR and VAT rate remain useful signals.
+3. **Scan quality:** typed in, then **checked against the scan by a second person**
+   before use.
+4. **A risk indicator, never a target** (house rule, §12.4).
+
+### 11.3 In the app
+
+- **Benchmark table** (firm reference): every row keeps source, region, as-of date, PSIC
+  and IND / NON-IND. New or regional sets are added alongside, never overwriting.
+- **Benchmark line** on the client profile (e.g. "Hardware (NON-IND)"), suggested by the
+  Onboarding Officer from the COR, confirmed by staff.
+- **Benchmark check** on the client page (internal): the client's GPR, income tax ÷ sales
+  and VAT ÷ sales, computed by the app from books and returns, beside the benchmark.
+
+## 12. BIR audit rules
+
+Purpose: know how the BIR selects, authorizes and assesses, and check each client against
+the same signals **before** the BIR does, with the explanation ready.
+
+### 12.1 BIR Audit Rules library (Firm Wiki)
+
+One card per issuance: number, date, **status** (in force / amended / superseded, and by
+what), plain summary, what it means for our clients, link to the official PDF, approved
+by the Owner and when. Superseded rules stay, marked, because past years can still be
+audited. The Research Assistant checks new RMOs, RRs and RMCs monthly and drafts cards.
+
+First research (29 Nov 2026), mostly from firm commentary — **each to be read in the
+official text before approval**:
+
+| Issuance | Date | Main points |
+|---|---|---|
+| RMO 1-2026 | 27 Jan 2026 | Single-instance audit: generally one eLA per taxpayer per taxable year for all internal revenue taxes; exceptions include one-time transactions (ONETT), business cessation, suspected fraud. Risk-based selection, anonymized assignment of Revenue Officers |
+| RMO 6-2026 | 4 Mar 2026 | Supplements RMO 1-2026: more mandatory cases, changed dates, consolidation at NoD / PAN / FAN stages, VAT audit wind-down. Clarified by RMC 14-2026 |
+| RMO 22-2026 | about 24 Aug 2026 | Consolidated audit program. Mandatory cases (major underdeclarations, fraud intelligence, ONETT, tax-exempt entities, credit / refund claims, tax clearance above ₱3M sales). Priority cases by risk (reported: sharp drop in sales or VAT, input VAT above 75% of output, income tax below 2% of gross sales, net loss with substantial sales, no audit in 5 years, related parties). Audit needs a valid eLA, TVN or Mission Order, limited to the taxes and periods stated |
+| RMO 5-2012 | Mar 2012 | Industry benchmarking; gap over 30% is a priority; written explanation within 15 days of notice; accepted reasons include equipment purchases, expansion, renovations; benchmarks meant to be revised every 2 years |
+| RR 12-99 as amended by RR 18-2013, RR 7-2018, RR 22-2020 | | Due process: Notice of Discrepancy → PAN (reply 15 days) → FAN / FLD (protest 30 days) → FDDA |
+| NIRC Sec. 203 / 222 | | 3 years to assess; 10 years for a false or fraudulent return or no return |
+| RMO 6-2023, RMO 1-2024 | | Earlier audit program rules (eLA / TVN cases, report deadlines) — check which parts RMO 22-2026 replaced |
+| RMC 107-2025 and later | Nov 2025 – 2026 | Audit suspension and its lifting — confirm which issuance lifted it |
+
+To confirm in the texts: whether RMO 22-2026 replaces parts of RMO 1-2026 and 6-2026; the
+exact percentage triggers; the NoD response period (sources say 5 or 30 days); the
+eLA consolidation date (sources say March or May 2026); whether RMO 5-2012 is still in
+force or superseded.
+
+### 12.2 Audit Risk Check per client (internal)
+
+Calculated by the app, never typed by an AI employee; green / amber / red per signal:
+
+| Signal | From |
+|---|---|
+| Gap vs industry benchmark (GPR, VAT rate) over 30% | RMO 5-2012 + benchmark line |
+| Sales or VAT down sharply from the prior year | RMO 22-2026 |
+| Input VAT above 75% of output VAT | RMO 22-2026 |
+| Income tax below 2% of gross sales | RMO 22-2026 |
+| Net loss despite substantial sales | RMO 22-2026 |
+| Sales per 2307s / third-party data above declared | Common audit finding |
+| Years since last audit (new "last audited" field) | RMO 22-2026 |
+
+Thresholds are settings tied to the approved rule cards, so they change when the rules do.
+On amber or red, the Pre-Review Assistant or Annual Reviewer drafts the **explanation and
+supporting documents to prepare now**; once accepted it is kept in the Client Brief.
+
+### 12.3 Audit cases with deadlines
+
+When the BIR Mail Clerk matches an **eLA, TVN, NoD, PAN, FAN / FLD or FDDA**, the app opens
+an audit case for that client and year:
+
+- response due dates computed by the engine from the date received, shown in the client's
+  deadlines and the Owner's morning brief;
+- the authority checked: taxes and periods covered, validity, and whether a second eLA was
+  issued for the same year (generally prohibited under RMO 1-2026);
+- documents, replies and outcomes kept on the case.
+
+### 12.4 House rule (added to the AI house rules)
+
+The benchmark and the Audit Risk Check exist to keep the books correct and the
+explanations documented. An AI employee **never** suggests changing sales, costs or
+entries to meet a benchmark or avoid a trigger; a gap means asking the client for the
+reason and the support, and recording the answer.
+
+## 13. AI employees and the memory
+
+### 13.1 Who reads what
+
+| Employee | Reads |
+|---|---|
+| Document Clerk, Batch Reviewer | Client Brief (chart-of-accounts rules), playbook bookkeeping section |
+| Pre-Review Assistant, Annual Reviewer, FS Preparer | Client Brief, playbook tax and audit sections, minutes, benchmark check, Audit Risk Check, audit rules |
+| Onboarding Officer | Playbook (template chart of accounts, documents to ask for), kickoff minutes; suggests industry and benchmark line |
+| BIR Mail Clerk | Audit Rules library; opens audit cases as drafts from matched notices |
+| Chief of Staff | Client Briefs (watch-outs), recent minutes, open action items, audit-case deadlines, untagged clients |
+| Client Concierge | Only what the client's portal shows — no internal notes, minutes, benchmarks or risk checks |
+| Marketing | Firm Wiki only: playbooks without client names, public benchmark tables; never a client's comparison |
+
+### 13.2 New AI employees
+
+| AI employee | Department | Job | Supervisor |
+|---|---|---|---|
+| **Meeting Secretary** | Client Services | Structures pasted or handed-over minutes into drafts; proposes action items, Client Brief updates and chart-of-accounts rules | Assigned preparer |
+| **Research Assistant** | Office of the Managing Partner | Drafts Industry Playbooks and BIR Audit Rules cards with citations; monthly watch for new RMOs, RRs and RMCs | Owner |
+
+Both prepare drafts only.
+
+### 13.3 Rules kept (AGENTS.md)
+
+- New tables (notes, meetings, client briefs, mapping rules, benchmarks, audit cases, rule
+  cards) are **closed to AI employees by default**; read access is granted on purpose with
+  `private.ai_client_ids()` / `private.ai_full_books_client_ids()` and added to the
+  allowlist in `supabase/tests/ai-employees.test.ts`.
+- **No insert, update or delete policy for AI employees.** Contributions are `draft`
+  tools (like `save_review_memo`), accepted by a person. The Taskman write exception is
+  not widened.
+- New tools start ungranted.
+
+## 14. Effect on the app
+
+Everything is added; nothing existing is rewritten.
+
+| Part | Where | Affects existing work? |
+|---|---|---|
+| Industry, benchmark line, last audited | Client profile | No — new fields |
+| Notes | Client, filing, books month, transaction, request | No — added panel |
+| Meetings tab (add minutes, drafts, accept) | Client page | No — new tab |
+| Client Brief | Client page + wiki | No — new page |
+| Chart-of-accounts mapping rules | Client's books settings | No — guide AI suggestions only |
+| Action items → tasks / requests | Existing Tasks and Client Requests | Uses them, no change |
+| Industry Playbooks, benchmarks, Audit Rules library | Firm Wiki / Settings | No |
+| Benchmark check, Audit Risk Check | Client page (internal) | No — read from books and returns |
+| Audit cases | Client page, deadlines, morning brief | Adds deadlines; filing deadlines unchanged |
+| Wiki generator + Obsidian vaults | Outside the app (read-only copy) | No |
+| MCP wiki tools and draft tools | AI connectors | No — read and draft only, tested |
+| Meeting Secretary, Research Assistant | Settings → AI Employees | No — new rows |
+
+## 15. Decisions (Owner, 29 Nov 2026)
+
+1. App is the source of truth; the wiki is generated, one way (app → wiki).
+2. Two vaults: Firm Wiki and Client Wiki. Client Wiki on the Owner's and partners'
+   devices through Obsidian Sync with end-to-end encryption; staff use the in-app view.
+3. Liquidation, rehabilitation and receivership are not in the app or the memory (§3).
+4. The Client Concierge reads only what the client's portal shows.
+5. Meetings come in by pasting TwinMind summaries or handing over staff minutes — no
+   TwinMind connector.
+6. First Industry Playbooks: **Retail, Service, Construction services**; more added along
+   the way.
+7. Industry is a new client-profile field; it does not change filings or deadlines.
+8. BIR benchmarks (RMO 5-2012 Annex B) are kept as compliance notes per industry.
+9. BIR audit rules (RMOs, RRs) are researched and kept as a guide for client compliance.
+
+## 16. Open items before building
+
+- **B1** Read and confirm each audit rule in the official BIR texts (§12.1 list).
+- **B2** Type in the RMO 5-2012 Annex B table and verify against the scan (second person).
+- **B3** Confirm whether newer or regional (Revenue Region 11 – Iloilo City) benchmarks
+  exist.
+- **B4** Recording-consent wording for the engagement letter.
+- **B5** Obsidian Sync plan and which devices hold the Client Wiki.
+
+## 17. Build order
+
+1. **Firm Wiki export** — SOPs and rules into a vault; no client data.
+2. **Notes** — table, UI on client / filing / books / request pages, access rules.
+3. **Client industry, benchmark line, last audited** and the **Client Brief** page.
+4. **Meetings** — Add minutes (paste or upload), drafts, accept; action items to tasks and
+   requests.
+5. **Meeting Secretary** desk and `save_meeting_minutes`; catch-up of past meetings.
+6. **Chart-of-accounts mapping rules** (proposed by AI, accepted by preparers).
+7. **Industry Playbooks** — Retail, Service, Construction; Research Assistant desk.
+8. **Benchmarks** — table, verified import of RMO 5-2012 Annex B, benchmark check.
+9. **BIR Audit Rules library** — cards approved by the Owner; house rule §12.4.
+10. **Audit Risk Check** and **audit cases** with computed deadlines (BIR Mail Clerk link).
+11. **Client Wiki generator** — builds client pages from the app.
+12. **MCP wiki tools** (`wiki_search`, `wiki_read`) and draft tools, with permission tests.
+13. **Obsidian vault sync** and setup on the Owner's devices.
+
+## 18. Sources (first research, 29 Nov 2026)
+
+- RMO 5-2012: [BIR PDF](https://bir-cdn.bir.gov.ph/BIR/pdf/62983RMO%205-2012.pdf) ·
+  [Stimulus Capital Ideas](https://stimuluscapitalideas.wordpress.com/2012/09/11/benchmarking-as-a-tax-compliance-tool/) ·
+  [CGR Law](https://cgrlaw.blogspot.com/2012/07/bir-benchmarking-method-revenue.html) ·
+  [iDoc copy](https://idoc.pub/documents/rmo-5-2012-od4pw67eewnp)
+- RMO 22-2026: [BIR PDF](https://bir-cdn.bir.gov.ph/BIR/pdf/RMO%20No.%2022-2026_redacted.pdf) ·
+  [AAC & Co.](https://www.aaccocpas.com/insights/news/bir-rmo-22-2026) ·
+  [Reyes Tacandong](https://www.reyestacandong.com/rmo-no-22-2026-and-the-institutionalization-of-bir-audit-reform/) ·
+  [ACCRALAW](https://accralaw.com/2026/02/22/automated-initiation-single-instance-and-standardized-bir-audit-framework/) ·
+  [Aureada Law](https://www.aureadalaw.com/post/what-triggers-a-bir-or-bsp-audit)
+- RMO 1-2026 / 6-2026 / RMC 14-2026: [PwC Tax Alert 5](https://www.pwc.com/ph/en/tax/tax-publications/tax-alerts/2026/tax-alert-05.html) ·
+  [PwC Tax Alert 9](https://www.pwc.com/ph/en/tax/tax-publications/tax-alerts/2026/tax-alert-09.html) ·
+  [PwC Tax Alert 8](https://www.pwc.com/ph/en/tax/tax-publications/tax-alerts/2026/tax-alert-08.html) ·
+  [BDB advisory](https://bdblaw.com.ph/images/advisory/181_Advisory_-_BIR_RMO_1-2026.pdf) ·
+  [KPMG](https://kpmg.com/ph/en/insights/2026/04/when-rules-meet-reality-how-recent-bir-issuances-are-reshaping-tax-audit-administration.html)
+- Due process (RR 22-2020): [PwC](https://www.pwc.com/ph/en/tax/tax-publications/taxwise-or-otherwise/2020-taxwise-or-otherwise/notice-of-discrepancy-is-there-a-difference.html) ·
+  [Grant Thornton](https://www.grantthornton.com.ph/insights/articles-and-updates1/lets-talk-tax/update-on-tax-assessment-due-process-from-nic-to-nd/) ·
+  [BDB](https://bdblaw.com.ph/images/publications/tu/37_BIR_RR_NO_22_2020.pdf)
+- Earlier audit program: [RMO 6-2023 digest](https://bir-cdn.bir.gov.ph/local/pdf/RMO%20No.%206-2023%20Final%20Digest.pdf) ·
+  [Reyes Tacandong – RMO 1-2024](https://www.reyestacandong.com/bir-issuances-rmo-1-2024/)
