@@ -6,14 +6,19 @@ effectivity: "1 January 1998 (RA 8424)"
 status: "in force — later amendments to these two sections not confirmed"
 supersedes: []
 official_source: "https://lawphil.net/statutes/repacts/ra1997/ra_8424_1997.html (not opened from this session)"
-verified_against: "secondary — web search summaries (Grant Thornton, Manila Times, Supreme Court decisions such as CIR v. PDI and CIR v. Next Mobile) and the drafter's knowledge of the published NIRC text; wording to be checked against Lawphil or the BIR NIRC page"
+verified_against: "secondary — web search summaries (Grant Thornton, Manila Times, Supreme Court decisions such as CIR v. PDI and CIR v. Next Mobile) and the drafter's knowledge of the published NIRC text. No BIR PDF of the Tax Code was found; the bir.gov.ph Tax Code pages load through a script-driven CMS this session could not use, and Lawphil was not reachable. Wording to be checked against Lawphil or the BIR NIRC page."
 approval: "DRAFT — awaiting Owner approval"
 researched_on: "2026-11-29"
 ---
 # NIRC Sec. 203 and 222 — Periods to assess and collect
 
 > The quotes below follow the published NIRC text as commonly reproduced. They were not
-> checked against an official copy in this session.
+> checked against an official copy. Official 2026 BIR texts confirm the link: RMO 22-2026
+> V(6)(c) ties the validity of a FAN to "the applicable prescriptive period to issue
+> deficiency tax assessments under Sections 203 and 222 of the Tax Code"; RMO 22-2026 V(9)
+> allows a Replacement eLA only if "the statutory period to assess taxes has not yet
+> prescribed"; RMC 14-2026 says a waiver signed under a replaced LOA "remains valid and
+> binding" and "continues to toll the statute of limitations".
 
 ## In one paragraph
 

@@ -288,9 +288,9 @@
     "semantic_hash": ""
   },
   "docs/DECISIONS.md": {
-    "mtime": 1795965742.379942,
-    "seen": 1795966359.9396234,
-    "ast_hash": "68afea536cf578fca68c79854e815fab",
+    "mtime": 1795967782.921419,
+    "seen": 1795967838.125475,
+    "ast_hash": "aa2eb0b199e2a4f3386062380fe7cfc9",
     "semantic_hash": ""
   },
   "docs/SETUP.md": {
@@ -6210,9 +6210,9 @@
     "semantic_hash": ""
   },
   "supabase/tests/ai-payment-proof-clerk.test.ts": {
-    "mtime": 1795966862.417475,
-    "seen": 1795967254.3798773,
-    "ast_hash": "7f4c48a169e6144e8bf7da10da85f4c7",
+    "mtime": 1795967449.9469025,
+    "seen": 1795967838.1228933,
+    "ast_hash": "41b9d17e147a2b84ad2644cebb796ca2",
     "semantic_hash": ""
   },
   "supabase/tests/ai-registration-runner.test.ts": {
@@ -6882,9 +6882,9 @@
     "semantic_hash": ""
   },
   "docs/SECOND-MEMORY.md": {
-    "mtime": 1795967237.3400307,
-    "seen": 1795967254.3823037,
-    "ast_hash": "6377e467e99ff011d2cef6ce9f7bd5aa",
+    "mtime": 1795967829.0524719,
+    "seen": 1795967838.1255176,
+    "ast_hash": "66931268913f9e938f3a5e543616b310",
     "semantic_hash": ""
   },
   "src/app/(platform)/app/settings/firm-wiki/route.ts": {
@@ -6942,51 +6942,51 @@
     "semantic_hash": ""
   },
   "docs/bir-audit-rules/README.md": {
-    "mtime": 1795967207.424029,
-    "seen": 1795967254.3831458,
-    "ast_hash": "be5e1ad1e5ad1a7c6121e4d42a5bdefe",
+    "mtime": 1795967754.7720616,
+    "seen": 1795967838.1264138,
+    "ast_hash": "43a27343dcbf1b298033c42823107817",
     "semantic_hash": ""
   },
   "docs/bir-audit-rules/nirc-203-222-prescription.md": {
-    "mtime": 1795967198.7080286,
-    "seen": 1795967254.3831475,
-    "ast_hash": "ec088c1c4be9dcc30bbc0c8dc0015d92",
+    "mtime": 1795967743.2600608,
+    "seen": 1795967838.1264167,
+    "ast_hash": "7c09114cb80068ac6a5324d2b1d83f01",
     "semantic_hash": ""
   },
   "docs/bir-audit-rules/rmc-14-2026.md": {
-    "mtime": 1795967146.6320255,
-    "seen": 1795967254.3831496,
-    "ast_hash": "63267a99344f78701fbb0a1948715404",
+    "mtime": 1795967712.392059,
+    "seen": 1795967838.12642,
+    "ast_hash": "0da4d5bb98f240ae90d140f0a2b3e563",
     "semantic_hash": ""
   },
   "docs/bir-audit-rules/rmo-01-2026.md": {
-    "mtime": 1795967127.3400242,
-    "seen": 1795967254.3831508,
-    "ast_hash": "344adf651dc5212d24c10411c3dd8e2b",
+    "mtime": 1795967677.284057,
+    "seen": 1795967838.1264226,
+    "ast_hash": "c63aeabf60eba7c9606d820e710128dc",
     "semantic_hash": ""
   },
   "docs/bir-audit-rules/rmo-05-2012.md": {
-    "mtime": 1795967158.388026,
-    "seen": 1795967254.3831527,
-    "ast_hash": "c0f3f244c017269c1c915089d290ad39",
+    "mtime": 1795967725.9720597,
+    "seen": 1795967838.1264253,
+    "ast_hash": "a5a115bff7d5e517fb3995af0d5be72f",
     "semantic_hash": ""
   },
   "docs/bir-audit-rules/rmo-06-2026.md": {
-    "mtime": 1795967138.796025,
-    "seen": 1795967254.3831544,
-    "ast_hash": "b313f2052093999648f0b21a354f6d7e",
+    "mtime": 1795967695.636058,
+    "seen": 1795967838.1264274,
+    "ast_hash": "00016f77c9373e6d88cff0e4ea88ac25",
     "semantic_hash": ""
   },
   "docs/bir-audit-rules/rmo-22-2026.md": {
-    "mtime": 1795967114.0440235,
-    "seen": 1795967254.383156,
-    "ast_hash": "6e62a4f88ead90e4e15fedce126623eb",
+    "mtime": 1795967658.896056,
+    "seen": 1795967838.1264307,
+    "ast_hash": "3b82ea06d211a72608c68f7eb0200751",
     "semantic_hash": ""
   },
   "docs/bir-audit-rules/rr-12-1999-due-process.md": {
-    "mtime": 1795967183.8880277,
-    "seen": 1795967254.3831575,
-    "ast_hash": "701ad69ccb813d2d4ef89c54df26e841",
+    "mtime": 1795967737.6280606,
+    "seen": 1795967838.1264343,
+    "ast_hash": "0a60775a16270aa1f9b5245971a3fc3b",
     "semantic_hash": ""
   },
   "docs/bir-benchmarks/README.md": {

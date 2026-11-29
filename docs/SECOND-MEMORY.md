@@ -280,24 +280,26 @@ what), plain summary, what it means for our clients, link to the official PDF, a
 by the Owner and when. Superseded rules stay, marked, because past years can still be
 audited. The Research Assistant checks new RMOs, RRs and RMCs monthly and drafts cards.
 
-First research (29 Nov 2026), mostly from firm commentary — **each to be read in the
-official text before approval**:
+Research of 29 Nov 2026, **checked against the official BIR PDFs** except where marked
+secondary. Cards are in `docs/bir-audit-rules/` (DRAFT until the Owner approves):
 
-| Issuance | Date | Main points |
-|---|---|---|
-| RMO 1-2026 | 27 Jan 2026 | Single-instance audit: generally one eLA per taxpayer per taxable year for all internal revenue taxes; exceptions include one-time transactions (ONETT), business cessation, suspected fraud. Risk-based selection, anonymized assignment of Revenue Officers |
-| RMO 6-2026 | 4 Mar 2026 | Supplements RMO 1-2026: more mandatory cases, changed dates, consolidation at NoD / PAN / FAN stages, VAT audit wind-down. Clarified by RMC 14-2026 |
-| RMO 22-2026 | about 24 Aug 2026 | Consolidated audit program. Mandatory cases (major underdeclarations, fraud intelligence, ONETT, credit / refund claims, tax clearance above ₱3M sales or ₱8M gross assets on retirement, sales or income underdeclared / expenses overstated by 30% or more; tax-exempt entities listed by one source but contradicted by BIR statements — see `docs/bir-audit-rules/rmo-22-2026.md`). Priority cases by risk (reported: sharp drop in sales or VAT, input VAT above 75% of output, income tax below 2% of gross sales, net loss with substantial sales, no audit in 5 years, related parties). Audit needs a valid eLA, TVN or Mission Order, limited to the taxes and periods stated |
-| RMO 5-2012 | Mar 2012 | Industry benchmarking; gap over 30% is a priority; written explanation within 15 days of notice; accepted reasons include equipment purchases, expansion, renovations; benchmarks meant to be revised every 2 years |
-| RR 12-99 as amended by RR 18-2013, RR 7-2018, RR 22-2020 | | Due process: Notice of Discrepancy → PAN (reply 15 days) → FAN / FLD (protest 30 days) → FDDA |
-| NIRC Sec. 203 / 222 | | 3 years to assess; 10 years for a false or fraudulent return or no return |
-| RMO 6-2023, RMO 1-2024 | | Earlier audit program rules (eLA / TVN cases, report deadlines) — check which parts RMO 22-2026 replaced |
-| RMC 107-2025 and later | Nov 2025 – 2026 | Audit suspension and its lifting — confirm which issuance lifted it |
+| Issuance | Date | Main points | Verified |
+|---|---|---|---|
+| RMO 22-2026 | 24 Aug 2026 | Consolidated audit program, effective immediately. **Mandatory cases (eLA):** sales / income underdeclared or expenses overstated by **30% or more** (FRD); Mission Order with 30%+ understatement (MOS); ONETT with deficiency or eCAR findings (OTT); third-party information not answered (TPR) or validated discrepancies (VDF); Spontaneous Exchange of Information (SEOI); income tax refund / credit claims; tax clearance on death, retirement or reorganization when prior-year sales exceed ₱3M **or gross assets on retirement exceed ₱8M**; tax-exempt / incentive taxpayers (INC) **not audited automatically**, only on risk evidence. **Priority cases (14 criteria):** drastic decrease in sales / VAT (**no percentage stated**); input VAT over 75% of output; income tax under 2% of gross sales; substantial sales but net loss; assets up over 50% with a net loss; more than 5 years in operation and **never audited**; revenue from, or costs shared with, related companies; percentage-tax filer above the VAT threshold; jump in exempt / zero-rated sales; excess input VAT mismatches; input VAT written off as expense; calamity / obsolescence losses; discrepancy notices. Records due **10 calendar days** after the eLA request (V(4)). No express repeal of RMO 1-2026 / 6-2026: it keeps applying them | Official |
+| RMO 1-2026 | 27 Jan 2026 | Single-instance audit: generally one eLA per taxpayer per taxable year; exceptions include ONETT, cessation, fraud. Still relies on RMO 6-2023 as amended | Official |
+| RMO 6-2026 | 4 Mar 2026 | Amends RMO 1-2026: tax clearance item (Annex A Item 7) rewritten; consolidation dates moved (non-consolidation requests 13 Mar, automatic consolidation **20 Mar**, separate cases consolidated **18 May**, VAT audit offices wound up 29 May 2026); consolidation at NoD / PAN / FAN with fresh 15-day PAN / 30-day FAN periods; the client may refuse written conformity | Official |
+| RMC 14-2026 | 4 Mar 2026 | Q&A on RMC 8-2026, RMO 1-2026 and 6-2026: Replacement eLA is not a new authority; a waiver under a replaced LOA stays valid and keeps tolling prescription; liabilities already assessed and paid are closed | Official |
+| RMO 5-2012 | 29 Mar 2012 | Industry benchmarking: **over 30% below benchmark = high risk** (top priority), 16–30% middle, 15% or less low; written explanation within **15 days** from receipt of notice (not a notice of investigation; returns may still be amended); benchmarks may be revised every 2 years. In force; no amendment found. Owner's note: examiners still use the 2012 benchmarks | Official |
+| RR 12-99 as amended by RR 18-2013, RR 7-2018, RR 22-2020 | 1999–2020 | Due process: Notice of Discrepancy (discussion within 30 days of receipt) → PAN (reply 15 days) → FAN / FLD (protest 30 days) → FDDA. The 5-day NoD window comes from the notice form, not confirmed in the RR text | Secondary |
+| NIRC Sec. 203 / 222 | 1997 | 3 years to assess; 10 years for a false or fraudulent return or no return; 5 years to collect | Secondary |
+| RMC 107-2025 / RMC 8-2026 | 24 Nov 2025 / 27 Jan 2026 | Audits suspended; suspension **lifted by RMC 8-2026** on 27 Jan 2026 | Official |
+| RMO 25-2026 | 29 Sep 2026 | Refund-claim processing offices (amends RMO 27-2024); **does not** amend RMO 22-2026 | Official |
+| RMO 6-2023, RMO 1-2024 | | Earlier audit program rules; not named by RMO 22-2026; RMO 1-2026 still relies on RMO 6-2023 as amended | — |
 
-To confirm in the texts: whether RMO 22-2026 replaces parts of RMO 1-2026 and 6-2026; the
-exact percentage triggers; the NoD response period (sources say 5 or 30 days); the
-eLA consolidation date (sources say March or May 2026); whether RMO 5-2012 is still in
-force or superseded.
+Still to verify: the RR due-process texts (including the 5-day NoD window) and NIRC
+Sec. 203 / 222 wording — the official copies were not reachable. Annexes of RMO 1-2026,
+6-2026 and 22-2026 (including the document checklist for the 10-day records pack) are not
+in the BIR PDFs.
 
 ### 12.2 Audit Risk Check per client (internal)
 
@@ -305,13 +307,18 @@ Calculated by the app, never typed by an AI employee; green / amber / red per si
 
 | Signal | From |
 |---|---|
-| Gap vs industry benchmark (GPR, VAT rate) over 30% | RMO 5-2012 + benchmark line |
-| Sales or VAT down sharply from the prior year | RMO 22-2026 |
+| Gap vs industry benchmark (GPR, VAT rate): amber 16–30% below, red over 30% below | RMO 5-2012 + benchmark line |
+| Sales per 2307s / third-party data above declared; red at a 30%+ gap (a mandatory case) | RMO 22-2026 (FRD) |
+| Sales or VAT down sharply from the prior year — **firm's threshold, set by the Owner** (the BIR states no number) | RMO 22-2026 |
 | Input VAT above 75% of output VAT | RMO 22-2026 |
 | Income tax below 2% of gross sales | RMO 22-2026 |
 | Net loss despite substantial sales | RMO 22-2026 |
-| Sales per 2307s / third-party data above declared | Common audit finding |
-| Years since last audit (new "last audited" field) | RMO 22-2026 |
+| Assets up more than 50% with a net loss | RMO 22-2026 |
+| More than 5 years in operation and never audited (new "last audited" field) | RMO 22-2026 |
+| Percentage-tax filer with sales above the VAT threshold | RMO 22-2026 |
+| Jump in exempt / zero-rated sales | RMO 22-2026 |
+| Input VAT carried over does not tie quarter to quarter; input VAT written off as expense | RMO 22-2026 |
+| Revenue concentrated in, or costs shared with, related companies | RMO 22-2026 |
 
 Thresholds are settings tied to the approved rule cards, so they change when the rules do.
 On amber or red, the Pre-Review Assistant or Annual Reviewer drafts the **explanation and
@@ -323,9 +330,12 @@ When the BIR Mail Clerk matches an **eLA, TVN, NoD, PAN, FAN / FLD or FDDA**, th
 an audit case for that client and year:
 
 - response due dates computed by the engine from the date received, shown in the client's
-  deadlines and the Owner's morning brief;
+  deadlines and the Owner's morning brief — including the **10 calendar days** to submit
+  the records an eLA asks for (then Second and Final Notice, then subpoena; RMO 22-2026
+  V(4)), and a fresh 15-day PAN / 30-day FAN period after a consolidation (RMO 6-2026);
 - the authority checked: taxes and periods covered, validity, and whether a second eLA was
-  issued for the same year (generally prohibited under RMO 1-2026);
+  issued for the same year (generally prohibited under RMO 1-2026 Sec. IV; RMO 22-2026
+  IV(1)(b) still allows one "for purposes of continuity of audit");
 - documents, replies and outcomes kept on the case.
 
 ### 12.4 House rule (added to the AI house rules)
