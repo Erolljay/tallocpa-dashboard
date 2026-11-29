@@ -70,7 +70,8 @@ describe.skipIf(!url)("leads pipeline", () => {
     for (const f of files.slice(at)) await db.query(read(`migrations/${f}`));
     await db.query(read("tests/grants.sql"));
     // Supabase also grants the public tables to anon; row-level security keeps them out.
-    await db.query(`grant select on public.leads, public.discovery_calls, public.onboarding_ticks, public.client_notes, public.lead_notes, public.client_notes_timeline to anon`);
+    await db.query(`grant select on public.leads, public.discovery_calls, public.onboarding_ticks, public.client_notes, public.lead_notes, public.client_notes_timeline,
+      public.filing_instances, public.journal_entries, public.client_requests to anon`);
     await db.query(`delete from public.leads`);
     await db.query(read("seed.sql"));
     await db.query(`insert into auth.users (id) values ($1), ($2), ($3), ($4), ($5)`, [OWNER, REV1, REV2, PREP, PREP2]);

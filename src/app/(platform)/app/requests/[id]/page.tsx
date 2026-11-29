@@ -6,6 +6,7 @@ import { CloseRequestButton, ReplyForm } from "@/components/requests/reply-form"
 import { Thread, type ThreadMessage } from "@/components/requests/thread";
 import { AssignRequestForm } from "@/components/requests/assign-form";
 import { ReturnStandingForm } from "@/components/requests/standing-forms";
+import { NotesPanel } from "@/components/notes/notes-panel";
 import { TaskForm } from "@/components/tasks/task-form";
 import { requireStaff } from "@/lib/auth";
 import { manilaToday } from "@/lib/filings/run";
@@ -112,6 +113,7 @@ async function RequestDetail({ params }: Pick<PageProps<"/app/requests/[id]">, "
               <TaskForm staff={onIt} me={me.userId} jobs={jobs} requestId={id} fixedClient={{ id: r.client_id, name: client?.name ?? "" }} defaults={{ title: r.subject, priority: r.priority as Priority }} />
             </details>
           </Card>
+          <NotesPanel clientId={r.client_id} anchor={{ type: "request", id: r.id, label: r.subject }} path={`/app/requests/${r.id}`} title="Internal notes" />
         </div>
       </div>
     </>

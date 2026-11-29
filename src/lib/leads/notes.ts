@@ -6,6 +6,7 @@
  */
 import { taxpayerTypeLabel } from "@/lib/clients/labels";
 import { MANUAL_ITEM_LABELS } from "@/lib/onboarding/checklist";
+import { isNoteKind, NOTE_KIND_LABEL, parseAnchor, type NoteAnchor, type NoteKind } from "@/lib/notes/notes";
 import { SERVICE_LABELS } from "../funnel/terms";
 
 export type NoteSource = "inquiry" | "discovery_call" | "onboarding" | "note";
@@ -29,6 +30,8 @@ export interface NoteEntry {
   /** The inquiry's answers, one per line. */
   answers: { question: string; answer: string }[];
   body: string | null;
+  /** A note written by staff: its kind, pin, last edit and where it is attached. */
+  note: { id: string; kind: NoteKind; pinned: boolean; editedAt: string | null; anchor: NoteAnchor | null } | null;
 }
 
 const SOURCE_LABEL: Record<NoteSource, string> = {
@@ -76,6 +79,8 @@ export function noteEntry(r: NoteRow): NoteEntry {
     const item = String(r.details?.item ?? r.source_id);
     label = `Onboarding · ${MANUAL_ITEM_LABELS[item as keyof typeof MANUAL_ITEM_LABELS] ?? item.replaceAll("_", " ")}`;
   }
+  const note = r.source === "note" ? writtenNote(r) : null;
+  if (note && note.kind !== "general") label = `Note · ${NOTE_KIND_LABEL[note.kind]}`;
   return {
     key: `${r.source}:${r.source_id}`,
     source: r.source,
@@ -84,10 +89,23 @@ export function noteEntry(r: NoteRow): NoteEntry {
     author: r.author,
     answers: r.source === "inquiry" && r.details ? inquiryAnswers(r.details) : [],
     body: r.body?.trim() ? r.body.trim() : null,
+    note,
   };
 }
 
-/** Newest first. */
+function writtenNote(r: NoteRow): NonNullable<NoteEntry["note"]> {
+  const d = r.details ?? {};
+  return {
+    id: r.source_id,
+    kind: isNoteKind(d.kind) ? d.kind : "general",
+    pinned: d.pinned === true,
+    editedAt: typeof d.edited_at === "string" ? d.edited_at : null,
+    anchor: parseAnchor(d.anchor),
+  };
+}
+
+/** Pinned notes first, then newest first. */
 export function notesTimeline(rows: NoteRow[]): NoteEntry[] {
-  return rows.map(noteEntry).sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
+  const pinned = (e: NoteEntry) => (e.note?.pinned ? 1 : 0);
+  return rows.map(noteEntry).sort((a, b) => pinned(b) - pinned(a) || (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
 }

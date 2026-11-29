@@ -43,6 +43,8 @@ const OWN = ["ai_employees", "ai_assignments", "ai_tool_grants", "ai_drafts"];
 const CLIENT_RECORDS = ["clients", "obligations", "filing_instances", "return_worksheets", "client_pos_machines"];
 /** The Document Clerk's reading (step 3, migration 20270108000002): documents, OCR readings, its clients' suppliers; and the Batch Reviewer's staged batch files (migration 20270113000005). */
 const DOCUMENT_RECORDS = ["documents", "extractions", "client_parties", "parties", "batch_uploads", "batch_rows"];
+/** The client's notes (Second Memory step 2, migration 20270115000001): read-only, a transaction note at Full books access. */
+const NOTES = ["client_notes", "client_notes_timeline"];
 
 describe.skipIf(!url)("AI employees: managed by the Owner, sign nothing, read only what is granted", () => {
   const admin = new Client({ connectionString: url });
@@ -132,6 +134,8 @@ describe.skipIf(!url)("AI employees: managed by the Owner, sign nothing, read on
       ])).rows[0].id;
       if (c === jaro) entry = id;
     }
+    // A note on each client: the AI employee reads only its client's.
+    for (const c of [jaro, molo]) await as(PREPARER, `select public.add_client_note($1, 'Prefers Viber.')`, [c]);
     // The AI employees, created by the Owner.
     await as(OWNER, `insert into public.ai_employees (user_id, brand_id, key, name, department, runs_on, books_level) values ($1, $2, 'document_clerk', 'Document Clerk', 'compliance', 'both', 'full')`, [CLERK, brand]);
     await as(OWNER, `insert into public.ai_employees (user_id, brand_id, key, name, department, runs_on, client_data) values ($1, $2, 'content_writer', 'Content Writer', 'marketing', 'cowork', false)`, [MARKETER, brand]);
@@ -268,7 +272,7 @@ describe.skipIf(!url)("AI employees: managed by the Owner, sign nothing, read on
       await setClerk({ enabled: true, books_level: "full", all_clients: false });
       const extra: string[] = [];
       for (const t of relations) {
-        if (BOOKS.includes(t) || OWN.includes(t) || CLIENT_RECORDS.includes(t) || DOCUMENT_RECORDS.includes(t)) continue;
+        if (BOOKS.includes(t) || OWN.includes(t) || CLIENT_RECORDS.includes(t) || DOCUMENT_RECORDS.includes(t) || NOTES.includes(t)) continue;
         const ai = await count(CLERK, t);
         const stranger = await count(STRANGER, t);
         if (ai > stranger) extra.push(`${t} (${ai} vs ${stranger})`);
@@ -285,6 +289,13 @@ describe.skipIf(!url)("AI employees: managed by the Owner, sign nothing, read on
       expect(await count(CLERK, "journal_entries")).toBe(1);
       expect(await count(CLERK, "journal_lines")).toBeGreaterThan(0);
       expect(await count(CLERK, "ledger_accounts")).toBeGreaterThan(0);
+    });
+
+    it("reads its client's notes only", async () => {
+      for (const t of NOTES) {
+        expect(await count(CLERK, t), t).toBe(1);
+        expect((await clientIdsSeen(CLERK, t)).every((c) => c === jaro), t).toBe(true);
+      }
     });
 
     it("reads the filings and obligations of its client only", async () => {
@@ -332,6 +343,7 @@ describe.skipIf(!url)("AI employees: managed by the Owner, sign nothing, read on
       await db.query(`update public.ai_employees set enabled = true where user_id = $1`, [MARKETER]);
       expect(await count(MARKETER, "clients")).toBe(0);
       for (const t of BOOKS) expect(await count(MARKETER, t), t).toBe(0);
+      for (const t of NOTES) expect(await count(MARKETER, t), t).toBe(0);
     });
 
     it("the server-side check gives the same books level", async () => {
