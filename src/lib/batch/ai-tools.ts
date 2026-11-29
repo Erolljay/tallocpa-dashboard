@@ -1,7 +1,7 @@
 /**
  * The Batch Reviewer's connector tools (docs/AI-WORKFORCE.md §3, §7.2). A client (or
  * staff) uploads a sales or purchases register; it waits for review (migration
- * 20270112000003_batch_review.sql). The Batch Reviewer reads each waiting file with the
+ * 20270113000003_batch_review.sql). The Batch Reviewer reads each waiting file with the
  * app's findings (src/lib/batch/review.ts: totals against earlier months, every party's
  * TIN and name against the customer and supplier directory, the account title the
  * client used before for each party) and saves ONE draft per file: an account title and

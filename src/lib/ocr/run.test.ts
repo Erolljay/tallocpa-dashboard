@@ -8,6 +8,7 @@ vi.mock("@/lib/payroll/read/run", () => ({ runPayrollRead: vi.fn(), runPendingPa
 vi.mock("@/lib/parties/lookup", () => ({ lookupParties: vi.fn(async () => new Map()) }));
 
 const { runOcr, REREAD_APPROVED } = await import("./run");
+const { replyProvider } = await import("./batch");
 
 type Row = Record<string, unknown>;
 
@@ -17,17 +18,21 @@ type Row = Record<string, unknown>;
  * tests cover what it does).
  */
 function fakeAdmin(doc: Row, opts: { file?: Uint8Array; children?: Row[] } = {}) {
-  const tables: Record<string, Row[]> = { documents: [doc, ...(opts.children ?? [])], extractions: [] };
+  const tables: Record<string, Row[]> = { documents: [doc, ...(opts.children ?? [])], extractions: [], ocr_queue: [] };
   const rpc = vi.fn<(name: string, args: Record<string, unknown>) => Promise<{ data: null; error: { message: string } | null }>>(async () => ({ data: null, error: null }));
   function from(table: string) {
     const filters: [string, unknown][] = [];
-    let op: { kind: "select" | "update" | "upsert"; values?: Row; head?: boolean } = { kind: "select" };
+    let op: { kind: "select" | "update" | "upsert" | "delete"; values?: Row; head?: boolean } = { kind: "select" };
     const rows = () => tables[table].filter((r) => filters.every(([k, v]) => r[k] === v));
     const run = () => {
       if (op.kind === "upsert") {
         const at = tables[table].findIndex((r) => r.document_id === op.values!.document_id);
         if (at >= 0) tables[table][at] = { ...tables[table][at], ...op.values };
         else tables[table].push({ ...op.values });
+        return { data: null, error: null };
+      }
+      if (op.kind === "delete") {
+        tables[table] = tables[table].filter((r) => !filters.every(([k, v]) => r[k] === v));
         return { data: null, error: null };
       }
       if (op.kind === "update") {
@@ -40,6 +45,7 @@ function fakeAdmin(doc: Row, opts: { file?: Uint8Array; children?: Row[] } = {})
       select: (_cols: string, o?: { head?: boolean }) => ((op = { kind: "select", head: o?.head }), q),
       update: (values: Row) => ((op = { kind: "update", values }), q),
       upsert: (values: Row) => ((op = { kind: "upsert", values }), q),
+      delete: () => ((op = { kind: "delete" }), q),
       eq: (k: string, v: unknown) => (filters.push([k, v]), q),
       single: async () => ({ data: rows()[0] ?? null, error: rows()[0] ? null : { message: "none" } }),
       maybeSingle: async () => ({ data: rows()[0] ?? null, error: null }),
@@ -143,5 +149,31 @@ describe("runOcr with a PDF that bundles several invoices", () => {
     rpc.mockResolvedValueOnce({ data: null, error: { message: "boom" } });
     expect(await runOcr(admin, "d1", provider({ pages: 2, documents: [part(1, "A"), part(2, "B")] }))).toEqual({ error: "boom" });
     expect(tables.extractions[0]).toMatchObject({ status: "failed", error: "boom" });
+  });
+});
+
+describe("runOcr with a reply from the night's batch (lib/ocr/batch.ts)", () => {
+  const reply = { fields: { number: "OR-7", total: "1,120.00" }, confidence: { total: 0.9 } };
+
+  it("saves a batch reply exactly as an instant reading, and takes the document off the queue", async () => {
+    const { admin, tables } = fakeAdmin(pdfDoc({ mime_type: "image/jpeg", doc_type: "purchase_receipt" }));
+    tables.ocr_queue.push({ document_id: "d1", batch_name: "batches/x" });
+    expect(await runOcr(admin, "d1", replyProvider("single", reply, "gemini-test"))).toEqual({ ok: true });
+    expect(tables.extractions[0]).toMatchObject({ status: "done", model: "gemini-test", fields: { number: "OR-7", total: "1120.00" } });
+    expect(tables.documents[0].status).toBe("under_review");
+    expect(tables.ocr_queue).toEqual([]);
+  });
+
+  it("splits a bundled PDF from a batch reply", async () => {
+    const { admin, rpc } = fakeAdmin(pdfDoc());
+    const many = { page_count: 2, documents: [part(1, "A"), part(2, "B")] };
+    expect(await runOcr(admin, "d1", replyProvider("many", many, "gemini-test"))).toEqual({ ok: true, invoices: 2 });
+    expect(rpc.mock.calls[0][1]).toMatchObject({ p_provider: "gemini-batch", p_parts: [{ page: 1 }, { page: 2 }] });
+  });
+
+  it("fails (to be read again) when the document's kind changed after it was sent", async () => {
+    const { admin, tables } = fakeAdmin(pdfDoc());
+    expect(await runOcr(admin, "d1", replyProvider("single", reply, "gemini-test"))).toMatchObject({ error: expect.stringMatching(/kind changed/) });
+    expect(tables.extractions[0]).toMatchObject({ status: "failed" });
   });
 });

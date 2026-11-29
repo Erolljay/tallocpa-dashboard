@@ -55,6 +55,7 @@ interface Row {
   status: keyof typeof docStatusTone;
   source: string;
   uploaded_by: string;
+  sender_name: string | null;
   created_at: string;
   extractions: { status: string; fields: Record<string, string | null> | null; confidence: Record<string, number> | null; error: string | null; approved_at: string | null; approved_fields: Record<string, string | null> | null } | null;
 }
@@ -103,7 +104,7 @@ async function Documents({ searchParams }: Pick<PageProps<"/app/documents">, "se
   const canMove = Boolean(clientId) && (owner || Boolean(reviewerOf));
   const fyeMonth = Number(clientInfo?.fiscal_year_end_month ?? 12) || 12;
 
-  const select = "id, client_id, doc_type, period, document_month, late, prior_year, carried_from, deferred_from, deferred_reason, file_name, bundle_id, bundle_page, bundle_index, status, source, uploaded_by, created_at, extractions(status, fields, confidence, error, approved_at, approved_fields)";
+  const select = "id, client_id, doc_type, period, document_month, late, prior_year, carried_from, deferred_from, deferred_reason, file_name, bundle_id, bundle_page, bundle_index, status, source, uploaded_by, sender_name, created_at, extractions(status, fields, confidence, error, approved_at, approved_fields)";
   // Everything waiting, across the streams: the tab counts need all of it.
   let pendingQuery = supabase.from("documents").select(select).not("doc_type", "in", "(filed_return,payment_proof)").in("status", ["received", "under_review"]).order("created_at").limit(1000);
   // Payroll registers clients sent in the Tallo template (portal Payroll tab) wait in the Payroll tab too.
@@ -413,7 +414,7 @@ async function ClientPending({ rows, clientId, canMove, fyeMonth }: { rows: Row[
       typeLabel: DOC_TYPES[r.doc_type],
       fileName: r.file_name,
       bundle: inBundle.get(r.id) ?? null,
-      via: [SOURCE_LABELS[r.source] ?? r.source, nameOf.get(r.uploaded_by)].filter(Boolean).join(" · "),
+      via: [SOURCE_LABELS[r.source] ?? r.source, r.source === "link" ? r.sender_name : nameOf.get(r.uploaded_by)].filter(Boolean).join(" · "),
       telegram: r.source === "telegram",
       month: showMonth(r.period),
       documentMonth: r.document_month,

@@ -1,6 +1,6 @@
 /**
  * The Batch Reviewer through the connector (src/lib/batch/ai-tools.ts; migration
- * 20270112000003_batch_review.sql): it finds waiting files, reads them with the app's
+ * 20270113000003_batch_review.sql): it finds waiting files, reads them with the app's
  * findings (parties against the directory, the usual account per party, totals), and
  * saves one draft per file. Staff post with its suggestions.
  *

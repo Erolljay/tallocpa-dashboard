@@ -42,6 +42,7 @@ export const SOURCE_LABELS: Record<string, string> = {
   email: "Email",
   batch: "Batch",
   telegram: "Telegram",
+  link: "Upload link",
 };
 
 export const docStatusLabel: Record<string, string> = {

@@ -1,5 +1,5 @@
 /**
- * Batch files reviewed before they reach the books (migration 20270112000003_batch_review.sql):
+ * Batch files reviewed before they reach the books (migration 20270113000003_batch_review.sql):
  * the client (or staff) stages a checked file; the Batch Reviewer reads it and saves a
  * draft; staff post it with the account titles they chose. Nothing posts without the AI
  * review except by the Owner with a reason.

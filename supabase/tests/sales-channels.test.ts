@@ -1,5 +1,5 @@
 /**
- * How a client issues invoices, asked at onboarding (migration 20270112000004_sales_channels.sql):
+ * How a client issues invoices, asked at onboarding (migration 20270113000004_sales_channels.sql):
  * POS (each machine with its MIN and daily or monthly Z-reading) and/or manual invoices.
  *
  * Runs in its own database. `pnpm test:db`.

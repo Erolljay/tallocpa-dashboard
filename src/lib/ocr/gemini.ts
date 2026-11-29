@@ -117,12 +117,7 @@ export function geminiJson(opts: GeminiOptions) {
       headers: { "content-type": "application/json", "x-goog-api-key": opts.apiKey },
       body: JSON.stringify({
         contents: [{ role: "user", parts }],
-        generationConfig: {
-          temperature: 0,
-          responseMimeType: "application/json",
-          responseSchema: schema,
-          ...(highRes ? { mediaResolution: "MEDIA_RESOLUTION_HIGH" } : {}),
-        },
+        generationConfig: generationConfig(schema, highRes),
       }),
     });
     if (!res.ok) throw new GeminiError(res.status, await res.text().catch(() => ""));
@@ -159,13 +154,45 @@ export function geminiJson(opts: GeminiOptions) {
 
 export const inlineFile = (mimeType: string, bytes: Uint8Array): GeminiPart => ({ inline_data: { mime_type: mimeType, data: base64(bytes) } });
 
+/** How a file is read: as one document, or as a list of the documents in it (a bundled PDF). */
+export type ReadKind = "single" | "many";
+
+/** The validated reply for one document. Throws on the wrong shape. */
+export function checkSingle(parsed: unknown) {
+  const out = ocrOutputSchema.safeParse(parsed);
+  if (!out.success) throw new Error(`Gemini returned an unexpected shape: ${out.error.issues[0]?.message}`);
+  return out.data;
+}
+
+/**
+ * The parts and reply schema of a reading, shared by the instant call and the nightly
+ * batch (lib/ocr/batch.ts), so both ask Gemini exactly the same thing.
+ */
+export function ocrRequest(kind: ReadKind, input: OcrInput): { parts: GeminiPart[]; schema: object } {
+  return kind === "many"
+    ? { parts: [{ text: `${MANY_PROMPT}\n\nThe uploader says these are: ${input.docTypeHint}.` }, inlineFile(input.mimeType, input.bytes)], schema: manyResponseSchema }
+    : { parts: [{ text: `${PROMPT}\n\nThe uploader says this is: ${input.docTypeHint}.` }, inlineFile(input.mimeType, input.bytes)], schema: responseSchema };
+}
+
+/** A reply's JSON turned into what the provider returns. Throws on the wrong shape. */
+export function ocrResult(kind: "single", json: unknown, model: string): OcrOutput;
+export function ocrResult(kind: "many", json: unknown, model: string): OcrManyOutput;
+export function ocrResult(kind: ReadKind, json: unknown, model: string): OcrOutput | OcrManyOutput {
+  if (kind === "many") return { ...parseMany(json), model };
+  const data = checkSingle(json);
+  return { fields: normalizeFields(data.fields), confidence: data.confidence, model };
+}
+
+/** The generation settings of every reading: JSON only, high resolution for handwritten receipts. */
+export const generationConfig = (schema: object, highRes: boolean) => ({
+  temperature: 0,
+  responseMimeType: "application/json",
+  responseSchema: schema,
+  ...(highRes ? { mediaResolution: "MEDIA_RESOLUTION_HIGH" } : {}),
+});
+
 export function geminiProvider(opts: GeminiOptions): OcrProvider {
   const gemini = geminiJson(opts);
-  const check = (parsed: unknown) => {
-    const out = ocrOutputSchema.safeParse(parsed);
-    if (!out.success) throw new Error(`Gemini returned an unexpected shape: ${out.error.issues[0]?.message}`);
-    return out.data;
-  };
   return {
     name: "gemini",
     model: gemini.model,
@@ -174,23 +201,15 @@ export function geminiProvider(opts: GeminiOptions): OcrProvider {
      * 6 s), then the fallback model the same way. Other errors stop at once.
      */
     async extract(input: OcrInput): Promise<OcrOutput> {
-      const { data, model } = await gemini.generate(
-        [{ text: `${PROMPT}\n\nThe uploader says this is: ${input.docTypeHint}.` }, inlineFile(input.mimeType, input.bytes)],
-        responseSchema,
-        check,
-        { highRes: true },
-      );
-      return { fields: normalizeFields(data.fields), confidence: data.confidence, model };
+      const { parts, schema } = ocrRequest("single", input);
+      const { data, model } = await gemini.generate(parts, schema, (j) => j, { highRes: true });
+      return ocrResult("single", data, model);
     },
     /** Every document in the file, each with its page; same retries and fallback as extract(). */
     async extractMany(input: OcrInput): Promise<OcrManyOutput> {
-      const { data, model } = await gemini.generate(
-        [{ text: `${MANY_PROMPT}\n\nThe uploader says these are: ${input.docTypeHint}.` }, inlineFile(input.mimeType, input.bytes)],
-        manyResponseSchema,
-        parseMany,
-        { highRes: true },
-      );
-      return { ...data, model };
+      const { parts, schema } = ocrRequest("many", input);
+      const { data, model } = await gemini.generate(parts, schema, (j) => j, { highRes: true });
+      return ocrResult("many", data, model);
     },
   };
 }
@@ -200,4 +219,103 @@ export function ocrProviderFromEnv(): OcrProvider | null {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) return null;
   return geminiProvider({ apiKey, model: process.env.GEMINI_MODEL, fallbackModel: process.env.GEMINI_FALLBACK_MODEL });
+}
+
+/*
+ * Gemini Batch API (about half the price of instant calls; results within 24 hours,
+ * usually much sooner). REST shapes as Google's own SDK sends them (@google/genai 3.6):
+ *   POST models/{model}:batchGenerateContent
+ *        { batch: { displayName, inputConfig: { requests: { requests: [{ request, metadata }] } } } }
+ *        → { name: "batches/…", metadata: { state, … } }
+ *   GET  batches/{id}
+ *        → { name, metadata: { state: "BATCH_STATE_…", output: { inlinedResponses: { inlinedResponses: [{ response | error, metadata }] } } } }
+ * Each request carries its own key in metadata, so results are matched by key, not order.
+ */
+export type BatchState = "pending" | "running" | "succeeded" | "failed";
+export interface BatchRequest {
+  key: string;
+  parts: GeminiPart[];
+  schema: object;
+}
+export type BatchItem = { key: string; json: unknown } | { key: string; error: string };
+
+const BATCH_STATES: Record<string, BatchState> = {
+  BATCH_STATE_PENDING: "pending",
+  BATCH_STATE_RUNNING: "running",
+  BATCH_STATE_SUCCEEDED: "succeeded",
+  BATCH_STATE_FAILED: "failed",
+  BATCH_STATE_CANCELLED: "failed",
+  BATCH_STATE_EXPIRED: "failed",
+};
+
+export function geminiBatch(opts: { apiKey: string; model?: string; fetch?: typeof fetch }) {
+  const model = opts.model || DEFAULT_GEMINI_MODEL;
+  const doFetch = opts.fetch ?? fetch;
+  const base = "https://generativelanguage.googleapis.com/v1beta";
+  const headers = { "content-type": "application/json", "x-goog-api-key": opts.apiKey };
+
+  return {
+    model,
+    /** Sends the requests as one batch; returns its name ("batches/…"). */
+    async submit(displayName: string, requests: BatchRequest[]): Promise<string> {
+      const res = await doFetch(`${base}/models/${encodeURIComponent(model)}:batchGenerateContent`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          batch: {
+            displayName,
+            inputConfig: {
+              requests: {
+                requests: requests.map((r) => ({
+                  request: { contents: [{ role: "user", parts: r.parts }], generationConfig: generationConfig(r.schema, true) },
+                  metadata: { key: r.key },
+                })),
+              },
+            },
+          },
+        }),
+      });
+      if (!res.ok) throw new GeminiError(res.status, await res.text().catch(() => ""));
+      const json = (await res.json()) as { name?: string };
+      if (!json.name || !/^batches\/[^/]+$/.test(json.name)) throw new Error("Gemini did not return a batch name");
+      return json.name;
+    },
+    /** A batch's state and, once it succeeded, each request's reply (parsed JSON) or error. */
+    async get(name: string): Promise<{ state: BatchState; raw: string; items: BatchItem[] }> {
+      if (!/^batches\/[^/]+$/.test(name)) throw new Error(`Not a batch name: ${name}`);
+      const res = await doFetch(`${base}/${name}`, { headers });
+      if (!res.ok) throw new GeminiError(res.status, await res.text().catch(() => ""));
+      type Inlined = { response?: { candidates?: { content?: { parts?: { text?: string }[] } }[] }; error?: { message?: string }; metadata?: { key?: string } };
+      const json = (await res.json()) as {
+        metadata?: { state?: string; output?: { inlinedResponses?: { inlinedResponses?: Inlined[] } } };
+        response?: { inlinedResponses?: { inlinedResponses?: Inlined[] } };
+      };
+      const raw = json.metadata?.state ?? "BATCH_STATE_UNSPECIFIED";
+      const state = BATCH_STATES[raw] ?? "pending";
+      if (state !== "succeeded") return { state, raw, items: [] };
+      const list = json.metadata?.output?.inlinedResponses?.inlinedResponses ?? json.response?.inlinedResponses?.inlinedResponses ?? [];
+      const items: BatchItem[] = [];
+      for (const r of list) {
+        const key = r.metadata?.key;
+        if (!key) continue;
+        if (r.error || !r.response) {
+          items.push({ key, error: r.error?.message ?? "No reply" });
+          continue;
+        }
+        const text = r.response.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("") ?? "";
+        try {
+          items.push({ key, json: JSON.parse(text) });
+        } catch {
+          items.push({ key, error: "Gemini did not return JSON" });
+        }
+      }
+      return { state, raw, items };
+    },
+  };
+}
+
+/** The batch client, or null when no key is set. */
+export function ocrBatchFromEnv() {
+  const apiKey = process.env.GEMINI_API_KEY;
+  return apiKey ? geminiBatch({ apiKey, model: process.env.GEMINI_MODEL }) : null;
 }

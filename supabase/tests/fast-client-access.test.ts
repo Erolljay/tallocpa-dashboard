@@ -1,6 +1,6 @@
 /**
  * Client read policies checked once per query (migration
- * 20270112000001_fast_client_access_policies.sql): the same people see the same
+ * 20270113000001_fast_client_access_policies.sql): the same people see the same
  * clients' rows as with private.can_access_client(), and no read policy is left in
  * the per-row form that made a large client's books time out.
  *
