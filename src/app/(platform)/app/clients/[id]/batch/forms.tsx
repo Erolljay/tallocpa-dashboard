@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState, useState } from "react";
 import { Badge, Button, Field, Input, Notice } from "@/components/ui";
 import { showMonth } from "@/lib/documents/labels";
@@ -92,11 +93,16 @@ export function BatchUpload({ clientId, kind }: { clientId: string; kind: BatchK
             return postAction(fd);
           }}
         >
-          <Button type="submit" disabled={posting}>{posting ? "Posting…" : `Post ${preview.preview.rowCount} row${preview.preview.rowCount === 1 ? "" : "s"}`}</Button>
+          <Button type="submit" disabled={posting}>{posting ? "Saving…" : `Send ${preview.preview.rowCount} row${preview.preview.rowCount === 1 ? "" : "s"} for review`}</Button>
         </form>
       )}
       {posted.error && <Notice tone="blocked">{posted.error}</Notice>}
-      {posted.ok && <Notice tone="done">{posted.ok}</Notice>}
+      {posted.ok && (
+        <Notice tone="done">
+          {posted.ok}{" "}
+          {posted.batchId && <Link href={`/app/clients/${clientId}/batch/${posted.batchId}`} className="text-button-ghost-foreground underline">Open the file</Link>}
+        </Notice>
+      )}
     </div>
   );
 }

@@ -17,7 +17,7 @@ export interface BatchPreview {
   rows: { line: number; date: string | null; number: string | null; party: string; total: Centavos; net: Centavos; booked: boolean; errors: string[] }[];
   shown: number;
 }
-export type BatchState = { error?: string; ok?: string; preview?: BatchPreview };
+export type BatchState = { error?: string; ok?: string; preview?: BatchPreview; batchId?: string };
 
 const SHOWN = 150;
 
@@ -54,17 +54,33 @@ export async function previewBatchAction(clientId: string, kind: BatchKind, _: B
   return { preview: r.preview };
 }
 
-/** Step 2: read the file again, check it again, and post it whole (public.post_batch). */
+/** Step 2: read the file again, check it again, and save it for review (public.stage_batch). Nothing is posted. */
 export async function postBatchAction(clientId: string, kind: BatchKind, _: BatchState, form: FormData): Promise<BatchState> {
   const r = await readAndCheck(clientId, kind, form);
   if ("error" in r) return { error: r.error };
   if (r.check.errorCount > 0) return { error: "Fix the rows with problems and upload the file again.", preview: r.preview };
   const rows = r.check.rows.map((x) => ({ row: x.line, fields: x.fields, account_id: x.accountId }));
-  const { error } = await r.supabase.rpc("post_batch", { p_client: clientId, p_kind: kind, p_file_name: r.fileName, p_rows: rows });
-  if (error) return { error: `Nothing was posted. ${error.message}`, preview: r.preview };
-  revalidatePath(`/app/clients/${clientId}`, "layout");
+  const { data, error } = await r.supabase.rpc("stage_batch", { p_client: clientId, p_kind: kind, p_file_name: r.fileName, p_rows: rows });
+  if (error) return { error: `Nothing was saved. ${error.message}`, preview: r.preview };
+  revalidatePath(`/app/clients/${clientId}/batch`);
   const n = r.preview.rowCount;
-  return {
-    ok: `Posted ${n} row${n === 1 ? "" : "s"} to the register${r.preview.bookedCount ? `; ${r.preview.bookedCount} booked to the ledger` : ""}${r.preview.bookedCount < n ? `; ${n - r.preview.bookedCount} before the books start are in the register only` : ""}.`,
-  };
+  return { ok: `Saved ${n} row${n === 1 ? "" : "s"} for review. The Batch Reviewer checks the file; then post it from its review page.`, batchId: data as string };
+}
+
+/** Post a reviewed file with the account titles (and directory names) staff chose (public.post_staged_batch). */
+export async function postStagedBatchAction(clientId: string, batchId: string, choices: { row: number; account_id: string | null; party_name?: string | null }[], override: string | null): Promise<{ error?: string; ok?: string }> {
+  const { supabase } = await payrollAccess(clientId);
+  const { error } = await supabase.rpc("post_staged_batch", { p_batch: batchId, p_choices: choices.filter((c) => c.account_id || c.party_name), p_override: override });
+  if (error) return { error: `Nothing was posted. ${error.message}` };
+  revalidatePath(`/app/clients/${clientId}`, "layout");
+  return { ok: "Posted to the register and the books." };
+}
+
+/** Set a waiting file aside, with the reason (public.discard_batch). */
+export async function discardBatchAction(clientId: string, batchId: string, _: { error?: string; ok?: string }, form: FormData): Promise<{ error?: string; ok?: string }> {
+  const { supabase } = await payrollAccess(clientId);
+  const { error } = await supabase.rpc("discard_batch", { p_batch: batchId, p_reason: String(form.get("reason") ?? "") });
+  if (error) return { error: error.message };
+  revalidatePath(`/app/clients/${clientId}/batch`);
+  return { ok: "Set aside. The client can upload a corrected file." };
 }

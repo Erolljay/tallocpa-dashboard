@@ -18,6 +18,8 @@ const read = (p: string) => readFileSync(path.join(root, p), "utf8");
 const DB_NAME = "batch_upload_test";
 
 const STAFF = "00000000-0000-0000-0000-000000000081";
+// The one-step upload and post is the Owner's (migration 20270112000003); staff stage files for review.
+const OWNER = "00000000-0000-0000-0000-000000000083";
 const OUTSIDER = "00000000-0000-0000-0000-000000000082";
 
 describe.skipIf(!url)("batch upload posts a checked register whole", () => {
@@ -39,7 +41,7 @@ describe.skipIf(!url)("batch upload posts a checked register whole", () => {
     }
   }
   const accountId = async (key: string) => (await db.query(`select id from public.ledger_accounts where client_id = $1 and template_key = $2`, [client, key])).rows[0].id as string;
-  const post = (kind: string, rows: unknown[], user = STAFF) => as(user, `select public.post_batch($1, $2, 'onboarding.xlsx', $3) as id`, [client, kind, JSON.stringify(rows)]);
+  const post = (kind: string, rows: unknown[], user = OWNER) => as(user, `select public.post_batch($1, $2, 'onboarding.xlsx', $3) as id`, [client, kind, JSON.stringify(rows)]);
 
   beforeAll(async () => {
     await admin.connect();
@@ -54,6 +56,8 @@ describe.skipIf(!url)("batch upload posts a checked register whole", () => {
     await db.query(`insert into auth.users (id) values ($1), ($2)`, [STAFF, OUTSIDER]);
     const brand = (await db.query(`select id from public.brands where code = 'TC'`)).rows[0].id;
     await db.query(`insert into public.staff_profiles (user_id, brand_id, full_name, role) values ($1, $3, 'Staff', 'staff'), ($2, $3, 'Other', 'staff')`, [STAFF, OUTSIDER, brand]);
+    await db.query(`insert into auth.users (id) values ($1)`, [OWNER]);
+    await db.query(`insert into public.staff_profiles (user_id, brand_id, full_name, role) values ($1, $2, 'Owner', 'owner')`, [OWNER, brand]);
     client = (await db.query(`insert into public.clients (brand_id, code, name, taxpayer_type) values ($1, 'TC-9801', 'Jaro Agri Supply', 'individual') returning id`, [brand])).rows[0].id;
     await db.query(`insert into public.staff_assignments (client_id, user_id, role) values ($1, $2, 'preparer')`, [client, STAFF]);
     await db.query(`insert into public.obligations (client_id, form, frequency, start_date) values ($1, '2550Q', 'quarterly', '2020-01-01')`, [client]);
@@ -137,7 +141,9 @@ describe.skipIf(!url)("batch upload posts a checked register whole", () => {
     await expect(post("sales", [{ ...sale(3, "SI 0601", "2027-02-06"), account_id: await accountId("sales") }])).rejects.toThrow(/Row 3: February 2027 is locked; its 2550Q has been filed/);
   });
 
-  it("is for the Owner and staff assigned to the client", async () => {
-    await expect(post("sales", [{ ...sale(3, "SI 0700", "2026-11-06"), account_id: await accountId("sales") }], OUTSIDER)).rejects.toThrow(/Client not found|Only the Owner/);
+  it("posts in one step for the Owner only; staff upload the file for review", async () => {
+    const row = [{ ...sale(3, "SI 0700", "2026-11-06"), account_id: await accountId("sales") }];
+    await expect(post("sales", row, STAFF)).rejects.toThrow(/reviewed before it is posted/);
+    await expect(post("sales", row, OUTSIDER)).rejects.toThrow(/reviewed before it is posted/);
   });
 });

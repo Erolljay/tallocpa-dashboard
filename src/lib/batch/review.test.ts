@@ -1,0 +1,115 @@
+import { describe, expect, it } from "vitest";
+import { nameKey, nameSimilarity, reviewBatch, SIMILAR, type ReviewData } from "./review";
+
+const chart = [
+  { id: "sales", code: "4010", name: "Sales", type: "revenue", control: null },
+  { id: "service", code: "4020", name: "Service Income", type: "revenue", control: null },
+  { id: "supplies", code: "6010", name: "Office Supplies", type: "expense", control: null },
+  { id: "repairs", code: "6020", name: "Repairs and Maintenance", type: "expense", control: null },
+];
+
+function data(rows: ReviewData["rows"], over: Partial<ReviewData> = {}): ReviewData {
+  const total = rows.reduce((s, r) => s + Number(r.fields.total ?? 0), 0);
+  return {
+    batch: { id: "b", client_id: "c", kind: "purchases", file_name: "jan.xlsx", status: "waiting_review", source: "portal", row_count: rows.length, total: total.toFixed(2), first_date: "2027-01-05", last_date: "2027-01-31", created_at: "" },
+    books: true,
+    rows,
+    directory: [
+      { tin: "111-222-333", branch: "00000", name: "Lapaz Foods Corporation", kind: "non_individual", verified: true, this_client: true },
+      { tin: "444-555-666", branch: "00000", name: "Arevalo Hardware Inc.", kind: "non_individual", verified: false, this_client: true },
+    ],
+    client_parties: [
+      { tin: "111-222-333", branch: "00000", name: "Lapaz Foods Corporation" },
+      { tin: "444-555-666", branch: "00000", name: "Arevalo Hardware Inc." },
+      { tin: "777-888-999", branch: "00000", name: "Molo Printing Services" },
+    ],
+    history: [
+      { tin: "111222333", name: null, account_id: "supplies", times: 14, last_month: "2026-12-01" },
+      { tin: "111222333", name: null, account_id: "repairs", times: 2, last_month: "2026-08-01" },
+      { tin: "", name: "jaro water", account_id: "supplies", times: 3, last_month: "2026-11-01" },
+    ],
+    presets: [{ tin: "444-555-666", account_id: "repairs" }],
+    chart,
+    prior_months: [{ month: "2026-11-01", count: 40, total: "100000.00" }, { month: "2026-12-01", count: 44, total: "120000.00" }],
+    ...over,
+  };
+}
+const row = (n: number, name: string, tin: string | null, account: string | null, total = "1120.00") => ({
+  row: n,
+  fields: { date: "2027-01-05", number: `OR ${n}`, party_name: name, party_tin: tin, total },
+  account_id: account,
+});
+
+describe("names", () => {
+  it("compares names without punctuation or legal-form words", () => {
+    expect(nameKey("LAPAZ FOODS CORP.")).toBe("lapaz foods");
+    expect(nameKey("Lapaz Foods Corporation")).toBe("lapaz foods");
+    expect(nameKey("Santos & Sons Co., Inc.")).toBe("santos sons");
+    expect(nameSimilarity("Arevalo Hardware Inc.", "AREVALO HARDWARE")).toBe(1);
+    expect(nameSimilarity("Arevalo Hardwares", "Arevalo Hardware Inc.")).toBeGreaterThanOrEqual(SIMILAR);
+    expect(nameSimilarity("Jaro Bakeshop", "Arevalo Hardware Inc.")).toBeLessThan(0.3);
+  });
+});
+
+describe("reviewBatch", () => {
+  it("grades each party against the directory", () => {
+    const f = reviewBatch(
+      data([
+        row(3, "LAPAZ FOODS CORP.", "111-222-333-00000", "supplies"),
+        row(4, "Arevalo Hardwares", "444555666", "repairs"),
+        row(5, "Jaro Bakeshop", "111-222-333", "supplies"),
+        row(6, "Molo Printing Services", "123-123-123", "supplies"),
+        row(7, "Brand New Trading", "222-333-444", "supplies"),
+        row(8, "Jaro Water", null, "supplies"),
+      ]),
+    ).rows;
+    expect(f.map((r) => r.party_status)).toEqual(["same", "similar", "different", "new", "new", "no_tin"]);
+    expect(f[2].flags[0]).toBe("TIN 111-222-333 is Lapaz Foods Corporation in the directory, not Jaro Bakeshop: wrong TIN or wrong name?");
+    expect(f[3].flags[0]).toBe("Molo Printing Services is in the directory under TIN 777-888-999, not 123-123-123: wrong TIN or a second branch?");
+    expect(f[4].flags[0]).toBe("New supplier: TIN 222-333-444 is not in the directory yet.");
+    expect(f[1].flags).toContain("Spelled differently from the directory (Arevalo Hardware Inc.).");
+  });
+
+  it("takes the preset, else the account used most, and compares the file's", () => {
+    const f = reviewBatch(
+      data([
+        row(3, "Lapaz Foods Corporation", "111-222-333", "repairs"),
+        row(4, "Arevalo Hardware Inc.", "444-555-666", "repairs"),
+        row(5, "Lapaz Foods Corporation", "111-222-333", null),
+        row(6, "Jaro Water", null, "supplies"),
+        row(7, "Brand New Trading", "222-333-444", "supplies"),
+      ]),
+    ).rows;
+    expect(f.map((r) => r.account_status)).toEqual(["differs", "usual", "missing", "usual", "no_history"]);
+    expect(f[0].usual_account).toEqual({ id: "supplies", code: "6010", name: "Office Supplies", times: 14, preset: false });
+    expect(f[1].usual_account).toMatchObject({ id: "repairs", preset: true });
+    expect(f[0].flags).toContain("Account 6020 Repairs and Maintenance; usually 6010 Office Supplies (14×).");
+    expect(f[2].flags).toContain("No account title; usually 6010 Office Supplies.");
+  });
+
+  it("flags a TIN or a name that varies within the file", () => {
+    const f = reviewBatch(data([row(3, "Lapaz Foods Corporation", "111-222-333", "supplies"), row(4, "Lapaz Food Corp", "111-222-333", "supplies"), row(5, "Lapaz Foods Corporation", "999-111-222", "supplies")])).rows;
+    expect(f[0].varies_in_file).toEqual(["TIN 111-222-333 has 2 different names in this file.", "Lapaz Foods Corporation has 2 different TINs in this file."]);
+    expect(f[2].varies_in_file).toEqual(["Lapaz Foods Corporation has 2 different TINs in this file."]);
+  });
+
+  it("compares the month's total with the months before", () => {
+    const big = reviewBatch(data([row(3, "Lapaz Foods Corporation", "111-222-333", "supplies", "300000.00")]));
+    expect(big.months).toEqual([{ month: "2027-01-01", count: 1, total: 30_000_000, prior_average: 11_000_000, ratio: 2.73 }]);
+    expect(big.notes[0]).toBe("January 2027: ₱300,000.00 is 273 % of the average month before (₱110,000.00). Check the file is complete and not doubled.");
+    const normal = reviewBatch(data([row(3, "Lapaz Foods Corporation", "111-222-333", "supplies", "100000.00")]));
+    expect(normal.notes).toEqual([]);
+    expect(reviewBatch(data([row(3, "X", null, "supplies")], { prior_months: [] })).notes).toEqual(["No earlier months in the register to compare the totals with."]);
+  });
+
+  it("does without account history at less than Full books access", () => {
+    const f = reviewBatch(data([row(3, "Lapaz Foods Corporation", "111-222-333", "supplies")], { books: false, history: null, presets: null, chart: null }));
+    expect(f.rows[0].account_status).toBe("unknown");
+    expect(f.notes).toContain("Account history needs Full books access.");
+  });
+
+  it("counts what needs a look", () => {
+    const f = reviewBatch(data([row(3, "Jaro Bakeshop", "111-222-333", "repairs"), row(4, "Brand New Trading", "222-333-444", null), row(5, "Brand New Trading", "222-333-444", null)]));
+    expect(f.counts).toMatchObject({ rows: 3, flagged: 3, new_parties: 1, name_differs: 1, account_differs: 1, account_missing: 2 });
+  });
+});
