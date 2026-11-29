@@ -31,6 +31,8 @@ import { ZoomPreview } from "./zoom-preview";
 import { AttachBatchImage } from "@/components/attach-batch-image";
 import { AiDraftsPanel } from "@/components/ai/ai-drafts-panel";
 import { AddBundleInvoice, BundlePage, ReadBundleAgain, RemoveBundleInvoice } from "./bundle-tools";
+import { DocumentTypeChanger } from "@/components/upload-link/document-type-changer";
+import { LINK_DOC_TYPES, type LinkDocType } from "@/lib/upload-links/shared";
 
 export default function DocumentReviewPage(props: PageProps<"/app/documents/[id]">) {
   return (
@@ -46,7 +48,7 @@ async function Review({ params }: { params: PageProps<"/app/documents/[id]">["pa
   const supabase = await supabaseServer();
   const { data: doc } = await supabase
     .from("documents")
-    .select("id, client_id, doc_type, period, document_month, late, prior_year, file_name, mime_type, status, source, uploaded_by, return_reason, client_reply, created_at, ledger_account_id, bundle_id, bundle_page, bundle_index, bundle_count, bundle_pages, storage_path, image_attached_at, image_attached_by, clients(name)")
+    .select("id, client_id, doc_type, period, document_month, late, prior_year, file_name, mime_type, status, source, uploaded_by, sender_name, return_reason, client_reply, created_at, ledger_account_id, bundle_id, bundle_page, bundle_index, bundle_count, bundle_pages, storage_path, image_attached_at, image_attached_by, clients(name)")
     .eq("id", id)
     .maybeSingle();
   if (!doc) notFound();
@@ -64,7 +66,9 @@ async function Review({ params }: { params: PageProps<"/app/documents/[id]">["pa
     supabase.from("staff_profiles").select("full_name").eq("user_id", doc.uploaded_by).maybeSingle(),
     supabase.from("client_users").select("full_name").eq("user_id", doc.uploaded_by).eq("client_id", doc.client_id).maybeSingle(),
   ]);
-  const via = `via ${[SOURCE_LABELS[doc.source] ?? doc.source, staffName?.full_name ?? clientName?.full_name].filter(Boolean).join(" · ")}`;
+  // An upload link's files are sent by whoever has the link: show the name they typed, not the link's maker.
+  const sender = doc.source === "link" ? (doc.sender_name ?? "sender not named") : (staffName?.full_name ?? clientName?.full_name);
+  const via = `via ${[SOURCE_LABELS[doc.source] ?? doc.source, sender].filter(Boolean).join(" · ")}`;
   if (doc.doc_type === "payroll") return <PayrollDocument doc={doc} canAct={canAct} via={via} />;
   if (doc.status === "split") return <BundleDocument doc={doc} canAct={canAct} via={via} />;
   // An invoice of a bundled PDF: its place in the bundle, and the bundle's file at its page.
@@ -109,6 +113,8 @@ async function Review({ params }: { params: PageProps<"/app/documents/[id]">["pa
   const place = bundle && doc.bundle_index && doc.bundle_page ? bundleLabel(doc.doc_type, doc.bundle_index, bundle.count, doc.bundle_page) : null;
   // A PDF read as one invoice that holds more: staff can add the others by hand.
   const canSplit = canAct && !bundle && isSplittable(doc.doc_type, doc.mime_type) && ["received", "under_review"].includes(doc.status);
+  // The kind can be corrected until the reading is approved (set_document_type, migration 20270112000001).
+  const canChangeType = canAct && !bundle && !ext?.approved_at && ["received", "under_review"].includes(doc.status) && (LINK_DOC_TYPES as readonly string[]).includes(doc.doc_type);
 
   return (
     <>
@@ -122,6 +128,7 @@ async function Review({ params }: { params: PageProps<"/app/documents/[id]">["pa
         }
         actions={<Badge tone={docStatusTone[doc.status as keyof typeof docStatusTone]}>{docStatusLabel[doc.status]}</Badge>}
       />
+      {canChangeType && <div className="mb-4"><DocumentTypeChanger documentId={doc.id} current={doc.doc_type as LinkDocType} /></div>}
       <div className="grid gap-6 lg:grid-cols-2">
         <Card title={doc.file_name}>
           {noImage ? (

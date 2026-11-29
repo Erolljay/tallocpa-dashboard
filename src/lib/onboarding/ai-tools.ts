@@ -34,6 +34,8 @@ export interface AiOnboardingFacts {
   reviewer: boolean;
   portal_users: number;
   portal_signed_in: boolean;
+  /** Added by migration 20270112000001: the client has an upload link. */
+  upload_link?: boolean;
   books_start: string | null;
   opening_posted: boolean;
   batch_uploads: number;
@@ -54,6 +56,7 @@ export function factsFromAi(f: AiOnboardingFacts): OnboardingFacts {
     reviewer: f.reviewer,
     portalUsers: Number(f.portal_users),
     portalSignedIn: f.portal_signed_in,
+    uploadLink: Boolean(f.upload_link),
     booksStart: f.books_start ? String(f.books_start).slice(0, 10) : null,
     openingPosted: f.opening_posted,
     yearStartMonth: (Number(f.fiscal_year_end_month) % 12) + 1,
