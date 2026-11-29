@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { CwtLooseDocuments, CwtTrackerGroups, CwtTrackerSummary } from "@/components/bir/cwt-tracker-view";
 import { LinkButton, Notice, Skeleton } from "@/components/ui";
-import { taxableYear } from "@/lib/books/cwt-tracker";
+import { taxableYear, trackerYears } from "@/lib/books/cwt-tracker";
 import { loadCwtTracker } from "@/lib/books/load-cwt-tracker";
 import { manilaToday } from "@/lib/filings/run";
 import { loadPortalBooks, portalBooksClient } from "@/lib/portal/books";
@@ -41,10 +41,9 @@ async function Tracker({ searchParams }: Pick<PageProps<"/portal/reports/cwt-230
   const [books, info] = await Promise.all([loadPortalBooks(supabase, client.id), portalBooksClient(supabase, client.id)]);
   if (!books) return <div className="space-y-6">{head}<p className={emptyClass}>Your books are not set up with us yet.</p></div>;
   const fye = info?.fiscal_year_end_month ?? 12;
-  const years: { value: string; label: string }[] = [];
-  for (let y = taxableYear(manilaToday(), fye); y.start >= taxableYear(books.booksStart, fye).start; y = taxableYear(`${Number(y.start.slice(0, 4)) - 1}${y.start.slice(4)}`, fye)) {
-    years.push({ value: y.start, label: y.label });
-  }
+  const years = trackerYears(manilaToday(), books.booksStart, fye);
+  // Books set up ahead of time start in a later taxable year: nothing to track yet.
+  if (years.length === 0) return <div className="space-y-6">{head}<p className={emptyClass}>Your books with us start in {taxableYear(books.booksStart, fye).label}. Your customers&rsquo; 2307s will be tracked here from then.</p></div>;
   const picked = years.find((y) => y.value === q.year)?.value ?? years[0].value;
   const t = await loadCwtTracker(supabase, client.id, picked, fye);
   const outstanding = t.groups.filter((g) => g.status !== "complete" && !g.stopped);
