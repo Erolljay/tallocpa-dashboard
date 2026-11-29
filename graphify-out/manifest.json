@@ -288,9 +288,9 @@
     "semantic_hash": ""
   },
   "docs/DECISIONS.md": {
-    "mtime": 1795921508.77778,
-    "seen": 1795921516.7654333,
-    "ast_hash": "080124e4ad50b3feb023f964a8b7dc16",
+    "mtime": 1795921699.9311874,
+    "seen": 1795921961.9851458,
+    "ast_hash": "4d2ae26fe4dcaf61a749c9202a3bd253",
     "semantic_hash": ""
   },
   "docs/SETUP.md": {
@@ -4362,9 +4362,9 @@
     "semantic_hash": ""
   },
   "src/app/(platform)/app/settings/page.tsx": {
-    "mtime": 1795920844.4684577,
-    "seen": 1795921516.7598789,
-    "ast_hash": "373a3f514bfeced5063c9087e9e8f1cd",
+    "mtime": 1795921752.4449937,
+    "seen": 1795921961.9707658,
+    "ast_hash": "dddea78468e54110c282540a33f14588",
     "semantic_hash": ""
   },
   "src/app/(platform)/app/settings/payment-actions.ts": {
@@ -6450,9 +6450,9 @@
     "semantic_hash": ""
   },
   "src/components/ocr/nightly-batch-switch.tsx": {
-    "mtime": 1795920844.4542906,
-    "seen": 1795921516.7612982,
-    "ast_hash": "646e1f84ea42a1cb5d8403a9e32a1c12",
+    "mtime": 1795921752.4444103,
+    "seen": 1795921961.9750962,
+    "ast_hash": "05e936bb405fe68f15c75fd26eb293fb",
     "semantic_hash": ""
   },
   "src/lib/ocr/batch.test.ts": {
@@ -6468,33 +6468,33 @@
     "semantic_hash": ""
   },
   "src/lib/ocr/schedule.ts": {
-    "mtime": 1795920816.6570306,
-    "seen": 1795921516.7631822,
-    "ast_hash": "fc5366ec5e3115ae4da2eb9c7701967c",
+    "mtime": 1795921683.7784314,
+    "seen": 1795921961.980359,
+    "ast_hash": "b0420f69ae2329d250b4c00b90c8b917",
     "semantic_hash": ""
   },
   "src/lib/ocr/settings-actions.ts": {
-    "mtime": 1795920844.4515247,
-    "seen": 1795921516.7631838,
-    "ast_hash": "dd14b0a687ffba911e6b10e7bcabd7b5",
+    "mtime": 1795921699.9097915,
+    "seen": 1795921961.9803617,
+    "ast_hash": "ded4c8b319c15301e48584b449811565",
     "semantic_hash": ""
   },
   "src/lib/ocr/timing.test.ts": {
-    "mtime": 1795920734.9637294,
-    "seen": 1795921516.7632082,
-    "ast_hash": "2b51d0709fe593cb9d79578bd729e8d2",
+    "mtime": 1795921752.4454107,
+    "seen": 1795921961.9803813,
+    "ast_hash": "e2c3f93b7556cdf07d62abba2fa5ff95",
     "semantic_hash": ""
   },
   "src/lib/ocr/timing.ts": {
-    "mtime": 1795920734.9622014,
-    "seen": 1795921516.7632098,
-    "ast_hash": "f5099e53c4f3ef20dd6fc20efd46dc3c",
+    "mtime": 1795921752.4177947,
+    "seen": 1795921961.9803834,
+    "ast_hash": "7c6a40493c1758b8881f7bd1be57de86",
     "semantic_hash": ""
   },
   "supabase/tests/ocr-nightly-batch.test.ts": {
-    "mtime": 1795921235.5479655,
-    "seen": 1795921516.7650223,
-    "ast_hash": "9cbbac038b4a62434b7c487ac9aa082c",
+    "mtime": 1795921699.9314475,
+    "seen": 1795921961.9844441,
+    "ast_hash": "56b344a0c6e484205a0a0673ac3d84e0",
     "semantic_hash": ""
   },
   "pnpm-lock.yaml": {

@@ -77,7 +77,8 @@ describe.skipIf(!url)("OCR nightly batch", () => {
   });
 
   it("starts with the nightly batch on, and only the Owner can switch it", async () => {
-    expect((await db.query(`select nightly_batch from public.ocr_settings`)).rows).toEqual([{ nightly_batch: true }]);
+    expect((await db.query(`select nightly_batch, instant_until_day from public.ocr_settings`)).rows).toEqual([{ nightly_batch: true, instant_until_day: 10 }]);
+    await expect(as(OWNER, `update public.ocr_settings set instant_until_day = 31`)).rejects.toThrow(/check constraint/);
     expect((await as(PREPARER, `update public.ocr_settings set nightly_batch = false returning id`)).rows).toEqual([]);
     expect((await as(CONTACT, `update public.ocr_settings set nightly_batch = false returning id`)).rows).toEqual([]);
     expect((await as(OWNER, `update public.ocr_settings set nightly_batch = false returning updated_by`)).rows).toEqual([{ updated_by: OWNER }]);

@@ -13,7 +13,7 @@ export async function readOrQueue(admin: SupabaseClient, documentId: string): Pr
   try {
     const [{ data: doc }, { data: settings }] = await Promise.all([
       admin.from("documents").select("id, source, uploaded_by, doc_type, clients(submission_cutoff_day)").eq("id", documentId).single(),
-      admin.from("ocr_settings").select("nightly_batch").maybeSingle(),
+      admin.from("ocr_settings").select("nightly_batch, instant_until_day").maybeSingle(),
     ]);
     // A staff member's own Telegram chat files as 'telegram' too: staff uploads are read at once.
     const { data: staff } = doc?.source === "telegram"
@@ -22,7 +22,7 @@ export async function readOrQueue(admin: SupabaseClient, documentId: string): Pr
     const source = staff ? "staff" : doc?.source;
     const cutoffDay = (doc?.clients as unknown as { submission_cutoff_day: number } | null)?.submission_cutoff_day ?? 5;
     const when = doc && process.env.GEMINI_API_KEY
-      ? ocrTiming({ nightly: settings?.nightly_batch ?? true, source: source ?? "staff", docType: doc.doc_type, today: manilaToday(), cutoffDay })
+      ? ocrTiming({ nightly: settings?.nightly_batch ?? true, source: source ?? "staff", docType: doc.doc_type, today: manilaToday(), cutoffDay, instantUntilDay: settings?.instant_until_day ?? 10 })
       : "now";
     if (when === "tonight") {
       const { error } = await admin.from("ocr_queue").upsert({ document_id: documentId }, { onConflict: "document_id", ignoreDuplicates: true });

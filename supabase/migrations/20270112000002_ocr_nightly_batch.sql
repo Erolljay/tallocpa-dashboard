@@ -6,8 +6,9 @@
 --   * a client's own upload (portal, upload link, Telegram) waits in ocr_queue and is
 --     read in the night's batch: sent at 11 PM, collected from 5 AM (lib/ocr/batch.ts,
 --     /api/cron/ocr-batch);
---   * it is read at once instead during that client's cutoff days (day 1 to its
---     submission_cutoff_day), when returns are being finished;
+--   * it is read at once instead during the cutoff days, the 1st to the 10th of the month
+--     (ocr_settings.instant_until_day), when the month's books and returns are finished;
+--     a client whose own document cutoff is later keeps that longer window;
 --   * staff uploads, "Read again" and changing a document's kind are always read at once;
 --   * the Owner can switch the batch off (ocr_settings.nightly_batch): everything is read
 --     at once again.
@@ -19,6 +20,8 @@
 create table public.ocr_settings (
   id boolean primary key default true check (id),
   nightly_batch boolean not null default true,
+  -- Client uploads are read at once from the 1st to this day of the month.
+  instant_until_day smallint not null default 10 check (instant_until_day between 1 and 28),
   updated_by uuid references auth.users (id),
   updated_at timestamptz not null default now()
 );

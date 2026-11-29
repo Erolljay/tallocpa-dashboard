@@ -18,3 +18,15 @@ export async function setNightlyBatchAction(on: boolean): Promise<{ ok?: true; e
   revalidatePath("/app/settings");
   return { ok: true };
 }
+
+/** Owner: the last day of the month on which client uploads are read at once (1–28). */
+export async function setInstantUntilDayAction(day: number): Promise<{ ok?: true; error?: string }> {
+  await requireOwner();
+  if (!Number.isInteger(day) || day < 1 || day > 28) return { error: "Choose a day from 1 to 28." };
+  const supabase = await supabaseServer();
+  const { data, error } = await supabase.from("ocr_settings").update({ instant_until_day: day }).eq("id", true).select("id");
+  if (error) return { error: error.message };
+  if (!data?.length) return { error: "Only the Owner can change this." };
+  revalidatePath("/app/settings");
+  return { ok: true };
+}

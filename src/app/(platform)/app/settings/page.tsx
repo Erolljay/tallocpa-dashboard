@@ -8,6 +8,7 @@ import { supabaseServer } from "@/lib/supabase/server";
 import { manilaToday } from "@/lib/filings/run";
 import { HolidayForm, HolidayYearForm, RemoveHolidayButton, RuleEditor } from "./forms";
 import { NightlyBatchSwitch } from "@/components/ocr/nightly-batch-switch";
+import { dayOrdinal } from "@/lib/ocr/timing";
 import { AddPaymentAccountForm, EditPaymentAccountForm, MoveAccountButtons, PaymentDaysForm, ReplaceQrForm, ToggleAccountButton } from "./payment-forms";
 
 export default function SettingsPage() {
@@ -60,23 +61,24 @@ async function OcrSettings() {
   await requireOwner();
   const supabase = await supabaseServer();
   const [{ data: settings }, { count: waiting }, { data: last }] = await Promise.all([
-    supabase.from("ocr_settings").select("nightly_batch, updated_at").maybeSingle(),
+    supabase.from("ocr_settings").select("nightly_batch, instant_until_day, updated_at").maybeSingle(),
     supabase.from("ocr_queue").select("document_id", { count: "exact", head: true }),
     supabase.from("ocr_batches").select("state, documents, submitted_at, finished_at").order("submitted_at", { ascending: false }).limit(1).maybeSingle(),
   ]);
   const on = settings?.nightly_batch ?? true;
+  const until = settings?.instant_until_day ?? 10;
   return (
     <Card title="Reading client uploads (OCR)" actions={<Badge tone={on ? "done" : "neutral"}>{on ? "Nightly batch" : "At once"}</Badge>}>
       <p className="mb-3 text-body-regular text-text-secondary">
         {on
-          ? "Documents clients send (portal, upload link, Telegram) are read overnight in one Gemini batch, at about half the cost; readings are ready by morning. During each client's cutoff days (the 1st to its cutoff day) they are read at once. Staff uploads and “Read again” are always read at once."
+          ? `Documents clients send (portal, upload link, Telegram) are read overnight in one Gemini batch, at about half the cost; readings are ready by morning. During the cutoff days, the 1st to the ${dayOrdinal(until)} of the month, they are read at once (longer for a client whose own document cutoff is later). Staff uploads and “Read again” are always read at once.`
           : "Every document is read as soon as it arrives. Switch the nightly batch back on to read client uploads overnight at about half the cost."}
       </p>
       <p className="mb-4 text-body-regular text-text-secondary">
         {waiting ?? 0} document{waiting === 1 ? "" : "s"} waiting for tonight
         {last ? ` · last batch: ${last.documents} document${last.documents === 1 ? "" : "s"}, ${last.state === "applied" ? "read" : last.state}, sent ${fmtDate(String(last.submitted_at).slice(0, 10))}` : ""}
       </p>
-      <NightlyBatchSwitch on={on} />
+      <NightlyBatchSwitch on={on} instantUntilDay={until} />
     </Card>
   );
 }
