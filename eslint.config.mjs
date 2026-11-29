@@ -14,6 +14,8 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // OpenCV.js, copied from node_modules at install.
     "public/vendor/**",
+    // Cloudflare's security-audit skill, vendored unchanged (CommonJS validators).
+    ".claude/skills/security-audit/**",
   ]),
 ]);
 
