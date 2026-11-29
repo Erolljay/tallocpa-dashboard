@@ -105,6 +105,8 @@ export interface BatchContext {
   vatRegistered: (date: string) => boolean;
   /** Approved documents already in the register: dupKey() of each. */
   existing: ReadonlySet<string>;
+  /** A client's own upload (portal): the account title may be left for the reviewer and staff. */
+  accountOptional?: boolean;
 }
 
 export interface BatchRow {
@@ -236,7 +238,9 @@ function checkRow(r: RawRow, ctx: BatchContext, seen: Set<string>): BatchRow {
 
   // Account title.
   const account = findAccount(c.account, ctx.accounts);
-  if (!c.account?.trim()) errors.push("No account title.");
+  if (!c.account?.trim()) {
+    if (!ctx.accountOptional) errors.push("No account title.");
+  }
   else if (!account) errors.push(`The account "${c.account}" is not in the client's chart.`);
   else if (!(sales ? SALES_TYPES : PURCHASE_TYPES).includes(account.type) || account.control)
     errors.push(`${accountLabel(account)} is not ${sales ? "a revenue account" : "an expense, cost or asset account"}.`);

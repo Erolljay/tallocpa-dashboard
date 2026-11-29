@@ -2082,9 +2082,9 @@
     "semantic_hash": ""
   },
   "src/lib/batch/load.ts": {
-    "mtime": 1795928173.4182475,
-    "seen": 1795930897.3344126,
-    "ast_hash": "e9c5ae916e4fe6314411bcf420d34e2f",
+    "mtime": 1795930948.2457383,
+    "seen": 1795931253.648084,
+    "ast_hash": "a7a15ef1c1bc6d1debeadcd1b6ed7443",
     "semantic_hash": ""
   },
   "src/lib/batch/register.test.ts": {
@@ -2094,9 +2094,9 @@
     "semantic_hash": ""
   },
   "src/lib/batch/register.ts": {
-    "mtime": 1795618725.772637,
-    "seen": 1795790037.195159,
-    "ast_hash": "adf12b9ec6ba00f0613ca933e596806e",
+    "mtime": 1795930940.9393973,
+    "seen": 1795931253.648109,
+    "ast_hash": "bf543b6375a89382b21fa6486dc69dd3",
     "semantic_hash": ""
   },
   "src/lib/batch/xlsx.ts": {
@@ -4710,9 +4710,9 @@
     "semantic_hash": ""
   },
   "src/app/(platform)/portal/upload/page.tsx": {
-    "mtime": 1795924724.8063114,
-    "seen": 1795926439.7632492,
-    "ast_hash": "ce944f6aea3c5d2abc64ab845ed361e5",
+    "mtime": 1795931018.4305122,
+    "seen": 1795931253.6437068,
+    "ast_hash": "32d767173d80dea60927c6ddae7e9434",
     "semantic_hash": ""
   },
   "src/app/(platform)/proposal/[token]/accept-form.tsx": {
@@ -6450,9 +6450,33 @@
     "semantic_hash": ""
   },
   "supabase/tests/batch-review.test.ts": {
-    "mtime": 1795930502.395467,
-    "seen": 1795930897.3444517,
-    "ast_hash": "2e3b7218b38fc4abd41d9ed2ac83e5b5",
+    "mtime": 1795930940.9389722,
+    "seen": 1795931253.6583834,
+    "ast_hash": "722bef89ee87072daef8cc9eba9db043",
+    "semantic_hash": ""
+  },
+  "src/app/(platform)/portal/upload/batch/actions.ts": {
+    "mtime": 1795930974.045248,
+    "seen": 1795931253.6436992,
+    "ast_hash": "cc45d8c716c94afd2753086e59e27a5e",
+    "semantic_hash": ""
+  },
+  "src/app/(platform)/portal/upload/batch/forms.tsx": {
+    "mtime": 1795930994.957741,
+    "seen": 1795931253.643702,
+    "ast_hash": "c16de732119326cb783bb0c83b4c4616",
+    "semantic_hash": ""
+  },
+  "src/app/(platform)/portal/upload/batch/page.tsx": {
+    "mtime": 1795931012.849742,
+    "seen": 1795931253.6437035,
+    "ast_hash": "ae16fed4d09999d7cc320abca6665eff",
+    "semantic_hash": ""
+  },
+  "src/app/(platform)/portal/upload/batch/template/route.ts": {
+    "mtime": 1795930983.5070102,
+    "seen": 1795931253.643705,
+    "ast_hash": "f3bafdb2a4a8a19256f125696807c226",
     "semantic_hash": ""
   },
   "pnpm-lock.yaml": {

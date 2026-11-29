@@ -170,8 +170,12 @@ describe.skipIf(!url)("batch files: staged, reviewed by the AI, posted by staff"
     expect((await db.query(`select status from public.ai_drafts where subject_id = $1`, [id])).rows[0].status).toBe("withdrawn");
   });
 
-  it("gives the client its chart for the template, and nobody else's", async () => {
-    expect((await as(CONTACT, `select count(*)::int n from public.batch_template_accounts($1)`, [client])).rows[0].n).toBeGreaterThan(10);
-    await expect(as(OTHER_STAFF, `select * from public.batch_template_accounts($1)`, [client])).rejects.toThrow(/Client not found/);
+  it("gives the client what its own file is checked against, and nobody else's", async () => {
+    const ctx = (await as(CONTACT, `select public.batch_upload_context($1, 'sales', $2) as c`, [client, JSON.stringify([{ number: "si 1001" }, { number: "SI 9999" }])])).rows[0].c;
+    expect(ctx.books_start).toBe("2027-01-01");
+    expect(ctx.accounts.length).toBeGreaterThan(10);
+    // SI 1001 was posted above: already in the register.
+    expect(ctx.existing).toEqual([{ number: "SI 1001", party_tin: "111-222-333-00000" }]);
+    await expect(as(OTHER_STAFF, `select public.batch_upload_context($1, 'sales')`, [client])).rejects.toThrow(/Client not found/);
   });
 });

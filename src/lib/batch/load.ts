@@ -52,3 +52,34 @@ export async function loadBatchContext(db: SupabaseClient, clientId: string, kin
     existing,
   };
 }
+
+interface UploadContext {
+  books_start: string | null;
+  accounts: BatchAccount[];
+  locked: { start: string; end: string }[];
+  vat: { start: string; end: string | null }[];
+  existing: { number: string; party_tin: string }[];
+}
+
+/**
+ * A client's own upload in the portal (contacts cannot read the ledger): the checks run
+ * against public.batch_upload_context, for the invoice numbers in the file. The account
+ * title is optional; the Batch Reviewer and staff choose it. Null when the books are
+ * not set up yet.
+ */
+export async function loadPortalBatchContext(db: SupabaseClient, clientId: string, kind: BatchKind, numbers: string[]): Promise<BatchContext | null> {
+  const { data, error } = await db.rpc("batch_upload_context", { p_client: clientId, p_kind: kind, p_numbers: numbers.map((number) => ({ number })) });
+  if (error) throw new Error(`Could not check the file: ${error.message}`);
+  const c = data as UploadContext;
+  if (!c.books_start) return null;
+  return {
+    kind,
+    accounts: c.accounts,
+    today: manilaToday(),
+    booksStart: String(c.books_start).slice(0, 10),
+    lockedMonths: new Set(c.locked.flatMap((f) => monthsBetween(String(f.start), String(f.end)))),
+    vatRegistered: (date) => c.vat.some((p) => String(p.start) <= date && (!p.end || String(p.end) >= date)),
+    existing: new Set(c.existing.map((e) => dupKey(kind, { number: e.number, party_tin: e.party_tin || null })).filter((k): k is string => Boolean(k))),
+    accountOptional: true,
+  };
+}

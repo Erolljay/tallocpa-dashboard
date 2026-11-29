@@ -16,7 +16,8 @@
 --   * post_staged_batch needs the AI review saved, or the Owner with a written reason.
 --   * The one-step public.post_batch is the Owner's alone (the same override).
 --   * AI employees read staged files of their clients (read-only) and write only drafts.
---   * public.batch_review_data gives staff and the AI the same facts for the findings.
+--   * public.batch_review_data gives staff and the AI the same facts for the findings;
+--     public.batch_upload_context gives a client's contact what its own file is checked against.
 
 alter table public.batch_uploads
   add column status text not null default 'posted' check (status in ('waiting_review', 'posted', 'discarded')),
@@ -422,12 +423,32 @@ begin
 end;
 $$;
 
--- The client's own account titles for its batch template (contacts cannot read the ledger).
-create or replace function public.batch_template_accounts(p_client uuid) returns table (code text, name text, type text, control text)
+-- What a client's contact needs to fill in and check a batch file for its own business
+-- (contacts cannot read the ledger): the chart for the template, the books start,
+-- months locked by a filed return, VAT registration periods, and which of the file's
+-- invoice numbers (sales) or supplier TIN + number pairs (purchases) are already in
+-- the register.
+create or replace function public.batch_upload_context(p_client uuid, p_kind text, p_numbers jsonb default '[]'::jsonb) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
+declare
+  v_doc_type text := case p_kind when 'sales' then 'sales_invoice' when 'purchases' then 'purchase_receipt' end;
 begin
   if not private.can_access_client(p_client) then raise exception 'Client not found' using errcode = 'P0002'; end if;
-  return query select a.code, a.name, a.type, a.control from public.ledger_accounts a where a.client_id = p_client and a.active order by a.code;
+  if v_doc_type is null then raise exception 'Unknown register' using errcode = '22023'; end if;
+  return jsonb_build_object(
+    'books_start', (select b.books_start from public.client_books b where b.client_id = p_client),
+    'accounts', coalesce((select jsonb_agg(jsonb_build_object('id', a.id, 'code', a.code, 'name', a.name, 'type', a.type, 'control', a.control) order by a.code)
+                          from public.ledger_accounts a where a.client_id = p_client and a.active), '[]'::jsonb),
+    'locked', coalesce((select jsonb_agg(jsonb_build_object('start', f.period_start, 'end', f.period_end))
+                        from public.filing_instances f where f.client_id = p_client and f.status in ('filed', 'paid', 'proof_uploaded')), '[]'::jsonb),
+    'vat', coalesce((select jsonb_agg(jsonb_build_object('start', o.start_date, 'end', o.end_date))
+                     from public.obligations o where o.client_id = p_client and o.form = '2550Q'), '[]'::jsonb),
+    'existing', coalesce((
+      select jsonb_agg(distinct jsonb_build_object('number', btrim(e.approved_fields ->> 'number'), 'party_tin', coalesce(e.approved_fields ->> 'party_tin', '')))
+      from public.documents d join public.extractions e on e.document_id = d.id
+      join jsonb_array_elements(coalesce(p_numbers, '[]'::jsonb)) n on upper(btrim(n ->> 'number')) = upper(btrim(e.approved_fields ->> 'number'))
+      where d.client_id = p_client and d.doc_type = v_doc_type and d.status = 'posted'), '[]'::jsonb)
+  );
 end;
 $$;
 
@@ -435,10 +456,10 @@ revoke execute on function public.stage_batch(uuid, text, text, jsonb) from publ
 revoke execute on function public.post_staged_batch(uuid, jsonb, text) from public, anon;
 revoke execute on function public.discard_batch(uuid, text) from public, anon;
 revoke execute on function public.batch_review_data(uuid) from public, anon;
-revoke execute on function public.batch_template_accounts(uuid) from public, anon;
+revoke execute on function public.batch_upload_context(uuid, text, jsonb) from public, anon;
 revoke execute on function private.batch_review_draft(uuid) from public, anon, authenticated;
 grant execute on function public.stage_batch(uuid, text, text, jsonb) to authenticated;
 grant execute on function public.post_staged_batch(uuid, jsonb, text) to authenticated;
 grant execute on function public.discard_batch(uuid, text) to authenticated;
 grant execute on function public.batch_review_data(uuid) to authenticated;
-grant execute on function public.batch_template_accounts(uuid) to authenticated;
+grant execute on function public.batch_upload_context(uuid, text, jsonb) to authenticated;
