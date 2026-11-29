@@ -1,8 +1,8 @@
 # TalloCPA OS — Second Memory (design note)
 
-Status: **plan for the Owner's approval** (29 Nov 2026). Nothing here is built yet.
-Companion to [`AI-WORKFORCE.md`](AI-WORKFORCE.md). Decisions the Owner has already made
-are in §15; once approved they move to [`DECISIONS.md`](DECISIONS.md).
+Status: **plan approved by the Owner on 29 Nov 2026** (merged in PR #118). Nothing here is
+built yet. Companion to [`AI-WORKFORCE.md`](AI-WORKFORCE.md). The decisions are recorded in
+[`DECISIONS.md`](DECISIONS.md) as Q85–Q93 (listed in §15).
 
 ---
 
@@ -388,6 +388,9 @@ Everything is added; nothing existing is rewritten.
 | Meeting Secretary, Research Assistant | Settings → AI Employees | No — new rows |
 
 ## 15. Decisions (Owner, 29 Nov 2026)
+
+The Owner approved these nine decisions on 29 Nov 2026. They are recorded in
+[`DECISIONS.md`](DECISIONS.md) as Q85–Q93, in this order.
 
 1. App is the source of truth; the wiki is generated, one way (app → wiki).
 2. Two vaults: Firm Wiki and Client Wiki. Client Wiki on the Owner's and partners'
