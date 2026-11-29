@@ -2112,15 +2112,15 @@
     "semantic_hash": ""
   },
   "src/lib/onboarding/checklist.test.ts": {
-    "mtime": 1795618725.776244,
-    "seen": 1795790037.1953723,
-    "ast_hash": "b521ff5017967042488b12a106627fe5",
+    "mtime": 1795931508.5325499,
+    "seen": 1795931735.5396802,
+    "ast_hash": "bddd06ca5ee47d0d07566a21a305cbe7",
     "semantic_hash": ""
   },
   "src/lib/onboarding/checklist.ts": {
-    "mtime": 1795924724.8398762,
-    "seen": 1795926439.7666528,
-    "ast_hash": "425eb420487f9a4b31fd9ae7cc5ca3f0",
+    "mtime": 1795931440.456852,
+    "seen": 1795931735.5396838,
+    "ast_hash": "54fba2c249160ec2b0af223755d4c314",
     "semantic_hash": ""
   },
   "src/lib/onboarding/files.ts": {
@@ -2130,9 +2130,9 @@
     "semantic_hash": ""
   },
   "src/lib/onboarding/load.ts": {
-    "mtime": 1795928173.4182475,
-    "seen": 1795930897.3399153,
-    "ast_hash": "ec17cf5c8ab9696cf6904eff72bd69b3",
+    "mtime": 1795931450.8062234,
+    "seen": 1795931735.539721,
+    "ast_hash": "0b0c25ca97629cafd09665c7cbc7bace",
     "semantic_hash": ""
   },
   "supabase/tests/onboarding.test.ts": {
@@ -3642,21 +3642,21 @@
     "semantic_hash": ""
   },
   "src/app/(platform)/app/clients/[id]/onboarding/actions.ts": {
-    "mtime": 1795924724.7858334,
-    "seen": 1795926439.7628953,
-    "ast_hash": "eab820273bee6bb56a40cda494122ae3",
+    "mtime": 1795931475.9657695,
+    "seen": 1795931735.5203667,
+    "ast_hash": "aff1556798a13e881485ddaf84c7a7de",
     "semantic_hash": ""
   },
   "src/app/(platform)/app/clients/[id]/onboarding/forms.tsx": {
-    "mtime": 1795924724.7864275,
-    "seen": 1795926439.7628965,
-    "ast_hash": "1e81f47c27bca281953976a7bb1c88f8",
+    "mtime": 1795931475.991687,
+    "seen": 1795931735.520371,
+    "ast_hash": "f8b80930d3d96793bcb22aee2cb5605f",
     "semantic_hash": ""
   },
   "src/app/(platform)/app/clients/[id]/onboarding/page.tsx": {
-    "mtime": 1795924724.7864275,
-    "seen": 1795926439.7628977,
-    "ast_hash": "857a5a9d4a8765507c9043e57c3d79cd",
+    "mtime": 1795931475.9921849,
+    "seen": 1795931735.5203738,
+    "ast_hash": "20ece8a8d7bf4290115c954d18c96290",
     "semantic_hash": ""
   },
   "src/app/(platform)/app/clients/[id]/page.tsx": {
@@ -5616,9 +5616,9 @@
     "semantic_hash": ""
   },
   "supabase/tests/ai-employees.test.ts": {
-    "mtime": 1795930514.3034563,
-    "seen": 1795930897.3442867,
-    "ast_hash": "b3aa9d95f4e5cd962f89b6adbf2d3b64",
+    "mtime": 1795931535.1304185,
+    "seen": 1795931735.5444653,
+    "ast_hash": "aa653ac6fed8ecf29916b8118c56f783",
     "semantic_hash": ""
   },
   "docs/AI-WORKFORCE.md": {
@@ -5814,9 +5814,9 @@
     "semantic_hash": ""
   },
   "docs/ai-desks/README.md": {
-    "mtime": 1795924724.706961,
-    "seen": 1795926439.7690654,
-    "ast_hash": "1b0c5a058a5d15a7312dca09ea068f35",
+    "mtime": 1795931291.8212848,
+    "seen": 1795931735.5467143,
+    "ast_hash": "2667a40d275aa8412f835384f5cd8473",
     "semantic_hash": ""
   },
   "docs/ai-desks/chief-of-staff/README.md": {
@@ -5874,15 +5874,15 @@
     "semantic_hash": ""
   },
   "src/lib/onboarding/ai-tools.test.ts": {
-    "mtime": 1795924724.8398762,
-    "seen": 1795926439.766624,
-    "ast_hash": "3e7afdab2bc8a38fddeaf5a03651d586",
+    "mtime": 1795931494.587191,
+    "seen": 1795931735.5396724,
+    "ast_hash": "bda3d7da412b1217d07e7ef3a64dcc03",
     "semantic_hash": ""
   },
   "src/lib/onboarding/ai-tools.ts": {
-    "mtime": 1795924724.8398762,
-    "seen": 1795926439.7666264,
-    "ast_hash": "66e627adc46c07cf7ac87009df23c352",
+    "mtime": 1795931440.4574006,
+    "seen": 1795931735.5396764,
+    "ast_hash": "3c3dc5b0f957ca0fb0a8d5b4878fc902",
     "semantic_hash": ""
   },
   "supabase/tests/ai-document-clerk.test.ts": {
@@ -5898,9 +5898,9 @@
     "semantic_hash": ""
   },
   "supabase/tests/ai-onboarding-officer.test.ts": {
-    "mtime": 1795924724.8741262,
-    "seen": 1795926439.7682908,
-    "ast_hash": "2bd59c3c09b303b7f334480ea06782c5",
+    "mtime": 1795931494.587574,
+    "seen": 1795931735.5445104,
+    "ast_hash": "16d1aa4eff8f0aab96814d64308e068c",
     "semantic_hash": ""
   },
   "docs/ai-desks/document-clerk/README.md": {
@@ -6477,6 +6477,30 @@
     "mtime": 1795930983.5070102,
     "seen": 1795931253.643705,
     "ast_hash": "f3bafdb2a4a8a19256f125696807c226",
+    "semantic_hash": ""
+  },
+  "supabase/tests/sales-channels.test.ts": {
+    "mtime": 1795931535.1345909,
+    "seen": 1795931735.5459635,
+    "ast_hash": "ec6675d7e7d08772cab847b9e121a2a4",
+    "semantic_hash": ""
+  },
+  "docs/ai-desks/batch-reviewer/README.md": {
+    "mtime": 1795931291.8039134,
+    "seen": 1795931735.5467165,
+    "ast_hash": "1eef0cf8e7b6f3d78dbcae3d6cd37a16",
+    "semantic_hash": ""
+  },
+  "docs/ai-desks/batch-reviewer/batch-review/SKILL.md": {
+    "mtime": 1795931291.8084784,
+    "seen": 1795931735.546719,
+    "ast_hash": "0b1be3ec444984d297cd34c40b6ff896",
+    "semantic_hash": ""
+  },
+  "docs/ai-desks/batch-reviewer/project-instructions.md": {
+    "mtime": 1795931291.8068137,
+    "seen": 1795931735.5467212,
+    "ast_hash": "3c1f7a8cf8e44ab7d12e7b0298922c89",
     "semantic_hash": ""
   },
   "pnpm-lock.yaml": {

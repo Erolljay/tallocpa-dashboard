@@ -40,7 +40,7 @@ const BOOKS = [
 ];
 const OWN = ["ai_employees", "ai_assignments", "ai_tool_grants", "ai_drafts"];
 /** Client records granted with the client (step 2, migration 20270107000002). */
-const CLIENT_RECORDS = ["clients", "obligations", "filing_instances", "return_worksheets"];
+const CLIENT_RECORDS = ["clients", "obligations", "filing_instances", "return_worksheets", "client_pos_machines"];
 /** The Document Clerk's reading (step 3, migration 20270108000002): documents, OCR readings, its clients' suppliers; and the Batch Reviewer's staged batch files (migration 20270112000003). */
 const DOCUMENT_RECORDS = ["documents", "extractions", "client_parties", "parties", "batch_uploads", "batch_rows"];
 

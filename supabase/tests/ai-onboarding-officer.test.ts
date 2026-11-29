@@ -144,6 +144,7 @@ describe.skipIf(!url)("AI Onboarding Officer: checklist, staff load and drafts",
       openingPosted: false,
       yearStartMonth: 1,
       batchUploads: 0,
+      sales: { usesPos: null, manualInvoices: null, posMachines: 0 },
       employees: 0,
       ticks: new Map([["kickoff", { by: OWNER, at: "2026-02-02", note: null }]]),
     });

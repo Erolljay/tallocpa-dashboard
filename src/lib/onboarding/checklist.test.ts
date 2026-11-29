@@ -16,6 +16,7 @@ const facts = (over: Partial<OnboardingFacts> = {}): OnboardingFacts => ({
   openingPosted: false,
   yearStartMonth: 1,
   batchUploads: 0,
+  sales: { usesPos: null, manualInvoices: null, posMachines: 0 },
   employees: 0,
   ticks: new Map(),
   ...over,
@@ -25,10 +26,10 @@ const state = (f: OnboardingFacts) => Object.fromEntries(onboardingChecklist(f).
 describe("onboarding checklist", () => {
   it("starts with everything to do, and leaves out what does not apply yet", () => {
     expect(state(facts())).toEqual({
-      proposal: "todo", contract: "todo", engagement: "todo", cor: "todo", obligations: "todo", team: "todo",
+      proposal: "todo", contract: "todo", engagement: "todo", cor: "todo", obligations: "todo", sales_channels: "todo", team: "todo",
       portal: "todo", portal_login: "na", bir_access: "todo", chart: "todo", opening: "na", prior_returns: "na", history: "na", employees: "na", kickoff: "todo",
     });
-    expect(onboardingProgress(onboardingChecklist(facts()))).toEqual({ done: 0, total: 10 });
+    expect(onboardingProgress(onboardingChecklist(facts()))).toEqual({ done: 0, total: 11 });
   });
 
   it("needs the contract both attached and dated", () => {
@@ -56,8 +57,18 @@ describe("onboarding checklist", () => {
     const f = facts({
       files: { proposal: 1, contract: 1, contractSigned: true }, engagementActive: true, corRecorded: true, obligations: 5, preparer: true, reviewer: true,
       portalUsers: 1, portalSignedIn: true, booksStart: "2027-01-01", openingPosted: true, batchUploads: 2,
+      sales: { usesPos: true, manualInvoices: true, posMachines: 1 },
       ticks: new Map([["bir_access", { by: "u", at: "2026-12-01", note: null }], ["kickoff", { by: "u", at: "2026-12-01", note: null }]]),
     });
-    expect(onboardingProgress(onboardingChecklist(f))).toEqual({ done: 13, total: 13 });
+    expect(onboardingProgress(onboardingChecklist(f))).toEqual({ done: 14, total: 14 });
+  });
+
+  it("asks how the client issues invoices, with each POS machine", () => {
+    expect(state(facts())["sales_channels"]).toBe("todo");
+    expect(state(facts({ sales: { usesPos: true, manualInvoices: true, posMachines: 0 } }))["sales_channels"]).toBe("todo");
+    expect(state(facts({ sales: { usesPos: true, manualInvoices: false, posMachines: 2 } }))["sales_channels"]).toBe("done");
+    expect(state(facts({ sales: { usesPos: false, manualInvoices: true, posMachines: 0 } }))["sales_channels"]).toBe("done");
+    const item = onboardingChecklist(facts({ sales: { usesPos: true, manualInvoices: true, posMachines: 2 } })).find((i) => i.key === "sales_channels")!;
+    expect(item.hint).toBe("POS, 2 machines; manual invoices on request.");
   });
 });
