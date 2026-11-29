@@ -110,6 +110,19 @@ export function taxableYear(date: string, fyeMonth: number): { start: string; en
   return { start, end, label };
 }
 
+/**
+ * The taxable years from the one holding `today` back to the one the books start in, newest
+ * first. Empty when the books start in a later taxable year (set up ahead of time).
+ */
+export function trackerYears(today: string, booksStart: string, fyeMonth: number): { value: string; label: string }[] {
+  const first = taxableYear(booksStart, fyeMonth).start;
+  const out: { value: string; label: string }[] = [];
+  for (let y = taxableYear(today, fyeMonth); y.start >= first; y = taxableYear(`${Number(y.start.slice(0, 4)) - 1}${y.start.slice(4)}`, fyeMonth)) {
+    out.push({ value: y.start, label: y.label });
+  }
+  return out;
+}
+
 /** The quarter of the taxable year (starting `yearStart`) that holds `date`. */
 export function quarterOf(date: string, yearStart: string): Quarter {
   const months = (Number(date.slice(0, 4)) - Number(yearStart.slice(0, 4))) * 12 + Number(date.slice(5, 7)) - Number(yearStart.slice(5, 7));

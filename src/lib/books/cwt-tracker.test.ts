@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildTracker, explainMatch, looseDocuments, matchWindow, quarterOf, taxableYear, trackerTotals, type MatchCandidate, type TrackerData, type TrackerDocument, type TrackerInvoice } from "./cwt-tracker";
+import { buildTracker, explainMatch, looseDocuments, matchWindow, quarterOf, taxableYear, trackerTotals, trackerYears, type MatchCandidate, type TrackerData, type TrackerDocument, type TrackerInvoice } from "./cwt-tracker";
 
 const inv = (p: Partial<TrackerInvoice> & { invoice_id: string; issue_date: string; withholding: number }): TrackerInvoice => ({
   reference: p.invoice_id.toUpperCase(), party_key: "hotel", party_name: "Iloilo Grand Hotel Corp.", party_tin: "004-555-111-000", atc: "WC158",
@@ -20,6 +20,15 @@ describe("taxable year and quarters", () => {
     expect(y.start).toBe("2025-07-01");
     expect(y.end).toBe("2026-06-30");
     expect(quarterOf("2026-03-10", y.start)).toMatchObject({ n: 3, start: "2026-01-01", end: "2026-03-31" });
+  });
+  it("tracker years run from this year back to the books' first year", () => {
+    expect(trackerYears("2026-11-29", "2025-04-01", 12)).toEqual([
+      { value: "2026-01-01", label: "2026" },
+      { value: "2025-01-01", label: "2025" },
+    ]);
+  });
+  it("no tracker years when the books start in a later year", () => {
+    expect(trackerYears("2026-11-29", "2027-01-01", 12)).toEqual([]);
   });
 });
 
