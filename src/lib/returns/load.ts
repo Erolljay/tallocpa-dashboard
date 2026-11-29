@@ -18,6 +18,7 @@ import { withNonDeductible, type NonDeductibleRow } from "./forms/business/book-
 import { buildStatements, type FinancialStatements } from "@/lib/ledger/statements";
 import { defaultCashFlow, type CashFlowClass } from "@/lib/ledger/cash-flow";
 import type { Control, NormalSide } from "@/lib/ledger/types";
+import { allRows } from "@/lib/supabase/all-rows";
 import { supabaseServer } from "@/lib/supabase/server";
 import { lookupParties } from "@/lib/parties/lookup";
 import { loadPayrollContext } from "@/lib/payroll/load";
@@ -141,12 +142,16 @@ export async function loadWorksheet(filingId: string, supabase?: Supabase): Prom
     // One register (slice 2): the approved documents' figures, as register lines.
     booksFrom != null && booksFrom <= docsFrom
       ? Promise.resolve({ data: [] })
-      : db
-          .from("register_lines")
-          .select("document_id, kind, month, line_date, reference, party_name, party_tin, party_address, vatable, vat_exempt, zero_rated, vat, total, atc, withholding, slp_category, documents(file_name, created_at)")
-          .eq("client_id", f.client_id)
-          .gte("month", docsFrom)
-          .lte("month", booksFrom != null && monthOf(dayBefore(booksFrom)) < monthOf(f.period_end) ? monthOf(dayBefore(booksFrom)) : monthOf(f.period_end)),
+      : allRows((a, b) =>
+          db
+            .from("register_lines")
+            .select("document_id, kind, month, line_date, reference, party_name, party_tin, party_address, vatable, vat_exempt, zero_rated, vat, total, atc, withholding, slp_category, documents(file_name, created_at)")
+            .eq("client_id", f.client_id)
+            .gte("month", docsFrom)
+            .lte("month", booksFrom != null && monthOf(dayBefore(booksFrom)) < monthOf(f.period_end) ? monthOf(dayBefore(booksFrom)) : monthOf(f.period_end))
+            .order("id")
+            .range(a, b),
+        ),
     // Earlier worksheets of the same client in the same taxable year.
     db
       .from("return_worksheets")
@@ -156,7 +161,8 @@ export async function loadWorksheet(filingId: string, supabase?: Supabase): Prom
       .gte("filing_instances.period_start", yearStart)
       .lt("filing_instances.period_end", formModule.priorWithinPeriod ? f.period_end : f.period_start),
     // The Books by tax code, for locked months only (refused otherwise).
-    useBooks ? db.rpc("books_return_sources", { p_filing: f.id, p_from: docsFrom }) : Promise.resolve({ data: [], error: null }),
+    // One jsonb value: a table result would stop at the API's Max rows (1,000) and understate the return.
+    useBooks ? db.rpc("books_return_sources_all", { p_filing: f.id, p_from: docsFrom }) : Promise.resolve({ data: [], error: null }),
   ]);
 
   if (booksRes.error) {

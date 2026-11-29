@@ -65,3 +65,24 @@ export async function tickOnboardingAction(clientId: string, item: string, done:
   refresh(clientId);
   return { ok: done ? "Ticked." : "Unticked." };
 }
+
+export interface SalesChannelsInput {
+  usesPos: boolean;
+  manualInvoices: boolean;
+  machines: { min: string; serial_no: string; ptu_number: string; branch: string; z_frequency: "daily" | "monthly" }[];
+}
+
+/** How the client issues invoices: POS (each machine and its Z-reading) and/or manual invoices (public.save_sales_channels). */
+export async function saveSalesChannelsAction(clientId: string, input: SalesChannelsInput): Promise<OnboardingState> {
+  await requireStaff();
+  const supabase = await supabaseServer();
+  const { error } = await supabase.rpc("save_sales_channels", {
+    p_client: clientId,
+    p_uses_pos: input.usesPos,
+    p_manual_invoices: input.manualInvoices,
+    p_machines: input.usesPos ? input.machines.filter((m) => m.min.trim()) : [],
+  });
+  if (error) return { error: error.message };
+  refresh(clientId);
+  return { ok: "Saved." };
+}

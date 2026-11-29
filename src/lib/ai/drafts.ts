@@ -55,6 +55,8 @@ export const DRAFT_KIND_LABELS: Record<string, string> = {
   bir_registration_form: "BIR registration form",
   registration_requests: "Requests to the client",
   authority_document: "Authority document (Secretary's Certificate / SPA)",
+  // Batch Reviewer (src/lib/batch/ai-tools.ts).
+  batch_review: "Batch file review",
 };
 
 /** A kind's label for people: registered by the feature that uses it, else from its name. */

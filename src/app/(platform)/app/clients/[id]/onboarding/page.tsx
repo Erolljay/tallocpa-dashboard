@@ -14,7 +14,7 @@ import { supabaseServer } from "@/lib/supabase/server";
 import { cx } from "@/utils/cx";
 import { ClientTabs } from "../client-tabs";
 import { StatusButton } from "../forms";
-import { ClientFileForm, RemoveFileButton, TickForm } from "./forms";
+import { ClientFileForm, RemoveFileButton, SalesChannelsForm, TickForm } from "./forms";
 
 export default function OnboardingPage(props: PageProps<"/app/clients/[id]/onboarding">) {
   return (
@@ -40,7 +40,7 @@ async function Onboarding({ params, searchParams }: Pick<PageProps<"/app/clients
   const supabase = await supabaseServer();
   const { data: client } = await supabase.from("clients").select("id, name, code, status, fiscal_year_end_month").eq("id", id).maybeSingle();
   if (!client) notFound();
-  const [{ facts, files, accepted }, { data: team }, { data: staff }, { data: openCase }] = await Promise.all([
+  const [{ facts, files, accepted, machines }, { data: team }, { data: staff }, { data: openCase }] = await Promise.all([
     loadOnboarding(supabase, id, client.fiscal_year_end_month),
     supabase.from("staff_assignments").select("user_id").eq("client_id", id),
     supabase.from("staff_profiles").select("user_id, full_name"),
@@ -116,6 +116,18 @@ async function Onboarding({ params, searchParams }: Pick<PageProps<"/app/clients
         </Card>
 
         <AiDraftsPanel clientId={id} kinds={[...ONBOARDING_DRAFT_KINDS]} path={`/app/clients/${id}/onboarding`} title="Suggested by the Onboarding Officer" />
+
+        <div id="sales">
+          <Card title="How the client issues invoices">
+            <SalesChannelsForm
+              clientId={id}
+              usesPos={facts.sales.usesPos}
+              manualInvoices={facts.sales.manualInvoices}
+              machines={machines.map((m) => ({ min: m.min, serial_no: m.serial_no ?? "", ptu_number: m.ptu_number ?? "", branch: m.branch ?? "", z_frequency: m.z_frequency }))}
+              canWork={canWork}
+            />
+          </Card>
+        </div>
 
         <div id="files">
           <Card title="Proposal, contract and other files">

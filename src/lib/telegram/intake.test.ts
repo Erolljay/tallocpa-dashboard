@@ -47,7 +47,7 @@ describe("buttons", () => {
   it("offers every client type for a photo, and round-trips the choice", () => {
     const rows = typeButtons(ID, "image/jpeg");
     const all = rows.flat();
-    expect(all).toHaveLength(8);
+    expect(all).toHaveLength(9);
     for (const b of all) expect(Buffer.byteLength(b.callback_data)).toBeLessThanOrEqual(64);
     expect(parseChoice(all[0].callback_data)).toEqual({ action: "file", docType: "sales_invoice", uploadId: ID });
     expect(parseChoice(all.at(-1)!.callback_data)).toEqual({ action: "cancel", uploadId: ID });
@@ -102,7 +102,7 @@ describe("staff: client and month", () => {
 describe("/send: the type first", () => {
   it("offers every client type, round-trips the choice, and stays within 64 bytes", () => {
     const all = sendTypeButtons().flat();
-    expect(all).toHaveLength(7);
+    expect(all).toHaveLength(8);
     for (const b of all) expect(Buffer.byteLength(b.callback_data)).toBeLessThanOrEqual(64);
     expect(all.map((b) => parseChoice(b.callback_data))).toContainEqual({ action: "sendType", docType: "purchase_receipt" });
     expect(parseChoice("t:z")).toBeNull();

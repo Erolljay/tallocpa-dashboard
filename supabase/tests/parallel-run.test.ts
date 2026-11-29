@@ -141,6 +141,20 @@ describe.skipIf(!url)("parallel run: the Books' figures beside the register", ()
     expect(fromRun).toEqual(fromReturns);
   });
 
+  it("reads every row in one value too, the same rows in the same order (no API row cap)", async () => {
+    const same = await as(
+      PREPARER,
+      `select (select jsonb_agg(to_jsonb(s)) from public.books_return_sources($1) s) = public.books_return_sources_all($1) as returns,
+              (select jsonb_agg(to_jsonb(s)) from public.books_parallel_run($2, '2026-01-01', '2026-03-31') s) = public.books_parallel_run_all($2, '2026-01-01', '2026-03-31') as run,
+              jsonb_array_length(public.books_return_sources_all($1)) as n`,
+      [filingQ1, client],
+    );
+    expect(same.rows[0]).toEqual({ returns: true, run: true, n: expect.any(Number) });
+    expect(same.rows[0].n).toBeGreaterThan(0);
+    await expect(as(OTHER, `select public.books_return_sources_all($1)`, [filingQ1])).rejects.toThrow(/Filing not found/);
+    await expect(as(OTHER, `select public.books_parallel_run_all($1, '2026-01-01', '2026-03-31')`, [client])).rejects.toThrow(/Client not found/);
+  });
+
   it("lets only the Owner and the staff assigned to the client read it", async () => {
     expect((await run(OWNER, "2026-02-01", "2026-02-28")).length).toBeGreaterThan(0);
     expect((await run(REVIEWER, "2026-02-01", "2026-02-28")).length).toBeGreaterThan(0);

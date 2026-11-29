@@ -6,6 +6,7 @@
  */
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { allRows } from "@/lib/supabase/all-rows";
 import { cents, partyBalances, type BooksModule, type JournalLineIn } from "./ui";
 import { toTaxCode, type TaxCode } from "./tax-codes";
 
@@ -76,12 +77,15 @@ export async function loadInvoices(
   kind: "sales" | "purchase",
   opts: { from?: string; to?: string; partyId?: string | null; openOnly?: boolean } = {},
 ): Promise<InvoiceRow[]> {
-  let q = supabase.from("book_invoice_list").select(INVOICE_COLUMNS).eq("client_id", clientId).eq("kind", kind);
-  if (opts.from) q = q.gte("issue_date", opts.from);
-  if (opts.to) q = q.lte("issue_date", opts.to);
-  if (opts.partyId) q = q.eq("party_id", opts.partyId);
-  if (opts.openOnly) q = q.is("voided_at", null).gt("balance_due", 0);
-  const { data, error } = await q.order("issue_date", { ascending: false }).order("created_at", { ascending: false }).limit(5000);
+  const query = () => {
+    let q = supabase.from("book_invoice_list").select(INVOICE_COLUMNS).eq("client_id", clientId).eq("kind", kind);
+    if (opts.from) q = q.gte("issue_date", opts.from);
+    if (opts.to) q = q.lte("issue_date", opts.to);
+    if (opts.partyId) q = q.eq("party_id", opts.partyId);
+    if (opts.openOnly) q = q.is("voided_at", null).gt("balance_due", 0);
+    return q;
+  };
+  const { data, error } = await allRows((a, b) => query().order("issue_date", { ascending: false }).order("created_at", { ascending: false }).order("id").range(a, b));
   if (error) throw new Error(`Could not load the invoices: ${error.message}`);
   return (data ?? []) as unknown as InvoiceRow[];
 }
@@ -108,10 +112,13 @@ export async function loadInvoiceLines(supabase: SupabaseClient, invoiceId: stri
 
 /** A client's Receipts or Payments, newest first, optionally dated from…to. */
 export async function loadSettlements(supabase: SupabaseClient, clientId: string, kind: "receipt" | "payment", opts: { from?: string; to?: string } = {}): Promise<SettlementRow[]> {
-  let q = supabase.from("book_settlements").select(SETTLEMENT_COLUMNS).eq("client_id", clientId).eq("kind", kind);
-  if (opts.from) q = q.gte("settle_date", opts.from);
-  if (opts.to) q = q.lte("settle_date", opts.to);
-  const { data, error } = await q.order("settle_date", { ascending: false }).order("created_at", { ascending: false }).limit(5000);
+  const query = () => {
+    let q = supabase.from("book_settlements").select(SETTLEMENT_COLUMNS).eq("client_id", clientId).eq("kind", kind);
+    if (opts.from) q = q.gte("settle_date", opts.from);
+    if (opts.to) q = q.lte("settle_date", opts.to);
+    return q;
+  };
+  const { data, error } = await allRows((a, b) => query().order("settle_date", { ascending: false }).order("created_at", { ascending: false }).order("id").range(a, b));
   if (error) throw new Error(`Could not load the ${kind}s: ${error.message}`);
   return (data ?? []) as SettlementRow[];
 }
@@ -178,7 +185,7 @@ export async function loadModuleCounts(supabase: SupabaseClient, clientId: strin
     supabase.from("book_settlements").select("id", head).eq("client_id", clientId).eq("kind", "payment").is("voided_at", null),
     supabase.from("book_invoices").select("id", head).eq("client_id", clientId).eq("kind", "sales").is("voided_at", null),
     supabase.from("book_invoices").select("id", head).eq("client_id", clientId).eq("kind", "purchase").is("voided_at", null),
-    supabase.from("book_invoices").select("kind, party_id, party_name").eq("client_id", clientId).is("voided_at", null).limit(20000),
+    allRows((a, b) => supabase.from("book_invoices").select("kind, party_id, party_name").eq("client_id", clientId).is("voided_at", null).order("id").range(a, b)),
     supabase.from("employees").select("id", head).eq("client_id", clientId).eq("active", true),
     supabase.from("payroll_entries").select("id", head).eq("client_id", clientId).eq("pay_month", `${month}-01`),
     supabase.from("journal_entries").select("id", head).eq("client_id", clientId).eq("source", "manual").neq("status", "suggested"),
@@ -207,7 +214,9 @@ export async function loadPartyBalances(supabase: SupabaseClient, clientId: stri
 /** Parties this client deals with, for the invoice form's customer or supplier picker. */
 export async function loadClientParties(supabase: SupabaseClient, clientId: string, kind: "sales" | "purchase"): Promise<{ id: string; name: string; tin: string | null }[]> {
   const role = kind === "sales" ? "customer" : "supplier";
-  const { data } = await supabase.from("client_parties").select("party_id, role, parties(display_name, tin, branch_code)").eq("client_id", clientId).in("role", [role, "both"]).limit(2000);
+  const { data } = await allRows((a, b) =>
+    supabase.from("client_parties").select("party_id, role, parties(display_name, tin, branch_code)").eq("client_id", clientId).in("role", [role, "both"]).order("id").range(a, b),
+  );
   const out = new Map<string, { id: string; name: string; tin: string | null }>();
   for (const r of data ?? []) {
     const p = (Array.isArray(r.parties) ? r.parties[0] : r.parties) as { display_name: string | null; tin: string | null; branch_code: string | null } | null;

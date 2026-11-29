@@ -42,7 +42,7 @@ app on the Qwen API.
 
 ## 3. The AI employees
 
-16 AI employees in 6 departments. Org chart:
+17 AI employees in 6 departments. Org chart:
 <https://claude.ai/artifact/2Nj7saPXTEJe1QAJ1KBgrc> (private to the Owner).
 
 | Department | AI employee | Job | Supervisor | Runs on |
@@ -51,6 +51,7 @@ app on the Qwen API.
 | Client Services | Onboarding Officer | Works the client's Onboarding checklist (§4.1): COR, engagement draft, portal invites, chart of accounts, opening balances draft, kickoff brief | Preparer | Cowork; chat replies in the app |
 | Client Services | Client Concierge | Answers clients on Telegram and the portal: deadlines, missing documents, 2307s, registration status; opens tickets for the rest | Preparer | App (Qwen) |
 | Tax Compliance & Bookkeeping | Document Clerk | After OCR: document type, period, account title, duplicates, odd amounts, the return note to the client | Preparer | App (Qwen) first pass; Cowork catch-up |
+| Tax Compliance & Bookkeeping | Batch Reviewer | Reviews each sales or purchases register uploaded in bulk (by the client in the portal, or by staff): totals against earlier months, every party's TIN and name against the customer and supplier directory, an account title per row from the client's history; saves one draft per file. Staff choose the titles and post | Preparer | Cowork |
 | Tax Compliance & Bookkeeping | Pre-Review Assistant | Compares a return with prior periods, 2307s with sales, the VAT threshold, books with return lines; drafts the review memo | Reviewer | Cowork |
 | Tax Compliance & Bookkeeping | BIR Mail Clerk | Matches BIR confirmations and notices to filings, attaches proof as a draft, flags LOA / PAN / FAN | Preparer | Cowork |
 | Tax Compliance & Bookkeeping | Payment Proof Clerk | Matches the banks' tax payment confirmations (e.g. UnionBank Bills Payment to the BIR) to the return by TIN, form, period and amount; staff click Attach proof to file the PDF and record the payment | Preparer | Cowork |
@@ -64,7 +65,8 @@ app on the Qwen API.
 | Marketing & Growth | Sales Assistant | Proposal drafts from leads and the fee schedule; follow-ups | Owner | Cowork |
 | Marketing & Growth | Marketing Analyst | Monthly report from Firm → Marketing: leads by channel, what brought in proposals | Owner | Cowork |
 
-Hand-offs: Sales Assistant → Onboarding Officer ← Registration Runner. Document Clerk →
+Hand-offs: Sales Assistant → Onboarding Officer ← Registration Runner. Batch Reviewer →
+preparer posts the file. Document Clerk →
 preparer → Pre-Review Assistant → Reviewer → Owner. FS Preparer → Reviewer → Owner
 releases to the portal. Annual Reviewer → Reviewer → Owner approves any amendment.
 
@@ -160,7 +162,7 @@ Read-only at every level. Proposed defaults:
 
 | AI employee | Level |
 |---|---|
-| Document Clerk, Pre-Review Assistant, FS Preparer, Annual Reviewer | Full, assigned clients |
+| Document Clerk, Batch Reviewer, Pre-Review Assistant, FS Preparer, Annual Reviewer | Full, assigned clients |
 | Onboarding Officer | Full, while the client is in Onboarding |
 | Chief of Staff | Summary, all clients |
 | Client Concierge | What the client sees in its own portal, for the businesses that contact can access |
@@ -202,6 +204,7 @@ it in the app.
 |---|---|
 | Everyone | who am I; my work queue; search (uses the global search behind Ctrl/Cmd K); open a client file; add a note; draft a request to a client; open a ticket |
 | Document Clerk | **Built (step 3):** `documents_to_review`, `read_document` (OCR reading, the app's checks, possible duplicates, supplier, account history at Full), `suggest_document_review` (draft: type, period, account, duplicate, return note). Images: later |
+| Batch Reviewer | **Built:** `batches_to_review`, `read_batch` (the app's findings: totals by month against the six months before; each row's TIN and name against the directory; the file's and the usual account title per party; the chart), `suggest_batch_review` (one draft per file: memo, account code and note for the rows that need one). Posting needs the review saved, or the Owner with a reason (migration `20270113000005_batch_review.sql`) |
 | Onboarding Officer | **Built (step 3):** `onboarding_clients`, `onboarding_checklist` (the app's own checklist, COR facts), `staff_for_team` (names, roles, branch, load only), `draft_onboarding_item` (draft: engagement, team, chart of accounts, opening balances that balance, kickoff brief, client request). Sending invites: later, as a person's action |
 | Client Concierge | client status (deadlines, missing documents, open requests); 2307 list; registration status |
 | Pre-Review Assistant | a filing with its prior periods; ledger summary; 2307s against sales; save a draft review memo |

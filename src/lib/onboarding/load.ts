@@ -13,8 +13,21 @@ export interface ClientFileRow {
   created_at: string;
 }
 
+export interface PosMachine {
+  id: string;
+  min: string;
+  serial_no: string | null;
+  ptu_number: string | null;
+  branch: string | null;
+  z_frequency: "daily" | "monthly";
+}
+
 export async function loadOnboarding(db: SupabaseClient, clientId: string, fiscalYearEndMonth: number) {
   const count = (q: PromiseLike<{ count: number | null }>) => q.then((r) => r.count ?? 0);
+  const salesQ = Promise.all([
+    db.from("clients").select("uses_pos, manual_invoices").eq("id", clientId).maybeSingle(),
+    db.from("client_pos_machines").select("id, min, serial_no, ptu_number, branch, z_frequency").eq("client_id", clientId).eq("active", true).order("min"),
+  ]);
   const [files, { data: ticks }, { data: eng }, { data: reg }, obligations, payrollOb, { data: team }, { data: users }, { data: books }, opening, batches, employees, uploadLinks] = await Promise.all([
     db.from("client_files").select("id, kind, title, file_name, signed_on, uploaded_by, created_at").eq("client_id", clientId).order("created_at", { ascending: false }),
     db.from("onboarding_ticks").select("item, note, done_by, done_at").eq("client_id", clientId),
@@ -43,6 +56,8 @@ export async function loadOnboarding(db: SupabaseClient, clientId: string, fisca
   const { data: emails } = ids.length ? await db.rpc("user_emails", { p_user_ids: ids }) : { data: [] };
   const fileRows = (files.data ?? []) as ClientFileRow[];
   const contracts = fileRows.filter((f) => f.kind === "contract");
+  const [{ data: sales }, { data: machineRows }] = await salesQ;
+  const machines = (machineRows ?? []) as PosMachine[];
   const facts: OnboardingFacts = {
     clientId,
     files: {
@@ -63,11 +78,12 @@ export async function loadOnboarding(db: SupabaseClient, clientId: string, fisca
     openingPosted: opening > 0,
     yearStartMonth: (fiscalYearEndMonth % 12) + 1,
     batchUploads: batches,
+    sales: { usesPos: sales?.uses_pos ?? null, manualInvoices: sales?.manual_invoices ?? null, posMachines: machines.length },
     employees,
     ticks: new Map(((ticks ?? []) as { item: string; note: string | null; done_by: string; done_at: string }[]).map((t) => [t.item, { by: t.done_by, at: String(t.done_at).slice(0, 10), note: t.note }])),
   };
   const accepted = funnel
     ? { token: funnel.token as string, acceptedAt: String(funnel.accepted_at), acceptedName: funnel.accepted_name as string, acceptedPosition: funnel.accepted_position as string | null }
     : null;
-  return { facts, files: fileRows, accepted };
+  return { facts, files: fileRows, accepted, machines };
 }
