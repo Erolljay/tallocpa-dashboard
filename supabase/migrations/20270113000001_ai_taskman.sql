@@ -253,3 +253,26 @@ grant execute on function public.ai_task_update(uuid, text, uuid, date, text, te
 grant execute on function public.ai_task_set_status(uuid, text, text) to authenticated;
 grant execute on function public.ai_tasks(uuid, uuid, text, date, integer) to authenticated;
 grant execute on function public.ai_staff_directory() to authenticated;
+
+-- A task Taskman hands to someone else names it, not "Someone": the reassignment notice
+-- (20261216000001) takes the name from staff_profiles, which an AI employee never has.
+create or replace function private.notify_task_reassigned() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare
+  who text;
+  me public.ai_employees;
+begin
+  select full_name into who from public.staff_profiles where user_id = auth.uid();
+  if who is null then
+    select * into me from public.ai_employees where user_id = auth.uid() and key = 'taskman';
+    if me.user_id is not null then
+      select 'Taskman (for ' || o.owner_name || ')' into who from private.ai_taskman_owner(me.brand_id, me.supervisor_user_id) o;
+    end if;
+  end if;
+  perform private.notify(array[new.assigned_to], 'task_assigned',
+    coalesce(who, 'Someone') || ' handed you a task: ' || new.title,
+    case when new.due_date is not null then 'Due ' || to_char(new.due_date, 'FMMon FMDD, YYYY') end,
+    '/app/tasks/' || new.id, new.client_id);
+  return null;
+end;
+$$;

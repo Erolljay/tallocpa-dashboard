@@ -143,6 +143,14 @@ describe.skipIf(!url)("AI Taskman: tasks the Owner approved, and nothing else", 
     expect(listed.map((x) => x.title)).toEqual(["Collect the 2307s"]);
   });
 
+  it("a task Taskman hands to someone else names Taskman and the Owner in the notice", async () => {
+    const mine = ((await ok("list_tasks", { assignee: OWNER })).tasks as { id: string; title: string }[]).find((x) => x.title === "Call the RDO about the ATP")!;
+    await ok("update_task", { task: mine.id, assignee: JOY });
+    const n = (await db.query(`select title from public.notifications where kind = 'task_assigned' and user_id = $1 order by created_at desc limit 1`, [JOY])).rows[0];
+    expect(n.title).toBe("Taskman (for Eroll Owner) handed you a task: Call the RDO about the ATP");
+    await ok("update_task", { task: mine.id, assignee: OWNER });
+  });
+
   it("refuses a person not on the client, an unknown client, a month without a client, and a past due date", async () => {
     expect(await refused("add_task", { title: "Prepare 2550Q", assignee: BEN, client: "TC-9881" })).toMatch(/does not work on this client/);
     expect(await refused("add_task", { title: "Prepare 2550Q", assignee: JOY, client: "TC-0000" })).toMatch(/No client/);
