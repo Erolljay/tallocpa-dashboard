@@ -395,3 +395,5 @@ Each step ships with its tests and goes live switched off until the Owner turns 
 | A6 | Monthly spending cap per in-app AI employee | Owner |
 | A7 | Claude plan for FS season if usage limits are reached | Owner |
 | A8 | Should open annual differences block the annual ITR from being marked prepared until explained, as the monthly tie-outs do? Recommended: yes | Owner |
+| A9 | **Batch Reviewer not set up yet.** Tools are built; the Cowork desk (connector, project, skill, hourly schedule) and its Settings switch are still to do, per [`ai-desks/batch-reviewer/`](ai-desks/batch-reviewer/README.md) | Owner |
+| A10 | **Taskman not set up yet.** Merged (PR #117). Still to do: run the migrations, switch it on in Settings → AI employees with **Every client**, grant its 5 tools, and set up its Cowork desk per [`ai-desks/taskman/`](ai-desks/taskman/README.md) with write tools on **Ask every time** | Owner |
