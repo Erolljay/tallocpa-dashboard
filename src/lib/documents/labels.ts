@@ -10,11 +10,12 @@ export const DOC_TYPES = {
   other: "Other",
   filed_return: "Filed return",
   payment_proof: "Proof of payment",
+  z_reading: "Z-reading (POS)",
 } as const;
 export type DocType = keyof typeof DOC_TYPES;
 
 /** Types a client picks when uploading; filed returns and payment proof come from staff. */
-export const CLIENT_DOC_TYPES: DocType[] = ["sales_invoice", "bir_2307_received", "purchase_receipt", "bir_2307_issued", "payroll", "cor", "other"];
+export const CLIENT_DOC_TYPES: DocType[] = ["sales_invoice", "z_reading", "bir_2307_received", "purchase_receipt", "bir_2307_issued", "payroll", "cor", "other"];
 
 /*
  * The intake streams (rework, 25 November 2026): every document the client sends
@@ -22,7 +23,7 @@ export const CLIENT_DOC_TYPES: DocType[] = ["sales_invoice", "bir_2307_received"
  * one stream, as on the SLP; payroll is separate because its papers are different.
  */
 export const STREAMS = {
-  sales: { label: "Sales", types: ["sales_invoice", "bir_2307_received"] },
+  sales: { label: "Sales", types: ["sales_invoice", "z_reading", "bir_2307_received"] },
   purchases: { label: "Purchases & Expenses", types: ["purchase_receipt", "bir_2307_issued"] },
   payroll: { label: "Payroll", types: ["payroll"] },
   other: { label: "Other", types: ["cor", "other"] },
@@ -42,6 +43,7 @@ export const SOURCE_LABELS: Record<string, string> = {
   email: "Email",
   batch: "Batch",
   telegram: "Telegram",
+  link: "Upload link",
 };
 
 export const docStatusLabel: Record<string, string> = {

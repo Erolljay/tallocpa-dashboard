@@ -4,9 +4,9 @@ import { aiSettingsSchema, keySchema, settingsFor } from "./schema";
 import { aiLoginEmail, DEPARTMENT_ORDER, STANDARD_WORKFORCE } from "./workforce";
 
 describe("standard workforce", () => {
-  it("has the 16 AI employees of the design note plus the Marketing Team connector, each with a unique key in a known department", () => {
-    expect(STANDARD_WORKFORCE).toHaveLength(18);
-    expect(new Set(STANDARD_WORKFORCE.map((e) => e.key)).size).toBe(18);
+  it("has the 17 AI employees of the design note plus the Marketing Team connector and Taskman, each with a unique key in a known department", () => {
+    expect(STANDARD_WORKFORCE).toHaveLength(19);
+    expect(new Set(STANDARD_WORKFORCE.map((e) => e.key)).size).toBe(19);
     for (const e of STANDARD_WORKFORCE) {
       expect(DEPARTMENT_ORDER).toContain(e.department);
       expect(e.key).toMatch(/^[a-z][a-z0-9_]{1,40}$/);
@@ -25,7 +25,7 @@ describe("standard workforce", () => {
 
   it("gives Full books access only to the employees the note lists", () => {
     expect(STANDARD_WORKFORCE.filter((e) => e.booksLevel === "full").map((e) => e.key).sort()).toEqual(
-      ["annual_reviewer", "document_clerk", "fs_preparer", "onboarding_officer", "pre_review_assistant"],
+      ["annual_reviewer", "batch_reviewer", "document_clerk", "fs_preparer", "onboarding_officer", "pre_review_assistant"],
     );
     const chief = STANDARD_WORKFORCE.find((e) => e.key === "chief_of_staff")!;
     expect([chief.booksLevel, chief.allClients]).toEqual(["summary", true]);

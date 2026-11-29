@@ -1,6 +1,8 @@
+import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
 import { RiLogoutBoxRLine } from "@remixicon/react";
 import { Bell, BellFallback } from "@/components/application/notifications/bell";
+import { PortalApp } from "@/components/application/pwa/portal-app";
 import { IdleWatcher } from "@/components/application/session/idle-watcher";
 import { ThemeToggle } from "@/components/application/theme/theme-toggle";
 import { Lockup } from "@/components/brand/lockup";
@@ -10,6 +12,22 @@ import { showDate } from "@/lib/filings/labels";
 import { BusinessSwitcher } from "./business/business-switcher";
 import { portalContext } from "./client-context";
 import { PortalNav } from "./nav/portal-nav";
+
+/* The portal installs as a phone app (Add to Home Screen): see src/components/application/pwa/portal-app.tsx. */
+export const metadata: Metadata = {
+  manifest: "/portal.webmanifest",
+  appleWebApp: { capable: true, title: "Tallo CPA", statusBarStyle: "default" },
+  icons: { apple: "/app-icons/apple-touch-icon.png" },
+};
+
+/* Phone status bar and installed-app title bar match the portal header (BoardUI background-secondary, light and dark). */
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f7f7f7" },
+    { media: "(prefers-color-scheme: dark)", color: "#171717" },
+  ],
+  viewportFit: "cover",
+};
 
 /** Client portal (spec §3.4): mobile first, tabs at the bottom on phones. BoardUI surfaces: secondary-surface header and tab bar on the page ground. */
 export default function PortalLayout({ children }: LayoutProps<"/portal">) {
@@ -41,6 +59,9 @@ export default function PortalLayout({ children }: LayoutProps<"/portal">) {
         </div>
       </header>
       <main className="mx-auto w-full max-w-3xl flex-1 px-4 pt-6 pb-28 sm:pb-10 print:max-w-none print:p-0">
+        <Suspense fallback={null}>
+          <PortalApp />
+        </Suspense>
         <Suspense fallback={null}>
           <ClosingNotice />
         </Suspense>

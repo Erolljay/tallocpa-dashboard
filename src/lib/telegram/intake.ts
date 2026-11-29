@@ -71,6 +71,7 @@ function mimeFromName(name: string): string {
 /** Short button labels; a spreadsheet can only be payroll (OCR reads photos and PDFs). */
 export const BUTTON_LABELS: Partial<Record<DocType, string>> = {
   sales_invoice: "Sales invoice / OR",
+  z_reading: "Z-reading (POS)",
   bir_2307_received: "2307 from customer",
   purchase_receipt: "Purchase / expense",
   bir_2307_issued: "2307 we issued",
@@ -79,7 +80,7 @@ export const BUTTON_LABELS: Partial<Record<DocType, string>> = {
   other: "Other",
 };
 
-const CODES: Record<string, DocType> = { s: "sales_invoice", r: "bir_2307_received", p: "purchase_receipt", i: "bir_2307_issued", y: "payroll", c: "cor", o: "other" };
+const CODES: Record<string, DocType> = { s: "sales_invoice", n: "z_reading", r: "bir_2307_received", p: "purchase_receipt", i: "bir_2307_issued", y: "payroll", c: "cor", o: "other" };
 const CODE_OF = Object.fromEntries(Object.entries(CODES).map(([k, v]) => [v, k])) as Record<DocType, string>;
 
 export type InlineKeyboard = { text: string; callback_data: string }[][];

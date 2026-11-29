@@ -18,7 +18,9 @@ const BRAND = "FF1F4E78";
 const HEADER_ROW = 1;
 const HINT_ROW = 2;
 const FIRST_ROW = 3;
-const LAST_ROW = 2002;
+// 500 rows a file: posting is one statement, which the API stops at 8 seconds (a 2,000-row
+// file took 20 on a test database). A larger register goes in several files.
+const LAST_ROW = 502;
 export const MAX_ROWS = LAST_ROW - FIRST_ROW + 1;
 /** Rows prepared with dropdowns and number formats; more rows may be typed below. */
 const FORMATTED_ROWS = 500;
@@ -49,6 +51,7 @@ export async function buildBatchTemplate(kind: BatchKind, clientName: string, ac
       : "Paid same day: Y for a cash purchase (credits Cash or the account under Paid from), N for a purchase on account (credits Accounts Payable).",
     `${sales ? "Amount received" : "Amount paid"} is optional: when given, it must equal the total less withholding and deductions, within ₱1.`,
     "Upload on the client's Batch upload page. Every row is checked first; the file posts only when every row is clean.",
+    `At most ${MAX_ROWS} rows a file. A larger register goes in several files (for example one per week or per half-month).`,
     "Rows dated before the client's books start go to the register only (for the BIR lists and worksheets), not to the ledger.",
   ])
     instr.addRow([line]).alignment = { wrapText: true };

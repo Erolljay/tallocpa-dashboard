@@ -22,12 +22,16 @@ export interface OnboardingFacts {
   reviewer: boolean;
   portalUsers: number;
   portalSignedIn: boolean;
+  /** The client has an upload link (staff pin it in the client's Viber or Messenger group). */
+  uploadLink: boolean;
   /** YYYY-MM-DD, or null without a chart. */
   booksStart: string | null;
   openingPosted: boolean;
   /** The client's taxable year starts in this month (1–12). */
   yearStartMonth: number;
   batchUploads: number;
+  /** How the client issues invoices, asked at onboarding: null until asked. */
+  sales: { usesPos: boolean | null; manualInvoices: boolean | null; posMachines: number };
   employees: number;
   /** Manual ticks: item → who and when. */
   ticks: Map<string, { by: string; at: string; note: string | null }>;
@@ -79,9 +83,20 @@ export function onboardingChecklist(f: OnboardingFacts): OnboardingItem[] {
     auto("engagement", "Engagement", "Engagement and retainer recorded", f.engagementActive, f.engagementActive ? "Service lines and retainer are on the Overview." : "Record the service lines and monthly retainer on the Overview.", c),
     auto("cor", "Registration", "COR (Form 2303) read", f.corRecorded, f.corRecorded ? "Tax types and registration date recorded." : "Read the COR so the tax types and RDO are recorded.", c),
     auto("obligations", "Registration", "Filing obligations", f.obligations > 0, f.obligations ? `${f.obligations} obligation${f.obligations === 1 ? "" : "s"} from the COR.` : "No obligations yet: they come from the COR's tax types.", c),
+    auto(
+      "sales_channels",
+      "Registration",
+      "How the client issues invoices (POS, manual)",
+      f.sales.usesPos != null && f.sales.manualInvoices != null && (!f.sales.usesPos || f.sales.posMachines > 0),
+      f.sales.usesPos == null || f.sales.manualInvoices == null
+        ? "Ask: does the client use a POS (each machine's MIN and daily or monthly Z-reading), and does it issue manual invoices to customers who ask?"
+        : [f.sales.usesPos ? `POS, ${f.sales.posMachines} machine${f.sales.posMachines === 1 ? "" : "s"}` : "No POS", f.sales.manualInvoices ? "manual invoices on request" : "no manual invoices"].join("; ") + ".",
+      `${c}/onboarding#sales`,
+    ),
     auto("team", "Registration", "Preparer and reviewer assigned", f.preparer && f.reviewer, f.preparer && f.reviewer ? "Both assigned." : `Assign the ${[!f.preparer && "preparer", !f.reviewer && "reviewer"].filter(Boolean).join(" and ")} under Team.`, c),
     auto("portal", "Client access", "Portal user invited", f.portalUsers > 0, f.portalUsers ? `${f.portalUsers} portal user${f.portalUsers === 1 ? "" : "s"}.` : "Invite the client's contact person to the portal.", c),
     auto("portal_login", "Client access", "Client signed in to the portal", f.portalSignedIn, f.portalSignedIn ? "Signed in at least once." : "Walk the client through the first sign-in.", null, f.portalUsers === 0),
+    auto("upload_link", "Client access", "Upload link made", f.uploadLink, f.uploadLink ? "Pin it in the client's Viber or Messenger group." : "Make the upload link under Overview and pin it in the client's group chat.", c),
     manual("bir_access", "Client access", MANUAL_ITEM_LABELS.bir_access,"eBIRForms or eFPS: how returns will be filed and paid. Do not store passwords here.", null),
     auto("chart", "Books", "Chart of accounts and books start", f.booksStart != null, f.booksStart ? `Books start ${f.booksStart}.` : "Set up the chart of accounts and the books start.", `${c}/books`),
     auto("opening", "Books", "Opening balances", f.openingPosted, f.openingPosted ? "Entered; see the checklist on the Books page." : "Enter the opening balances as of the day before the books start (checklist on the Books page).", `${c}/books/tools#opening`, f.booksStart == null),

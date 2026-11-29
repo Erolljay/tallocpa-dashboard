@@ -42,6 +42,7 @@ Access is enforced in the database with Postgres row-level security (RLS), not o
 - BIR LOA Services with LOA risk analytics (Phase 4), see §2
 - **Not in the OS at all (Q66):** FS Audit, Agreed-Upon Procedures, Receivership & Liquidation, Business Processing, Systems Implementation, AI & Business Automation. These run on another platform.
 - Viber, SMS, Messenger channels (later, sent by the app itself like Telegram, Q10, Q38, Q81)
+  - Document intake from Viber and Messenger groups is by **upload link** instead (Q83): built.
 - Registering clients' books as a computerized accounting system (CAS) with BIR (Q18)
 - The nationwide brand (later, Q56, Q60)
 

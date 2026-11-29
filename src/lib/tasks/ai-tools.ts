@@ -6,7 +6,7 @@
  * only after the Owner approved that exact task in the Cowork chat, and Cowork itself asks
  * the Owner before every call (the desk sets these tools to "Ask every time"). Nothing but
  * staff tasks is written; the rules are in the database (migration
- * 20270113000001_ai_taskman.sql): the client must be one Taskman may read, the person must
+ * 20270114000001_ai_taskman.sql): the client must be one Taskman may read, the person must
  * work on it, and Taskman changes only tasks it created or the Owner's own, never a
  * billable job or one in review.
  */

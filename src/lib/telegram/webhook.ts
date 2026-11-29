@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { monthChoices, openMonth } from "@/lib/documents/cutoff";
 import { showMonth, type DocType } from "@/lib/documents/labels";
 import { manilaToday } from "@/lib/filings/run";
-import { runOcr } from "@/lib/ocr/run";
+import { readOrQueue } from "@/lib/ocr/schedule";
 import type { TelegramApi } from "./api";
 import {
   BUTTON_LABELS,
@@ -283,7 +283,7 @@ async function sendUnderMode(admin: SupabaseClient, tg: TelegramApi, link: Link,
   return async () => {
     const { filed } = await fileUploads(admin, tg, [upload], docType, month);
     await reportSend(admin, tg, upload, say);
-    for (const id of filed) await runOcr(admin, id).catch(() => undefined);
+    for (const id of filed) await readOrQueue(admin, id);
   };
 }
 
@@ -436,6 +436,6 @@ async function onChoice(admin: SupabaseClient, tg: TelegramApi, q: NonNullable<T
     if (failed.length) lines.push(`Could not send ${failed.join(", ")}. Please send ${failed.length === 1 ? "it" : "them"} again or use the portal.`);
     await tg.editMessage(chatId, messageId, lines.join("\n"));
     // Read each document with OCR, as a portal upload is; the nightly job retries any it misses.
-    for (const id of filed) await runOcr(admin, id).catch(() => undefined);
+    for (const id of filed) await readOrQueue(admin, id);
   };
 }

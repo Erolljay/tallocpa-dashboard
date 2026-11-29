@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { RiDownloadLine } from "@remixicon/react";
-import { Card, LinkButton, Notice, PageHeader, Skeleton } from "@/components/ui";
+import { Badge, Card, LinkButton, Notice, PageHeader, Skeleton } from "@/components/ui";
 import { BATCH_KINDS, type BatchKind } from "@/lib/batch/register";
+import { MAX_ROWS } from "@/lib/batch/xlsx";
 import { payrollAccess } from "@/lib/payroll/data";
 import { formatAmount } from "@/lib/returns/money";
 import { cx } from "@/utils/cx";
@@ -33,10 +34,12 @@ async function Batch({ params, searchParams }: Pick<PageProps<"/app/clients/[id]
   const kind: BatchKind = one(sp.kind) === "purchases" ? "purchases" : "sales";
   const [{ data: books }, { data: batches }, { data: staff }] = await Promise.all([
     supabase.from("client_books").select("books_start").eq("client_id", id).maybeSingle(),
-    supabase.from("batch_uploads").select("id, kind, file_name, row_count, booked_count, total, first_date, last_date, uploaded_by, created_at").eq("client_id", id).order("created_at", { ascending: false }).limit(50),
+    supabase.from("batch_uploads").select("id, kind, file_name, row_count, booked_count, total, first_date, last_date, uploaded_by, created_at, status, source").eq("client_id", id).order("created_at", { ascending: false }).limit(50),
     supabase.from("staff_profiles").select("user_id, full_name"),
   ]);
   const nameOf = new Map((staff ?? []).map((s) => [s.user_id, s.full_name as string]));
+  const waiting = (batches ?? []).filter((b) => b.status === "waiting_review");
+  const done = (batches ?? []).filter((b) => b.status !== "waiting_review");
   const tab = (k: BatchKind) => (
     <Link
       key={k}
@@ -61,13 +64,31 @@ async function Batch({ params, searchParams }: Pick<PageProps<"/app/clients/[id]
       {!books && <Notice tone="blocked">Set up the client&apos;s chart of accounts first (Books page): every row needs an account title from it.</Notice>}
       <nav className="flex flex-wrap gap-2" aria-label="Register">{(["sales", "purchases"] as const).map(tab)}</nav>
 
+      {waiting.length > 0 && (
+        <Card title={`Waiting for review (${waiting.length})`}>
+          <ul className="divide-y divide-separator-border">
+            {waiting.map((b) => (
+              <li key={b.id} className="flex flex-wrap items-center justify-between gap-3 py-2">
+                <div>
+                  <Link href={`/app/clients/${id}/batch/${b.id}`} className="text-body-medium text-text-primary hover:underline">{b.file_name}</Link>
+                  <p className="text-caption-1-regular text-text-tertiary">
+                    {BATCH_KINDS[b.kind as BatchKind]} · {b.row_count} rows · {formatAmount(toCentavos(b.total))} · {b.source === "portal" ? "from the client" : `by ${nameOf.get(b.uploaded_by) ?? "staff"}`} · {String(b.created_at).slice(0, 10)}
+                  </p>
+                </div>
+                <LinkButton href={`/app/clients/${id}/batch/${b.id}`} variant="secondary" size="sm">Review</LinkButton>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
       <Card title={BATCH_KINDS[kind]}>
         <div className="space-y-4">
           <ol className="list-decimal space-y-1 ps-5 text-body-regular text-text-secondary">
             <li>Download the template. It lists this client&apos;s chart in the account dropdowns.</li>
             <li>Fill one row per invoice. VATable amounts include VAT; individuals need last, first and middle name.</li>
-            <li>Check the rows. Every problem is listed by row; nothing posts until all rows are clean.</li>
-            <li>Post. The rows go to the register as &ldquo;Batch · no image&rdquo;{books ? `, and those dated from ${String(books.books_start).slice(0, 10)} to the ledger` : ""}.</li>
+            <li>Check the rows. Every problem is listed by row; nothing posts until all rows are clean. At most {MAX_ROWS} rows a file: a larger register goes in several files.</li>
+            <li>Send it for review. The Batch Reviewer checks the totals, each party&apos;s TIN and name against the directory, and the account titles; then you post it from its review page.</li>
           </ol>
           <LinkButton href={`/app/clients/${id}/batch/template?kind=${kind}`} variant="secondary" prefetch={false}>
             <RiDownloadLine aria-hidden className="size-4" /> Download the {kind} template
@@ -77,19 +98,20 @@ async function Batch({ params, searchParams }: Pick<PageProps<"/app/clients/[id]
       </Card>
 
       <Card title="Uploaded files">
-        {(batches ?? []).length === 0 ? (
+        {done.length === 0 ? (
           <p className="text-body-regular text-text-secondary">No batch uploads yet.</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[40rem] text-body-regular">
               <thead className="text-body-medium text-text-tertiary">
-                <tr><th className="pb-2 text-start">Uploaded</th><th className="pb-2 text-start">File</th><th className="pb-2 text-start">Dates</th><th className="pb-2 text-end">Rows</th><th className="pb-2 text-end">In the ledger</th><th className="pb-2 text-end">Total</th></tr>
+                <tr><th className="pb-2 text-start">Uploaded</th><th className="pb-2 text-start">File</th><th className="pb-2 text-start">Status</th><th className="pb-2 text-start">Dates</th><th className="pb-2 text-end">Rows</th><th className="pb-2 text-end">In the ledger</th><th className="pb-2 text-end">Total</th></tr>
               </thead>
               <tbody>
-                {(batches ?? []).map((b) => (
+                {done.map((b) => (
                   <tr key={b.id} className="border-t border-separator-border">
                     <td className="py-2 pe-3">{String(b.created_at).slice(0, 10)} · {nameOf.get(b.uploaded_by) ?? "—"}</td>
-                    <td className="py-2 pe-3">{BATCH_KINDS[b.kind as BatchKind]} · {b.file_name}</td>
+                    <td className="py-2 pe-3"><Link href={`/app/clients/${id}/batch/${b.id}`} className="hover:underline">{BATCH_KINDS[b.kind as BatchKind]} · {b.file_name}</Link></td>
+                    <td className="py-2 pe-3">{b.status === "posted" ? <Badge tone="done">Posted</Badge> : <Badge tone="neutral">Set aside</Badge>}</td>
                     <td className="py-2 pe-3 tabular-nums">{b.first_date ? `${b.first_date} to ${b.last_date}` : "—"}</td>
                     <td className="py-2 text-end tabular-nums">{b.row_count}</td>
                     <td className="py-2 text-end tabular-nums">{b.booked_count}</td>
