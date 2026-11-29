@@ -35,6 +35,11 @@ const nextConfig: NextConfig = {
     ]);
   },
   partialPrefetching: true,
+  // The Firm Wiki download reads the firm documents from disk at request time
+  // (src/lib/wiki/docs.ts), so they must ship with its function.
+  outputFileTracingIncludes: {
+    "/app/settings/firm-wiki": ["./docs/AI-WORKFORCE.md", "./docs/SECOND-MEMORY.md", "./docs/DECISIONS.md", "./docs/ai-desks/**/*.md"],
+  },
   experimental: {
     // Keep a visited page in the browser for 30 seconds, so going back to a tab you just
     // left shows it at once instead of asking the server again. Every save (a Server

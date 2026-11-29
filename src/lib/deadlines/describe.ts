@@ -2,7 +2,7 @@
  * Plain-language wording for deadline rules, and which tax type each form belongs
  * to, for the Owner's Settings page (spec §3.3).
  */
-import type { DueRule, Frequency } from "./engine";
+import type { DueRule, Frequency, PeriodFilter } from "./engine";
 
 /** 1 → "1st", 22 → "22nd". */
 export const ordinal = (n: number) => {
@@ -42,3 +42,16 @@ export const FREQUENCY_SECTIONS: { frequency: Frequency; title: string; hint: st
   { frequency: "quarterly", title: "Quarterly returns", hint: "Counted from the end of the reporting quarter." },
   { frequency: "annual", title: "Annual returns", hint: "Counted from the end of the year (calendar or the client's taxable year)." },
 ];
+
+/** Which periods a rule files for, when it is not every period (" · Q1 to Q3 only"); empty for every period. */
+export function describePeriods(filter: PeriodFilter, calendarYear: boolean): string {
+  const lastMonth = calendarYear ? "December" : "the year's last month";
+  const notes: Record<PeriodFilter, string> = {
+    all: "",
+    exclude_quarter_end_months: " · 1st and 2nd month of each quarter only",
+    exclude_last_quarter: " · Q1 to Q3 only",
+    exclude_year_end_month: ` · every month except ${lastMonth}`,
+    year_end_month_only: ` · ${lastMonth} only`,
+  };
+  return notes[filter];
+}

@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { Badge, Card, PageHeader, Skeleton } from "@/components/ui";
+import { AnchorButton, Badge, Card, PageHeader, Skeleton } from "@/components/ui";
 import { requireOwner } from "@/lib/auth";
-import { describeDue, FREQUENCY_SECTIONS, taxTypeOfForm } from "@/lib/deadlines/describe";
+import { describeDue, describePeriods, FREQUENCY_SECTIONS, taxTypeOfForm } from "@/lib/deadlines/describe";
 import type { DueRule, Frequency, PeriodFilter } from "@/lib/deadlines/engine";
 import { supabaseServer } from "@/lib/supabase/server";
 import { manilaToday } from "@/lib/filings/run";
@@ -16,7 +16,7 @@ export default function SettingsPage() {
     <>
       <PageHeader
         title="Settings"
-        description="Brand, fee schedule, branches and your stand-in, where clients pay, BIR deadline rules and non-working days. Rule changes move the due dates of filings not yet filed; filed ones keep their dates."
+        description="Brand, fee schedule, branches and your stand-in, the Firm Wiki, where clients pay, BIR deadline rules and non-working days. Rule changes move the due dates of filings not yet filed; filed ones keep their dates."
       />
       <div className="mb-6 grid gap-4 sm:grid-cols-2">
         <Card title="Brand" actions={<Link href="/app/settings/brand" className="text-body-regular text-button-ghost-foreground hover:underline">Open</Link>}>
@@ -36,6 +36,9 @@ export default function SettingsPage() {
         </Card>
         <Card title="Mailboxes" actions={<Link href="/app/settings/mailboxes" className="text-body-regular text-button-ghost-foreground hover:underline">Open</Link>}>
           <p className="text-body-regular text-text-secondary">Connect your inbox and support@, read only, for BIR mail and the banks&apos; payment confirmations.</p>
+        </Card>
+        <Card title="Firm Wiki (Obsidian)" actions={<AnchorButton href="/app/settings/firm-wiki" download variant="secondary" size="sm">Download vault</AnchorButton>}>
+          <p className="text-body-regular text-text-secondary">The firm&apos;s rules, deadlines, fee schedule, chart templates and SOPs as an Obsidian vault, built from the app when you download it. No client data. Make changes in the app, never in the vault.</p>
         </Card>
       </div>
       <Suspense fallback={<Skeleton rows={3} />}>
@@ -101,17 +104,7 @@ const fmtDate = (d: string) => new Intl.DateTimeFormat("en-PH", { dateStyle: "me
 const kindLabel: Record<string, string> = { regular: "Regular", special: "Special non-working", suspension: "Work suspension", local: "Local" };
 
 /** Which periods the rule files for, when it is not every period. */
-function periodNote(r: Rule): string {
-  const lastMonth = r.calendar_year ? "December" : "the year's last month";
-  const notes: Record<PeriodFilter, string> = {
-    all: "",
-    exclude_quarter_end_months: " · 1st and 2nd month of each quarter only",
-    exclude_last_quarter: " · Q1 to Q3 only",
-    exclude_year_end_month: ` · every month except ${lastMonth}`,
-    year_end_month_only: ` · ${lastMonth} only`,
-  };
-  return notes[r.period_filter];
-}
+const periodNote = (r: Rule) => describePeriods(r.period_filter, r.calendar_year);
 
 function appliesTo(r: Rule) {
   if (r.channel === "efps") return `eFPS · Group ${r.efps_group}`;
