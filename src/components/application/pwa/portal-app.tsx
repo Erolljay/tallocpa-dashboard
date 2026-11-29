@@ -6,15 +6,16 @@ import { RiDownloadLine, RiShareBoxLine } from "@remixicon/react";
 import { CloseButton } from "@/components/base/buttons/close-button";
 import { Mark } from "@/components/brand/mark";
 import { Button } from "@/components/ui";
+import { cx } from "@/utils/cx";
 
 /*
  * The client portal as a phone app (PWA). The manifest is /portal.webmanifest
  * (src/app/(platform)/portal.webmanifest/route.ts); the service worker,
  * public/portal-sw.js, only shows an offline page and never caches client data.
  *
- * PortalApp registers the service worker and, on portal Home on a phone, offers
+ * PortalApp registers the service worker and, on portal Home on a phone or tablet, offers
  * to install: Android/Chrome gets an Install button (the browser's own prompt);
- * iPhone/iPad Safari, which has no prompt, gets the Share → Add to Home Screen
+ * iPhone/iPad, which has no prompt, gets the Share → Add to Home Screen
  * steps. Hidden once installed, opened from the home screen, or dismissed.
  */
 
@@ -54,10 +55,10 @@ function computeMode(): Mode {
   if (standalone) return "hidden";
   if (deferred) return "prompt";
   const ua = navigator.userAgent;
-  // iPadOS reports itself as a Mac; touch points tell them apart. Only Safari can add to the home screen there.
+  // iPadOS reports itself as a Mac; touch points tell them apart. Since iOS 16.4 every
+  // iPhone/iPad browser (Safari, Chrome, Edge, Firefox) can add to the home screen from Share.
   const ios = /iPhone|iPad|iPod/.test(ua) || (ua.includes("Macintosh") && navigator.maxTouchPoints > 1);
-  const safari = /Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS/.test(ua);
-  return ios && safari ? "ios" : "hidden";
+  return ios ? "ios" : "hidden";
 }
 
 function subscribe(onChange: () => void) {
@@ -104,7 +105,11 @@ export function PortalApp() {
   if (mode === "hidden" || pathname !== "/portal") return null;
 
   return (
-    <section aria-label="Install the Tallo CPA app" className="mb-6 flex items-start gap-3 rounded-3xl border border-border-button-default bg-background-primary-default p-4 sm:hidden print:hidden">
+    <section
+      aria-label="Install the Tallo CPA app"
+      // iPhone/iPad: always. The Install button: touch screens only (phones and tablets), not desktop computers.
+      className={cx("mb-6 items-start gap-3 rounded-3xl border border-border-button-default bg-background-primary-default p-4 print:hidden", mode === "ios" ? "flex" : "hidden pointer-coarse:flex")}
+    >
       <Mark className="mt-0.5 size-10 shrink-0" />
       <div className="min-w-0 flex-1">
         <p className="text-headline-medium text-text-primary">Get the Tallo CPA app</p>
@@ -119,7 +124,7 @@ export function PortalApp() {
         ) : (
           <ol className="mt-1 flex flex-col gap-1 text-body-regular text-text-secondary">
             <li>
-              1. Tap Share <RiShareBoxLine aria-label="(the Share icon)" className="inline size-4 align-[-3px] text-foreground-icon-secondary" /> in Safari.
+              1. Tap the Share button <RiShareBoxLine aria-label="(the Share icon)" className="inline size-4 align-[-3px] text-foreground-icon-secondary" />.
             </li>
             <li>
               2. Choose <span className="text-body-medium text-text-primary">Add to Home Screen</span>
