@@ -59,7 +59,9 @@ export default function PortalLayout({ children }: LayoutProps<"/portal">) {
         </div>
       </header>
       <main className="mx-auto w-full max-w-3xl flex-1 px-4 pt-6 pb-28 sm:pb-10 print:max-w-none print:p-0">
-        <PortalApp />
+        <Suspense fallback={null}>
+          <PortalApp />
+        </Suspense>
         <Suspense fallback={null}>
           <ClosingNotice />
         </Suspense>
