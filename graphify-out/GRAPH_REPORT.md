@@ -1,17 +1,17 @@
 # Graph Report - tallocpa-dashboard  (2026-11-29)
 
 ## Corpus Check
-- 1257 files · ~1,052,301 words
+- 1257 files · ~1,052,382 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 23 file(s) not represented in the graph (top: .css 11, (none) 5, .woff2 3)
 
 ## Summary
-- 7717 nodes · 26469 edges · 229 communities (211 shown, 18 thin omitted)
+- 7717 nodes · 26470 edges · 228 communities (210 shown, 18 thin omitted)
 - Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 248 edges (avg confidence: 0.85)
 - Token cost: 240,974 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `ea064dc4`
+- Built from commit: `a6504219`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -172,7 +172,6 @@
 - portal-billing.test.ts
 - protocol.ts
 - books/periods.ts
-- opengraph-image.tsx
 - notification-bell.tsx
 - lead-attribution.test.ts
 - Security Audit
@@ -266,7 +265,7 @@
 - **Return lifecycle: intake to filed return** — docs_spec_ocr_intake_review_queue, docs_spec_bookkeeping, docs_spec_tax_computation_returns, docs_spec_sign_off_chain, docs_spec_period_lock [EXTRACTED 1.00]
 - **Deadline generation flow** — docs_spec_deadline_rules_as_data, docs_spec_holiday_rollforward, docs_spec_calendar_year_withholding, docs_spec_filing_instance_generation, readme_bir_deadline_engine, docs_setup_generate_filings_cron [INFERRED 0.85]
 
-## Communities (229 total, 18 thin omitted)
+## Communities (228 total, 18 thin omitted)
 
 ### Community 0 - "LinkButton"
 Cohesion: 0.12
@@ -876,10 +875,6 @@ Nodes (16): ERR, fail(), handleBody(), handleMessage(), Id, isRequest(), LATEST_
 Cohesion: 0.36
 Nodes (7): BooksMonthRow, BOOKS_MONTH_STATUS_LABELS, BooksMonthStatus, isLocked(), monthsInPeriod(), onlyBooksReady(), periodLocked()
 
-### Community 167 - "opengraph-image.tsx"
-Cohesion: 0.40
-Nodes (5): alt, contentType, Image(), montserrat(), size
-
 ### Community 168 - "notification-bell.tsx"
 Cohesion: 0.05
 Nodes (78): GET(), emit(), listeners, markReadLocally(), onChanged(), onFocus(), onVisible(), refreshBell() (+70 more)
@@ -969,8 +964,8 @@ Cohesion: 0.40
 Nodes (3): as(), postRun(), root
 
 ### Community 192 - "profile.ts"
-Cohesion: 0.07
-Nodes (42): BrandSettings(), BrandSettingsPage(), COLUMNS, EXPIRING, fmtMonth(), GrossReceiptsCard(), birSchema, blank() (+34 more)
+Cohesion: 0.06
+Nodes (47): alt, contentType, Image(), montserrat(), size, BrandSettings(), BrandSettingsPage(), COLUMNS (+39 more)
 
 ### Community 194 - "bir-mail-clerk/README.md"
 Cohesion: 0.17
@@ -1001,8 +996,8 @@ Cohesion: 0.10
 Nodes (26): checkFields(), Issue, num(), msgs(), ok, dateFarFromMonth(), iso(), month() (+18 more)
 
 ### Community 202 - "batch-reviewer/README.md"
-Cohesion: 0.17
-Nodes (9): Batch review, Rules, Steps, How you work, Your job, Batch Reviewer's desk, Before you start (TalloCPA OS), Check it (+1 more)
+Cohesion: 0.13
+Nodes (11): Batch review, Rules, Steps, How you work, Your job, Batch Reviewer's desk, Before you start (TalloCPA OS), Check it (+3 more)
 
 ### Community 203 - "Client-Side and Browser Hunting"
 Cohesion: 0.18
@@ -1041,8 +1036,8 @@ Cohesion: 0.29
 Nodes (7): seedDeadlineRules, SeedHoliday, seedHolidays, seedHolidays2026, seedHolidays2027, buildSeedSql(), q()
 
 ### Community 215 - "ai-desks/README.md"
-Cohesion: 0.17
-Nodes (9): 1. TalloCPA OS (once), 2. Claude Code (once per computer), 3. Add your marketing skills from GitHub, 4. `CLAUDE.md` for the marketing folder, 5. Example prompts by role, Check it, Marketing Team (Claude Code), AI employees' desks (Claude Cowork) (+1 more)
+Cohesion: 0.25
+Nodes (7): 1. TalloCPA OS (once), 2. Claude Code (once per computer), 3. Add your marketing skills from GitHub, 4. `CLAUDE.md` for the marketing folder, 5. Example prompts by role, Check it, Marketing Team (Claude Code)
 
 ### Community 218 - "AI, LLM, and Agent Hunting"
 Cohesion: 0.20
@@ -1113,7 +1108,7 @@ Cohesion: 0.40
 Nodes (3): as(), attach(), root
 
 ## Knowledge Gaps
-- **32 isolated node(s):** `RFC-2606`, `RFC-9728`, `DO_NOT_TRACK`, `NODE_USE_ENV_PROXY`, `npx` (+27 more)
+- **32 isolated node(s):** `DO_NOT_TRACK`, `NODE_USE_ENV_PROXY`, `npx`, `RFC-4180`, `RFC-7636` (+27 more)
   These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 2248 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **18 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
@@ -1121,16 +1116,16 @@ Nodes (3): as(), attach(), root
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `vitest` connect `vitest` to `LinkButton`, `client`, `form-1601c.ts`, `quote/page.tsx`, `portalContext`, `opening.ts`, `Badge`, `rules.ts`, `statements.ts`, `cwt-tracker.ts`, `scores/page.tsx`, `compare.ts`, `next`, `form-1604e.ts`, `gemini.ts`, `handler.ts`, `requireStaff`, `marketing/page.tsx`, `fixed-assets/page.tsx`, `returns/types.ts`, `webhook.ts`, `app/settings/page.tsx`, `fees/[id]/page.tsx`, `source.ts`, `z-reading/fields.ts`, `portal/page.tsx`, `app/page.tsx`, `Card`, `marketing/ai-tools.ts`, `safeguards.ts`, `blocks.tsx`, `ledger/types.ts`, `supabaseServer`, `Centavos`, `tin.ts`, `registration/ai-tools.ts`, `portal/reports/page.tsx`, `portal/layout.tsx`, `document-scanner.tsx`, `intake-picker.tsx`, `ingest.ts`, `arap.ts`, `server-only`, `return-file-actions.ts`, `ledger/books.ts`, `acting-approver/page.tsx`, `env.ts`, `approval-memo.tsx`, `filings/run.ts`, `year-end/page.tsx`, `payment-proof/poll.ts`, `board.ts`, `package.json`, `onboarding/ai-tools.ts`, `register/page.tsx`, `batch/register.ts`, `[id]/review-form.tsx`, `read.test.ts`, `move-bar.tsx`, `invoice-pages.tsx`, `steps.ts`, `filed-returns.ts`, `batch/review.ts`, `tasks/page.tsx`, `money.ts`, `notes.ts`, `supabaseAdmin`, `dispatch.ts`, `template.ts`, `authority-templates.ts`, `ref_node_path`, `pre-review-tools.ts`, `documents/actions.ts`, `quote.ts`, `cycle/page.tsx`, `cancel-server.ts`, `proposal-view.tsx`, `calendar/page.tsx`, `portal-billing.test.ts`, `protocol.ts`, `books/periods.ts`, `notification-bell.tsx`, `lead-attribution.test.ts`, `app/documents/page.tsx`, `ticked-allocation.test.ts`, `acting-approver.test.ts`, `idle-watcher.tsx`, `workpapers.test.ts`, `holiday-list.ts`, `rates.ts`, `ui.ts`, `addDays`, `calendar/schedule.ts`, `contribution-remittances.test.ts`, `profile.ts`, `lock-bar.tsx`, `toCentavos`, `ocr/fields.ts`, `books/data.ts`, `public.ts`, `collections/ai-tools.ts`, `filings/actions.ts`, `ref_node_fs`, `ledger.test.ts`, `tieouts.test.ts`, `parallel-run.test.ts`, `returns-sign-off.test.ts`?**
-  _High betweenness centrality (0.166) - this node is a cross-community bridge._
-- **What connects `RFC-2606`, `RFC-9728`, `DO_NOT_TRACK` to the rest of the system?**
+  _High betweenness centrality (0.152) - this node is a cross-community bridge._
+- **What connects `DO_NOT_TRACK`, `NODE_USE_ENV_PROXY`, `npx` to the rest of the system?**
   _32 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `LinkButton` be split into smaller, more focused modules?**
   _Cohesion score 0.11819727891156463 - nodes in this community are weakly interconnected._
-- **Why does `next` connect `next` to `LinkButton`, `quote/page.tsx`, `dependencies`, `portalContext`, `Badge`, `rules.ts`, `statements.ts`, `cwt-tracker.ts`, `scores/page.tsx`, `compare.ts`, `[key]/page.tsx`, `handler.ts`, `requireStaff`, `marketing/page.tsx`, `fixed-assets/page.tsx`, `webhook.ts`, `app/settings/page.tsx`, `fees/[id]/page.tsx`, `books/forms.tsx`, `clients/[id]/page.tsx`, `portal/page.tsx`, `settlement-pages.tsx`, `app/page.tsx`, `Card`, `blocks.tsx`, `ledger/types.ts`, `lib/books/actions.ts`, `supabaseServer`, `cx`, `modal.tsx`, `portal/reports/page.tsx`, `portal/layout.tsx`, `intake-picker.tsx`, `form-2316.tsx`, `ingest.ts`, `server-only`, `return-file-actions.ts`, `ledger/books.ts`, `acting-approver/page.tsx`, `env.ts`, `parallel-run.tsx`, `approval-memo.tsx`, `filings/run.ts`, `gap/page.tsx`, `react`, `year-end/page.tsx`, `payment-proof/poll.ts`, `[id]/books/page.tsx`, `link-upload.tsx`, `[clientId]/[year]/page.tsx`, `package.json`, `register/page.tsx`, `documents/[id]/page.tsx`, `batch/register.ts`, `@remixicon/react`, `[id]/review-form.tsx`, `move-bar.tsx`, `formatAmount`, `Skeleton`, `invoice-pages.tsx`, `steps.ts`, `transactions-actions.ts`, `tasks/page.tsx`, `money.ts`, `business-switcher.tsx`, `payroll/data.ts`, `supabaseAdmin`, `dispatch.ts`, `documents/actions.ts`, `portal-app.tsx`, `ledger/data.ts`, `cycle/page.tsx`, `leads/page.tsx`, `proposal-view.tsx`, `calendar/page.tsx`, `opengraph-image.tsx`, `notification-bell.tsx`, `step-files.tsx`, `app/documents/page.tsx`, `[draft]/page.tsx`, `idle-watcher.tsx`, `site-document.tsx`, `ui.ts`, `profile.ts`, `lock-bar.tsx`, `toCentavos`, `books/data.ts`, `filings/actions.ts`, `workpapers/page.tsx`, `payroll/forms.tsx`, `binder/page.tsx`?**
-  _High betweenness centrality (0.106) - this node is a cross-community bridge._
+- **Why does `next` connect `next` to `LinkButton`, `quote/page.tsx`, `dependencies`, `portalContext`, `Badge`, `rules.ts`, `statements.ts`, `cwt-tracker.ts`, `scores/page.tsx`, `compare.ts`, `[key]/page.tsx`, `handler.ts`, `requireStaff`, `marketing/page.tsx`, `fixed-assets/page.tsx`, `webhook.ts`, `app/settings/page.tsx`, `fees/[id]/page.tsx`, `books/forms.tsx`, `clients/[id]/page.tsx`, `portal/page.tsx`, `settlement-pages.tsx`, `app/page.tsx`, `Card`, `blocks.tsx`, `ledger/types.ts`, `lib/books/actions.ts`, `supabaseServer`, `cx`, `modal.tsx`, `portal/reports/page.tsx`, `portal/layout.tsx`, `intake-picker.tsx`, `form-2316.tsx`, `ingest.ts`, `server-only`, `return-file-actions.ts`, `ledger/books.ts`, `acting-approver/page.tsx`, `env.ts`, `parallel-run.tsx`, `approval-memo.tsx`, `filings/run.ts`, `gap/page.tsx`, `react`, `year-end/page.tsx`, `payment-proof/poll.ts`, `[id]/books/page.tsx`, `link-upload.tsx`, `[clientId]/[year]/page.tsx`, `package.json`, `register/page.tsx`, `documents/[id]/page.tsx`, `batch/register.ts`, `@remixicon/react`, `[id]/review-form.tsx`, `move-bar.tsx`, `formatAmount`, `Skeleton`, `invoice-pages.tsx`, `steps.ts`, `transactions-actions.ts`, `tasks/page.tsx`, `money.ts`, `business-switcher.tsx`, `payroll/data.ts`, `supabaseAdmin`, `dispatch.ts`, `documents/actions.ts`, `portal-app.tsx`, `ledger/data.ts`, `cycle/page.tsx`, `leads/page.tsx`, `proposal-view.tsx`, `calendar/page.tsx`, `notification-bell.tsx`, `step-files.tsx`, `app/documents/page.tsx`, `[draft]/page.tsx`, `idle-watcher.tsx`, `site-document.tsx`, `ui.ts`, `profile.ts`, `lock-bar.tsx`, `toCentavos`, `books/data.ts`, `filings/actions.ts`, `workpapers/page.tsx`, `payroll/forms.tsx`, `binder/page.tsx`?**
+  _High betweenness centrality (0.121) - this node is a cross-community bridge._
 - **Should `client` be split into smaller, more focused modules?**
   _Cohesion score 0.03822055137844611 - nodes in this community are weakly interconnected._
 - **Why does `react` connect `react` to `LinkButton`, `quote/page.tsx`, `dependencies`, `portalContext`, `Badge`, `statements.ts`, `cwt-tracker.ts`, `scores/page.tsx`, `compare.ts`, `next`, `[key]/page.tsx`, `requireStaff`, `marketing/page.tsx`, `fixed-assets/page.tsx`, `app/settings/page.tsx`, `fees/[id]/page.tsx`, `books/forms.tsx`, `clients/[id]/page.tsx`, `portal/page.tsx`, `settlement-pages.tsx`, `app/page.tsx`, `Card`, `blocks.tsx`, `stat-cards.tsx`, `supabaseServer`, `how-we-work/page.tsx`, `cx`, `modal.tsx`, `button.tsx`, `portal/reports/page.tsx`, `portal/layout.tsx`, `document-scanner.tsx`, `intake-picker.tsx`, `ingest.ts`, `server-only`, `ledger/books.ts`, `acting-approver/page.tsx`, `combobox.tsx`, `parallel-run.tsx`, `gap/page.tsx`, `year-end/page.tsx`, `[id]/books/page.tsx`, `link-upload.tsx`, `[clientId]/[year]/page.tsx`, `package.json`, `register/page.tsx`, `documents/[id]/page.tsx`, `@remixicon/react`, `[id]/review-form.tsx`, `move-bar.tsx`, `formatAmount`, `Skeleton`, `invoice-pages.tsx`, `steps.ts`, `transactions-actions.ts`, `tasks/page.tsx`, `money.ts`, `business-switcher.tsx`, `payroll/data.ts`, `supabaseAdmin`, `dispatch.ts`, `documents/actions.ts`, `quote.ts`, `portal-app.tsx`, `ledger/data.ts`, `cycle/page.tsx`, `leads/page.tsx`, `proposal-view.tsx`, `calendar/page.tsx`, `notification-bell.tsx`, `step-files.tsx`, `app/documents/page.tsx`, `[draft]/page.tsx`, `idle-watcher.tsx`, `login/page.tsx`, `site-document.tsx`, `ui.ts`, `profile.ts`, `social-button.tsx`, `lock-bar.tsx`, `toCentavos`, `books/data.ts`, `workpapers/page.tsx`, `payroll/forms.tsx`, `binder/page.tsx`?**
-  _High betweenness centrality (0.099) - this node is a cross-community bridge._
+  _High betweenness centrality (0.086) - this node is a cross-community bridge._
 - **Should `migrate.yml` be split into smaller, more focused modules?**
   _Cohesion score 0.07407407407407407 - nodes in this community are weakly interconnected._

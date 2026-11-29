@@ -394,4 +394,4 @@ Each step ships with its tests and goes live switched off until the Owner turns 
 | A7 | Claude plan for FS season if usage limits are reached | Owner |
 | A8 | Should open annual differences block the annual ITR from being marked prepared until explained, as the monthly tie-outs do? Recommended: yes | Owner |
 | A9 | **Batch Reviewer not set up yet.** Tools are built; the Cowork desk (connector, project, skill, hourly schedule) and its Settings switch are still to do, per [`ai-desks/batch-reviewer/`](ai-desks/batch-reviewer/README.md) | Owner |
-| A10 | **Taskman not set up yet.** The Owner's task assistant is built in PR #117 (merge after #107, Marketing Team). After both merge: run the migrations, switch it on in Settings → AI employees, grant its tools, and set up its Cowork desk | Owner |
+| A10 | **Taskman not set up yet.** The Owner's task assistant is built in PR #117 (Marketing Team, #107, is merged). After #117 merges: run the migrations, switch it on in Settings → AI employees, grant its tools, and set up its Cowork desk | Owner |
