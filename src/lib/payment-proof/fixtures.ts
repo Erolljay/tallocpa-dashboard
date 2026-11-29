@@ -18,7 +18,7 @@ export const UNIONBANK_HTML = `
 <table>
 <tr><td>Biller</td><td>Bureau of Internal Revenue (BIR)</td></tr>
 <tr><td>BIR Reference Number</td><td>So20261110144036163431386 1</td></tr>
-<tr><td>TIN</td><td>180359760</td></tr>
+<tr><td>TIN</td><td>123456789</td></tr>
 <tr><td>TIN Branch Code</td><td>00000</td></tr>
 <tr><td>Form Type</td><td>0619E</td></tr>
 <tr><td>Tax Type</td><td>WE</td></tr>

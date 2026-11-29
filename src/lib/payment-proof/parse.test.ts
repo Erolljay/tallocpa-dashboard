@@ -35,7 +35,7 @@ describe("payment confirmation emails", () => {
       amount: 20578.58,
       bank_reference: "UB661855",
       bir_reference: "So202611101440361634313861",
-      tin: "180-359-760-00000",
+      tin: "123-456-789-00000",
       form: "0619E",
       tax_type: "WE",
       tax_type_label: "Expanded withholding tax",
@@ -50,7 +50,7 @@ describe("payment confirmation emails", () => {
     expect(text).toContain("**** 5831");
     expect(JSON.stringify(facts)).not.toMatch(/8002/);
     // The TIN and the BIR reference are not mistaken for account numbers.
-    expect(text).toContain("180359760");
+    expect(text).toContain("123456789");
     expect(text).toContain("So20261110144036163431386 1");
   });
 
@@ -63,11 +63,11 @@ describe("payment confirmation emails", () => {
   });
 
   it("compares TINs, forms and names the way the app stores them", () => {
-    expect(formatTin("180359760", "00000")).toBe("180-359-760-00000");
-    expect(tinMatches("180-359-760-000", "180-359-760-00000")).toBe(true);
-    expect(tinMatches("180-359-760", "180-359-760-00000")).toBe(true);
-    expect(tinMatches("180-359-760-00001", "180-359-760-00000")).toBe(false);
-    expect(tinMatches("180-359-761-000", "180-359-760-00000")).toBe(false);
+    expect(formatTin("123456789", "00000")).toBe("123-456-789-00000");
+    expect(tinMatches("123-456-789-000", "123-456-789-00000")).toBe(true);
+    expect(tinMatches("123-456-789", "123-456-789-00000")).toBe(true);
+    expect(tinMatches("123-456-789-00001", "123-456-789-00000")).toBe(false);
+    expect(tinMatches("123-456-788-000", "123-456-789-00000")).toBe(false);
     expect(formKey("0619E")).toBe(formKey("0619-E"));
     expect(formKey("BIR Form No. 1601-C")).toBe("1601C");
     expect(formKey("0619E-ebir")).toBe("0619E");
