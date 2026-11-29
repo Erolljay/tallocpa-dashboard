@@ -8,7 +8,7 @@ const EBIRFORMS_TEXT = `Dear Taxpayer,
 
 This confirms receipt of your submission with the following details subject to validation by BIR:
 
-File name: 180359760000-1601EQv2018-092026.xml
+File name: 123456789000-1601EQv2018-092026.xml
 Date received by BIR: 10 Oct 2026
 Time received by BIR: 09:15 AM
 
@@ -18,7 +18,7 @@ This is a system-generated e-mail. Please do not reply.`;
 
 // An eFPS-style confirmation with labelled fields.
 const EFPS_TEXT = `Filing Reference Number: 0619E202610310A3B4C5
-TIN: 180-359-760-00000
+TIN: 123-456-789-00000
 Form Type: 0619-E
 Return Period: 10/31/2026
 Date Filed: November 10, 2026 02:40 PM`;
@@ -26,18 +26,18 @@ Date Filed: November 10, 2026 02:40 PM`;
 describe("readFilingConfirmation", () => {
   it("reads TIN, form and period from eBIRForms' file name", () => {
     expect(readFilingConfirmation(EBIRFORMS_SUBJECT, EBIRFORMS_TEXT)).toEqual({
-      tin: "180-359-760-00000",
+      tin: "123-456-789-00000",
       form: "1601EQ",
       period_end: "2026-09-30",
       reference: null,
       received: "10 Oct 2026 09:15 AM",
-      file_name: "180359760000-1601EQv2018-092026.xml",
+      file_name: "123456789000-1601EQv2018-092026.xml",
     });
   });
 
   it("reads labelled fields (eFPS)", () => {
     const r = readFilingConfirmation("eFPS Filing Confirmation", EFPS_TEXT);
-    expect(r).toMatchObject({ tin: "180-359-760-00000", form: "0619-E", period_end: "2026-10-31", reference: "0619E202610310A3B4C5", received: "November 10, 2026 02:40 PM" });
+    expect(r).toMatchObject({ tin: "123-456-789-00000", form: "0619-E", period_end: "2026-10-31", reference: "0619E202610310A3B4C5", received: "November 10, 2026 02:40 PM" });
     expect(sameForm(r.form, "0619E")).toBe(true);
   });
 
@@ -70,6 +70,6 @@ describe("confirmationLines", () => {
     expect(lines[0]).toBe("# BIR filing confirmation");
     expect(lines).toContain("Form: 1601EQ");
     expect(lines).toContain("Period ending: 2026-09-30");
-    expect(lines).toContain("TIN: 180-359-760-00000");
+    expect(lines).toContain("TIN: 123-456-789-00000");
   });
 });

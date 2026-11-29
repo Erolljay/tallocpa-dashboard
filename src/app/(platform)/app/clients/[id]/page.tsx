@@ -362,7 +362,7 @@ async function ClientDetail({ params, searchParams }: Pick<PageProps<"/app/clien
         </Card>
 
         <Suspense fallback={<Skeleton rows={3} />}>
-          <NotesCard clientId={id} canWrite={canWork} />
+          <NotesCard clientId={id} canWrite={canWork} me={{ userId: me.userId, isOwner }} />
         </Suspense>
       </div>
     </>

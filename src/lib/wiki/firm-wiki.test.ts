@@ -51,7 +51,7 @@ const fixtureDocs: FirmWikiInput["docs"] = [
   { repoPath: "docs/SECOND-MEMORY.md", markdown: "# Second Memory\n\nCompanion to [`AI-WORKFORCE.md`](AI-WORKFORCE.md).\n" },
   { repoPath: "docs/ai-desks/taskman/README.md", markdown: "# Taskman desk\n\nPaste [`project-instructions.md`](project-instructions.md).\n" },
   { repoPath: "docs/ai-desks/taskman/project-instructions.md", markdown: "Instructions with no heading.\n" },
-  { repoPath: "docs/ai-desks/payment-proof-clerk/payment-proofs/SKILL.md", markdown: '---\nname: payment-proofs\ndescription: "Match: proofs"\n---\n# Payment proofs\n\nExample: "TIN 180-359-760-00000, 0619-E for October 2026 all match."\n' },
+  { repoPath: "docs/ai-desks/payment-proof-clerk/payment-proofs/SKILL.md", markdown: '---\nname: payment-proofs\ndescription: "Match: proofs"\n---\n# Payment proofs\n\nExample: "TIN 123-456-789-00000, 0619-E for October 2026 all match."\n' },
 ];
 
 /** Checks every page; returns the pages for further assertions. */

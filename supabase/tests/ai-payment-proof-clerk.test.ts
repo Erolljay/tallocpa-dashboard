@@ -118,8 +118,8 @@ describe.skipIf(!url)("AI Payment Proof Clerk: payment emails matched to returns
       `insert into public.staff_profiles (user_id, brand_id, full_name, role) values ($1, $4, 'Owner', 'owner'), ($2, $4, 'Preparer', 'staff'), ($3, $4, 'Other', 'staff')`,
       [OWNER, PREPARER, OTHER_STAFF, brand],
     );
-    charlie = (await db.query(`insert into public.clients (brand_id, code, name, taxpayer_type, payment_mode, tin) values ($1, 'TC-9941', 'Charlie Sindol', 'individual', 'firm_remits', '180-359-760-000') returning id`, [brand])).rows[0].id;
-    molo = (await db.query(`insert into public.clients (brand_id, code, name, taxpayer_type, payment_mode, tin) values ($1, 'TC-9942', 'Molo Foods Inc.', 'corporation', 'firm_remits', '123-456-789-000') returning id`, [brand])).rows[0].id;
+    charlie = (await db.query(`insert into public.clients (brand_id, code, name, taxpayer_type, payment_mode, tin) values ($1, 'TC-9941', 'Charlie Sindol', 'individual', 'firm_remits', '123-456-789-000') returning id`, [brand])).rows[0].id;
+    molo = (await db.query(`insert into public.clients (brand_id, code, name, taxpayer_type, payment_mode, tin) values ($1, 'TC-9942', 'Molo Foods Inc.', 'corporation', 'firm_remits', '987-654-321-000') returning id`, [brand])).rows[0].id;
     for (const c of [charlie, molo]) await db.query(`insert into public.staff_assignments (client_id, user_id, role) values ($1, $2, 'preparer')`, [c, PREPARER]);
     await db.query(`insert into public.client_users (user_id, client_id, full_name) values ($1, $2, 'Charlie')`, [CLIENT_USER, charlie]);
 
@@ -131,7 +131,7 @@ describe.skipIf(!url)("AI Payment Proof Clerk: payment emails matched to returns
     filing.molo = await addFiling(molo, moloOb, "October 2026", "2026-10-01", "2026-10-31", "2026-11-10", "owner_approved", 20578.58);
 
     mail.charlie = await ingest("gm-charlie", UNIONBANK_SUBJECT, UNIONBANK_HTML);
-    mail.molo = await ingest("gm-molo", "Successful Bills Payment (MOLO FOODS INC.)", UNIONBANK_HTML.replace("CHARLIE SINDOL", "MOLO FOODS INC.").replace("180359760", "123456789").replace("UB661855", "UB700001"));
+    mail.molo = await ingest("gm-molo", "Successful Bills Payment (MOLO FOODS INC.)", UNIONBANK_HTML.replace("CHARLIE SINDOL", "MOLO FOODS INC.").replace("123456789", "987654321").replace("UB661855", "UB700001"));
 
     await db.query(
       `insert into public.ai_employees (user_id, brand_id, key, name, department, runs_on, books_level, enabled) values
@@ -155,7 +155,7 @@ describe.skipIf(!url)("AI Payment Proof Clerk: payment emails matched to returns
     expect(owner).toHaveLength(2);
     expect(owner[0].body_text).toContain("**** 5831");
     expect(owner[0].body_text).not.toMatch(/0001 8002/);
-    expect(owner[0].extracted).toMatchObject({ tin: "180-359-760-00000", form: "0619E", period_end: "2026-10-31", amount: 20578.58, bank_reference: "UB661855", bir_reference: "So202611101440361634313861" });
+    expect(owner[0].extracted).toMatchObject({ tin: "123-456-789-00000", form: "0619E", period_end: "2026-10-31", amount: 20578.58, bank_reference: "UB661855", bir_reference: "So202611101440361634313861" });
     for (const who of [PREPARER, OTHER_STAFF, CLIENT_USER, CLERK, CHIEF]) {
       expect((await as(who, `select count(*)::int as n from public.payment_mail`)).rows[0].n, who).toBe(0);
       expect((await as(who, `select count(*)::int as n from storage.objects where name like '\\_payment-mail/%'`)).rows[0].n, who).toBe(0);

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { NotesPanel } from "@/components/notes/notes-panel";
 import { Card, LinkButton, Notice, PageHeader, Skeleton } from "@/components/ui";
 import { COA_TEMPLATES } from "@/lib/ledger/coa";
 import { booksAccess, loadStatements } from "@/lib/ledger/data";
@@ -67,6 +68,7 @@ async function Summary({ params, searchParams }: Pick<PageProps<"/app/clients/[i
           </p>
         </>
       )}
+      <NotesPanel clientId={id} anchor={{ type: "books_month", id: month }} path={`/app/clients/${id}/books`} title={`Notes on ${fmtMonth(month)}`} />
     </BooksFrame>
   );
 }

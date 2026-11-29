@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Badge, Card, LinkButton, Notice } from "@/components/ui";
+import { NotesPanel } from "@/components/notes/notes-panel";
 import { payslips } from "@/lib/books/actions";
 import { loadEntryLines, loadTaxCodes } from "@/lib/books/data";
 import { formsFor, TAX_CODE_KIND_LABELS, appliesTo, type InvoiceKind } from "@/lib/books/tax-codes";
@@ -203,6 +204,7 @@ export async function JournalView({ params, searchParams }: { params: Promise<{ 
         <p className="text-body-regular text-text-secondary">{e.memo}</p>
         {e.status === "posted" && e.source === "manual" && <ReverseForm clientId={c.id} entryId={e.id} minDate={e.entry_date} />}
       </TransactionJournal>
+      <NotesPanel clientId={c.id} anchor={{ type: "journal_entry", id: e.id, label: e.reference || e.entry_date }} path={`/app/clients/${c.id}/books/journal/${e.id}`} title="Transaction notes" />
     </BooksFrame>
   );
 }

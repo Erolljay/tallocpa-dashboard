@@ -1,0 +1,80 @@
+row_no,page,psic,industry,taxpayer_kind,respondents,model_pct,gpr,it_rate,vat_rate,confidence,note
+1,2,7430,ADVERTISING,,57,40,50.85,3.05,6.10,high,
+2,2,9214,"ARTS - DRAMATICS, MUSIC, ETC. (IND)",IND,8,50,71.38,8.71,8.57,high,
+3,2,1561,BAKERY PRODUCTS,,5,60,48.75,1.48,5.85,high,
+4,2,6429,BPO / CALL CENTERS,,7,29,26.08,3.90,3.13,high,
+5,2,7414,BUSINESS & MGT CONSULTANCY SERVICES,,42,33,81.23,10.42,9.75,high,
+6,2,6311,CARGO HANDLING & FREIGHT FORWARDING,,20,30,53.11,1.82,6.37,high,
+7,2,4520,CONSTRUCTION (NON-IND.),NON-IND,153,37,30.94,1.72,3.71,high,
+8,2,4520,CONSTRUCTION (IND.),IND,33,36,39.83,6.01,4.78,high,
+9,2,6391,CUSTOMS BROKERAGE (NON-IND.),NON-IND,14,36,26.54,4.23,5.26,high,
+10,2,6391,CUSTOMS BROKERAGE (IND.),IND,23,74,84.37,5.34,10.12,high,stray pen mark before the VAT figure; digits read clearly as 10.12
+11,2,6392,FREIGHT & FORWARDING SERVICES,,29,38,62.69,1.41,7.52,high,
+12,2,6392,OPERATION OF FREIGHT TRANSPORT (IND),IND,11,45,34.06,1.33,4.09,high,
+13,2,6392/6013,TRUCKING / FORWARDING SERVICES,,16,56,47.11,2.28,5.65,high,
+14,2,5237,GASOLINE STATION (FUEL) (IND),IND,20,45,5.06,0.22,0.61,high,
+15,2,5141/5237,"FUEL, LPG (IND)",IND,14,50,5.99,0.23,0.72,high,
+16,2,,GARMENTS - MANUFACTURING (NON-IND.),NON-IND,42,40,29.92,0.80,3.59,high,PSIC blank on the scan
+17,2,,GARMENTS - MANUFACTURING (IND),IND,11,36,57.87,1.34,6.94,high,PSIC blank on the scan; row number partly cut off in the margin (sequence gives 17)
+18,2,5232,GARMENTS - RETAIL (NON-IND.),NON-IND,45,38,41.43,1.16,4.97,high,
+19,2,5232,GARMENTS - RETAIL (IND),IND,21,29,24.71,0.57,2.96,high,
+20,2,5131,GARMENTS - WHOLESALE (NON-IND.),NON-IND,29,38,34.37,1.01,4.12,high,
+21,2,5131,GARMENTS - WHOLESALE (IND),IND,5,60,36.94,0.67,4.43,high,
+22,4,9302,HAIRDRESSING & OTHER TREATMENT,,28,43,45.77,1.29,5.49,high,page 4 is photographed at a slant; row matched to its figures by counting rows
+23,4,5143/5234,HARDWARE (NON-IND.),NON-IND,162,42,33.70,1.13,4.04,high,page 4 is photographed at a slant; row matched to its figures by counting rows
+24,4,5143/5234,HARDWARE (IND),IND,186,37,30.33,1.29,3.64,high,page 4 is photographed at a slant; row matched to its figures by counting rows
+25,4,5511,HOTELS & MOTELS,,21,38,37.20,1.56,4.56,high,page 4 is photographed at a slant; row matched to its figures by counting rows
+26,4,7492,INVESTIGATION / SECURITY SERVICES (NON-IND.),NON-IND,9,44,77.84,3.27,9.34,high,page 4 is photographed at a slant; row matched to its figures by counting rows
+27,4,7492,INVESTIGATION/SECURITY SERVICES (IND),IND,37,46,67.15,2.55,8.06,low,Model % could be 46 or 45 (second digit blurred); page 4 is photographed at a slant
+28,4,7220,IT / SOFTWARE CONSULTANCY,,22,41,51.05,1.77,6.13,high,page 4 is photographed at a slant; row matched to its figures by counting rows
+29,4,7491,LABOR RECRUITMENT (NON-IND.),NON-IND,9,33,38.63,0.67,6.61,high,page 4 is photographed at a slant; row matched to its figures by counting rows
+30,4,7491,LABOR/MANPOWER RECRUITMENT,,52,44,41.07,2.54,5.72,high,page 4 is photographed at a slant; row matched to its figures by counting rows
+31,4,,LAND TRANSPORT (NON-IND.),NON-IND,5,40,41.61,4.00,10.47,high,PSIC blank on the scan; page 4 is photographed at a slant; row matched to its figures by counting rows
+32,4,5150,MACHINERY & EQUIPMENT (WHOLESALE),,5,40,26.69,1.34,3.20,high,page 4 is photographed at a slant; row matched to its figures by counting rows
+33,4,7496,MANAGEMENT & ADMINISTRATIVE SERVICES,,7,43,74.17,4.25,8.90,high,page 4 is photographed at a slant; row matched to its figures by counting rows
+34,4,,MANPOWER SERVICES (NON-IND.),NON-IND,17,47,50.25,1.25,6.03,high,PSIC blank on the scan; page 4 is photographed at a slant; row matched to its figures by counting rows
+35,4,2811,MANUFACTURING - Fabricated Metals,,9,44,28.25,1.52,3.39,high,page 4 is photographed at a slant; row matched to its figures by counting rows
+36,4,2620,"MANUFACTURING - Concrete, Cement, etc.",,6,33,28.59,0.58,3.43,high,page 4 is photographed at a slant; row matched to its figures by counting rows
+37,4,3999,MANUFACTURING - Other Articles (NEC),,12,42,36.64,1.73,4.40,high,page 4 is photographed at a slant; row matched to its figures by counting rows
+38,4,,MANUFACTURING-FOOD PRODUCTS (NON-IND.),NON-IND,17,41,21.02,1.96,3.67,high,PSIC blank on the scan; page 4 is photographed at a slant; row matched to its figures by counting rows
+39,4,,MANUFACTURING-FOOD (IND.),IND,6,50,75.63,1.82,9.08,high,PSIC blank on the scan; page 4 is photographed at a slant; row matched to its figures by counting rows
+40,4,5122,WHOLESALE OF FOOD (IND),IND,7,43,16.22,0.25,1.95,high,page 4 is photographed at a slant; row matched to its figures by counting rows
+41,4,,MANUFACTURING-LEATHER SHOES,,7,29,24.06,0.30,2.89,high,PSIC blank on the scan; page 4 is photographed at a slant; row matched to its figures by counting rows
+42,4,,MANUFACTURING-PLASTICS (NON-IND.),NON-IND,48,29,25.02,0.90,3.27,high,PSIC blank on the scan; page 4 is photographed at a slant; row matched to its figures by counting rows
+43,3,,MANUFACTURING-PLASTICS (IND.),IND,8,63,45.72,4.88,5.49,high,PSIC blank on the scan
+44,3,2899,METAL PRODUCTS (NON-IND.),NON-IND,10,40,28.90,1.33,4.13,high,
+45,3,6703,NON-LIFE INSURANCE (NON-IND..),NON-IND,26,42,72.63,5.32,8.72,high,industry printed with a double period "(NON-IND..)"
+46,3,4539,OTHER BUILDING COMPLETION ACTIVITIES (NON-IND.),NON-IND,5,60,35.74,1.29,4.29,high,
+47,3,7499,OTHER BUSINESS ACTIVITIES,,16,56,27.46,1.18,3.30,high,
+48,3,5239,OTHER RETAIL IN SPECIALIZED STORE (NON-IND.),NON-IND,87,37,33.84,1.17,4.06,high,
+49,3,5211,OTHER RETAIL IN SPECIALIZED STORE (IND),IND,16,31,21.25,0.91,2.55,high,
+50,3,9309,OTHER SERVICE ACTIVITIES,,9,44,41.97,3.71,5.04,high,
+51,3,5190,OTHER WHOLESALING,,19,53,21.60,1.22,2.59,high,
+52,3,,OTHER WHOLESALING-GEN.MERCHANDIZE (NON-IND.),NON-IND,15,47,31.64,1.27,3.80,high,PSIC blank on the scan; the period between GEN and MERCHANDIZE is cramped and may be a smudge
+53,3,5231,PHARMACEUTICALS (IND),IND,16,56,26.90,0.77,3.23,low,Model % could be 56 or 58 (second digit blurred)
+54,3,5231,PHARMACEUTICAL (NON-IND.),NON-IND,48,44,36.48,1.39,4.38,high,
+55,3,2221,PRINTING SERVICES (NON-IND.),NON-IND,38,45,27.60,1.22,3.37,high,
+56,3,2221,PRINTING SERVICES (IND),IND,13,31,40.32,1.47,4.84,low,Model % could be 31 or 51 (first digit faint)
+57,3,8512,"PRIVATE, MEDICAL, DENTAL & OTHER HEALTH ACTIVITIES (NON-IND.)",NON-IND,7,43,75.99,6.59,9.12,high,
+58,3,8512,"PRIVATE, MEDICAL, DENTAL & OTHER HEALTH ACTIVITIES (IND.)",IND,30,60,100.00,12.01,12.00,high,stray pen mark after the VAT figure; digits read clearly as 12.00
+59,3,7412,PROFESSIONALS - ACCOUNTING/AUDITING,,25,48,100.00,0.00,12.00,high,IT rate printed as 0.00
+60,3,7411,PROFESSIONALS - LEGAL ACTIVITIES,,34,41,84.62,0.00,10.15,high,IT rate printed as 0.00
+61,3,7011,REAL ESTATE - LESSOR (NON-IND.),NON-IND,280,39,86.74,8.33,10.41,high,
+62,3,7011,REAL ESTATE - LESSOR (IND),IND,53,66,91.15,10.00,10.94,high,
+63,3,7012,REAL ESTATE - DEVELOPER,,95,40,71.59,7.81,8.59,high,
+64,1,5521/5529,"RESTAURANTS (CAFES, FASTFOOD)",,34,32,37.47,0.62,6.48,high,row number not printed on page 1; numbered on after row 63 (alphabetical order continues); page 1 is photographed at a slant
+65,1,5521/5529,RESTAURANT (FINE-DINING),,17,35,47.82,0.62,5.74,high,row number not printed on page 1; numbered on after row 63
+66,1,5521/5529,"RESTAURANTS (FRANCHISE, FASTFOOD)",,22,41,33.23,1.09,3.99,high,row number not printed on page 1; numbered on after row 63
+67,1,5521,RESTAURANT (IND),IND,19,26,30.56,1.47,4.56,high,row number not printed on page 1; numbered on after row 63
+68,1,5521/5529,"RESTAURANTS (BARS, CANTEENS)",,29,45,39.73,1.07,4.77,high,row number not printed on page 1; numbered on after row 63
+69,1,5521/5529,RESTAURANTS (REGULAR),,145,30,37.38,1.17,4.49,high,row number not printed on page 1; numbered on after row 63
+70,1,5239,RETAIL - ELECTRICAL SUPPLY (NON-IND.),NON-IND,10,40,20.02,1.17,2.40,high,row number not printed on page 1; numbered on after row 63
+71,1,5236,"RETAIL - OFFICE MACHINES, EQUIPMENT",,13,46,38.69,1.40,4.64,high,row number not printed on page 1; numbered on after row 63; last letter of EQUIPMENT faint
+72,1,5235,RETAIL - OFFICE SUPPLIES (NON-IND.),NON-IND,25,56,31.77,0.65,3.81,low,VAT rate last digit faint: read 3.81 but could be 3.87; row number not printed on page 1
+73,1,5235,RETAIL - OFFICE SUPPLIES (IND),IND,15,33,27.72,0.73,3.33,high,row number not printed on page 1; numbered on after row 63
+74,1,5232,RETAIL SALE VIA STALL & MARKETS,,5,60,19.09,0.58,2.29,high,row number not printed on page 1; numbered on after row 63
+75,1,5233,SALE OF HOUSEHOLD APPLIANCES,,11,55,41.08,2.80,4.93,high,row number not printed on page 1; numbered on after row 63
+76,1,5030,SALE OF MOTOR PARTS (NON-IND.),NON-IND,71,48,33.33,1.11,4.34,low,IT rate last digit odd-shaped: read 1.11 but could be 1.13; row number not printed on page 1
+77,1,5030,SALE OF MOTOR PARTS (IND),IND,43,44,34.30,1.24,4.12,high,row number not printed on page 1; numbered on after row 63
+78,1,6812,SECURITY DEALING ACTIVITIES,,20,20,81.89,11.84,9.90,low,VAT rate faint: read 9.90 but could be 9.30 or 9.96; row number not printed on page 1
+79,1,6351,TOURS & TRAVEL AGENCIES,,43,37,70.12,2.26,8.41,high,row number not printed on page 1; numbered on after row 63

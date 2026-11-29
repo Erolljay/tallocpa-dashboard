@@ -22,6 +22,7 @@ import { CatchUpConfirmForms, CatchUpRecordForm } from "../catch-up-forms";
 import { AmendFilingForm } from "../amend-form";
 import { AiDraftsPanel } from "@/components/ai/ai-drafts-panel";
 import { BirMailForFiling } from "@/components/bir-mail/panels";
+import { NotesPanel } from "@/components/notes/notes-panel";
 import { PaymentProofSuggestions } from "./payment-proof";
 import { ApprovalMemo } from "./approval-memo";
 import { EsubmissionControls, ReturnFileUpload, RetryBookEntry } from "./return-files";
@@ -367,6 +368,8 @@ async function Filing({ params }: { params: PageProps<"/app/filings/[id]">["para
           )}
 
           {f.form === "1601-C" && <MonthRemittances clientId={f.client_id} month={`${f.period_start.slice(0, 7)}-01`} />}
+
+          <NotesPanel clientId={f.client_id} anchor={{ type: "filing", id: f.id, label: `${f.form} ${f.period_label}` }} path={`/app/filings/${f.id}`} title="Notes on this return" />
 
           <Card title="History">
             {history.length === 0 ? (
