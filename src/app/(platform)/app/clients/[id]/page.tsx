@@ -14,6 +14,7 @@ import { PARTY_ROLES, type PartyRole } from "@/lib/parties/format";
 import { supabaseServer } from "@/lib/supabase/server";
 import { telegramEnv } from "@/lib/env";
 import { TelegramSwitch, TelegramUnlinkButton } from "@/components/telegram/telegram-link";
+import { UploadLinkControls } from "@/components/upload-link/upload-link-controls";
 import { StandingSwitches } from "@/components/requests/standing-forms";
 import { ClientTabs } from "./client-tabs";
 import { DocumentsCard } from "./documents-card";
@@ -55,10 +56,13 @@ async function ClientDetail({ params, searchParams }: Pick<PageProps<"/app/clien
     supabase.from("branches").select("id, code, name, address, active").order("name"),
     supabase.from("registration_cases").select("id, kind, period_year, details, status, opened_at").eq("client_id", id).order("opened_at", { ascending: false }),
   ]);
-  const [{ data: telegramLinks }, { data: standingRows }, { data: bankAccounts }] = await Promise.all([
+  const [{ data: telegramLinks }, { data: standingRows }, { data: bankAccounts }, { data: uploadLink }, { count: linkUploads }] = await Promise.all([
     supabase.from("telegram_links").select("chat_id, user_id, username, linked_at").eq("client_id", id).eq("staff", false),
     supabase.from("client_standing_requests").select("kind, accounts").eq("client_id", id),
     supabase.from("ledger_accounts").select("name").eq("client_id", id).eq("control", "bank").eq("active", true).order("sort_order").order("code"),
+    // RLS: only the Owner and staff assigned to the client see its link.
+    supabase.from("upload_links").select("token, last_used_at").eq("client_id", id).maybeSingle(),
+    supabase.from("documents").select("id", { count: "exact", head: true }).eq("client_id", id).eq("source", "link").gte("created_at", new Date(Date.parse(`${manilaToday()}T00:00:00+08:00`) - 30 * 86_400_000).toISOString()),
   ]);
   const standingOf = new Map((standingRows ?? []).map((r) => [r.kind as string, (r.accounts ?? []) as string[]]));
   const branches = (branchRows.data ?? []) as Branch[];
@@ -265,6 +269,22 @@ async function ClientDetail({ params, searchParams }: Pick<PageProps<"/app/clien
                 );
               })}
             </ul>
+          )}
+        </Card>
+
+        <Card title="Upload link" actions={<Badge tone={uploadLink ? "done" : "neutral"}>{uploadLink ? "On" : "Off"}</Badge>}>
+          <p className="mb-4 text-body-regular text-text-secondary">
+            Pin it in the client&apos;s Viber or Messenger group. Whoever taps it sends photos or PDFs straight to this client&apos;s Inbox, without signing in. The link only sends files; it shows nothing but the client&apos;s name.
+          </p>
+          {uploadLink && (
+            <p className="mb-4 text-body-regular text-text-secondary">
+              {uploadLink.last_used_at ? `Last used ${fmtDate(String(uploadLink.last_used_at).slice(0, 10))}` : "Not used yet"} · {linkUploads ?? 0} file{linkUploads === 1 ? "" : "s"} in the last 30 days
+            </p>
+          )}
+          {canWork ? (
+            <UploadLinkControls clientId={id} clientName={client.name} initialPath={uploadLink ? `/u/${uploadLink.token}` : null} />
+          ) : (
+            <p className="text-body-regular text-text-tertiary">The Owner or staff assigned to this client manage its link.</p>
           )}
         </Card>
 

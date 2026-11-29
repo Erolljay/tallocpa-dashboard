@@ -6,6 +6,7 @@ import "server-only";
  * user, so row-level security applies.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { allRows } from "@/lib/supabase/all-rows";
 import { loadPayrollContext } from "@/lib/payroll/load";
 import { buildYear, month1601C } from "@/lib/payroll/year";
 import { toRegisterLine, type RegisterLine, type RegisterRow } from "@/lib/register/parts";
@@ -72,7 +73,7 @@ export interface ReviewNote {
 export async function loadPeriodFile(db: SupabaseClient, clientId: string, month: string): Promise<PeriodFile> {
   const to = monthEnd(month);
   const [{ data: rows, error }, { data: books }, { data: notes }, { count: paid }, { data: signRows }, { data: noteRows }] = await Promise.all([
-    db.from("register_lines").select(COLUMNS).eq("client_id", clientId).gte("month", quarterStart(month)).lte("month", month).limit(20000),
+    allRows((a, b) => db.from("register_lines").select(COLUMNS).eq("client_id", clientId).gte("month", quarterStart(month)).lte("month", month).order("id").range(a, b)),
     db.from("client_books").select("client_id").eq("client_id", clientId).maybeSingle(),
     db.from("workpaper_explanations").select("tie, explanation, explained_at").eq("client_id", clientId).eq("period", month),
     db.from("payroll_entries").select("id", { count: "exact", head: true }).eq("client_id", clientId).eq("pay_month", month),

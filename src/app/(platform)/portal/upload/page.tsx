@@ -124,6 +124,12 @@ async function Upload({ searchParams }: Pick<PageProps<"/portal/upload">, "searc
         <p className="mb-4 text-body-regular text-text-secondary">
           {STREAM_INFO[stream].hint}.{" "}
           {stream === "payroll" ? "Send it as you have it; we copy it into our template for you." : "Take a clear photo of each one, flat and in good light, or choose PDFs."}
+          {(stream === "sales" || stream === "purchases") && (
+            <>
+              {" "}Many in a month?{" "}
+              <Link href={`/portal/upload/batch?kind=${stream}`} className="text-button-ghost-foreground hover:underline">Send them as one Excel register</Link>.
+            </>
+          )}
         </p>
         <DocumentUpload
           key={stream}

@@ -19,6 +19,8 @@ const read = (p: string) => readFileSync(path.join(root, p), "utf8");
 const DB_NAME = "batch_row_images_test";
 
 const STAFF = "00000000-0000-0000-0000-000000000481";
+// The one-step upload and post is the Owner's (migration 20270113000005); staff stage files for review.
+const OWNER = "00000000-0000-0000-0000-000000000489";
 const OUTSIDER = "00000000-0000-0000-0000-000000000482";
 const CLIENT_USER = "00000000-0000-0000-0000-000000000483";
 
@@ -73,13 +75,15 @@ describe.skipIf(!url)("attaching an image to a batch row", () => {
     await db.query(`insert into auth.users (id) values ($1), ($2), ($3)`, [STAFF, OUTSIDER, CLIENT_USER]);
     const brand = (await db.query(`select id from public.brands where code = 'TC'`)).rows[0].id;
     await db.query(`insert into public.staff_profiles (user_id, brand_id, full_name, role) values ($1, $3, 'Staff', 'staff'), ($2, $3, 'Other', 'staff')`, [STAFF, OUTSIDER, brand]);
+    await db.query(`insert into auth.users (id) values ($1)`, [OWNER]);
+    await db.query(`insert into public.staff_profiles (user_id, brand_id, full_name, role) values ($1, $2, 'Owner', 'owner')`, [OWNER, brand]);
     client = (await db.query(`insert into public.clients (brand_id, code, name, taxpayer_type) values ($1, 'TC-9841', 'Jaro Agri Supply', 'individual') returning id`, [brand])).rows[0].id;
     await db.query(`insert into public.staff_assignments (client_id, user_id, role) values ($1, $2, 'preparer')`, [client, STAFF]);
     await db.query(`insert into public.client_users (user_id, client_id, full_name) values ($1, $2, 'Owner of Jaro Agri')`, [CLIENT_USER, client]);
     await db.query(`insert into public.obligations (client_id, form, frequency, start_date) values ($1, '2550Q', 'quarterly', '2020-01-01')`, [client]);
     await as(STAFF, `select public.setup_books($1, 'sole_proprietorship', '2027-01-01', $2)`, [client, JSON.stringify(templatePayload("sole_proprietorship"))]);
     const sales = await accountId("sales");
-    const batch = (await as(STAFF, `select public.post_batch($1, 'sales', 'onboarding.xlsx', $2) as id`, [client, JSON.stringify([sale(3, "SI 0412", "2027-01-05", sales), sale(4, "SI 0413", "2027-02-06", sales)])])).rows[0].id;
+    const batch = (await as(OWNER, `select public.post_batch($1, 'sales', 'onboarding.xlsx', $2) as id`, [client, JSON.stringify([sale(3, "SI 0412", "2027-01-05", sales), sale(4, "SI 0413", "2027-02-06", sales)])])).rows[0].id;
     const docs = (await db.query(`select id from public.documents where batch_id = $1 order by batch_row`, [batch])).rows;
     batchDoc = docs[0].id;
     lockedDoc = docs[1].id;
@@ -130,7 +134,7 @@ describe.skipIf(!url)("attaching an image to a batch row", () => {
 
   it("refuses another row's path, a file of the wrong kind and a document that is not a batch row", async () => {
     const sales = await accountId("sales");
-    const batch = (await as(STAFF, `select public.post_batch($1, 'sales', 'more.xlsx', $2) as id`, [client, JSON.stringify([sale(5, "SI 0414", "2027-04-07", sales)])])).rows[0].id;
+    const batch = (await as(OWNER, `select public.post_batch($1, 'sales', 'more.xlsx', $2) as id`, [client, JSON.stringify([sale(5, "SI 0414", "2027-04-07", sales)])])).rows[0].id;
     const doc = (await db.query(`select id from public.documents where batch_id = $1`, [batch])).rows[0].id;
     await expect(begin(doc, STAFF, "application/zip")).rejects.toThrow(/photo .* or a PDF/);
     await expect(begin(doc, STAFF, "image/png", 30 * 1024 * 1024)).rejects.toThrow(/20 MB or less/);
@@ -145,7 +149,7 @@ describe.skipIf(!url)("attaching an image to a batch row", () => {
 
   it("is for the Owner and staff assigned to the client, not other staff or the client", async () => {
     const sales = await accountId("sales");
-    const batch = (await as(STAFF, `select public.post_batch($1, 'sales', 'last.xlsx', $2) as id`, [client, JSON.stringify([sale(6, "SI 0415", "2027-04-08", sales)])])).rows[0].id;
+    const batch = (await as(OWNER, `select public.post_batch($1, 'sales', 'last.xlsx', $2) as id`, [client, JSON.stringify([sale(6, "SI 0415", "2027-04-08", sales)])])).rows[0].id;
     const doc = (await db.query(`select id from public.documents where batch_id = $1`, [batch])).rows[0].id;
     await expect(begin(doc, OUTSIDER)).rejects.toThrow(/Document not found|Only the Owner/);
     await expect(begin(doc, CLIENT_USER)).rejects.toThrow(/Document not found/);

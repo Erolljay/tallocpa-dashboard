@@ -22,6 +22,16 @@ const nextConfig: NextConfig = {
           { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
         ],
       },
+      // The client portal's service worker (public/portal-sw.js): always fetch the
+      // latest copy, so a fix reaches installed phones on their next visit.
+      {
+        source: "/portal-sw.js",
+        headers: [
+          { key: "Content-Type", value: "application/javascript; charset=utf-8" },
+          { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
+          { key: "Content-Security-Policy", value: "default-src 'self'; script-src 'self'" },
+        ],
+      },
     ]);
   },
   partialPrefetching: true,

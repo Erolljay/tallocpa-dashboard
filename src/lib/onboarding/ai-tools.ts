@@ -34,9 +34,14 @@ export interface AiOnboardingFacts {
   reviewer: boolean;
   portal_users: number;
   portal_signed_in: boolean;
+  /** Added by migration 20270112000001: the client has an upload link. */
+  upload_link?: boolean;
   books_start: string | null;
   opening_posted: boolean;
   batch_uploads: number;
+  uses_pos: boolean | null;
+  manual_invoices: boolean | null;
+  pos_machines: number;
   employees: number;
   ticks: { item: string; at: string; note: string | null }[];
 }
@@ -54,10 +59,12 @@ export function factsFromAi(f: AiOnboardingFacts): OnboardingFacts {
     reviewer: f.reviewer,
     portalUsers: Number(f.portal_users),
     portalSignedIn: f.portal_signed_in,
+    uploadLink: Boolean(f.upload_link),
     booksStart: f.books_start ? String(f.books_start).slice(0, 10) : null,
     openingPosted: f.opening_posted,
     yearStartMonth: (Number(f.fiscal_year_end_month) % 12) + 1,
     batchUploads: Number(f.batch_uploads),
+    sales: { usesPos: f.uses_pos ?? null, manualInvoices: f.manual_invoices ?? null, posMachines: Number(f.pos_machines ?? 0) },
     employees: Number(f.employees),
     // The AI employee sees when an item was ticked, not who ticked it.
     ticks: new Map((f.ticks ?? []).map((t) => [t.item, { by: "", at: String(t.at).slice(0, 10), note: t.note }])),

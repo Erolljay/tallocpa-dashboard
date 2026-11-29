@@ -6,6 +6,7 @@ import "server-only";
  * and the client's 2550Q obligations. Read only.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { allRows } from "@/lib/supabase/all-rows";
 import type { RegisterSourceRow } from "@/lib/returns/source";
 import { compareParallelRun, unmatchedIds, vatMonths, type BookInvoiceRow, type MonthComparison, type ParallelBooksRow } from "./compare";
 
@@ -50,9 +51,9 @@ export async function loadParallelRun(supabase: SupabaseClient, clientId: string
   const from = months[0].slice(0, 10);
   const to = monthEnd(months[months.length - 1]);
   const [books, register, invoices, obligations] = await Promise.all([
-    supabase.rpc("books_parallel_run", { p_client: clientId, p_from: from, p_to: to }),
-    supabase.from("register_lines").select(REGISTER_COLUMNS).eq("client_id", clientId).gte("month", from).lte("month", to).limit(20000),
-    supabase.from("book_invoices").select(INVOICE_COLUMNS).eq("client_id", clientId).is("voided_at", null).gte("issue_date", from).lte("issue_date", to).limit(20000),
+    supabase.rpc("books_parallel_run_all", { p_client: clientId, p_from: from, p_to: to }),
+    allRows((a, b) => supabase.from("register_lines").select(REGISTER_COLUMNS).eq("client_id", clientId).gte("month", from).lte("month", to).order("id").range(a, b)),
+    allRows((a, b) => supabase.from("book_invoices").select(INVOICE_COLUMNS).eq("client_id", clientId).is("voided_at", null).gte("issue_date", from).lte("issue_date", to).order("id").range(a, b)),
     supabase.from("obligations").select("start_date, end_date").eq("client_id", clientId).eq("form", "2550Q"),
   ]);
   if (books.error) throw new Error(`Could not read the Books: ${books.error.message}`);
