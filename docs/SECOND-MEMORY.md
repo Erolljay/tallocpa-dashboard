@@ -253,7 +253,8 @@ consultancy, IT consultancy, security, manpower, advertising, printing).
 1. **Region:** Revenue Regions 5–8 (Caloocan, Manila, Quezon City, Makati) — a reference
    only for clients registered elsewhere, including Iloilo.
 2. **Age:** 2012, before TRAIN and CREATE. The **IT rate is the least reliable column**;
-   GPR and VAT rate remain useful signals.
+   GPR and VAT rate remain useful signals. **Owner's note (29 Nov 2026):** examiners still
+   rely on these benchmarks today, so the firm keeps using them — as a benchmark only.
 3. **Scan quality:** typed in, then **checked against the scan by a second person**
    before use.
 4. **A risk indicator, never a target** (house rule, §12.4).
@@ -409,6 +410,7 @@ The Owner approved these nine decisions on 29 Nov 2026. They are recorded in
 
 - **B1** Read and confirm each audit rule in the official BIR texts (§12.1 list).
 - **B2** Type in the RMO 5-2012 Annex B table and verify against the scan (second person).
+  Typed in `docs/bir-benchmarks/` (29 Nov 2026); second-person check pending.
 - **B3** Confirm whether newer or regional (Revenue Region 11 – Iloilo City) benchmarks
   exist.
 - **B4** Recording-consent wording for the engagement letter.
