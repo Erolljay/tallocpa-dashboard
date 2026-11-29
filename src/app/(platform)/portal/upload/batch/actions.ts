@@ -53,7 +53,7 @@ export async function sendPortalBatchAction(clientId: string, kind: BatchKind, _
   const r = await readAndCheck(clientId, kind, form);
   if ("error" in r) return { error: r.error };
   if (r.check.errorCount > 0) return { error: "Fix the rows with problems and choose the file again.", preview: r.preview };
-  const rows = r.check.rows.map((x) => ({ row: x.line, fields: x.fields, account_id: x.accountId }));
+  const rows = r.check.rows.map((x) => ({ row: x.line, fields: x.fields, account_id: x.accountId, pos_min: x.posMin }));
   const { error } = await r.supabase.rpc("stage_batch", { p_client: clientId, p_kind: kind, p_file_name: r.fileName, p_rows: rows });
   if (error) return { error: `Nothing was sent. ${error.message}`, preview: r.preview };
   revalidatePath("/portal/upload/batch");

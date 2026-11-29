@@ -12,7 +12,7 @@ export const CLIENT_SOURCES = ["portal", "link", "telegram"] as const;
 export function ocrTiming(p: { nightly: boolean; source: string; docType: string; today: string; cutoffDay: number; instantUntilDay: number }): "now" | "tonight" {
   if (!p.nightly) return "now";
   if (!(CLIENT_SOURCES as readonly string[]).includes(p.source)) return "now";
-  if (p.docType === "payroll") return "now";
+  if (p.docType === "payroll" || p.docType === "z_reading") return "now";
   if (inCutoffDays(p.today, Math.max(p.instantUntilDay, p.cutoffDay))) return "now";
   return "tonight";
 }

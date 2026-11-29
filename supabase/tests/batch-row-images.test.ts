@@ -19,7 +19,7 @@ const read = (p: string) => readFileSync(path.join(root, p), "utf8");
 const DB_NAME = "batch_row_images_test";
 
 const STAFF = "00000000-0000-0000-0000-000000000481";
-// The one-step upload and post is the Owner's (migration 20270113000003); staff stage files for review.
+// The one-step upload and post is the Owner's (migration 20270113000005); staff stage files for review.
 const OWNER = "00000000-0000-0000-0000-000000000489";
 const OUTSIDER = "00000000-0000-0000-0000-000000000482";
 const CLIENT_USER = "00000000-0000-0000-0000-000000000483";

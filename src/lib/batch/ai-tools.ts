@@ -1,7 +1,7 @@
 /**
  * The Batch Reviewer's connector tools (docs/AI-WORKFORCE.md §3, §7.2). A client (or
  * staff) uploads a sales or purchases register; it waits for review (migration
- * 20270113000003_batch_review.sql). The Batch Reviewer reads each waiting file with the
+ * 20270113000005_batch_review.sql). The Batch Reviewer reads each waiting file with the
  * app's findings (src/lib/batch/review.ts: totals against earlier months, every party's
  * TIN and name against the customer and supplier directory, the account title the
  * client used before for each party) and saves ONE draft per file: an account title and
@@ -98,7 +98,7 @@ export const readBatch = defineTool({
   name: "read_batch",
   title: "Read a batch file",
   description:
-    "One waiting batch file with the app's findings: totals by month against the six months before; for each row, the party's TIN and name against the firm's customer and supplier directory (same, similar spelling, different name, new TIN, same name under another TIN, varies within the file), the file's account title and the account the client used before for that party (Full books access); the client's chart of accounts. Rows come a page at a time (from_row, limit); only_flagged lists just the rows with findings.",
+    "One waiting batch file with the app's findings: totals by month against the six months before; for each row, the party's TIN and name against the firm's customer and supplier directory (same, similar spelling, different name, new TIN, same name under another TIN, varies within the file), the file's account title and the account the client used before for that party (Full books access); for a POS client, each POS day against its machine's confirmed Z-reading (row sales + SC/PWD discount = Z net sales), Z-readings with no row, and manual invoices against the day's voids; the client's chart of accounts. Rows come a page at a time (from_row, limit); only_flagged lists just the rows with findings.",
   input: z.object({
     batch_id: batchId,
     from_row: z.number().int().min(1).default(1).describe("First row number (as in the file) to list"),
@@ -136,6 +136,8 @@ export const readBatch = defineTool({
         file_account: r.file_account ? `${r.file_account.code} ${r.file_account.name}` : null,
         usual_account: r.usual_account ? `${r.usual_account.code} ${r.usual_account.name}${r.usual_account.preset ? " (preset)" : ` (${r.usual_account.times}×)`}` : null,
         account_status: r.account_status,
+        pos_machine: r.pos_min,
+        z_reading: r.z_status ? { status: r.z_status, net_sales: r.z_net == null ? null : money(r.z_net) } : null,
         flags: r.flags,
       })),
       next_from_row: listed.length > page.length ? listed[page.length].row : null,

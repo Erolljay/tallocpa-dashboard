@@ -19,7 +19,7 @@ export default function BatchReviewPage(props: PageProps<"/app/clients/[id]/batc
 const monthLabel = (m: string) => new Intl.DateTimeFormat("en-PH", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${m.slice(0, 7)}-01T00:00:00Z`));
 
 /**
- * A staged batch file (migration 20270113000003): the app's findings, the Batch
+ * A staged batch file (migration 20270113000005): the app's findings, the Batch
  * Reviewer's memo and suggestions, and a choice of account title (and the directory's
  * name) per row. Staff who keep the books post it; nothing posts before the AI review
  * except by the Owner with a reason.

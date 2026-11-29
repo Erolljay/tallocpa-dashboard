@@ -113,3 +113,55 @@ describe("reviewBatch", () => {
     expect(f.counts).toMatchObject({ rows: 3, flagged: 3, new_parties: 1, name_differs: 1, account_differs: 1, account_missing: 2 });
   });
 });
+
+describe("POS sales against the Z-readings", () => {
+  const pos = (z: NonNullable<ReviewData["pos"]>["z"], machines: NonNullable<ReviewData["pos"]>["machines"] = [{ min: "MIN-1", z_frequency: "daily", branch: null, active: true }, { min: "MIN-9", z_frequency: "monthly", branch: null, active: true }]): ReviewData["pos"] => ({ uses_pos: true, manual_invoices: true, machines, z });
+  const sale = (n: number, date: string, total: string, extra: Record<string, string> = {}, posMin: string | null = null) => ({
+    row: n,
+    fields: { date, number: `Z-${n}`, party_name: "Various customers", party_tin: null, total, ...extra },
+    account_id: "sales",
+    pos_min: posMin,
+  });
+  const salesData = (rows: ReviewData["rows"], p: ReviewData["pos"]) => ({ ...data(rows, { pos: p }), batch: { ...data(rows).batch, kind: "sales" as const } });
+
+  it("matches a POS day: row sales + SC/PWD discount = Z net sales", () => {
+    const f = reviewBatch(salesData(
+      [sale(3, "2027-01-05", "9800.00", { discount: "200.00" }, "MIN-1"), sale(4, "2027-01-06", "5000.00", {}, "MIN-1"), sale(5, "2027-01-07", "100.00", {}, "MIN-1")],
+      pos([
+        { min: "MIN-1", kind: "daily", start: "2027-01-05", end: "2027-01-05", net_sales: "10000.00", sc_pwd_discount: "200.00", voids: "0" },
+        { min: "MIN-1", kind: "daily", start: "2027-01-06", end: "2027-01-06", net_sales: "5500.00", sc_pwd_discount: null, voids: "0" },
+      ]),
+    ));
+    expect(f.rows.map((r) => r.z_status)).toEqual(["match", "differs", "no_z"]);
+    expect(f.rows[1].flags[0]).toBe("Sales ₱5,000.00 = ₱5,000.00, but the Z-reading's net sales are ₱5,500.00 (difference -₱500.00).");
+    expect(f.rows[2].flags).toContain("No confirmed Z-reading of MIN-1 for 2027-01-07.");
+    expect(f.counts).toMatchObject({ pos_rows: 3, z_differs: 1, z_missing: 1 });
+  });
+
+  it("lists Z-readings with no row, and checks a monthly machine by month", () => {
+    const f = reviewBatch(salesData(
+      [sale(3, "2027-01-05", "1000.00", {}, "MIN-9"), sale(4, "2027-01-20", "2000.00", {}, "MIN-9")],
+      pos([
+        { min: "MIN-1", kind: "daily", start: "2027-01-08", end: "2027-01-08", net_sales: "750.00", sc_pwd_discount: null, voids: "0" },
+        { min: "MIN-9", kind: "monthly", start: "2027-01-01", end: "2027-01-31", net_sales: "3500.00", sc_pwd_discount: null, voids: "0" },
+      ]),
+    ));
+    expect(f.rows.map((r) => r.z_status)).toEqual([null, null]);
+    expect(f.notes).toContain("MIN-9, January 2027: POS sales + SC/PWD ₱3,000.00 against the monthly report's net sales ₱3,500.00 (difference -₱500.00).");
+    expect(f.notes).toContain("The Z-reading of MIN-1 for 2027-01-08 (net sales ₱750.00) has no row in this file.");
+  });
+
+  it("compares a day's manual invoices with the Z-readings' voids", () => {
+    const z = (voids: string) => [{ min: "MIN-1", kind: "daily" as const, start: "2027-01-05", end: "2027-01-05", net_sales: "1000.00", sc_pwd_discount: null, voids }];
+    const rows = [sale(3, "2027-01-05", "1000.00", {}, "MIN-1"), { ...sale(4, "2027-01-05", "560.00"), fields: { ...sale(4, "2027-01-05", "560.00").fields, number: "MI 0001", party_name: "Lapaz Foods Corporation", party_tin: "111-222-333" } }];
+    expect(reviewBatch(salesData(rows, pos(z("560.00")))).notes.filter((n) => n.startsWith("2027-01-05"))).toEqual([]);
+    expect(reviewBatch(salesData(rows, pos(z("0")))).notes).toContain("2027-01-05: manual invoices of ₱560.00 but no voids on the Z-readings. Was the POS invoice voided when the manual invoice was issued?");
+    expect(reviewBatch(salesData(rows, pos(z("300.00")))).notes).toContain("2027-01-05: manual invoices ₱560.00 against voids ₱300.00 on the Z-readings.");
+  });
+
+  it("leaves purchases and clients without a POS alone", () => {
+    const f = reviewBatch(data([row(3, "Lapaz Foods Corporation", "111-222-333", "supplies")], { pos: pos([]) }));
+    expect(f.rows[0].z_status).toBeNull();
+    expect(f.counts.pos_rows).toBe(0);
+  });
+});

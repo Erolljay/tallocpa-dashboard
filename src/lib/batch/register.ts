@@ -43,7 +43,8 @@ const PARTY = (who: "Customer" | "Supplier"): BatchColumn[] => [
 export const BATCH_COLUMNS: Record<BatchKind, BatchColumn[]> = {
   sales: [
     ...PARTY("Customer"),
-    { key: "number", header: "Invoice no.", hint: "Required", kind: "text", width: 12 },
+    { key: "number", header: "Invoice no.", hint: "Required; a POS day: its Z counter", kind: "text", width: 12 },
+    { key: "pos_min", header: "POS machine (MIN)", hint: "A POS day's sales: the machine; blank = manual invoice", kind: "text", width: 16 },
     { key: "account", header: "Revenue account", hint: "From the Accounts sheet", kind: "account", width: 28 },
     { key: "vatable", header: "VATable sales", hint: "VAT-inclusive", kind: "amount" },
     { key: "vat_exempt", header: "VAT-exempt sales", hint: "Non-VAT sales go here", kind: "amount" },
@@ -107,12 +108,16 @@ export interface BatchContext {
   existing: ReadonlySet<string>;
   /** A client's own upload (portal): the account title may be left for the reviewer and staff. */
   accountOptional?: boolean;
+  /** The client's active POS machines (MINs); a row's POS machine must be one of them. */
+  posMachines?: readonly string[];
 }
 
 export interface BatchRow {
   line: number;
   fields: OcrFields;
   accountId: string | null;
+  /** A POS client's day of one machine (its MIN); null for a manual invoice. */
+  posMin: string | null;
   party: string;
   date: string | null;
   total: Centavos;
@@ -343,10 +348,21 @@ function checkRow(r: RawRow, ctx: BatchContext, seen: Set<string>): BatchRow {
     seen.add(key);
   }
 
+  // A POS client's day: one row per machine and day, the machine one of the client's.
+  const posMin = (c.pos_min ?? "").trim().toUpperCase() || null;
+  if (posMin) {
+    if (ctx.posMachines && !ctx.posMachines.includes(posMin)) errors.push(`${posMin} is not one of the client's POS machines (Onboarding → How the client issues invoices).`);
+    if (date) {
+      const key = `pos|${posMin}|${date}`;
+      if (seen.has(key)) errors.push(`${posMin} has another row for ${date} in this file: one row per machine and day.`);
+      seen.add(key);
+    }
+  }
   return {
     line: r.line,
     fields,
     accountId: account?.id ?? null,
+    posMin,
     party: partyName ?? "—",
     date,
     total,

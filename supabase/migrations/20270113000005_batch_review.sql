@@ -40,6 +40,8 @@ create table public.batch_rows (
   fields jsonb not null check (jsonb_typeof(fields) = 'object'),
   -- The account title in the file, when the uploader gave one.
   account_id uuid,
+  -- Sales of a POS client: the machine (MIN) whose day this row is; null for a manual invoice.
+  pos_min text,
   primary key (batch_id, row_no),
   foreign key (client_id, account_id) references public.ledger_accounts (client_id, id)
 );
@@ -209,6 +211,7 @@ declare
   v_row int;
   v_date date;
   v_account uuid;
+  v_min text;
   v_total numeric := 0;
   v_first date;
   v_last date;
@@ -246,7 +249,11 @@ begin
     if v_account is not null and not exists (select 1 from public.ledger_accounts where id = v_account and client_id = p_client and active) then
       raise exception 'Row %: the account title is not in the client''s chart', v_row using errcode = '22023';
     end if;
-    insert into public.batch_rows (batch_id, client_id, row_no, fields, account_id) values (v_batch, p_client, v_row, x -> 'fields', v_account);
+    v_min := upper(nullif(btrim(x ->> 'pos_min'), ''));
+    if v_min is not null and (p_kind <> 'sales' or not exists (select 1 from public.client_pos_machines m where m.client_id = p_client and m.min = v_min and m.active)) then
+      raise exception 'Row %: % is not one of the client''s POS machines', v_row, v_min using errcode = '22023';
+    end if;
+    insert into public.batch_rows (batch_id, client_id, row_no, fields, account_id, pos_min) values (v_batch, p_client, v_row, x -> 'fields', v_account, v_min);
     v_total := v_total + coalesce(nullif(x -> 'fields' ->> 'total', '')::numeric, 0);
     v_first := least(coalesce(v_first, v_date), v_date);
     v_last := greatest(coalesce(v_last, v_date), v_date);
@@ -385,7 +392,7 @@ begin
     'batch', jsonb_build_object('id', b.id, 'client_id', b.client_id, 'kind', b.kind, 'file_name', b.file_name, 'status', b.status, 'source', b.source,
                                 'row_count', b.row_count, 'total', b.total, 'first_date', b.first_date, 'last_date', b.last_date, 'created_at', b.created_at),
     'books', books,
-    'rows', coalesce((select jsonb_agg(jsonb_build_object('row', r.row_no, 'fields', r.fields, 'account_id', r.account_id) order by r.row_no)
+    'rows', coalesce((select jsonb_agg(jsonb_build_object('row', r.row_no, 'fields', r.fields, 'account_id', r.account_id, 'pos_min', r.pos_min) order by r.row_no)
                       from public.batch_rows r where r.batch_id = p_batch), '[]'::jsonb),
     'directory', coalesce((select jsonb_agg(jsonb_build_object('tin', p.tin, 'branch', p.branch_code, 'name', p.display_name, 'kind', p.kind,
                                                                'verified', p.verified_at is not null,
@@ -411,6 +418,18 @@ begin
     'chart', case when books then coalesce((
         select jsonb_agg(jsonb_build_object('id', a.id, 'code', a.code, 'name', a.name, 'type', a.type, 'control', a.control) order by a.code)
         from public.ledger_accounts a where a.client_id = b.client_id and a.active), '[]'::jsonb) else null end,
+    -- POS clients: the machines and the confirmed Z-readings over the file's dates.
+    'pos', jsonb_build_object(
+      'uses_pos', (select c.uses_pos from public.clients c where c.id = b.client_id),
+      'manual_invoices', (select c.manual_invoices from public.clients c where c.id = b.client_id),
+      'machines', coalesce((select jsonb_agg(jsonb_build_object('min', m.min, 'z_frequency', m.z_frequency, 'branch', m.branch, 'active', m.active) order by m.min)
+                            from public.client_pos_machines m where m.client_id = b.client_id), '[]'::jsonb),
+      'z', coalesce((select jsonb_agg(jsonb_build_object('min', m.min, 'kind', z.report_kind, 'start', z.period_start, 'end', z.period_end,
+                                                         'net_sales', z.net_sales, 'sc_pwd_discount', z.sc_pwd_discount, 'voids', z.voids) order by z.period_start, m.min)
+                     from public.z_readings z join public.client_pos_machines m on m.id = z.machine_id
+                     where z.client_id = b.client_id and z.status = 'confirmed'
+                       and z.period_end >= coalesce(b.first_date, current_date) and z.period_start <= coalesce(b.last_date, current_date)), '[]'::jsonb)
+    ),
     'prior_months', coalesce((
         select jsonb_agg(jsonb_build_object('month', m.month, 'count', m.n, 'total', m.total) order by m.month)
         from (select l.month::text as month, count(*)::int as n, sum(l.total) as total
@@ -439,6 +458,7 @@ begin
     'books_start', (select b.books_start from public.client_books b where b.client_id = p_client),
     'accounts', coalesce((select jsonb_agg(jsonb_build_object('id', a.id, 'code', a.code, 'name', a.name, 'type', a.type, 'control', a.control) order by a.code)
                           from public.ledger_accounts a where a.client_id = p_client and a.active), '[]'::jsonb),
+    'machines', coalesce((select jsonb_agg(m.min order by m.min) from public.client_pos_machines m where m.client_id = p_client and m.active), '[]'::jsonb),
     'locked', coalesce((select jsonb_agg(jsonb_build_object('start', f.period_start, 'end', f.period_end))
                         from public.filing_instances f where f.client_id = p_client and f.status in ('filed', 'paid', 'proof_uploaded')), '[]'::jsonb),
     'vat', coalesce((select jsonb_agg(jsonb_build_object('start', o.start_date, 'end', o.end_date))

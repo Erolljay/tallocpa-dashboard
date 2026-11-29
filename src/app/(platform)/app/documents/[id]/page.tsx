@@ -28,6 +28,7 @@ import { ColumnMapping, PayrollReadReview, ReadPayrollButton, SheetPreview } fro
 import { ReviewForm, type Booking } from "./review-form";
 import { CwtMatch } from "./cwt-match";
 import { ZoomPreview } from "./zoom-preview";
+import { ZReadingDocument } from "./z-reading";
 import { AttachBatchImage } from "@/components/attach-batch-image";
 import { AiDraftsPanel } from "@/components/ai/ai-drafts-panel";
 import { AddBundleInvoice, BundlePage, ReadBundleAgain, RemoveBundleInvoice } from "./bundle-tools";
@@ -72,6 +73,7 @@ async function Review({ params }: { params: PageProps<"/app/documents/[id]">["pa
   const sender = doc.source === "link" ? (doc.sender_name ?? "sender not named") : (staffName?.full_name ?? clientName?.full_name);
   const via = `via ${[SOURCE_LABELS[doc.source] ?? doc.source, sender].filter(Boolean).join(" · ")}`;
   if (doc.doc_type === "payroll") return <PayrollDocument doc={doc} canAct={canAct} via={via} />;
+  if (doc.doc_type === "z_reading") return <ZReadingDocument doc={doc} canAct={canAct} via={via} />;
   if (doc.status === "split") return <BundleDocument doc={doc} canAct={canAct} via={via} />;
   // An invoice of a bundled PDF: its place in the bundle, and the bundle's file at its page.
   const bundle = doc.bundle_id ? await loadBundle(supabase, doc.bundle_id) : null;

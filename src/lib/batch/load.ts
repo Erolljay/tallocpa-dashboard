@@ -27,7 +27,7 @@ export async function loadAccounts(db: SupabaseClient, clientId: string): Promis
 /** Null when the client has no chart of accounts yet. */
 export async function loadBatchContext(db: SupabaseClient, clientId: string, kind: BatchKind): Promise<BatchContext | null> {
   const docType = kind === "sales" ? "sales_invoice" : "purchase_receipt";
-  const [{ data: books }, accounts, { data: filed }, { data: vat }, { data: approved }] = await Promise.all([
+  const [{ data: books }, accounts, { data: filed }, { data: vat }, { data: approved }, { data: machines }] = await Promise.all([
     db.from("client_books").select("books_start").eq("client_id", clientId).maybeSingle(),
     loadAccounts(db, clientId),
     db.from("filing_instances").select("period_start, period_end").eq("client_id", clientId).in("status", ["filed", "paid", "proof_uploaded"]),
@@ -35,6 +35,7 @@ export async function loadBatchContext(db: SupabaseClient, clientId: string, kin
     allRows((a, b) =>
       db.from("extractions").select("approved_fields, documents!inner(client_id, doc_type, status)").eq("documents.client_id", clientId).eq("documents.doc_type", docType).eq("documents.status", "posted").not("approved_fields", "is", null).order("document_id").range(a, b),
     ),
+    db.from("client_pos_machines").select("min").eq("client_id", clientId).eq("active", true),
   ]);
   if (!books) return null;
   const lockedMonths = new Set((filed ?? []).flatMap((f) => monthsBetween(String(f.period_start), String(f.period_end))));
@@ -50,6 +51,7 @@ export async function loadBatchContext(db: SupabaseClient, clientId: string, kin
     lockedMonths,
     vatRegistered: (date) => periods.some((p) => String(p.start_date) <= date && (!p.end_date || String(p.end_date) >= date)),
     existing,
+    posMachines: (machines ?? []).map((m) => String(m.min)),
   };
 }
 
@@ -59,6 +61,7 @@ interface UploadContext {
   locked: { start: string; end: string }[];
   vat: { start: string; end: string | null }[];
   existing: { number: string; party_tin: string }[];
+  machines: string[];
 }
 
 /**
@@ -81,5 +84,6 @@ export async function loadPortalBatchContext(db: SupabaseClient, clientId: strin
     vatRegistered: (date) => c.vat.some((p) => String(p.start) <= date && (!p.end || String(p.end) >= date)),
     existing: new Set(c.existing.map((e) => dupKey(kind, { number: e.number, party_tin: e.party_tin || null })).filter((k): k is string => Boolean(k))),
     accountOptional: true,
+    posMachines: c.machines ?? [],
   };
 }

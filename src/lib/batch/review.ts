@@ -18,14 +18,23 @@ import { toCentavos } from "@/lib/returns/money";
 export interface ReviewData {
   batch: { id: string; client_id: string; kind: "sales" | "purchases"; file_name: string; status: string; source: string; row_count: number; total: number | string; first_date: string | null; last_date: string | null; created_at: string };
   books: boolean;
-  rows: { row: number; fields: Record<string, string | null | undefined>; account_id: string | null }[];
+  rows: { row: number; fields: Record<string, string | null | undefined>; account_id: string | null; pos_min?: string | null }[];
   directory: { tin: string; branch: string; name: string; kind: string; verified: boolean; this_client: boolean }[];
   client_parties: { tin: string; branch: string; name: string }[];
   history: { tin: string; name: string | null; account_id: string; times: number; last_month: string | null }[] | null;
   presets: { tin: string; account_id: string }[] | null;
   chart: { id: string; code: string; name: string; type: string; control: string | null }[] | null;
   prior_months: { month: string; count: number; total: number | string }[];
+  /** POS clients: machines and the confirmed Z-readings over the file's dates (migration 20270113000004). */
+  pos?: {
+    uses_pos: boolean | null;
+    manual_invoices: boolean | null;
+    machines: { min: string; z_frequency: "daily" | "monthly"; branch: string | null; active: boolean }[];
+    z: { min: string; kind: "daily" | "monthly"; start: string; end: string; net_sales: number | string; sc_pwd_discount: number | string | null; voids: number | string | null }[];
+  };
 }
+
+export type ZStatus = "match" | "differs" | "no_z";
 
 export type PartyStatus = "same" | "similar" | "different" | "new" | "no_tin";
 export type AccountStatus = "usual" | "differs" | "no_history" | "missing" | "unknown";
@@ -53,6 +62,11 @@ export interface RowFinding {
   account_status: AccountStatus;
   file_account: AccountRef | null;
   usual_account: (AccountRef & { times: number; preset: boolean }) | null;
+  /** A POS day's machine; null for a manual invoice. */
+  pos_min: string | null;
+  /** A daily POS row against its Z-reading (row sales + SC/PWD discount = Z net sales); null otherwise. */
+  z_status: ZStatus | null;
+  z_net: Centavos | null;
   /** Short reasons for a reviewer, in order of weight. */
   flags: string[];
 }
@@ -71,7 +85,7 @@ export interface BatchFindings {
   total: Centavos;
   months: MonthTotal[];
   rows: RowFinding[];
-  counts: { rows: number; flagged: number; new_parties: number; name_differs: number; similar_names: number; other_tins: number; varies_in_file: number; account_differs: number; account_missing: number };
+  counts: { pos_rows: number; z_differs: number; z_missing: number; rows: number; flagged: number; new_parties: number; name_differs: number; similar_names: number; other_tins: number; varies_in_file: number; account_differs: number; account_missing: number };
   /** File-level notes for the reviewer. */
   notes: string[];
 }
@@ -115,7 +129,7 @@ const tin9 = (v: string | null | undefined) => {
   return d.length >= 9 ? `${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6, 9)}` : null;
 };
 const cents = (v: number | string | null | undefined) => toCentavos(v == null ? null : String(v)) ?? 0;
-const money = (c: Centavos) => `₱${(c / 100).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const money = (c: Centavos) => `${c < 0 ? "-" : ""}₱${(Math.abs(c) / 100).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const monthLabel = (m: string) => new Intl.DateTimeFormat("en-PH", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${m.slice(0, 7)}-01T00:00:00Z`));
 
 export function reviewBatch(d: ReviewData): BatchFindings {
@@ -147,6 +161,12 @@ export function reviewBatch(d: ReviewData): BatchFindings {
       tinsByName.set(k, (tinsByName.get(k) ?? new Set()).add(t));
     }
   }
+
+  // Z-readings: daily by machine and day, monthly by machine and month.
+  const freqOf = new Map((d.pos?.machines ?? []).map((m) => [m.min.toUpperCase(), m.z_frequency]));
+  const dailyZ = new Map<string, NonNullable<ReviewData["pos"]>["z"][number]>();
+  const monthlyZ = new Map<string, NonNullable<ReviewData["pos"]>["z"][number]>();
+  for (const z of d.pos?.z ?? []) (z.kind === "monthly" ? monthlyZ : dailyZ).set(`${z.min.toUpperCase()}|${z.kind === "monthly" ? z.start.slice(0, 7) : z.start.slice(0, 10)}`, z);
 
   const rows: RowFinding[] = d.rows.map((r) => {
     const f = r.fields;
@@ -210,8 +230,29 @@ export function reviewBatch(d: ReviewData): BatchFindings {
     if (account_status === "differs")
       flags.push(`Account ${file_account!.code} ${file_account!.name}; usually ${usual_account!.code} ${usual_account!.name}${usual_account!.preset ? " (preset)" : ` (${usual_account!.times}×)`}.`);
 
+    // A POS day against its Z-reading.
+    const pos_min = (r.pos_min ?? "").trim().toUpperCase() || null;
+    let z_status: ZStatus | null = null;
+    let z_net: Centavos | null = null;
+    if (pos_min && f.date && freqOf.get(pos_min) !== "monthly") {
+      const z = dailyZ.get(`${pos_min}|${f.date}`);
+      const value = cents(f.total) + cents(f.discount);
+      if (!z) {
+        z_status = "no_z";
+        flags.push(`No confirmed Z-reading of ${pos_min} for ${f.date}.`);
+      } else {
+        z_net = cents(z.net_sales);
+        z_status = Math.abs(value - z_net) <= TOLERANCE ? "match" : "differs";
+        if (z_status === "differs")
+          flags.unshift(`Sales ${money(cents(f.total))}${cents(f.discount) ? ` + SC/PWD ${money(cents(f.discount))}` : ""} = ${money(value)}, but the Z-reading's net sales are ${money(z_net)} (difference ${money(value - z_net)}).`);
+      }
+    }
+
     return {
       row: r.row,
+      pos_min,
+      z_status,
+      z_net,
       date: f.date ?? null,
       number: f.number ?? null,
       party,
@@ -249,6 +290,7 @@ export function reviewBatch(d: ReviewData): BatchFindings {
   }
   if (!prior.length) notes.push("No earlier months in the register to compare the totals with.");
   if (!d.books) notes.push("Account history needs Full books access.");
+  if (sales) notes.push(...zNotes(d, rows, dailyZ, monthlyZ));
 
   const total = rows.reduce((s, r) => s + r.total, 0);
   const fileTotal = cents(d.batch.total);
@@ -259,6 +301,9 @@ export function reviewBatch(d: ReviewData): BatchFindings {
     months,
     rows,
     counts: {
+      pos_rows: rows.filter((r) => r.pos_min).length,
+      z_differs: rows.filter((r) => r.z_status === "differs").length,
+      z_missing: rows.filter((r) => r.z_status === "no_z").length,
       rows: rows.length,
       flagged: rows.filter((r) => r.flags.length).length,
       new_parties: new Set(rows.filter((r) => r.party_status === "new").map((r) => r.tin)).size,
@@ -271,4 +316,52 @@ export function reviewBatch(d: ReviewData): BatchFindings {
     },
     notes,
   };
+}
+
+const TOLERANCE = 100; // ₱1, as everywhere else in the register (Owner's decision 7)
+
+type Z = NonNullable<ReviewData["pos"]>["z"][number];
+
+/**
+ * File notes from the Z-readings (POS clients): a monthly machine's month against its
+ * report; Z-readings with no row in the file; and, as a manual invoice voids the POS
+ * invoice it replaces, each day's manual invoices against that day's voids.
+ */
+function zNotes(d: ReviewData, rows: RowFinding[], dailyZ: Map<string, Z>, monthlyZ: Map<string, Z>): string[] {
+  const notes: string[] = [];
+  if (!d.pos || (!d.pos.uses_pos && !rows.some((r) => r.pos_min))) return notes;
+  const monthly = new Set(d.pos.machines.filter((m) => m.z_frequency === "monthly").map((m) => m.min.toUpperCase()));
+  // Monthly machines: the month's POS rows against the month's report.
+  const byMachineMonth = new Map<string, Centavos>();
+  for (const r of rows) {
+    if (!r.pos_min || !r.date || !monthly.has(r.pos_min)) continue;
+    const k = `${r.pos_min}|${r.date.slice(0, 7)}`;
+    byMachineMonth.set(k, (byMachineMonth.get(k) ?? 0) + r.total + cents(d.rows.find((x) => x.row === r.row)?.fields.discount));
+  }
+  for (const [k, value] of byMachineMonth) {
+    const z = monthlyZ.get(k);
+    const [min, month] = k.split("|");
+    if (!z) notes.push(`${min}: no confirmed monthly report for ${monthLabel(month)} to check its ${money(value)} of POS sales against.`);
+    else if (Math.abs(value - cents(z.net_sales)) > TOLERANCE)
+      notes.push(`${min}, ${monthLabel(month)}: POS sales + SC/PWD ${money(value)} against the monthly report's net sales ${money(cents(z.net_sales))} (difference ${money(value - cents(z.net_sales))}).`);
+  }
+  // Z-readings with no row in the file.
+  const rowDays = new Set(rows.filter((r) => r.pos_min && r.date).map((r) => `${r.pos_min}|${r.date}`));
+  const rowMonths = new Set(rows.filter((r) => r.pos_min && r.date).map((r) => `${r.pos_min}|${r.date!.slice(0, 7)}`));
+  for (const [k, z] of dailyZ) if (!rowDays.has(k)) notes.push(`The Z-reading of ${z.min} for ${z.start} (net sales ${money(cents(z.net_sales))}) has no row in this file.`);
+  for (const [k, z] of monthlyZ) if (!rowMonths.has(k)) notes.push(`The monthly report of ${z.min} for ${monthLabel(z.start)} (net sales ${money(cents(z.net_sales))}) has no rows in this file.`);
+  // Manual invoices against the day's voids (a manual invoice voids the POS invoice).
+  if (d.pos.uses_pos) {
+    const manualByDay = new Map<string, Centavos>();
+    for (const r of rows) if (!r.pos_min && r.date) manualByDay.set(r.date, (manualByDay.get(r.date) ?? 0) + r.total + cents(d.rows.find((x) => x.row === r.row)?.fields.discount));
+    const voidsByDay = new Map<string, Centavos>();
+    for (const z of dailyZ.values()) voidsByDay.set(z.start.slice(0, 10), (voidsByDay.get(z.start.slice(0, 10)) ?? 0) + cents(z.voids));
+    for (const [day, manual] of [...manualByDay].sort(([a], [b]) => a.localeCompare(b))) {
+      if (!voidsByDay.has(day)) continue;
+      const voids = voidsByDay.get(day)!;
+      if (voids === 0) notes.push(`${day}: manual invoices of ${money(manual)} but no voids on the Z-readings. Was the POS invoice voided when the manual invoice was issued?`);
+      else if (Math.abs(manual - voids) > TOLERANCE) notes.push(`${day}: manual invoices ${money(manual)} against voids ${money(voids)} on the Z-readings.`);
+    }
+  }
+  return notes;
 }

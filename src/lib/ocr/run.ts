@@ -9,13 +9,14 @@ import { lookupParties } from "@/lib/parties/lookup";
 import { fillFromDirectory } from "@/lib/parties/resolve";
 import { partyKey } from "@/lib/parties/tin";
 import { runPayrollRead, runPendingPayrollReads } from "@/lib/payroll/read/run";
+import { runZReading } from "@/lib/z-reading/run";
 
 /**
  * Files staff attach to filings are not read by OCR. Payroll in the client's own
  * format is not read into extractions either: it has its own reader, into the
  * Tallo payroll register for staff review (lib/payroll/read).
  */
-export const SKIP: DocType[] = ["filed_return", "payment_proof", "payroll"];
+export const SKIP: DocType[] = ["filed_return", "payment_proof", "payroll", "z_reading"];
 const MAX_ATTEMPTS = 3;
 /** A document left for the night's batch longer than this is read by the safety net. */
 const QUEUE_GIVE_UP_HOURS = 36;
@@ -49,6 +50,7 @@ export async function runOcr(
   // Read now: it no longer waits for the night's batch (a late batch reply is then ignored).
   await admin.from("ocr_queue").delete().eq("document_id", documentId);
   if (doc.doc_type === "payroll") return runPayrollRead(admin, documentId);
+  if (doc.doc_type === "z_reading") return runZReading(admin, documentId);
   if (doc.bundle_id) return { skipped: "This invoice is part of a bundled PDF: read the PDF again from its bundle." };
   if (!provider) return { skipped: "No OCR key is set (GEMINI_API_KEY)." };
   if (SKIP.includes(doc.doc_type as DocType) || !["received", "under_review", "split"].includes(doc.status) || !doc.storage_path) return { skipped: "Not a document for OCR." };
