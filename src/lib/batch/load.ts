@@ -5,6 +5,7 @@ import "server-only";
  * approved for the client. Runs as the signed-in staff member (RLS).
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { allRows } from "@/lib/supabase/all-rows";
 import { manilaToday } from "@/lib/filings/run";
 import { dupKey, type BatchAccount, type BatchContext, type BatchKind } from "./register";
 
@@ -31,7 +32,9 @@ export async function loadBatchContext(db: SupabaseClient, clientId: string, kin
     loadAccounts(db, clientId),
     db.from("filing_instances").select("period_start, period_end").eq("client_id", clientId).in("status", ["filed", "paid", "proof_uploaded"]),
     db.from("obligations").select("start_date, end_date").eq("client_id", clientId).eq("form", "2550Q"),
-    db.from("extractions").select("approved_fields, documents!inner(client_id, doc_type, status)").eq("documents.client_id", clientId).eq("documents.doc_type", docType).eq("documents.status", "posted").not("approved_fields", "is", null).limit(20000),
+    allRows((a, b) =>
+      db.from("extractions").select("approved_fields, documents!inner(client_id, doc_type, status)").eq("documents.client_id", clientId).eq("documents.doc_type", docType).eq("documents.status", "posted").not("approved_fields", "is", null).order("document_id").range(a, b),
+    ),
   ]);
   if (!books) return null;
   const lockedMonths = new Set((filed ?? []).flatMap((f) => monthsBetween(String(f.period_start), String(f.period_end))));

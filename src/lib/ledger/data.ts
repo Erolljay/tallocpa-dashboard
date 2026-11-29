@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireStaff } from "@/lib/auth";
 import { toCentavos } from "@/lib/returns/money";
+import { allRows } from "@/lib/supabase/all-rows";
 import { supabaseServer } from "@/lib/supabase/server";
 import type { OpenItem } from "./arap";
 import type { BookEntry } from "./books";
@@ -187,12 +188,16 @@ export async function loadEntries(supabase: SupabaseClient, clientId: string, li
 
 /** Open receivables and payables (balance not zero), credits included. */
 export async function loadOpenItems(supabase: SupabaseClient, clientId: string): Promise<OpenItem[]> {
-  const { data, error } = await supabase
-    .from("open_items")
-    .select("id, kind, party_name, party_tin, doc_number, doc_date, due_date, amount, balance")
-    .eq("client_id", clientId)
-    .neq("balance", 0)
-    .order("doc_date");
+  const { data, error } = await allRows((a, b) =>
+    supabase
+      .from("open_items")
+      .select("id, kind, party_name, party_tin, doc_number, doc_date, due_date, amount, balance")
+      .eq("client_id", clientId)
+      .neq("balance", 0)
+      .order("doc_date")
+      .order("id")
+      .range(a, b),
+  );
   if (error) throw new Error(`Could not load receivables and payables: ${error.message}`);
   return (data ?? []).map((i) => ({
     id: i.id, kind: i.kind, partyName: i.party_name, partyTin: i.party_tin, docNumber: i.doc_number,
@@ -226,15 +231,19 @@ export function bookEntryFromRow(e: Record<string, unknown>): BookEntry {
 
 /** Posted (and later reversed) entries dated `from`…`to`, oldest first, for the books of account. */
 export async function loadBookEntries(supabase: SupabaseClient, clientId: string, from: string, to: string): Promise<BookEntry[]> {
-  const { data, error } = await supabase
-    .from("journal_entries")
-    .select("id, entry_date, book, reference, memo, created_at, journal_lines(line_no, account_id, description, debit, credit, party_name, parties(display_name, tin))")
-    .eq("client_id", clientId)
-    .in("status", ["posted", "reversed"])
-    .gte("entry_date", from)
-    .lte("entry_date", to)
-    .order("entry_date")
-    .order("created_at");
+  const { data, error } = await allRows((a, b) =>
+    supabase
+      .from("journal_entries")
+      .select("id, entry_date, book, reference, memo, created_at, journal_lines(line_no, account_id, description, debit, credit, party_name, parties(display_name, tin))")
+      .eq("client_id", clientId)
+      .in("status", ["posted", "reversed"])
+      .gte("entry_date", from)
+      .lte("entry_date", to)
+      .order("entry_date")
+      .order("created_at")
+      .order("id")
+      .range(a, b),
+  );
   if (error) throw new Error(`Could not load the books: ${error.message}`);
   return (data ?? []).map((e) => bookEntryFromRow(e as Record<string, unknown>));
 }
