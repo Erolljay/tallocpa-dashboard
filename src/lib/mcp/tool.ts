@@ -12,7 +12,15 @@ import type { z } from "zod";
 import { STANDARD_WORKFORCE } from "@/lib/ai/workforce";
 import type { AiCaller, Queryable } from "./types";
 
-export type ToolEffect = "read" | "draft";
+/**
+ * read: runs in a read-only transaction. draft: saves a draft for a person (ai_save_draft).
+ * write: changes app data directly. Only the tools in WRITE_TOOLS may (Taskman's task
+ * tools, the Owner's written exception in AGENTS.md); registry.test.ts enforces it.
+ */
+export type ToolEffect = "read" | "draft" | "write";
+
+/** The only tools that may write directly, and the only AI employee that has them. */
+export const WRITE_TOOLS = { employee: "taskman", tools: ["add_task", "update_task", "set_task_status"] } as const;
 
 export interface ToolContext {
   /** Runs SQL as the AI employee, under row-level security. */
