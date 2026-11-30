@@ -59,7 +59,6 @@ async function Batch({ params, searchParams }: Pick<PageProps<"/app/clients/[id]
       <PageHeader
         title="Batch upload"
         description={<><Link href={`/app/clients/${id}`} className="text-button-ghost-foreground hover:underline">{client.name}</Link> · sales or purchases in the register layout, for onboarding and backlogs.</>}
-        actions={<LinkButton href={`/app/clients/${id}/register`} variant="secondary">Register</LinkButton>}
       />
       {!books && <Notice tone="blocked">Set up the client&apos;s chart of accounts first (Books page): every row needs an account title from it.</Notice>}
       <nav className="flex flex-wrap gap-2" aria-label="Register">{(["sales", "purchases"] as const).map(tab)}</nav>

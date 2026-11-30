@@ -3186,9 +3186,9 @@
     "semantic_hash": ""
   },
   "src/app/(platform)/app/clients/[id]/batch/page.tsx": {
-    "mtime": 1796045586.0079677,
-    "seen": 1796046387.949523,
-    "ast_hash": "6c8cba8dc86348c8a271963f038ffa6f",
+    "mtime": 1796047352.3005414,
+    "seen": 1796047931.3712776,
+    "ast_hash": "9d409372e3680f07de4bb86ec318cb02",
     "semantic_hash": ""
   },
   "src/app/(platform)/app/clients/[id]/batch/template/route.ts": {
@@ -3612,9 +3612,9 @@
     "semantic_hash": ""
   },
   "src/app/(platform)/app/clients/[id]/page.tsx": {
-    "mtime": 1796045586.0114377,
-    "seen": 1796046387.9497566,
-    "ast_hash": "75c5b84060365ee649c976727629a1d2",
+    "mtime": 1796047352.2948494,
+    "seen": 1796047931.3744879,
+    "ast_hash": "f7dfb5f01bcbba8c5175bbc28b51d8a5",
     "semantic_hash": ""
   },
   "src/app/(platform)/app/clients/[id]/payroll/actions.ts": {
@@ -3707,12 +3707,6 @@
     "ast_hash": "89b3bef4e175769bd513677ffd9c5f3b",
     "semantic_hash": ""
   },
-  "src/app/(platform)/app/clients/[id]/register/page.tsx": {
-    "mtime": 1796045586.0121274,
-    "seen": 1796046387.9497902,
-    "ast_hash": "f705df03db6fe86821afc8ffea03aa0b",
-    "semantic_hash": ""
-  },
   "src/app/(platform)/app/clients/[id]/returns/page.tsx": {
     "mtime": 1796045586.0121274,
     "seen": 1796046387.9497921,
@@ -3744,9 +3738,9 @@
     "semantic_hash": ""
   },
   "src/app/(platform)/app/clients/[id]/workpapers/page.tsx": {
-    "mtime": 1796045586.0124397,
-    "seen": 1796046387.9498024,
-    "ast_hash": "033e75527f0ec91d69fc06d3de088362",
+    "mtime": 1796047352.2953973,
+    "seen": 1796047931.375229,
+    "ast_hash": "83b1e3b393cb1cf613df5d3bed921c3d",
     "semantic_hash": ""
   },
   "src/app/(platform)/app/clients/[id]/workpapers/review-forms.tsx": {
