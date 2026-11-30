@@ -188,6 +188,15 @@ describe.skipIf(!url)("batch files: staged, reviewed by the AI, posted by staff"
     expect((await db.query(`select count(*)::int n from public.book_invoices i join public.documents d on d.id = i.document_id where d.batch_id = $1 and i.voided_at is null`, [id])).rows[0].n).toBe(5);
   });
 
+  it("keeps a POS day's machine (MIN) on the posted document", async () => {
+    await db.query(`insert into public.client_pos_machines (client_id, min, z_frequency) values ($1, 'MIN-0001', 'daily')`, [client]);
+    const id = await stage(STAFF, [{ ...sale(3, "Z 0301", "Walk-in", "", { date: "2027-03-01" }), account_id: acct.sales, pos_min: "min-0001" }, { ...sale(4, "SI 0302", "Arevalo Mart", "444-555-666", { date: "2027-03-02" }), account_id: acct.sales }], "march.xlsx");
+    expect((await db.query(`select row_no, pos_min from public.batch_rows where batch_id = $1 order by row_no`, [id])).rows).toEqual([{ row_no: 3, pos_min: "MIN-0001" }, { row_no: 4, pos_min: null }]);
+    await as(OWNER, `select public.post_staged_batch($1, '[]', 'POS test')`, [id]);
+    const posted = (await db.query(`select d.batch_row, e.approved_fields ->> 'pos_min' as pos_min from public.documents d join public.extractions e on e.document_id = d.id where d.batch_id = $1 order by d.batch_row`, [id])).rows;
+    expect(posted).toEqual([{ batch_row: 3, pos_min: "MIN-0001" }, { batch_row: 4, pos_min: null }]);
+  });
+
   it("lets the uploader set a waiting file aside, withdrawing the AI's draft", async () => {
     const id = await stage(CONTACT, [sale(3, "SI 3001", "Arevalo Mart", "444-555-666")]);
     await as(REVIEWER_AI, `select public.ai_save_draft('batch_review', $1, 'batch_uploads', $2, '{"rows": []}', 'ok')`, [client, id]);

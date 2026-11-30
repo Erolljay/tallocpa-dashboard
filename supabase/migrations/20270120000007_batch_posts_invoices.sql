@@ -17,6 +17,8 @@
 --     locked (books_inbox_waiting).
 --   * documents a batch posted the old way are linked to invoices (the legacy path of
 --     post_document_to_books).
+--   * a POS day's row keeps its machine (MIN): it was checked and staged, then dropped at
+--     posting. It now goes on the posted document's approved figures (pos_min).
 
 alter table public.batch_uploads drop constraint batch_uploads_status_check;
 alter table public.batch_uploads add constraint batch_uploads_status_check check (status in ('waiting_review', 'posting', 'posted', 'discarded'));
@@ -105,6 +107,13 @@ begin
     v_account := nullif(x ->> 'account_id', '')::uuid;
     if not exists (select 1 from public.ledger_accounts where id = v_account and client_id = p_client and active) then
       raise exception 'Row %: the account title is not in the client''s chart', v_row using errcode = '22023';
+    end if;
+    -- A POS day's sales keep their machine (checked against the client's machines).
+    if nullif(btrim(x ->> 'pos_min'), '') is not null then
+      if p_kind <> 'sales' or not exists (select 1 from public.client_pos_machines m where m.client_id = p_client and m.min = upper(btrim(x ->> 'pos_min'))) then
+        raise exception 'Row %: % is not one of the client''s POS machines', v_row, upper(btrim(x ->> 'pos_min')) using errcode = '22023';
+      end if;
+      f := f || jsonb_build_object('pos_min', upper(btrim(x ->> 'pos_min')));
     end if;
     -- The lock of a month (and kind of document) is looked up once per call.
     v_lock_key := v_month::text || '|' || coalesce(private.lock_kind(v_doc_type, f), '');
@@ -216,7 +225,7 @@ begin
     if nullif(btrim(c ->> 'party_name'), '') is not null then
       f := f || jsonb_build_object('party_name', btrim(c ->> 'party_name'));
     end if;
-    v_rows := v_rows || jsonb_build_object('row', r.row_no, 'fields', f, 'account_id', v_account);
+    v_rows := v_rows || jsonb_build_object('row', r.row_no, 'fields', f, 'account_id', v_account, 'pos_min', r.pos_min);
   end loop;
 
   if jsonb_array_length(v_rows) > 0 then

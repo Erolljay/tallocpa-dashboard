@@ -563,7 +563,12 @@ async function ApprovedTable({ ids, clientId, canMove, fyeMonth, show, page, lin
       documentMonth: r.document_month,
       total: total == null || Number.isNaN(total) ? "—" : peso.format(total),
       date: f.date ? String(f.date) : null,
-      via: [SOURCE_LABELS[r.source] ?? r.source, f.payment_terms === "charge" ? "charge" : r.doc_type === "sales_invoice" || r.doc_type === "purchase_receipt" ? "cash" : null].filter(Boolean).join(" · "),
+      via: [
+        SOURCE_LABELS[r.source] ?? r.source,
+        f.payment_terms === "charge" ? "charge" : r.doc_type === "sales_invoice" || r.doc_type === "purchase_receipt" ? "cash" : null,
+        // A POS day's sales from an Excel file keep their machine.
+        f.pos_min ? `POS ${f.pos_min}` : null,
+      ].filter(Boolean).join(" · "),
       vat: num(f.vat),
       withheld: num(Number(f.withholding ?? 0) + Number(f.vat_withheld ?? 0) || null),
       inBooks: st ? { status: st.status, detail: booksSummary(st) } : null,
