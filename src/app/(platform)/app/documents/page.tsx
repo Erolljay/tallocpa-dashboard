@@ -6,6 +6,7 @@ import { requireStaff } from "@/lib/auth";
 import { LOCKED_STATUSES, lockKind, lockingFiling, type LockFiling } from "@/lib/documents/lock";
 import { bundleLabel, DOC_TYPES, docStatusTone, showMonth, SOURCE_LABELS, STREAMS, streamOf, type DocType, type Stream } from "@/lib/documents/labels";
 import { manilaToday } from "@/lib/filings/run";
+import { booksSummary, type BooksStatusRow } from "@/lib/documents/books-status";
 import { bulkReadiness, type AccountSource } from "@/lib/documents/bulk";
 import { ACCOUNT_TYPES } from "@/lib/ledger/types";
 import { booksMonthStatus, pendingDocumentTaxCodes, type BooksMonthRow, type PendingTaxCodes } from "@/lib/books/actions";
@@ -456,7 +457,11 @@ async function ApprovedTable({ rows, clientId, canMove, fyeMonth }: { rows: Row[
     .eq("client_id", clientId)
     .in("status", LOCKED_STATUSES);
   const filings = (data ?? []) as LockFiling[];
-  const inBundle = await bundleLabels(supabase, rows);
+  const [inBundle, { data: statusRows }] = await Promise.all([
+    bundleLabels(supabase, rows),
+    rows.length ? supabase.rpc("document_books_status", { p_documents: rows.map((r) => r.id) }) : Promise.resolve({ data: [] }),
+  ]);
+  const statusOf = new Map(((statusRows ?? []) as BooksStatusRow[]).map((x) => [x.document_id, x]));
   const sorted = [...rows].sort((a, b) => (b.extractions?.approved_at ?? b.created_at).localeCompare(a.extractions?.approved_at ?? a.created_at));
   // The Books lock of each month shown: a reviewer's lock must be lifted before a document in it moves.
   const years = [...new Set(rows.map((r) => Number(r.document_month.slice(0, 4))))];
@@ -474,6 +479,8 @@ async function ApprovedTable({ rows, clientId, canMove, fyeMonth }: { rows: Row[
   const approved: ApprovedRow[] = sorted.map((r) => {
     const f = r.extractions?.approved_fields ?? {};
     const total = f.total != null && f.total !== "" ? Number(f.total) : null;
+    const num = (v: unknown) => (v != null && v !== "" && !Number.isNaN(Number(v)) ? peso.format(Number(v)) : "—");
+    const st = statusOf.get(r.id) ?? null;
     const lock = lockingFiling(r.client_id, r.document_month, filings, lockKind(r.doc_type, f));
     return {
       id: r.id,
@@ -488,6 +495,11 @@ async function ApprovedTable({ rows, clientId, canMove, fyeMonth }: { rows: Row[
       ],
       documentMonth: r.document_month,
       total: total == null || Number.isNaN(total) ? "—" : peso.format(total),
+      date: f.date ? String(f.date) : null,
+      via: [SOURCE_LABELS[r.source] ?? r.source, f.payment_terms === "charge" ? "charge" : r.doc_type === "sales_invoice" || r.doc_type === "purchase_receipt" ? "cash" : null].filter(Boolean).join(" · "),
+      vat: num(f.vat),
+      withheld: num(Number(f.withholding ?? 0) + Number(f.vat_withheld ?? 0) || null),
+      inBooks: st ? { status: st.status, detail: booksSummary(st) } : null,
       lock: lock ? `${lock.form} ${lock.period_label}` : null,
       titled: r.doc_type === "sales_invoice" || r.doc_type === "purchase_receipt",
       books: booksOf(r.document_month),

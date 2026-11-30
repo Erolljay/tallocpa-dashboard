@@ -3876,9 +3876,9 @@
     "semantic_hash": ""
   },
   "src/app/(platform)/app/documents/[id]/page.tsx": {
-    "mtime": 1796045586.013894,
-    "seen": 1796048143.4959884,
-    "ast_hash": "82fcdc9c4128c3269cf1b999c6d68dd7",
+    "mtime": 1796050631.6568289,
+    "seen": 1796050925.0310652,
+    "ast_hash": "892dd2a00da18d3cbe56110c0110ae8b",
     "semantic_hash": ""
   },
   "src/app/(platform)/app/documents/[id]/payroll-intake.tsx": {
@@ -3900,9 +3900,9 @@
     "semantic_hash": ""
   },
   "src/app/(platform)/app/documents/[id]/review-form.tsx": {
-    "mtime": 1796045586.013894,
-    "seen": 1796048143.4959939,
-    "ast_hash": "b1fd0ca44836bc7711c1f9732be1b44e",
+    "mtime": 1796050635.471674,
+    "seen": 1796050925.0311697,
+    "ast_hash": "13d1c6d83b8278368524af6fbfb3c3e7",
     "semantic_hash": ""
   },
   "src/app/(platform)/app/documents/bulk-actions.ts": {
@@ -3918,9 +3918,9 @@
     "semantic_hash": ""
   },
   "src/app/(platform)/app/documents/page.tsx": {
-    "mtime": 1796045586.013894,
-    "seen": 1796048143.4960153,
-    "ast_hash": "ffdbabb3ec442302a3fbc95a69d87d82",
+    "mtime": 1796050569.634063,
+    "seen": 1796050925.0313833,
+    "ast_hash": "6f2dc451af65c8e0044096ea36ea7237",
     "semantic_hash": ""
   },
   "src/app/(platform)/app/documents/pending-review.tsx": {
@@ -4866,9 +4866,9 @@
     "semantic_hash": ""
   },
   "src/app/(platform)/app/documents/approved-review.tsx": {
-    "mtime": 1796045586.013894,
-    "seen": 1796048143.4960048,
-    "ast_hash": "779f0533cc1745716c2b13c29eac0fd4",
+    "mtime": 1796050596.6675901,
+    "seen": 1796050925.0312843,
+    "ast_hash": "410cf2befd46e42187af5c201ec5109d",
     "semantic_hash": ""
   },
   "src/app/(platform)/app/documents/move-actions.ts": {
@@ -7842,9 +7842,21 @@
     "semantic_hash": ""
   },
   "supabase/tests/document-books-reconciliation.test.ts": {
-    "mtime": 1796049755.504302,
-    "seen": 1796049887.587833,
-    "ast_hash": "b1487893224e05541fa87cae7127d133",
+    "mtime": 1796050520.3727221,
+    "seen": 1796050925.0529532,
+    "ast_hash": "d7bebc404e93268190861a6b76a324cb",
+    "semantic_hash": ""
+  },
+  "src/lib/documents/books-status.test.ts": {
+    "mtime": 1796050551.6875873,
+    "seen": 1796050925.0432155,
+    "ast_hash": "a7156f8cc7c9802b8d1dcf0217737df0",
+    "semantic_hash": ""
+  },
+  "src/lib/documents/books-status.ts": {
+    "mtime": 1796050544.4955869,
+    "seen": 1796050925.0432181,
+    "ast_hash": "019d844dbce9f681bef79d62295ed900",
     "semantic_hash": ""
   },
   "pnpm-lock.yaml": {

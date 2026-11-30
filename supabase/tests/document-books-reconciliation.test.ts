@@ -144,6 +144,28 @@ describe.skipIf(!url)("documents and the Books reconciled", () => {
     expect(await recon("2026-08-01", "2026-08-31")).toEqual([expect.objectContaining({ status: "not_in_books", document_id: d, invoice_id: null })]);
   });
 
+  it("gives each approved document its place in the Books", async () => {
+    const cash = await upload("2026-09-01");
+    await approve(cash, "2026-09-02", "cash");
+    const charge = await upload("2026-09-01");
+    await approve(charge, "2026-09-03");
+    const waiting = await upload("2026-09-01");
+    await as(PREPARER, `select public.approve_document($1, $2)`, [waiting, fields("2026-09-04")]);
+    const early = await upload("2025-12-01");
+    await as(PREPARER, `select public.approve_document($1, $2)`, [early, fields("2025-12-15")]);
+    const status = async (ids: string[], user = PREPARER) =>
+      Object.fromEntries(
+        (await as(user, `select document_id, status, settlement_kind, doc_total::text, books_total::text from public.document_books_status($1)`, [ids])).rows.map((r) => [r.document_id, r]),
+      );
+    const s = await status([cash, charge, waiting, early]);
+    expect(s[cash]).toMatchObject({ status: "agrees", settlement_kind: "payment", doc_total: "1120.00", books_total: "1120.00" });
+    expect(s[charge]).toMatchObject({ status: "agrees", settlement_kind: null });
+    expect(s[waiting]).toMatchObject({ status: "not_in_books", books_total: null });
+    expect(s[early]).toMatchObject({ status: "before_books" });
+    // Staff who cannot see the client get nothing back.
+    expect(await status([cash], OUTSIDER)).toEqual({});
+  });
+
   it("is only for the staff who keep the client's books", async () => {
     await expect(recon("2026-03-01", "2026-03-31", OUTSIDER)).rejects.toThrow(/Client not found/);
     await expect(recon("2026-03-01", "2027-06-30")).rejects.toThrow(/at most a year/);
