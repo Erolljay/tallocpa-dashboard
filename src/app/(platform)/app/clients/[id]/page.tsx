@@ -17,6 +17,8 @@ import { TelegramSwitch, TelegramUnlinkButton } from "@/components/telegram/tele
 import { UploadLinkControls } from "@/components/upload-link/upload-link-controls";
 import { StandingSwitches } from "@/components/requests/standing-forms";
 import { AuditRiskBadge } from "./audit-risk-badge";
+import { SecCard } from "./sec-card";
+import { isSecRegistrant } from "@/lib/sec/deadlines";
 import { ClientTabs } from "./client-tabs";
 import { DocumentsCard } from "./documents-card";
 import { EmployerCard } from "./employer-card";
@@ -246,6 +248,12 @@ async function ClientDetail({ params, searchParams }: Pick<PageProps<"/app/clien
             </div>
           )}
         </Card>
+
+        {isSecRegistrant(client.taxpayer_type) && (
+          <Suspense fallback={<Card title="Annual meeting and SEC filings"><Skeleton rows={3} /></Card>}>
+            <SecCard clientId={id} canWork={canWork} />
+          </Suspense>
+        )}
 
         <DocumentsCard
           clientId={id}

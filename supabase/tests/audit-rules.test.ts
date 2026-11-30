@@ -119,8 +119,11 @@ describe.skipIf(!url)("BIR audit rules library and audit-risk thresholds", () =>
   });
 
   describe("the seeded rule cards", () => {
-    it("has the seven cards: five approved by the Owner on 30 Nov 2026, two on hold (Q94)", async () => {
-      const rows = (await db.query(`select key, approval, approved_by, approved_at, approval_note, verification from public.audit_rules order by sort_order`)).rows;
+    it("has the seven BIR cards: five approved by the Owner on 30 Nov 2026, two on hold (Q94); and two SEC drafts (Q100)", async () => {
+      const all = (await db.query(`select key, approval, approved_by, approved_at, approval_note, verification from public.audit_rules order by sort_order`)).rows;
+      // The SEC GIS and AFS cards (migration 20270120000001): drafts, sources to be confirmed.
+      expect(all.filter((r) => r.key.startsWith("sec-")).map((r) => [r.key, r.approval, r.approved_at])).toEqual([["sec-gis-30-days", "draft", null], ["sec-afs-filing-schedule", "draft", null]]);
+      const rows = all.filter((r) => !r.key.startsWith("sec-"));
       expect(rows.map((r) => r.key)).toEqual(["rmo-22-2026", "rmo-01-2026", "rmo-06-2026", "rmc-14-2026", "rmo-05-2012", "rr-12-1999-due-process", "nirc-203-222-prescription"]);
       const approved = rows.filter((r) => r.approval === "approved");
       expect(approved.map((r) => r.key).sort()).toEqual(["rmc-14-2026", "rmo-01-2026", "rmo-05-2012", "rmo-06-2026", "rmo-22-2026"]);
@@ -256,7 +259,7 @@ describe.skipIf(!url)("BIR audit rules library and audit-risk thresholds", () =>
   describe("who reads what", () => {
     it("all staff read every card and threshold", async () => {
       for (const who of [OWNER, PREPARER, REVIEWER]) {
-        expect(await count(who, "audit_rules")).toBe(7);
+        expect(await count(who, "audit_rules")).toBe(9);
         expect(await count(who, "audit_risk_thresholds")).toBe(8);
       }
     });
@@ -274,7 +277,7 @@ describe.skipIf(!url)("BIR audit rules library and audit-risk thresholds", () =>
 
     it("switched-on AI employees read both, Marketing included; switched off, nothing", async () => {
       for (const who of [CLERK, MARKETER]) {
-        expect(await count(who, "audit_rules")).toBe(7);
+        expect(await count(who, "audit_rules")).toBe(9);
         expect(await count(who, "audit_risk_thresholds")).toBe(8);
       }
       await db.query(`update public.ai_employees set enabled = false where user_id = $1`, [CLERK]);
@@ -296,7 +299,7 @@ describe.skipIf(!url)("BIR audit rules library and audit-risk thresholds", () =>
     it("lists the cards with their approval and the thresholds in words, for Marketing too", async () => {
       for (const who of [CLERK, MARKETER]) {
         const r = (await run(who, {})) as { cards: { key: string; approval: string; caution: string | null }[]; thresholds: { key: string; amber: string; red: string }[] };
-        expect(r.cards).toHaveLength(7);
+        expect(r.cards).toHaveLength(9);
         expect(r.cards.find((c) => c.key === "rmo-22-2026")).toMatchObject({ approval: "Approved", caution: null });
         expect(r.cards.find((c) => c.key === "nirc-203-222-prescription")).toMatchObject({ approval: "On hold", caution: expect.stringMatching(/Do not rely on it/) });
         expect(r.thresholds.map((t) => t.key)).toHaveLength(8);

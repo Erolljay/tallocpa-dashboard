@@ -8,7 +8,7 @@ export const upcomingFilings = defineTool({
   name: "upcoming_filings",
   title: "Upcoming and overdue returns",
   description:
-    "Returns of your clients not yet filed that are overdue or due within the next N days (default 30): form, period, due date and status; and the BIR audit-case notices still to answer in the same window (audit_deadlines: the notice, its due date and how it was found). Optionally for one client.",
+    "Returns of your clients not yet filed that are overdue or due within the next N days (default 30): form, period, due date and status; and the BIR audit-case notices still to answer in the same window (audit_deadlines: the notice, its due date and how it was found), and the SEC GIS and AFS not yet filed (sec_deadlines: due date, how it was computed, any flag such as a meeting not held). Optionally for one client.",
   input: z.object({
     days: z.number().int().min(1).max(366).default(30).describe("How many days ahead"),
     client: clientRef.optional().describe("Only this client (id or code)"),
@@ -45,7 +45,16 @@ export const upcomingFilings = defineTool({
        limit 200`,
       [today, addDays(today, days), clientId],
     );
-    return { today, through: addDays(today, days), returns: rows, audit_deadlines: audit };
+    // SEC GIS and AFS not yet filed (Owner decision Q100), of current clients.
+    const { rows: sec } = await db.query(
+      `select client_code, client_name as client, year, label, due_on::text, basis, flag, (due_on < $1::date) as overdue
+       from public.sec_deadlines
+       where not filed and client_status in ('active', 'onboarding') and due_on <= $2::date and ($3::uuid is null or client_id = $3)
+       order by due_on, client_name
+       limit 200`,
+      [today, addDays(today, days), clientId],
+    );
+    return { today, through: addDays(today, days), returns: rows, audit_deadlines: audit, sec_deadlines: sec };
   },
 });
 

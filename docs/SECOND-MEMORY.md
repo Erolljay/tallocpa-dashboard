@@ -91,8 +91,19 @@ Clients/
     Notes.md            – the memory: habits, preferences, reasons behind decisions
     Audit Risk.md       – the Audit Risk Check and the prepared explanations (§12.2)
     Audit Cases/2025.md – any eLA / TVN / NoD / PAN / FAN with its deadlines (§12.3)
+    Registrations.md    – registration cases, open first, then closed
+    Registrations/2026-11-02 New business.md – one case: kind, status, opened / closed
+                          (date and by), target, days open, waiting on, case notes, and the
+                          routing slip (step, office, status, received, released, days held
+                          normal / amber / red, reference no., government fee, notes, status
+                          changed at), total government fees, proof file names
     Timeline.md         – everything in date order, linked
 ```
+
+Registration pages carry the case's timestamps and notes only (no responsible or approver
+fields: Owner). An AI employee reads its clients' cases and steps (read only, migration
+`20270119000003`), never the step files, so its copy lists no file names; one whose session
+reads no registration rows simply has no Registrations pages.
 
 Transactions are **not** copied one by one into the wiki: volume is too high and the
 books access levels must keep applying. Month pages show the summary and any

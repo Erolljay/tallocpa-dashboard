@@ -51,7 +51,7 @@ async function Deadlines({ searchParams }: Pick<PageProps<"/app/deadlines">, "se
   const mine = one(sp.show) === "mine" || (!owner && one(sp.show) !== "all");
   const supabase = await supabaseServer();
   const today = manilaToday();
-  const [allBoard, gaps, allFlags, allStillOpen, { data: team }, { data: people }, { data: currentRows }, { data: auditRows }] = await Promise.all([
+  const [allBoard, gaps, allFlags, allStillOpen, { data: team }, { data: people }, { data: currentRows }, { data: auditRows }, { data: secRows }] = await Promise.all([
     loadBoard(supabase, today, mine ? { userId: me.userId } : {}),
     owner ? loadCoverage(supabase, today) : Promise.resolve([]),
     filingsNeedingAmendment(),
@@ -61,10 +61,13 @@ async function Deadlines({ searchParams }: Pick<PageProps<"/app/deadlines">, "se
     supabase.from("clients").select("id").in("status", currentClientStatuses),
     // BIR audit-case notices still to answer, overdue or due within 30 days (docs/SECOND-MEMORY.md §12.3).
     supabase.from("audit_deadlines").select("event_id, client_id, client_name, taxable_year, authority_kind, kind, due_on").lte("due_on", addDays(today, 30)).order("due_on"),
+    // SEC GIS and AFS not yet filed, overdue or due within 30 days (Owner decision Q100).
+    supabase.from("sec_deadlines").select("client_id, client_name, year, kind, label, due_on, flag, case_id").eq("filed", false).lte("due_on", addDays(today, 30)).order("due_on"),
   ]);
   const auditDue = (auditRows ?? []) as { event_id: string; client_id: string; client_name: string; taxable_year: number; authority_kind: string; kind: string; due_on: string }[];
   // Inactive and archived clients are left off this page, as on Home.
   const current = new Set(((currentRows ?? []) as { id: string }[]).map((c) => c.id));
+  const secDue = ((secRows ?? []) as { client_id: string; client_name: string; year: number; kind: string; label: string; due_on: string; flag: string | null; case_id: string | null }[]).filter((s) => current.has(s.client_id));
   const board = allBoard.filter((r) => current.has(r.clientId));
   const flags = allFlags.filter((f) => current.has(f.client_id));
   const stillOpen = allStillOpen.filter((r) => current.has(r.client_id));
@@ -129,6 +132,20 @@ async function Deadlines({ searchParams }: Pick<PageProps<"/app/deadlines">, "se
                 <Link href={`/app/clients/${a.client_id}/audit`} className="font-medium text-text-primary hover:underline">{a.client_name}</Link>
                 <span className="text-text-secondary">{auditDeadlineLabel(a.kind, a.authority_kind)} (TY {a.taxable_year}) · due {showDate(a.due_on)}</span>
                 <Badge tone={a.due_on < today ? "blocked" : "waiting"}>{dueText(a.due_on, today)}</Badge>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
+      {secDue.some((s) => !mine || myClients.has(s.client_id)) && (
+        <Card title="SEC annual filings" actions={<span className="text-caption-1-regular text-text-tertiary">GIS and AFS not yet filed</span>}>
+          <ul className="divide-y divide-separator-border text-body-regular">
+            {secDue.filter((s) => !mine || myClients.has(s.client_id)).map((s) => (
+              <li key={`${s.client_id}-${s.year}-${s.kind}`} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2">
+                <Link href={s.case_id ? `/app/registrations/${s.case_id}` : `/app/clients/${s.client_id}`} className="font-medium text-text-primary hover:underline">{s.client_name}</Link>
+                <span className="text-text-secondary">{s.label} {s.year} · due {showDate(s.due_on)}{s.flag ? ` · ${s.flag}` : ""}</span>
+                <Badge tone={s.due_on < today ? "blocked" : "waiting"}>{dueText(s.due_on, today)}</Badge>
               </li>
             ))}
           </ul>

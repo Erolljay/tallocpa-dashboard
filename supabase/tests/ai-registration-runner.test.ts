@@ -13,7 +13,8 @@
  *   - the authority document (Secretary's Certificate / SPA) is a draft too, filled only
  *     from the app, the firm's representative always left blank for staff;
  *   - another AI employee, or the Runner switched off, reads nothing;
- *   - it still cannot move a step, send a request or read the tables directly.
+ *   - it still cannot move a step or send a request; it reads its clients' cases and steps
+ *     (read only, for the Client Wiki, migration 20270119000003), never the step files.
  *
  * Runs in its own database. `pnpm test:db`.
  */
@@ -255,13 +256,15 @@ describe.skipIf(!url)("AI Registration Runner: open cases, days held, BIR form a
     await db.query(`update public.ai_employees set enabled = true where user_id = $1`, [RUNNER]);
   });
 
-  it("still cannot move a step, send a request, attach a file or read the tables directly", async () => {
-    const seen = await asAi(conn, RUNNER, true, async (q) => [
-      (await q.query(`select count(*)::int as n from public.registration_cases`)).rows[0].n,
-      (await q.query(`select count(*)::int as n from public.registration_steps`)).rows[0].n,
-      (await q.query(`select count(*)::int as n from public.registration_step_files`)).rows[0].n,
-    ]);
-    expect(seen).toEqual([0, 0, 0]);
+  it("still cannot move a step, send a request or attach a file; reads its clients' cases and steps, never the step files", async () => {
+    // Read only, its clients only (migration 20270119000003, for the Client Wiki's routing slips).
+    const seen = await asAi(conn, RUNNER, true, async (q) => ({
+      cases: (await q.query(`select distinct client_id::text as c from public.registration_cases`)).rows.map((r) => r.c),
+      steps: (await q.query(`select count(*)::int as n from public.registration_steps`)).rows[0].n,
+      files: (await q.query(`select count(*)::int as n from public.registration_step_files`)).rows[0].n,
+    }));
+    const jaroSteps = (await db.query(`select count(*)::int as n from public.registration_steps s join public.registration_cases k on k.id = s.case_id where k.client_id = $1`, [jaro])).rows[0].n;
+    expect(seen).toEqual({ cases: [jaro], steps: jaroSteps, files: 0 });
     const changed = await asAi(conn, RUNNER, false, async (q) => [
       (await q.query(`update public.registration_steps set status = 'done', done_on = '2026-02-05' where id = $1 returning id`, [step["new_business:mayors_permit"]])).rows.length,
       (await q.query(`update public.registration_cases set status = 'completed', closed_at = now() where id = $1 returning id`, [kase.jaro])).rows.length,
