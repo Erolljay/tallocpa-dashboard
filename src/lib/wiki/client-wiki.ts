@@ -11,13 +11,16 @@
  * What is left out on purpose:
  *   - individual ledger entries (books pages carry month totals only, §5);
  *   - meetings that are drafts, rejected, or still court-flagged (Q87, §3);
- *   - the raw text pasted or uploaded for a meeting (only the accepted minutes).
+ *   - the raw text pasted or uploaded for a meeting (only the accepted minutes);
+ *   - the proof files on a registration step: their names only, never their contents.
  *
  * The client's own TIN is profile data for the Owner and is kept (unlike the Firm Wiki).
  */
 import { BRIEF_SECTIONS, type BriefSections } from "@/lib/clients/brief";
 import { filingStatusLabel } from "@/lib/filings/labels";
 import { scopeReason } from "@/lib/meetings/scope";
+import { daysTone, manilaDate } from "@/lib/registration/slip";
+import { daysBetween, daysOpen, progress, routingSlip, STEP_STATUSES, waitingOn, type StepStatus } from "@/lib/registration/steps";
 import { frontmatter, type FrontmatterValue, pagePath, safeName, table, wikilink, type WikiPage } from "./markdown";
 
 export const CLIENT_WIKI_NOTICE = "Generated from TalloCPA OS — do not edit here; edit in the app.";
@@ -269,6 +272,49 @@ export interface WikiKickoffScript {
   bodyMd: string;
 }
 
+/** One agency step of a registration case, as the routing slip on the case page shows it. */
+export interface WikiRegistrationStep {
+  id: string;
+  code: string;
+  /** The office, as the app names it ("BIR", "City Hall"). */
+  agency: string;
+  label: string;
+  /** What the reference number is called on this step ("COR no.", "Permit no."). */
+  referenceLabel: string;
+  sortOrder: number;
+  status: StepStatus;
+  referenceNo: string | null;
+  /** YYYY-MM-DD, when done. */
+  doneOn: string | null;
+  governmentFee: number | null;
+  notes: string | null;
+  /** When the status last changed (timestamp). */
+  statusChangedAt: string;
+  /** The names of the proof files on the step (receipts, permits, certificates); never their contents. */
+  files: string[];
+}
+
+/** A registration case (src/lib/registration/steps.ts): new business, renewal, BIR update, branch, closure… */
+export interface WikiRegistrationCase {
+  id: string;
+  /** The kind, as the app names it ("New business", "Annual renewal"). */
+  kind: string;
+  /** "Annual renewal 2026", "New branch (Jaro)". */
+  title: string;
+  /** What else the case page header shows: the changes filed, the effective date, the certificate, the city. */
+  details: string[];
+  status: "open" | "completed" | "cancelled";
+  openedAt: string;
+  openedBy: string | null;
+  closedAt: string | null;
+  closedBy: string | null;
+  /** YYYY-MM-DD. */
+  targetDate: string | null;
+  notes: string | null;
+  cancelReason: string | null;
+  steps: WikiRegistrationStep[];
+}
+
 export interface ClientWikiInput {
   /** YYYY-MM-DD, Manila. Also "today" for upcoming/overdue. */
   generatedOn: string;
@@ -308,6 +354,8 @@ export interface ClientWikiInput {
   firstContact: WikiFirstContact[];
   auditCases: WikiAuditCase[];
   kickoffScripts: WikiKickoffScript[];
+  /** Registration cases, open and closed. None when the reader may not see them (row-level security). */
+  registrations: WikiRegistrationCase[];
 }
 
 // ── Helpers ─────────────────────────────────────────────────────
@@ -355,7 +403,22 @@ const filingHasPage = (f: WikiFiling, birMail: WikiBirMail[], notes: WikiNote[],
 
 // ── The plan: every page's path, before any body is written ─────
 
-export type ClientWikiPageType = "client-index" | "client-brief" | "profile" | "deadlines" | "filing" | "books-month" | "requests" | "meeting" | "notes" | "audit-risk" | "audit-cases" | "timeline" | "kickoff-agenda";
+export type ClientWikiPageType =
+  | "client-index"
+  | "client-brief"
+  | "profile"
+  | "deadlines"
+  | "filing"
+  | "books-month"
+  | "requests"
+  | "meeting"
+  | "notes"
+  | "audit-risk"
+  | "audit-cases"
+  | "timeline"
+  | "kickoff-agenda"
+  | "registrations"
+  | "registration-case";
 
 export interface ClientWikiPageRef {
   path: string;
@@ -374,10 +437,13 @@ interface Plan {
   auditRisk: string;
   timeline: string;
   kickoff: string | null;
+  /** Registrations.md, when the client has registration cases the reader can see. */
+  registrations: string | null;
   filings: Map<string, string>;
   books: Map<string, string>;
   meetings: Map<string, string>;
   auditYears: Map<number, string>;
+  cases: Map<string, string>;
   refs: ClientWikiPageRef[];
 }
 
@@ -403,6 +469,7 @@ function plan(input: ClientWikiInput): Plan {
   const auditRisk = add(at("Audit Risk"), "audit-risk", "Audit Risk");
   const timeline = add(at("Timeline"), "timeline", "Timeline");
   const kickoff = input.kickoffScripts.length ? add(at("Kick-off Agenda"), "kickoff-agenda", "Kick-off agenda") : null;
+  const registrations = input.registrations.length ? add(at("Registrations"), "registrations", "Registrations") : null;
 
   const filings = new Map<string, string>();
   for (const f of sortedFilings(input.filings)) {
@@ -414,11 +481,17 @@ function plan(input: ClientWikiInput): Plan {
   for (const m of keptMeetings(input.meetings)) meetings.set(m.id, add(at("Meetings", `${m.heldOn} ${m.title}`), "meeting", `${m.title} (${m.heldOn})`));
   const auditYears = new Map<number, string>();
   for (const y of [...new Set(input.auditCases.map((c) => c.year))].sort((a, b) => a - b)) auditYears.set(y, add(at("Audit Cases", String(y)), "audit-cases", `Audit cases, ${y}`));
+  const cases = new Map<string, string>();
+  for (const k of sortedCases(input.registrations)) cases.set(k.id, add(at("Registrations", `${openedOn(k)} ${k.kind}`), "registration-case", `${k.title} (opened ${openedOn(k)})`));
 
-  return { folder, index, brief, profile, deadlines, requests, notes, auditRisk, timeline, kickoff, filings, books, meetings, auditYears, refs };
+  return { folder, index, brief, profile, deadlines, requests, notes, auditRisk, timeline, kickoff, registrations, filings, books, meetings, auditYears, cases, refs };
 }
 
 const sortedFilings = (fs: WikiFiling[]) => [...fs].sort((a, b) => byString(a.periodEnd, b.periodEnd) || byString(a.form, b.form) || a.amendmentNo - b.amendmentNo || byString(a.id, b.id));
+/** Oldest first, as the pages are planned. */
+const sortedCases = (ks: WikiRegistrationCase[]) => [...ks].sort((a, b) => byString(a.openedAt, b.openedAt) || byString(a.kind, b.kind) || byString(a.id, b.id));
+/** The day the case opened, in Manila (the case page counts from it). */
+const openedOn = (k: WikiRegistrationCase) => manilaDate(new Date(k.openedAt));
 const keptMeetings = (ms: WikiMeeting[]) => ms.filter(meetingInScope).sort((a, b) => byString(a.heldOn, b.heldOn) || byString(a.title, b.title) || byString(a.id, b.id));
 /** Months with books totals, plus months a note is written on. */
 function booksMonths(input: ClientWikiInput): string[] {
@@ -472,12 +545,16 @@ function indexPage(input: ClientWikiInput, p: Plan): WikiPage {
       wikilink(p.auditRisk, "Audit Risk"),
       wikilink(p.timeline, "Timeline"),
       ...(p.kickoff ? [wikilink(p.kickoff, "Kick-off agenda")] : []),
+      ...(p.registrations ? [wikilink(p.registrations, "Registrations")] : []),
     ].map((l) => `- ${l}`).join("\n")}`,
     `## Filings\n\n${filingLinks.length ? filingLinks.map((f) => `- ${wikilink(p.filings.get(f.id)!, `${f.form} ${f.periodLabel}${f.amendmentNo ? ` (amended ${f.amendmentNo})` : ""}`)}: ${filingStatusLabel[f.status] ?? f.status}`).join("\n") : "No returns started or due yet."}`,
     `## Books\n\n${input.booksWithheld ? BOOKS_WITHHELD : p.books.size ? [...p.books].reverse().map(([ym, path]) => `- ${wikilink(path, monthLabel(ym))}`).join("\n") : "No books months yet."}`,
     `## Meetings\n\n${p.meetings.size ? keptMeetings(input.meetings).reverse().map((m) => `- ${wikilink(p.meetings.get(m.id)!, `${m.heldOn} ${m.title}`)}`).join("\n") : "No accepted minutes yet."}`,
     `## Audit cases\n\n${p.auditYears.size ? [...p.auditYears].map(([y, path]) => `- ${wikilink(path, String(y))}`).join("\n") : "No BIR audit cases."}`,
   ];
+  if (p.registrations) {
+    sections.push(`## Registration cases\n\n${registrationOrder(input.registrations).map((k) => `- ${wikilink(p.cases.get(k.id)!, `${openedOn(k)} ${k.title}`)}: ${CASE_STATUS[k.status]}`).join("\n")}`);
+  }
   if (general.length) {
     sections.push(`## BIR mail about the client\n\n${table(["Received", "Kind", "Subject"], [...general].sort((a, b) => byString(b.receivedAt, a.receivedAt)).map((m) => [day(m.receivedAt), m.kind, m.subject]))}`);
   }
@@ -789,6 +866,123 @@ function kickoffPage(input: ClientWikiInput, p: Plan): WikiPage {
   return page(input, p, p.kickoff!, { title: "Kick-off agenda", type: "kickoff-agenda" }, parts.join("\n\n"));
 }
 
+// ── Registrations ───────────────────────────────────────────────
+
+const CASE_STATUS: Record<WikiRegistrationCase["status"], string> = { open: "Open", completed: "Completed", cancelled: "Cancelled" };
+/** daysTone's three bands in words: up to a week is normal, over a week needs a follow-up (amber), over two weeks is late (red). */
+const DAYS_TONE: Record<ReturnType<typeof daysTone>["tone"], string> = { neutral: "normal", waiting: "amber: follow up", blocked: "red: late" };
+const heldText = (days: number | null) => (days === null ? null : `${days} (${DAYS_TONE[daysTone(days).tone]})`);
+const WAITING: Record<"client" | "agency", string> = { client: "The client", agency: "An agency" };
+const manilaTime = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Manila", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+/** A timestamp as "YYYY-MM-DD HH:mm", Manila time. */
+const stamp = (v: string) => `${day(v)} ${manilaTime.format(new Date(v))}`;
+
+/** Open cases first, then closed ones; newest opened first within each. */
+const registrationOrder = (ks: WikiRegistrationCase[]) =>
+  [...ks].sort((a, b) => Number(a.status !== "open") - Number(b.status !== "open") || byString(b.openedAt, a.openedAt) || byString(a.id, b.id));
+
+/** The case as its page in the app works it out: the routing slip, where the file is now, days open, who it waits on, the fees. */
+function caseFacts(k: WikiRegistrationCase, today: string) {
+  const opened = openedOn(k);
+  const slip = routingSlip(k.steps, opened, today);
+  const here = slip.find((r) => r.current) ?? null;
+  return {
+    opened,
+    slip,
+    here,
+    hereFor: here ? daysBetween(manilaDate(new Date(here.step.statusChangedAt)), today) : null,
+    daysOpen: daysOpen(k.steps, opened, k.closedAt ? manilaDate(new Date(k.closedAt)) : today),
+    progress: progress(k.steps),
+    waiting: waitingOn(k.steps),
+    fees: k.steps.reduce((sum, s) => sum + (s.governmentFee ?? 0), 0),
+  };
+}
+
+const nowAt = (k: WikiRegistrationCase, f: ReturnType<typeof caseFacts>) =>
+  f.here ? `${f.here.step.agency}: ${f.here.step.label}` : k.status === "open" ? "All steps finished" : CASE_STATUS[k.status];
+
+function registrationsPage(input: ClientWikiInput, p: Plan): WikiPage {
+  const today = input.generatedOn;
+  const ordered = registrationOrder(input.registrations).map((k) => ({ k, f: caseFacts(k, today) }));
+  const open = ordered.filter(({ k }) => k.status === "open");
+  const closed = ordered.filter(({ k }) => k.status !== "open");
+  const link = (k: WikiRegistrationCase) => wikilink(p.cases.get(k.id)!, k.title);
+  const parts = [
+    `# ${input.client.name}: Registrations`,
+    `As of ${today}. Each case's routing slip is on its page: the file moves from office to office, with the days it sat at each.`,
+    `## Open\n\n${
+      open.length
+        ? table(
+            ["Case", "Opened", "Now at", "Days here", "Days open", "Steps done", "Waiting on", "Target"],
+            open.map(({ k, f }) => [link(k), f.opened, nowAt(k, f), heldText(f.here?.days ?? null), f.daysOpen, `${f.progress.done} of ${f.progress.total}`, f.waiting ? WAITING[f.waiting] : null, k.targetDate]),
+          )
+        : "No open registration cases."
+    }`,
+    `## Closed\n\n${
+      closed.length
+        ? table(
+            ["Case", "Status", "Opened", "Closed", "Days open", "Steps done"],
+            closed.map(({ k, f }) => [link(k), CASE_STATUS[k.status], f.opened, day(k.closedAt), f.daysOpen, `${f.progress.done} of ${f.progress.total}`]),
+          )
+        : "None closed yet."
+    }`,
+  ];
+  return page(input, p, p.registrations!, { title: "Registrations", type: "registrations" }, parts.join("\n\n"));
+}
+
+function registrationCasePage(input: ClientWikiInput, p: Plan, k: WikiRegistrationCase): WikiPage {
+  const path = p.cases.get(k.id)!;
+  const today = input.generatedOn;
+  const f = caseFacts(k, today);
+  const by = (who: string | null) => (who ? ` by ${text(who)}` : "");
+  const files = f.slip.filter((r) => r.step.files.length);
+  const parts = [
+    `# ${text(k.title)}`,
+    table(
+      ["Field", "Value"],
+      [
+        ["Case", k.kind],
+        ...k.details.map((d): [string, string] => ["Details", d]),
+        ["Status", CASE_STATUS[k.status]],
+        ["Opened", `${stamp(k.openedAt)}${by(k.openedBy)}`],
+        ...(k.closedAt ? [[k.status === "cancelled" ? "Cancelled" : "Completed", `${stamp(k.closedAt)}${by(k.closedBy)}`] as [string, string]] : []),
+        ["Target date", k.targetDate ? `${k.targetDate}${k.status === "open" && k.targetDate < today ? " (passed)" : ""}` : null],
+        ["Now at", nowAt(k, f)],
+        ...(f.here ? [["Status there", `${STEP_STATUSES[f.here.step.status]} for ${f.hereFor} days`] as [string, string]] : []),
+        ["Days at this step", heldText(f.here?.days ?? null)],
+        ["Days open", `${f.daysOpen}${k.closedAt ? "" : ` (as of ${today})`}`],
+        ["Steps done", `${f.progress.done} of ${f.progress.total} (steps not needed left out)`],
+        ["Waiting on", f.waiting ? WAITING[f.waiting] : "Nobody"],
+        ["Government fees", money(f.fees)],
+      ],
+    ),
+    `## Case notes\n\n${block(k.notes, "No notes on the case.")}${k.cancelReason ? `\n\n**Cancelled because:** ${text(k.cancelReason)}` : ""}`,
+    `## Routing slip\n\nThe file moves from step to step in order: a step receives it the day the step before it is done (or the day the case opened) and releases it the day it is done. Days held: up to 7 is normal, over 7 amber (follow up), over 14 red (late).\n\n${
+      f.slip.length
+        ? table(
+            ["#", "Step", "Office", "Status", "Received", "Released", "Days held", "Reference no.", "Gov't fee", "Notes", "Status changed"],
+            f.slip.map(({ step, receivedOn, releasedOn, days, current }, i) => [
+              i + 1,
+              `${step.label}${current ? " (here now)" : ""}`,
+              step.agency,
+              STEP_STATUSES[step.status],
+              receivedOn,
+              releasedOn,
+              heldText(days),
+              step.referenceNo ? `${step.referenceLabel} ${step.referenceNo}` : null,
+              money(step.governmentFee),
+              text(step.notes) || null,
+              stamp(step.statusChangedAt),
+            ]),
+          )
+        : "No steps on the case."
+    }\n\nTotal government fees: ${money(f.fees)}.`,
+    `## Proof on file\n\n${files.length ? `${files.map((r) => `- ${text(r.step.label)}: ${r.step.files.map(text).join(", ")}`).join("\n")}\n\nFile names only; the files stay in the app.` : "No files attached."}`,
+    `Back to ${wikilink(p.registrations!, "Registrations")}.`,
+  ];
+  return page(input, p, path, { title: `${k.title} (opened ${f.opened})`, type: "registration-case", extra: { kind: k.kind, status: k.status, opened: f.opened } }, parts.join("\n\n"));
+}
+
 interface Event {
   on: string;
   what: string;
@@ -823,6 +1017,11 @@ function timelinePage(input: ClientWikiInput, p: Plan): WikiPage {
       push(e.doneOn, `BIR audit: ${e.kind} answered ${link}`);
     }
   }
+  for (const k of input.registrations) {
+    const link = wikilink(p.cases.get(k.id)!, k.title);
+    push(k.openedAt, `Registration opened: ${link}${k.openedBy ? ` by ${text(k.openedBy)}` : ""}`);
+    if (k.closedAt) push(k.closedAt, `Registration ${k.status === "cancelled" ? "cancelled" : "completed"}: ${link}${k.closedBy ? ` by ${text(k.closedBy)}` : ""}`);
+  }
   if (input.brief.savedAt) push(input.brief.savedAt, `Client Brief version ${input.brief.version} saved ${wikilink(p.brief, "Client Brief")}`);
   ev.sort((a, b) => byString(b.on, a.on) || byString(a.what, b.what));
   const parts = [`# ${input.client.name}: Timeline`, "Newest first.", ev.length ? table(["Date", "What"], ev.map((e) => [e.on, e.what])) : "Nothing recorded yet."];
@@ -842,6 +1041,8 @@ export function buildClientWiki(input: ClientWikiInput): WikiPage[] {
   const p = plan(input);
   const pages: WikiPage[] = [indexPage(input, p), briefPage(input, p), profilePage(input, p), deadlinesPage(input, p), requestsPage(input, p), notesPage(input, p), auditRiskPage(input, p), timelinePage(input, p)];
   if (p.kickoff) pages.push(kickoffPage(input, p));
+  if (p.registrations) pages.push(registrationsPage(input, p));
+  for (const k of sortedCases(input.registrations)) pages.push(registrationCasePage(input, p, k));
   for (const f of sortedFilings(input.filings)) if (p.filings.has(f.id)) pages.push(filingPage(input, p, f));
   for (const ym of p.books.keys()) pages.push(booksPage(input, p, ym));
   for (const m of keptMeetings(input.meetings)) pages.push(meetingPage(input, p, m));
@@ -877,7 +1078,7 @@ export function buildClientWikiIndex(clients: readonly ClientWikiIndexEntry[], g
   };
   const home: WikiPage = {
     path: CLIENT_WIKI_HOME,
-    markdown: `${fm("Client Wiki", "index")}\n# Tallo CPA Client Wiki\n\nGenerated on ${generatedOn}. ${CLIENT_WIKI_NOTICE}\n\nThe Owner's memory of each client: brief, profile, deadlines, filings, books totals, requests, accepted minutes, notes, audit risk and audit cases. **For the Owner only; it contains client data. Keep it on your own device, not in a shared or synced folder.** Individual ledger entries stay in the app.\n\n- ${wikilink(CLIENTS_INDEX_PATH, "Clients")}\n`,
+    markdown: `${fm("Client Wiki", "index")}\n# Tallo CPA Client Wiki\n\nGenerated on ${generatedOn}. ${CLIENT_WIKI_NOTICE}\n\nThe Owner's memory of each client: brief, profile, deadlines, filings, books totals, requests, accepted minutes, notes, audit risk, audit cases and registration cases. **For the Owner only; it contains client data. Keep it on your own device, not in a shared or synced folder.** Individual ledger entries stay in the app.\n\n- ${wikilink(CLIENTS_INDEX_PATH, "Clients")}\n`,
   };
   return [home, clientsPage];
 }

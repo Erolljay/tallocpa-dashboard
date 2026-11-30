@@ -10,7 +10,9 @@ import { accountText, matchText, type CoaMatchKind } from "@/lib/ledger/coa-rule
 import { notesTimeline, type NoteRow } from "@/lib/leads/notes";
 import { BECOMES_LABEL, CONSENT_LABEL, SOURCE_LABEL, type ActionItem, type Becomes, type Consent, type MeetingSource } from "@/lib/meetings/minutes";
 import { NOTE_KIND_LABEL } from "@/lib/notes/notes";
-import type { ClientWikiIndexEntry, ClientWikiInput, WikiBooksMonth, WikiBooksTotals, WikiFiling, WikiMeeting, WikiRiskRow } from "./client-wiki";
+import { caseTitle } from "@/lib/registration/runner";
+import { AGENCIES, CASE_KINDS, CERTIFICATES, UPDATE_CHANGES, type Agency, type CaseKind, type StepStatus } from "@/lib/registration/steps";
+import type { ClientWikiIndexEntry, ClientWikiInput, WikiBooksMonth, WikiBooksTotals, WikiFiling, WikiMeeting, WikiRegistrationCase, WikiRiskRow } from "./client-wiki";
 
 /**
  * Everything one client's section of the Client Wiki is built from (docs/SECOND-MEMORY.md
@@ -72,6 +74,51 @@ export function booksTotals(rows: { type: string; debit: unknown; credit: unknow
   return { debits: r2(debits), credits: r2(credits), revenue: r2(revenue), costsAndExpenses: r2(costs), netIncome: r2(revenue - costs), assets: r2(assets), liabilities: r2(liabilities), equity: r2(equity) };
 }
 
+interface RegistrationCaseRow {
+  id: string;
+  kind: CaseKind;
+  details: { changes?: string[]; branch_name?: string; certificate?: string; purpose?: string } | null;
+  period_year: number | null;
+  effective_date: string | null;
+  lgu: string | null;
+  target_date: string | null;
+  status: WikiRegistrationCase["status"];
+  notes: string | null;
+  opened_by: string | null;
+  opened_at: string;
+  closed_by: string | null;
+  closed_at: string | null;
+  cancel_reason: string | null;
+}
+
+interface RegistrationStepRow {
+  id: string;
+  case_id: string;
+  code: string;
+  agency: Agency;
+  label: string;
+  reference_label: string;
+  sort_order: number;
+  status: StepStatus;
+  reference_no: string | null;
+  done_on: string | null;
+  government_fee: unknown;
+  notes: string | null;
+  status_changed_at: string;
+}
+
+/** What the case page's header adds to the kind (src/app/(platform)/app/registrations/[id]/page.tsx). */
+function caseDetails(k: RegistrationCaseRow): string[] {
+  const d = k.details ?? {};
+  const out: string[] = [];
+  if (k.kind === "closure" && k.effective_date) out.push(`Business closed on ${k.effective_date}`);
+  if (k.kind === "bir_update" && k.effective_date) out.push(`Effective ${k.effective_date}`);
+  if (k.kind === "bir_update" && d.changes?.length) out.push(`Changes: ${d.changes.map((c) => UPDATE_CHANGES[c as keyof typeof UPDATE_CHANGES] ?? c).join("; ")}`);
+  if (k.kind === "certificate") out.push(`${CERTIFICATES[d.certificate as keyof typeof CERTIFICATES] ?? d.certificate ?? "Certificate"}${d.purpose ? ` (${d.purpose})` : ""}`);
+  if (k.lgu) out.push(`City / municipality: ${k.lgu}`);
+  return out;
+}
+
 const monthEnd = (ym: string) => {
   const [y, m] = ym.split("-").map(Number);
   return `${ym}-${String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, "0")}`;
@@ -117,7 +164,7 @@ export async function loadClientWiki(supabase: SupabaseClient, clientId: string,
 
   const [
     registration, branch, contacts, team, staff, engagements, chosen, profile, brief, latestVersion, rules, obligations, filings, files, paymentMail, birMail,
-    requests, meetings, timeline, cases, events, scripts, explanations, ...monthStatus
+    requests, meetings, timeline, cases, events, scripts, explanations, registrationCases, registrationFiles, ...monthStatus
   ] = await Promise.all([
     supabase.from("client_registrations").select("registration_date, tax_types").eq("client_id", id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
     client.branch_id ? supabase.from("branches").select("name").eq("id", client.branch_id as string).maybeSingle() : Promise.resolve({ data: null, error: null }),
@@ -153,10 +200,33 @@ export async function loadClientWiki(supabase: SupabaseClient, clientId: string,
     supabase.from("audit_case_events").select("case_id, kind, received_on, due_on, due_basis, done_on, notes").eq("client_id", id),
     supabase.from("call_scripts").select("status, prepared_at, body_md").eq("client_id", id).eq("kind", "kickoff").order("prepared_at", { ascending: false }).limit(1),
     supabase.from("audit_risk_explanations").select("signal_key, explanation, documents, prepared_at, accepted_at").eq("client_id", id).eq("taxable_year", checkYear),
+    // Registration cases, and the names of the proof files on their steps (never the files).
+    // An AI employee reads no step files (no policy: a row would open the stored file).
+    supabase
+      .from("registration_cases")
+      .select("id, kind, details, period_year, effective_date, lgu, target_date, status, notes, opened_by, opened_at, closed_by, closed_at, cancel_reason")
+      .eq("client_id", id)
+      .order("opened_at"),
+    supabase.from("registration_step_files").select("step_id, file_name").eq("client_id", id).order("created_at").order("file_name"),
     ...(withheld ? [] : Array.from({ length: BOOKS_YEARS }, (_, i) => supabase.rpc(options.functions.monthStatus, { p_client: id, p_year: year - BOOKS_YEARS + 1 + i }))),
   ]);
 
   const nameOf = new Map(((staff.data ?? []) as { user_id: string; full_name: string }[]).map((s) => [s.user_id, s.full_name]));
+
+  // The steps of the client's registration cases (the steps carry no client of their own).
+  const caseRows = (must(registrationCases, "registration cases") ?? []) as RegistrationCaseRow[];
+  const stepRows = caseRows.length
+    ? ((must(
+        await supabase
+          .from("registration_steps")
+          .select("id, case_id, code, agency, label, reference_label, sort_order, status, reference_no, done_on, government_fee, notes, status_changed_at")
+          .in("case_id", caseRows.map((k) => k.id))
+          .order("sort_order"),
+        "registration steps",
+      ) ?? []) as RegistrationStepRow[])
+    : [];
+  const filesOfStep = new Map<string, string[]>();
+  for (const f of (must(registrationFiles, "registration files") ?? []) as { step_id: string; file_name: string }[]) filesOfStep.set(f.step_id, [...(filesOfStep.get(f.step_id) ?? []), f.file_name]);
   const reg = registration.data as { registration_date: string | null; tax_types: TaxType[] | null } | null;
   const history = isAuditHistory(profile.data?.audit_history) ? profile.data.audit_history : "unknown";
   const lastYear = (profile.data?.last_audited_year as number | null) ?? null;
@@ -390,5 +460,36 @@ export async function loadClientWiki(supabase: SupabaseClient, clientId: string,
       events: eventsOf(c.id).map((e) => ({ kind: EVENT_LABEL[e.kind] ?? e.kind, due: auditDeadlineLabel(e.kind, c.authority_kind), receivedOn: e.received_on, dueOn: e.due_on, dueBasis: e.due_basis, doneOn: e.done_on, notes: e.notes })),
     })),
     kickoffScripts: ((scripts.data ?? []) as { status: string; prepared_at: string; body_md: string }[]).map((s) => ({ status: s.status === "ready" ? "Ready" : "Draft", preparedAt: s.prepared_at, bodyMd: s.body_md })),
+    registrations: caseRows.map((k) => ({
+      id: k.id,
+      kind: CASE_KINDS[k.kind] ?? k.kind,
+      title: CASE_KINDS[k.kind] ? caseTitle(k.kind, k.period_year, k.details ?? {}) : k.kind,
+      details: caseDetails(k),
+      status: k.status,
+      openedAt: k.opened_at,
+      openedBy: k.opened_by ? (nameOf.get(k.opened_by) ?? null) : null,
+      closedAt: k.closed_at,
+      closedBy: k.closed_by ? (nameOf.get(k.closed_by) ?? null) : null,
+      targetDate: k.target_date,
+      notes: k.notes,
+      cancelReason: k.cancel_reason,
+      steps: stepRows
+        .filter((s) => s.case_id === k.id)
+        .map((s) => ({
+          id: s.id,
+          code: s.code,
+          agency: AGENCIES[s.agency] ?? s.agency,
+          label: s.label,
+          referenceLabel: s.reference_label,
+          sortOrder: s.sort_order,
+          status: s.status,
+          referenceNo: s.reference_no,
+          doneOn: s.done_on,
+          governmentFee: numOrNull(s.government_fee),
+          notes: s.notes,
+          statusChangedAt: s.status_changed_at,
+          files: filesOfStep.get(s.id) ?? [],
+        })),
+    })),
   };
 }

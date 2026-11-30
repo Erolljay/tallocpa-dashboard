@@ -51,6 +51,8 @@ const NOTES = ["client_notes", "client_notes_timeline"];
 const BRIEF_RECORDS = ["client_briefs", "client_industries", "client_internal_profiles"];
 /** Audit cases, their notices and deadlines, and the Audit Risk Check's explanations, read with the client (Second Memory step 10, migration 20270116000003). */
 const AUDIT_RECORDS = ["audit_cases", "audit_case_events", "audit_risk_explanations", "audit_deadlines"];
+/** Registration cases and their steps, read with the client for the Client Wiki's routing slips (migration 20270120000001). Never the step files. */
+const REGISTRATION_RECORDS = ["registration_cases", "registration_steps"];
 /** Meetings (Second Memory step 4, migration 20270117000001): read-only, the client's accepted meetings and the AI employee's own drafts. */
 const MEETING_RECORDS = ["meetings"];
 /** Call scripts (Second Memory steps 5a/5b, migration 20270118000001): read-only, a client's kick-off agenda with the client. */
@@ -154,6 +156,12 @@ describe.skipIf(!url)("AI employees: managed by the Owner, sign nothing, read on
     }
     // A note on each client: the AI employee reads only its client's.
     for (const c of [jaro, molo]) await as(PREPARER, `select public.add_client_note($1, 'Prefers Viber.')`, [c]);
+    // A registration case with a step on each client (written as the database owner).
+    for (const c of [jaro, molo]) {
+      const k = (await db.query(`insert into public.registration_cases (client_id, kind, period_year, lgu_served, employer) values ($1, 'renewal', 2026, true, false) returning id`, [c])).rows[0].id;
+      const s = (await db.query(`insert into public.registration_steps (case_id, code, agency, label, reference_label, sort_order) values ($1, 'barangay', 'barangay', 'Barangay clearance', 'Clearance no.', 1) returning id`, [k])).rows[0].id;
+      await db.query(`insert into public.registration_step_files (step_id, case_id, client_id, file_name, mime_type, size_bytes, storage_path) values ($1, $2, $3, 'clearance.pdf', 'application/pdf', 10, $4)`, [s, k, c, `${c}/${k}/clearance.pdf`]);
+    }
     // The AI employees, created by the Owner.
     await as(OWNER, `insert into public.ai_employees (user_id, brand_id, key, name, department, runs_on, books_level) values ($1, $2, 'document_clerk', 'Document Clerk', 'compliance', 'both', 'full')`, [CLERK, brand]);
     await as(OWNER, `insert into public.ai_employees (user_id, brand_id, key, name, department, runs_on, client_data) values ($1, $2, 'content_writer', 'Content Writer', 'marketing', 'cowork', false)`, [MARKETER, brand]);
@@ -290,7 +298,7 @@ describe.skipIf(!url)("AI employees: managed by the Owner, sign nothing, read on
       await setClerk({ enabled: true, books_level: "full", all_clients: false });
       const extra: string[] = [];
       for (const t of relations) {
-        if ([BOOKS, OWN, CLIENT_RECORDS, DOCUMENT_RECORDS, BRIEF_RECORDS, FIRM_REFERENCE, NOTES, AUDIT_RECORDS, MEETING_RECORDS, SCRIPT_RECORDS].some((list) => list.includes(t))) continue;
+        if ([BOOKS, OWN, CLIENT_RECORDS, DOCUMENT_RECORDS, BRIEF_RECORDS, FIRM_REFERENCE, NOTES, AUDIT_RECORDS, MEETING_RECORDS, SCRIPT_RECORDS, REGISTRATION_RECORDS].some((list) => list.includes(t))) continue;
         const ai = await count(CLERK, t);
         const stranger = await count(STRANGER, t);
         if (ai > stranger) extra.push(`${t} (${ai} vs ${stranger})`);
@@ -305,6 +313,12 @@ describe.skipIf(!url)("AI employees: managed by the Owner, sign nothing, read on
         expect(seen.every((c) => c === jaro), t).toBe(true);
       }
       for (const t of [...BRIEF_RECORDS, ...AUDIT_RECORDS, ...MEETING_RECORDS, ...SCRIPT_RECORDS]) expect((await clientIdsSeen(CLERK, t)).every((c) => c === jaro), t).toBe(true);
+      // Registration cases and steps of its client only; never a step's files.
+      expect(await clientIdsSeen(CLERK, "registration_cases")).toEqual([jaro]);
+      expect((await attempt(CLERK, `select distinct k.client_id::text as c from public.registration_steps s join public.registration_cases k on k.id = s.case_id`)).rows.map((r) => r.c)).toEqual([jaro]);
+      expect(await count(CLERK, "registration_steps")).toBe(1);
+      expect(await count(CLERK, "registration_step_files")).toBe(0);
+      expect(await count(PREPARER, "registration_step_files")).toBe(2);
       expect(await count(CLERK, "journal_entries")).toBe(1);
       expect(await count(CLERK, "journal_lines")).toBeGreaterThan(0);
       expect(await count(CLERK, "ledger_accounts")).toBeGreaterThan(0);
@@ -354,14 +368,14 @@ describe.skipIf(!url)("AI employees: managed by the Owner, sign nothing, read on
       await setClerk({ enabled: true });
       await as(OWNER, `delete from public.ai_assignments where ai_user_id = $1`, [CLERK]);
       expect(await count(CLERK, "clients")).toBe(0);
-      for (const t of BOOKS) expect(await count(CLERK, t), t).toBe(0);
+      for (const t of [...BOOKS, ...REGISTRATION_RECORDS]) expect(await count(CLERK, t), t).toBe(0);
       await as(OWNER, `insert into public.ai_assignments (ai_user_id, client_id) values ($1, $2)`, [CLERK, jaro]);
     });
 
     it("marketing reads no client data even when switched on", async () => {
       await db.query(`update public.ai_employees set enabled = true where user_id = $1`, [MARKETER]);
       expect(await count(MARKETER, "clients")).toBe(0);
-      for (const t of [...BOOKS, ...BRIEF_RECORDS, ...NOTES, ...AUDIT_RECORDS, ...MEETING_RECORDS, ...SCRIPT_RECORDS, ...RESEARCH_LEAD_RECORDS]) expect(await count(MARKETER, t), t).toBe(0);
+      for (const t of [...BOOKS, ...BRIEF_RECORDS, ...NOTES, ...AUDIT_RECORDS, ...MEETING_RECORDS, ...SCRIPT_RECORDS, ...REGISTRATION_RECORDS, ...RESEARCH_LEAD_RECORDS]) expect(await count(MARKETER, t), t).toBe(0);
     });
 
     it("the server-side check gives the same books level", async () => {

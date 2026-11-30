@@ -13,10 +13,12 @@ vi.mock("@/lib/audit/risk-check", async (orig) => ({ ...(await orig<object>()), 
 const { booksTotals, loadClientWiki } = await import("./client-load");
 const { buildClientWiki } = await import("./client-wiki");
 const { linkTarget, wikilinkTargets } = await import("./markdown");
-const { CLIENT_WIKI_FUNCTIONS, CLIENT_WIKI_TABLES } = await import("./client-sources");
+const { CLIENT_WIKI_FUNCTIONS, CLIENT_WIKI_TABLES, CLIENT_WIKI_VIA_PARENT } = await import("./client-sources");
 
 const ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const FILING = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+const CASE = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
+const CASE2 = "ffffffff-ffff-4fff-8fff-ffffffffffff";
 
 const TABLES: Record<string, Record<string, unknown>[]> = {
   clients: [{ id: ID, name: "Delta Corp", code: "C-0002", taxpayer_type: "corporation", tin: "123-456-789-000", rdo_code: "074", registered_address: "Iloilo", branch_id: null, status: "active", fiscal_year_end_month: 12, filing_channel: "efps", efps_group: "A", book_type: "loose_leaf", payment_mode: "firm_remits", submission_cutoff_day: 5 }],
@@ -46,6 +48,18 @@ const TABLES: Record<string, Record<string, unknown>[]> = {
   audit_case_events: [],
   call_scripts: [],
   audit_risk_explanations: [{ signal_key: "income_tax_ratio", explanation: "Low margin year.", documents: "", prepared_at: "2026-11-10T00:00:00Z", accepted_at: null }],
+  registration_cases: [
+    { id: CASE, kind: "renewal", details: {}, period_year: 2026, effective_date: null, lgu: "Iloilo City", target_date: "2026-01-31", status: "completed", notes: "On time.", opened_by: "u1", opened_at: "2026-01-05T01:00:00Z", closed_by: "u-gone", closed_at: "2026-01-20T08:00:00Z", cancel_reason: null },
+    { id: CASE2, kind: "bir_update", details: { changes: ["address", "tax_types"] }, period_year: null, effective_date: "2026-12-01", lgu: null, target_date: null, status: "open", notes: null, opened_by: null, opened_at: "2026-11-10T01:00:00Z", closed_by: null, closed_at: null, cancel_reason: null },
+  ],
+  // The stand-in does not filter: the step of another case is dropped by the loader, by its case.
+  registration_steps: [
+    { id: "s1", case_id: CASE, code: "barangay", agency: "barangay", label: "Barangay clearance", reference_label: "Clearance no.", sort_order: 1, status: "done", reference_no: "BC-1", done_on: "2026-01-08", government_fee: "500.00", notes: null, status_changed_at: "2026-01-08T02:00:00Z" },
+    { id: "s2", case_id: CASE, code: "mayors_permit", agency: "lgu", label: "Mayor's permit", reference_label: "Permit no.", sort_order: 2, status: "done", reference_no: "MP-1", done_on: "2026-01-15", government_fee: "3000.00", notes: "Paid at the City Hall.", status_changed_at: "2026-01-15T02:00:00Z" },
+    { id: "s3", case_id: CASE2, code: "bir_1905", agency: "bir", label: "Form 1905 filed", reference_label: "Reference no.", sort_order: 1, status: "waiting_agency", reference_no: null, done_on: null, government_fee: null, notes: null, status_changed_at: "2026-11-12T02:00:00Z" },
+    { id: "s-other", case_id: "another-clients-case", code: "x", agency: "bir", label: "OTHER-CLIENT-STEP", reference_label: "", sort_order: 1, status: "pending", reference_no: null, done_on: null, government_fee: null, notes: null, status_changed_at: "2026-11-12T02:00:00Z" },
+  ],
+  registration_step_files: [{ step_id: "s2", file_name: "Mayor's permit 2026.pdf" }],
 };
 
 const RPC: Record<string, (args: Record<string, unknown>) => unknown> = {
@@ -86,10 +100,13 @@ describe("loadClientWiki", () => {
   it("reads only this client's rows, with the caller's session", async () => {
     const { db, reads, rpcs } = fakeSession();
     await loadClientWiki(db, ID, "2026-11-30");
-    // Every client table is filtered to the client (staff names are the only firm-wide read).
-    for (const r of reads.filter((x) => x.table !== "staff_profiles")) {
+    // Every client table is filtered to the client (staff names are the only firm-wide read);
+    // a registration step, which has no client of its own, to the client's cases.
+    for (const r of reads.filter((x) => x.table !== "staff_profiles" && x.table !== "registration_steps")) {
       expect(r.filters.some(([op, col, v]) => op === "eq" && (col === "client_id" || (r.table === "clients" && col === "id")) && v === ID), r.table).toBe(true);
     }
+    expect(reads.filter((r) => r.table === "registration_steps").map((r) => r.filters)).toEqual([[["in", "case_id", [CASE, CASE2]]]]);
+    expect(Object.keys(CLIENT_WIKI_VIA_PARENT)).toEqual(["registration_steps"]);
     for (const r of rpcs) expect(r.args.p_client).toBe(ID);
     // Exactly the declared client sources, besides the client row, staff names and firm reference.
     expect([...new Set(reads.map((r) => r.table))].filter((t) => !["clients", "staff_profiles"].includes(t)).sort()).toEqual([...CLIENT_WIKI_TABLES].sort());
@@ -114,13 +131,51 @@ describe("loadClientWiki", () => {
     expect(input.benchmarkCheckError).toBe("No books for the year.");
     expect(input.riskCheck!.rows[0]).toMatchObject({ status: "red", value: "1.50%", explanation: { text: "Low margin year.", accepted: false } });
     expect(input.requests[0].standing).toBe("Monthly bank statements for 2026-10");
+    expect(input.registrations).toEqual([
+      {
+        id: CASE, kind: "Annual renewal", title: "Annual renewal 2026", details: ["City / municipality: Iloilo City"], status: "completed",
+        openedAt: "2026-01-05T01:00:00Z", openedBy: "Ana Preparer", closedAt: "2026-01-20T08:00:00Z", closedBy: null, targetDate: "2026-01-31", notes: "On time.", cancelReason: null,
+        steps: [
+          { id: "s1", code: "barangay", agency: "Barangay", label: "Barangay clearance", referenceLabel: "Clearance no.", sortOrder: 1, status: "done", referenceNo: "BC-1", doneOn: "2026-01-08", governmentFee: 500, notes: null, statusChangedAt: "2026-01-08T02:00:00Z", files: [] },
+          { id: "s2", code: "mayors_permit", agency: "City Hall", label: "Mayor's permit", referenceLabel: "Permit no.", sortOrder: 2, status: "done", referenceNo: "MP-1", doneOn: "2026-01-15", governmentFee: 3000, notes: "Paid at the City Hall.", statusChangedAt: "2026-01-15T02:00:00Z", files: ["Mayor's permit 2026.pdf"] },
+        ],
+      },
+      expect.objectContaining({
+        id: CASE2, kind: "BIR update / SEC amendment", title: "BIR update / SEC amendment", status: "open", openedBy: null,
+        details: ["Effective 2026-12-01", "Changes: Change of address (same city / RDO); Add or remove tax types (e.g. VAT registration)"],
+        steps: [expect.objectContaining({ id: "s3", agency: "BIR", status: "waiting_agency", governmentFee: null })],
+      }),
+    ]);
 
     const pages = buildClientWiki(input);
+    expect(pages.filter((p) => p.path.includes("/Registrations")).map((p) => p.path)).toEqual([
+      "Clients/Delta Corp/Registrations.md",
+      "Clients/Delta Corp/Registrations/2026-01-05 Annual renewal.md",
+      "Clients/Delta Corp/Registrations/2026-11-10 BIR update SEC amendment.md",
+    ]);
     const all = pages.map((p) => p.markdown).join("\n");
     // A meeting reaches the wiki only from the meetings table, never from the timeline.
     expect(all).not.toContain("TIMELINE-MEETING");
+    expect(all).not.toContain("OTHER-CLIENT-STEP");
     const targets = new Set([...pages.map((p) => linkTarget(p.path)), "Home", "Clients/Clients"]);
     for (const p of pages) for (const t of wikilinkTargets(p.markdown)) expect(targets.has(t), `${p.path} → ${t}`).toBe(true);
+  });
+
+  it("a session that sees no registration rows (row-level security) gets no Registrations pages, not an error", async () => {
+    const saved = { cases: TABLES.registration_cases, files: TABLES.registration_step_files };
+    TABLES.registration_cases = [];
+    TABLES.registration_step_files = [];
+    try {
+      const { db, reads } = fakeSession();
+      const input = await loadClientWiki(db, ID, "2026-11-30");
+      expect(input.registrations).toEqual([]);
+      // No case, so no steps are asked for.
+      expect(reads.some((r) => r.table === "registration_steps")).toBe(false);
+      expect(buildClientWiki(input).filter((p) => p.path.includes("Registrations"))).toEqual([]);
+    } finally {
+      TABLES.registration_cases = saved.cases;
+      TABLES.registration_step_files = saved.files;
+    }
   });
 
   it("refuses a client the session cannot see", async () => {

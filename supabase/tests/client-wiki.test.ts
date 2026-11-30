@@ -12,7 +12,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { Client } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { CLIENT_WIKI_TABLES } from "../../src/lib/wiki/client-sources";
+import { CLIENT_WIKI_TABLES, CLIENT_WIKI_VIA_PARENT } from "../../src/lib/wiki/client-sources";
 
 const url = process.env.TEST_DATABASE_URL;
 const root = path.resolve(import.meta.dirname, "..");
@@ -55,7 +55,8 @@ describe.skipIf(!url)("the Client Wiki's sources follow row-level security", () 
   }
   /** The clients whose rows the user sees in a table or view (by its client_id). */
   const clientsSeen = async (user: string, rel: string) => {
-    const r = await attempt(user, `select distinct client_id::text as c from public.${rel}`);
+    const client = CLIENT_WIKI_VIA_PARENT[rel as keyof typeof CLIENT_WIKI_VIA_PARENT] ?? "client_id";
+    const r = await attempt(user, `select distinct (${client})::text as c from public.${rel}`);
     return r.error ? [] : r.rows.map((x) => x.c as string).sort();
   };
 
@@ -109,6 +110,9 @@ describe.skipIf(!url)("the Client Wiki's sources follow row-level security", () 
       await db.query(`insert into public.audit_case_events (case_id, client_id, kind, bir_mail_id) values ($1, $2, 'authority', $3)`, [audit, c, mail]);
       await db.query(`insert into public.call_scripts (kind, client_id, body_md, prepared_by_user) values ('kickoff', $1, '# Agenda', $2)`, [c, author]);
       await db.query(`insert into public.audit_risk_explanations (client_id, taxable_year, signal_key, explanation, prepared_by) values ($1, 2025, (select key from public.audit_risk_thresholds limit 1), 'Because.', $2)`, [c, author]);
+      const k = (await db.query(`insert into public.registration_cases (client_id, kind, period_year, lgu_served, employer, opened_by) values ($1, 'renewal', 2026, true, false, $2) returning id`, [c, OWNER])).rows[0].id;
+      const step = (await db.query(`insert into public.registration_steps (case_id, code, agency, label, reference_label, sort_order) values ($1, 'barangay', 'barangay', 'Barangay clearance', 'Clearance no.', 1) returning id`, [k])).rows[0].id;
+      await db.query(`insert into public.registration_step_files (step_id, case_id, client_id, file_name, mime_type, size_bytes, storage_path) values ($1, $2, $3, 'clearance.pdf', 'application/pdf', 10, $4)`, [step, k, c, `${c}/${k}/clearance.pdf`]);
     }
   });
 
