@@ -288,9 +288,9 @@
     "semantic_hash": ""
   },
   "docs/DECISIONS.md": {
-    "mtime": 1796032627.1405728,
-    "seen": 1796035213.9179103,
-    "ast_hash": "721cdc2cf503aaec84d3e213dbddf2dd",
+    "mtime": 1796035609.6947637,
+    "seen": 1796036339.2370677,
+    "ast_hash": "0ccdd63202be775d72c85ec1002e4aaa",
     "semantic_hash": ""
   },
   "docs/SETUP.md": {
@@ -5580,9 +5580,9 @@
     "semantic_hash": ""
   },
   "src/lib/ai/ai.test.ts": {
-    "mtime": 1796034611.1033242,
-    "seen": 1796035213.9038966,
-    "ast_hash": "ff71c17a3c5e361ca530eeac206c0bbc",
+    "mtime": 1796036061.1031995,
+    "seen": 1796036339.223233,
+    "ast_hash": "80b21dc87d154f26e24c9e9c69063a55",
     "semantic_hash": ""
   },
   "src/lib/ai/credentials.ts": {
@@ -5598,9 +5598,9 @@
     "semantic_hash": ""
   },
   "src/lib/ai/workforce.ts": {
-    "mtime": 1796034611.1033242,
-    "seen": 1796035213.904013,
-    "ast_hash": "380d562363c852c54ebc3119a8cf8328",
+    "mtime": 1796036061.1031995,
+    "seen": 1796036339.223347,
+    "ast_hash": "3cbe296a58ac0453865af5f127ebe7b5",
     "semantic_hash": ""
   },
   "supabase/tests/ai-employees.test.ts": {
@@ -5610,9 +5610,9 @@
     "semantic_hash": ""
   },
   "docs/AI-WORKFORCE.md": {
-    "mtime": 1796034611.1005843,
-    "seen": 1796035213.9179087,
-    "ast_hash": "baa04f9f82faf987389e925aa41ca3cf",
+    "mtime": 1796036061.0989728,
+    "seen": 1796036339.2370663,
+    "ast_hash": "8dcd1f52be97cefde9af3d3b51527a89",
     "semantic_hash": ""
   },
   "src/app/api/mcp/[ai]/route.ts": {
@@ -5682,15 +5682,15 @@
     "semantic_hash": ""
   },
   "src/lib/mcp/registry.test.ts": {
-    "mtime": 1796034611.1033242,
-    "seen": 1796035213.9097486,
-    "ast_hash": "10728b6c3f5284f46e3fcc0e9e465e3f",
+    "mtime": 1796036061.1031995,
+    "seen": 1796036339.2285707,
+    "ast_hash": "5f478c9fa8659e0f4aa4ec5cf59823ab",
     "semantic_hash": ""
   },
   "src/lib/mcp/registry.ts": {
-    "mtime": 1796034618.3811862,
-    "seen": 1796035213.9097502,
-    "ast_hash": "7ef6b3cb995a397eb128765435e682ac",
+    "mtime": 1796036061.1031995,
+    "seen": 1796036339.2285721,
+    "ast_hash": "c9274d258a0a3450ba8b36261601bdab",
     "semantic_hash": ""
   },
   "src/lib/mcp/resources.ts": {
@@ -5802,9 +5802,9 @@
     "semantic_hash": ""
   },
   "docs/ai-desks/README.md": {
-    "mtime": 1796034611.1005843,
-    "seen": 1796035213.9180193,
-    "ast_hash": "b9acbd158d6ab52fa0dc5f75d1a523ce",
+    "mtime": 1796036061.1029727,
+    "seen": 1796036339.2371674,
+    "ast_hash": "bafa5a77fdad3012f125c145e68b1da7",
     "semantic_hash": ""
   },
   "docs/ai-desks/chief-of-staff/README.md": {
@@ -6870,9 +6870,9 @@
     "semantic_hash": ""
   },
   "docs/SECOND-MEMORY.md": {
-    "mtime": 1796007866.078638,
-    "seen": 1796009646.6696284,
-    "ast_hash": "49ae984e4b0383f5be5952d9e5d893df",
+    "mtime": 1796035609.6952512,
+    "seen": 1796036339.2371109,
+    "ast_hash": "6284cf2a809e246c5941338079ff41f8",
     "semantic_hash": ""
   },
   "src/app/(platform)/app/settings/firm-wiki/route.ts": {
@@ -7422,9 +7422,9 @@
     "semantic_hash": ""
   },
   "src/lib/ledger/coa-rules-ai-tools.ts": {
-    "mtime": 1796034358.9948716,
-    "seen": 1796035213.9088185,
-    "ast_hash": "fe92e8858a8c909e5bdbf2dca29730e3",
+    "mtime": 1796036061.1031995,
+    "seen": 1796036339.2276866,
+    "ast_hash": "8086c65b8fdd6b20affef1c726f1e45d",
     "semantic_hash": ""
   },
   "src/lib/ledger/coa-rules.test.ts": {
@@ -7539,6 +7539,60 @@
     "mtime": 1796034611.1013532,
     "seen": 1796035213.91865,
     "ast_hash": "991455f0b764227baaca221c8b315392",
+    "semantic_hash": ""
+  },
+  "src/lib/meetings/ai-tools.test.ts": {
+    "mtime": 1796036061.1031995,
+    "seen": 1796036339.2286594,
+    "ast_hash": "228671f894f9476b6bb93e6d51d342e6",
+    "semantic_hash": ""
+  },
+  "src/lib/meetings/ai-tools.ts": {
+    "mtime": 1796036061.1031995,
+    "seen": 1796036339.2286615,
+    "ast_hash": "bac5df0f9ec56f92ff69ca9d2d8c3db0",
+    "semantic_hash": ""
+  },
+  "supabase/tests/ai-meeting-secretary.test.ts": {
+    "mtime": 1796036061.1031995,
+    "seen": 1796036339.2345548,
+    "ast_hash": "c2b4cddc7afdc11cb64f3a285ac09e3a",
+    "semantic_hash": ""
+  },
+  "docs/ai-desks/meeting-secretary/README.md": {
+    "mtime": 1796036061.1029727,
+    "seen": 1796036339.2375958,
+    "ast_hash": "61a779363326add361f39eb4b26c07e5",
+    "semantic_hash": ""
+  },
+  "docs/ai-desks/meeting-secretary/catch-up/SKILL.md": {
+    "mtime": 1796036061.1031995,
+    "seen": 1796036339.237598,
+    "ast_hash": "3331e465da873e3c9bb049bb79834203",
+    "semantic_hash": ""
+  },
+  "docs/ai-desks/meeting-secretary/minutes/SKILL.md": {
+    "mtime": 1796036061.1031995,
+    "seen": 1796036339.2375998,
+    "ast_hash": "49d8d9032a52f1f3a5919cdd7352be60",
+    "semantic_hash": ""
+  },
+  "docs/ai-desks/meeting-secretary/project-instructions.md": {
+    "mtime": 1796036061.1031995,
+    "seen": 1796036339.2376018,
+    "ast_hash": "d7837a5ea4350468b593227743b5f320",
+    "semantic_hash": ""
+  },
+  "docs/templates/discovery-call-script.md": {
+    "mtime": 1796035586.6069446,
+    "seen": 1796036339.2381978,
+    "ast_hash": "52f61bb4b80dc2dc311ad90f04c4d57f",
+    "semantic_hash": ""
+  },
+  "docs/templates/onboarding-kickoff-agenda.md": {
+    "mtime": 1796035601.406535,
+    "seen": 1796036339.2381995,
+    "ast_hash": "5f82ada3842801330137808c58e91c2f",
     "semantic_hash": ""
   },
   "pnpm-lock.yaml": {
