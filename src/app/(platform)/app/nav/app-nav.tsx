@@ -14,7 +14,7 @@ const items = {
   home: { href: "/app", label: "Home", icon: RiHomeLine, also: ["/app/work", "/app/tasks", "/app/calendar"] },
   clients: { href: "/app/clients", label: "Clients", icon: RiGroupLine, also: ["/app/contacts", "/app/parties", "/app/requests", "/app/registrations"] },
   inbox: { href: "/app/documents", label: "Inbox", icon: RiInboxArchiveLine, also: ["/app/cycle"] },
-  filings: { href: "/app/deadlines", label: "Filings", icon: RiCalendarScheduleLine, also: ["/app/review", "/app/filings", "/app/remittances", "/app/bir-mail"] },
+  filings: { href: "/app/deadlines", label: "Filings", icon: RiCalendarScheduleLine, also: ["/app/review", "/app/filings", "/app/remittances", "/app/bir-mail", "/app/settings/audit-rules"] },
   firm: { href: "/app/firm", label: "Firm", icon: RiBriefcase4Line, also: ["/app/leads", "/app/collections", "/app/scores", "/app/staff", "/app/settings"] },
 } as const;
 
@@ -42,6 +42,8 @@ function Links({ keys, path }: { keys: readonly NavKey[]; path: string | null })
     const { href, also } = items[key];
     // Personal notification settings sit under /app/settings for every staff member; they are not Firm's.
     if (under(path, "/app/settings/notifications")) return false;
+    // The BIR audit rules sit under /app/settings but are a Filings tab, read by all staff.
+    if (under(path, "/app/settings/audit-rules")) return key === "filings";
     return (href === "/app" ? path === "/app" : under(path, href)) || also.some((a) => under(path, a));
   };
   return keys.map((key) => {

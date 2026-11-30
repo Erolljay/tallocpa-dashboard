@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { FilingsTabs } from "@/app/(platform)/app/nav/section-tabs";
 import { Badge, Card, PageHeader, Skeleton } from "@/components/ui";
 import { requireStaff } from "@/lib/auth";
 import { APPROVAL_LABEL, APPROVAL_TONE, VERIFICATION_LABEL, type Approval, type Verification } from "@/lib/audit/cards";
@@ -10,13 +11,11 @@ import { ThresholdEditor } from "./forms";
 export default function AuditRulesPage() {
   return (
     <>
-      <p className="mb-3 text-body-regular">
-        <Link href="/app/settings" className="text-button-ghost-foreground hover:underline">Settings</Link>
-      </p>
       <PageHeader
         title="BIR Audit Rules"
         description="One card per BIR issuance: how the BIR selects, authorizes and assesses, checked against the official text where it could be. Rely only on cards you approved. The thresholds below are the firm's lines for the Audit Risk Check; they keep the books correct and the explanations ready, never a target."
       />
+      <FilingsTabs active="audit_rules" />
       <Suspense fallback={<Skeleton rows={8} />}>
         <AuditRules />
       </Suspense>
