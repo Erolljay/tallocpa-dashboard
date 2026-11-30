@@ -309,7 +309,7 @@ Calculated by the app, never typed by an AI employee; green / amber / red per si
 |---|---|
 | Gap vs industry benchmark (GPR, VAT rate): amber 16–30% below, red over 30% below | RMO 5-2012 + benchmark line |
 | Sales per 2307s / third-party data above declared; red at a 30%+ gap (a mandatory case) | RMO 22-2026 (FRD) |
-| Sales or VAT down sharply from the prior year — **firm's threshold, set by the Owner** (the BIR states no number) | RMO 22-2026 |
+| Sales or VAT down from the prior year: amber at 20%, red at 30% (firm's own line, Q95; the BIR states no number) | RMO 22-2026 |
 | Input VAT above 75% of output VAT | RMO 22-2026 |
 | Income tax below 2% of gross sales | RMO 22-2026 |
 | Net loss despite substantial sales | RMO 22-2026 |

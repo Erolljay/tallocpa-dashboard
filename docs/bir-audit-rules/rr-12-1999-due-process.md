@@ -7,7 +7,7 @@ status: "in force as amended by RR No. 22-2020"
 supersedes: []
 official_source: "RR 22-2020 digest: https://www.ntrc.gov.ph/images/BIR/RR/2020/RR%2022-2020digest.pdf; RR 22-2020 copy: https://phtaxationlibrary.online/wp-content/uploads/2023/03/RR-22-2020.pdf; RR 18-2013: https://dev.lawyerly.ph/laws/67487 (BIR URLs not reached)"
 verified_against: "secondary — web search summaries of PwC Tax Alert No. 74 (2020), Grant Thornton, KPMG, BDB Law, Divina Law, BusinessMirror, Forvis Mazars, Respicio; NTRC digest snippet. The RR PDFs are not on bir-cdn.bir.gov.ph under any file name tried (403), and the new bir.gov.ph lists them only through a script-driven CMS this session could not use. PAN 15 days and the fresh 15/30-day periods are cross-checked in official RMO 22-2026 V(6)(c) and RMO 6-2026 III(B)."
-approval: "DRAFT — awaiting Owner approval"
+approval: "ON HOLD — Owner will add to the wiki later (30 Nov 2026)"
 researched_on: "2026-11-29"
 ---
 # RR No. 12-99 (as amended) — Due process before an assessment

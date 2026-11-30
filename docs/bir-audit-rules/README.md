@@ -2,7 +2,9 @@
 
 One card per BIR issuance (SECOND-MEMORY §12.1, open item B1).
 
-**All cards are DRAFT until the Owner approves them.**
+**Approval (Owner, 30 Nov 2026):** RMO 22-2026, RMO 1-2026, RMO 6-2026, RMC 14-2026 and
+RMO 5-2012 are **approved**. The RR due-process chain and NIRC Sec. 203 / 222 are **on hold**;
+the Owner will add them to the wiki later. New cards start as DRAFT until the Owner approves them.
 
 Five cards were checked against the official BIR PDF on 29 Nov 2026
 (`verified_against: official text`). Two stay `secondary`: the RR due-process chain and
