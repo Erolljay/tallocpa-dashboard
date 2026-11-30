@@ -18,6 +18,8 @@ export interface ReviewRow {
   flags: string[];
   fileAccount: AccountRef | null;
   usualAccount: (AccountRef & { times: number; preset: boolean }) | null;
+  /** The client's mapping rule for the row: "Rule: … → … — reason". */
+  rule: { id: string; label: string; account: AccountRef } | null;
   aiAccountId: string | null;
   aiNote: string | null;
 }
@@ -147,6 +149,7 @@ export function BatchReviewForm({
                       )}
                       <div className="mt-1 space-y-0.5 text-caption-1-regular text-text-tertiary">
                         <div>File: {r.fileAccount ? `${r.fileAccount.code} · ${r.fileAccount.name}` : "none"}</div>
+                        {r.rule && <div className="text-text-secondary">{r.rule.label}</div>}
                         {r.usualAccount && <div>Usual: {r.usualAccount.code} · {r.usualAccount.name}{r.usualAccount.preset ? " (preset)" : ` (${r.usualAccount.times}×)`}</div>}
                         {r.aiAccountId && <div>{aiName ?? "AI"}: {label(r.aiAccountId)}{chosen === r.aiAccountId ? " ✓" : ""}</div>}
                         {changed && <div className="text-text-secondary">Changed from the file</div>}

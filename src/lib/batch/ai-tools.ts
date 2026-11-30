@@ -13,6 +13,7 @@ import { saveDraft } from "@/lib/ai/drafts";
 import { clientRef, findClient, notYours } from "@/lib/clients/ai-tools";
 import { defineTool, ToolRefusal } from "@/lib/mcp/tool";
 import type { Queryable } from "@/lib/mcp/types";
+import { COA_RULE_COLUMNS, ruleFromRow } from "@/lib/ledger/coa-rules";
 import { reviewBatch, type ReviewData } from "./review";
 
 const REVIEWER = ["batch_reviewer"] as const;
@@ -24,7 +25,10 @@ const MAX_DRAFT_BYTES = 60_000;
 async function loadReview(db: Queryable, id: string): Promise<ReviewData> {
   try {
     const { rows } = await db.query<{ d: ReviewData }>(`select public.batch_review_data($1) as d`, [id]);
-    return rows[0].d;
+    const d = rows[0].d;
+    // The client's active chart-of-accounts mapping rules come before its history (readable at Full books access only).
+    if (d.books) d.rules = (await db.query(`select ${COA_RULE_COLUMNS} from public.coa_mapping_rules where client_id = $1 and status = 'active'`, [d.batch.client_id])).rows.map(ruleFromRow);
+    return d;
   } catch (e) {
     if (/not found/i.test(String((e as Error).message))) throw new ToolRefusal("No such batch file among your clients'.");
     throw e;
@@ -98,7 +102,7 @@ export const readBatch = defineTool({
   name: "read_batch",
   title: "Read a batch file",
   description:
-    "One waiting batch file with the app's findings: totals by month against the six months before; for each row, the party's TIN and name against the firm's customer and supplier directory (same, similar spelling, different name, new TIN, same name under another TIN, varies within the file), the file's account title and the account the client used before for that party (Full books access); for a POS client, each POS day against its machine's confirmed Z-reading (row sales + SC/PWD discount = Z net sales), Z-readings with no row, and manual invoices against the day's voids; the client's chart of accounts. Rows come a page at a time (from_row, limit); only_flagged lists just the rows with findings.",
+    "One waiting batch file with the app's findings: totals by month against the six months before; for each row, the party's TIN and name against the firm's customer and supplier directory (same, similar spelling, different name, new TIN, same name under another TIN, varies within the file), the file's account title, the client's chart-of-accounts mapping rule that matches the row (applied first, with its reason) and the account the client used before for that party (Full books access); for a POS client, each POS day against its machine's confirmed Z-reading (row sales + SC/PWD discount = Z net sales), Z-readings with no row, and manual invoices against the day's voids; the client's chart of accounts. Rows come a page at a time (from_row, limit); only_flagged lists just the rows with findings.",
   input: z.object({
     batch_id: batchId,
     from_row: z.number().int().min(1).default(1).describe("First row number (as in the file) to list"),
@@ -135,6 +139,7 @@ export const readBatch = defineTool({
         other_tins: r.other_tins,
         file_account: r.file_account ? `${r.file_account.code} ${r.file_account.name}` : null,
         usual_account: r.usual_account ? `${r.usual_account.code} ${r.usual_account.name}${r.usual_account.preset ? " (preset)" : ` (${r.usual_account.times}×)`}` : null,
+        mapping_rule: r.rule?.label ?? null,
         account_status: r.account_status,
         pos_machine: r.pos_min,
         z_reading: r.z_status ? { status: r.z_status, net_sales: r.z_net == null ? null : money(r.z_net) } : null,

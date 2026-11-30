@@ -37,6 +37,8 @@ const BOOKS = [
   "book_settlements", "book_settlement_allocations", "books_month_locks", "book_invoice_list",
   // The Pre-Review Assistant's tie-outs (migration 20270109000001): registers and explanations, Full only.
   "register_lines", "workpaper_explanations",
+  // Chart-of-accounts mapping rules (Second Memory step 6, migration 20270117000003): read at Full only, proposed through ai_propose_coa_rule.
+  "coa_mapping_rules",
 ];
 const OWN = ["ai_employees", "ai_assignments", "ai_tool_grants", "ai_drafts"];
 /** Client records granted with the client (step 2, migration 20270107000002). */

@@ -164,4 +164,31 @@ describe("POS sales against the Z-readings", () => {
     expect(f.rows[0].z_status).toBeNull();
     expect(f.counts.pos_rows).toBe(0);
   });
+
+  it("applies the client's active mapping rules before the history, and says why", () => {
+    const rules = [
+      { id: "r1", match_kind: "party_contains" as const, match_value: "lapaz", account_id: "repairs", note: "their invoices are for the oven repairs", priority: 10, status: "active" as const, account: { id: "repairs", code: "6020", name: "Repairs and Maintenance" } },
+      { id: "r2", match_kind: "party_contains" as const, match_value: "jaro", account_id: "repairs", note: "", priority: 10, status: "retired" as const, account: null },
+    ];
+    const f = reviewBatch(
+      data(
+        [
+          row(3, "Lapaz Foods Corporation", "111-222-333", "repairs"),
+          row(4, "Lapaz Foods Corporation", "111-222-333", "supplies"),
+          row(5, "Lapaz Foods Corporation", "111-222-333", null),
+          row(6, "Jaro Water", null, "supplies"),
+        ],
+        { rules },
+      ),
+    ).rows;
+    expect(f.map((r) => r.account_status)).toEqual(["usual", "differs", "missing", "usual"]);
+    expect(f[0].rule?.account.code).toBe("6020");
+    expect(f[0].usual_account?.id).toBe("supplies");
+    expect(f[1].flags).toContain("Account 6010 Office Supplies. Rule: Supplier or customer name contains “lapaz” → 6020 Repairs and Maintenance — their invoices are for the oven repairs.");
+    expect(f[2].flags[0]).toMatch(/^No account title\. Rule: /);
+    // A retired rule is not applied: the history decides.
+    expect(f[3].rule).toBeNull();
+    // Without Full books access no rule is applied.
+    expect(reviewBatch(data([row(3, "Lapaz Foods Corporation", "111-222-333", "repairs")], { rules, books: false })).rows[0].rule).toBeNull();
+  });
 });

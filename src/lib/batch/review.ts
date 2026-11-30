@@ -8,12 +8,15 @@
  *            same name, a similar name (punctuation, Corp. / Corporation), a different
  *            name, a TIN not in the directory, the same name under another TIN of this
  *            client, and a TIN or name that varies within the file.
- *   Accounts the account title the client used before for the party (its preset, else
- *            the one used most), against the file's.
+ *   Accounts the client's active chart-of-accounts mapping rule for the row, if one
+ *            matches (src/lib/ledger/coa-rules.ts; applied first), else the account
+ *            title the client used before for the party (its preset, else the one used
+ *            most), against the file's. Staff still choose and post.
  * Pure.
  */
 import type { Centavos } from "@/lib/returns/types";
 import { toCentavos } from "@/lib/returns/money";
+import { attachAccounts, batchDocType, matchRule, type CoaRule } from "@/lib/ledger/coa-rules";
 
 export interface ReviewData {
   batch: { id: string; client_id: string; kind: "sales" | "purchases"; file_name: string; status: string; source: string; row_count: number; total: number | string; first_date: string | null; last_date: string | null; created_at: string };
@@ -25,6 +28,8 @@ export interface ReviewData {
   presets: { tin: string; account_id: string }[] | null;
   chart: { id: string; code: string; name: string; type: string; control: string | null }[] | null;
   prior_months: { month: string; count: number; total: number | string }[];
+  /** The client's chart-of-accounts mapping rules (Full books access); only active ones apply. */
+  rules?: CoaRule[] | null;
   /** POS clients: machines and the confirmed Z-readings over the file's dates (migration 20270113000004). */
   pos?: {
     uses_pos: boolean | null;
@@ -62,6 +67,8 @@ export interface RowFinding {
   account_status: AccountStatus;
   file_account: AccountRef | null;
   usual_account: (AccountRef & { times: number; preset: boolean }) | null;
+  /** The client's mapping rule that matches the row, applied before the history: its account and "Rule: … → … — reason". */
+  rule: { id: string; label: string; account: AccountRef } | null;
   /** A POS day's machine; null for a manual invoice. */
   pos_min: string | null;
   /** A daily POS row against its Z-reading (row sales + SC/PWD discount = Z net sales); null otherwise. */
@@ -144,6 +151,7 @@ export function reviewBatch(d: ReviewData): BatchFindings {
   const directory = new Map<string, ReviewData["directory"]>();
   for (const p of d.directory) directory.set(p.tin, [...(directory.get(p.tin) ?? []), p]);
   const presets = new Map((d.presets ?? []).map((p) => [p.tin, p.account_id]));
+  const rules = attachAccounts(d.rules, d.chart);
   const historyBy = new Map<string, NonNullable<ReviewData["history"]>>();
   for (const h of d.history ?? []) {
     const key = h.tin ? `tin:${tin9(h.tin)}` : `name:${nameKey(h.name)}`;
@@ -206,7 +214,13 @@ export function reviewBatch(d: ReviewData): BatchFindings {
 
     // The account title against the client's usual one for this party.
     let usual_account: RowFinding["usual_account"] = null;
+    let rule: RowFinding["rule"] = null;
     if (d.books) {
+      const m = matchRule({ party_name: party, party_tin: f.party_tin, atc: f.atc, doc_type: batchDocType(d.batch.kind) }, rules);
+      if (m) {
+        const a = ref(m.account.id)!;
+        rule = { id: m.rule.id, label: m.label, account: a.code ? a : { ...a, code: m.account.code, name: m.account.name } };
+      }
       const preset = tin ? presets.get(tin) : undefined;
       const hist = (tin ? historyBy.get(`tin:${tin}`) : undefined) ?? (k ? historyBy.get(`name:${k}`) : undefined) ?? [];
       const top = [...hist].sort((a, b) => b.times - a.times || String(b.last_month).localeCompare(String(a.last_month)))[0];
@@ -217,18 +231,25 @@ export function reviewBatch(d: ReviewData): BatchFindings {
       }
     }
     const file_account = ref(r.account_id);
+    // A matching rule comes first; the client's history is the fallback.
+    const expected = rule?.account ?? usual_account;
     const account_status: AccountStatus = !d.books
       ? "unknown"
       : !file_account
         ? "missing"
-        : !usual_account
+        : !expected
           ? "no_history"
-          : usual_account.id === file_account.id
+          : expected.id === file_account.id
             ? "usual"
             : "differs";
-    if (account_status === "missing") flags.push(usual_account ? `No account title; usually ${usual_account.code} ${usual_account.name}.` : "No account title.");
+    if (account_status === "missing")
+      flags.push(rule ? `No account title. ${rule.label}.` : usual_account ? `No account title; usually ${usual_account.code} ${usual_account.name}.` : "No account title.");
     if (account_status === "differs")
-      flags.push(`Account ${file_account!.code} ${file_account!.name}; usually ${usual_account!.code} ${usual_account!.name}${usual_account!.preset ? " (preset)" : ` (${usual_account!.times}×)`}.`);
+      flags.push(
+        rule
+          ? `Account ${file_account!.code} ${file_account!.name}. ${rule.label}.`
+          : `Account ${file_account!.code} ${file_account!.name}; usually ${usual_account!.code} ${usual_account!.name}${usual_account!.preset ? " (preset)" : ` (${usual_account!.times}×)`}.`,
+      );
 
     // A POS day against its Z-reading.
     const pos_min = (r.pos_min ?? "").trim().toUpperCase() || null;
@@ -265,6 +286,7 @@ export function reviewBatch(d: ReviewData): BatchFindings {
       account_status,
       file_account,
       usual_account,
+      rule,
       flags,
     };
   });

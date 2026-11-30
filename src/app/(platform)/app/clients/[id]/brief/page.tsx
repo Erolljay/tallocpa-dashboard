@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 import { Badge, Card, PageHeader, Skeleton } from "@/components/ui";
 import { requireStaff } from "@/lib/auth";
 import type { Branch } from "@/lib/branches";
@@ -25,6 +25,8 @@ import { ClientTabs } from "../client-tabs";
 import { AuditReadinessPanel, type ExplanationRow } from "./audit-readiness";
 import { BenchmarkCheckPanel } from "./benchmark-check";
 import { BriefForm, ClassificationForm, type IndustryOption } from "./forms";
+import { loadMappingRules } from "../books/accounts/mapping-rules";
+import { BriefCoaRules } from "./coa-rules";
 
 export default function ClientBriefPage(props: PageProps<"/app/clients/[id]/brief">) {
   return (
@@ -99,11 +101,13 @@ async function ClientBrief({ params, searchParams }: Pick<PageProps<"/app/client
   const years = Array.from({ length: 6 }, (_, i) => defaultYear - i);
   const asked = Number(typeof q.year === "string" ? q.year : NaN);
   const checkYear = years.includes(asked) ? asked : defaultYear;
-  const [checked, risked, { data: explanationData }] = await Promise.all([
+  const [checked, risked, { data: explanationData }, coaRules] = await Promise.all([
     loadBenchmarkCheck(supabase, id, checkYear).then((c) => ({ c, e: null }), (e: Error) => ({ c: null, e: e.message })),
     loadRiskCheck(supabase, id, checkYear).then((c) => ({ c, e: null }), (e: Error) => ({ c: null, e: e.message })),
     supabase.from("audit_risk_explanations").select("id, signal_key, explanation, documents, prepared_by, prepared_at, accepted_by, accepted_at").eq("client_id", id).eq("taxable_year", checkYear),
+    loadMappingRules(supabase, id, true),
   ]);
+  const coaRulesView = <BriefCoaRules clientId={id} rules={coaRules} />;
   const check: BenchmarkCheck | null = checked.c;
   const checkError: string | null = checked.e;
   const risk: RiskCheck | null = risked.c;
@@ -226,9 +230,9 @@ async function ClientBrief({ params, searchParams }: Pick<PageProps<"/app/client
       <div className="grid gap-6 xl:grid-cols-[1fr_20rem]">
         <Card>
           {canWork ? (
-            <BriefForm clientId={id} version={version} sections={sections} />
+            <BriefForm clientId={id} version={version} sections={sections} coaRules={coaRulesView} />
           ) : (
-            <BriefSectionsView sections={sections} />
+            <BriefSectionsView sections={sections} coaRules={coaRulesView} />
           )}
         </Card>
         <Card title="Earlier versions">
@@ -256,7 +260,7 @@ async function ClientBrief({ params, searchParams }: Pick<PageProps<"/app/client
   );
 }
 
-function BriefSectionsView({ sections, compact = false }: { sections: BriefSections; compact?: boolean }) {
+function BriefSectionsView({ sections, compact = false, coaRules }: { sections: BriefSections; compact?: boolean; coaRules?: ReactNode }) {
   return (
     <div className={compact ? "flex flex-col gap-3" : "flex flex-col gap-5"}>
       {BRIEF_SECTIONS.map((s) => (
@@ -265,6 +269,7 @@ function BriefSectionsView({ sections, compact = false }: { sections: BriefSecti
           <p className={compact ? "whitespace-pre-wrap break-words text-caption-1-regular text-text-primary" : "mt-1 whitespace-pre-wrap break-words text-body-regular text-text-secondary"}>
             {sections[s.key] || "—"}
           </p>
+          {s.key === "coa_notes" && coaRules && <div className="mt-2">{coaRules}</div>}
         </section>
       ))}
     </div>
