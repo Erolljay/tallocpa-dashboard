@@ -15,17 +15,19 @@ import {
   type BenchmarkLine,
   type BriefSections,
 } from "@/lib/clients/brief";
+import { lastCompleteYear, loadBenchmarkCheck, type BenchmarkCheck } from "@/lib/audit/benchmark-check";
 import { statusLabel, statusTone, taxpayerTypeLabel } from "@/lib/clients/labels";
 import { TAX_TYPES, type TaxType } from "@/lib/clients/obligations";
 import { manilaToday } from "@/lib/filings/run";
 import { supabaseServer } from "@/lib/supabase/server";
 import { ClientTabs } from "../client-tabs";
+import { BenchmarkCheckPanel } from "./benchmark-check";
 import { BriefForm, ClassificationForm, type IndustryOption } from "./forms";
 
 export default function ClientBriefPage(props: PageProps<"/app/clients/[id]/brief">) {
   return (
     <Suspense fallback={<Skeleton rows={8} />}>
-      <ClientBrief params={props.params} />
+      <ClientBrief params={props.params} searchParams={props.searchParams} />
     </Suspense>
   );
 }
@@ -46,13 +48,14 @@ interface BenchmarkSet {
  * The Client Brief (docs/SECOND-MEMORY.md §8): what the app knows about the client on
  * top, the staff-written sections below. Internal: staff only, never the portal.
  */
-async function ClientBrief({ params }: { params: PageProps<"/app/clients/[id]/brief">["params"] }) {
+async function ClientBrief({ params, searchParams }: Pick<PageProps<"/app/clients/[id]/brief">, "params" | "searchParams">) {
   const { id } = await params;
+  const q = await searchParams;
   const me = await requireStaff();
   const isOwner = me.staff.role === "owner";
   const supabase = await supabaseServer();
 
-  const { data: client } = await supabase.from("clients").select("id, name, code, taxpayer_type, tin, rdo_code, registered_address, branch_id, status").eq("id", id).maybeSingle();
+  const { data: client } = await supabase.from("clients").select("id, name, code, taxpayer_type, tin, rdo_code, registered_address, branch_id, status, fiscal_year_end_month").eq("id", id).maybeSingle();
   if (!client) notFound();
 
   const [registration, obligations, team, branches, chosen, profile, industries, lines, sets, suggestions, brief, versions] = await Promise.all([
@@ -93,6 +96,20 @@ async function ClientBrief({ params }: { params: PageProps<"/app/clients/[id]/br
   const { data: saverRows } = savers.length ? await supabase.from("staff_profiles").select("user_id, full_name").in("user_id", savers) : { data: [] };
   const nameOf = new Map(((saverRows ?? []) as { user_id: string; full_name: string }[]).map((s) => [s.user_id, s.full_name]));
   const latest = versionRows[0];
+
+  // The benchmark check: the last complete taxable year by default, or the one asked for.
+  const fye = (client.fiscal_year_end_month as number | null) ?? 12;
+  const defaultYear = lastCompleteYear(manilaToday(), fye);
+  const years = Array.from({ length: 6 }, (_, i) => defaultYear - i);
+  const asked = Number(typeof q.year === "string" ? q.year : NaN);
+  const checkYear = years.includes(asked) ? asked : defaultYear;
+  let check: BenchmarkCheck | null = null;
+  let checkError: string | null = null;
+  try {
+    check = await loadBenchmarkCheck(supabase, id, checkYear);
+  } catch (e) {
+    checkError = (e as Error).message;
+  }
 
   return (
     <>
@@ -164,6 +181,8 @@ async function ClientBrief({ params }: { params: PageProps<"/app/clients/[id]/br
             <span className="text-body-regular text-text-secondary">{signal.text}</span>
           </div>
         </Card>
+
+        <BenchmarkCheckPanel clientId={id} check={check} error={checkError} years={years} fiscalYearEndMonth={fye} />
 
         {canWork && (
           <Card title="Industry, benchmark line and audit history" className="xl:col-span-2">

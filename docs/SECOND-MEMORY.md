@@ -265,8 +265,12 @@ consultancy, IT consultancy, security, manpower, advertising, printing).
   and IND / NON-IND. New or regional sets are added alongside, never overwriting.
 - **Benchmark line** on the client profile (e.g. "Hardware (NON-IND)"), suggested by the
   Onboarding Officer from the COR, confirmed by staff.
-- **Benchmark check** on the client page (internal): the client's GPR, income tax ÷ sales
+- **Benchmark check** on the client page (internal; the Client Brief, step 8): the client's GPR, income tax ÷ sales
   and VAT ÷ sales, computed by the app from books and returns, beside the benchmark.
+  Returns the Owner approved or that are filed come first (annual ITR; all four 2550Q or
+  2551Q of the year), the books otherwise (only for a whole year they cover); a rate the
+  app cannot compute shows why, never an estimate (`src/lib/audit/benchmark-check.ts`,
+  connector tool `benchmark_check` at Summary or Full books access).
 
 ## 12. BIR audit rules
 
@@ -421,7 +425,8 @@ The Owner approved these nine decisions on 29 Nov 2026. They are recorded in
 
 - **B1** Read and confirm each audit rule in the official BIR texts (§12.1 list).
 - **B2** Type in the RMO 5-2012 Annex B table and verify against the scan (second person).
-  Typed in `docs/bir-benchmarks/` (29 Nov 2026); second-person check pending.
+  Typed in `docs/bir-benchmarks/` (29 Nov 2026); second-person check pending. The Owner
+  corrects lines and marks the set as checked in Settings → BIR benchmarks (step 8).
 - **B3** Confirm whether newer or regional (Revenue Region 11 – Iloilo City) benchmarks
   exist.
 - **B4** Recording-consent wording for the engagement letter.

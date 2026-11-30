@@ -34,7 +34,10 @@ export default function SettingsPage() {
         <Card title="BIR Audit Rules" actions={<Link href="/app/settings/audit-rules" className="text-body-regular text-button-ghost-foreground hover:underline">Open</Link>}>
           <p className="text-body-regular text-text-secondary">One card per BIR audit issuance with its status and your approval, and the audit risk thresholds the Audit Risk Check uses.</p>
         </Card>
-        <Card title="Acting approver"actions={<Link href="/app/settings/acting-approver" className="text-body-regular text-button-ghost-foreground hover:underline">Open</Link>}>
+        <Card title="BIR benchmarks" actions={<Link href="/app/settings/benchmarks" className="text-body-regular text-button-ghost-foreground hover:underline">Open</Link>}>
+          <p className="text-body-regular text-text-secondary">The RMO 5-2012 industry benchmark rates: check each line against the scan, correct a figure, then mark the set as checked.</p>
+        </Card>
+        <Card title="Acting approver" actions={<Link href="/app/settings/acting-approver" className="text-body-regular text-button-ghost-foreground hover:underline">Open</Link>}>
           <p className="text-body-regular text-text-secondary">Name a Reviewer to give the final approval while you are away, with a peso limit and a daily digest.</p>
         </Card>
         <Card title="AI employees" actions={<Link href="/app/settings/ai-employees" className="text-body-regular text-button-ghost-foreground hover:underline">Open</Link>}>

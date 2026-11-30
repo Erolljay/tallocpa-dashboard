@@ -5,6 +5,7 @@
  * the Owner grants each one per AI employee in Settings → AI Employees.
  */
 import * as audit from "@/lib/audit/ai-tools";
+import * as benchmark from "@/lib/audit/benchmark-ai-tools";
 import * as batch from "@/lib/batch/ai-tools";
 import * as birMail from "@/lib/bir-mail/ai-tools";
 import * as calendar from "@/lib/calendar/ai-tools";
@@ -23,6 +24,6 @@ import type { AiTool } from "./tool";
 
 const isTool = (v: unknown): v is AiTool => typeof v === "object" && v !== null && "name" in v && "run" in v && "input" in v;
 
-export const TOOLS: AiTool[] = [mcp, clients, filings, ledger, documents, onboarding, collections, birMail, registration, calendar, paymentProof, batch, marketing, tasks, audit].flatMap((m) => Object.values(m).filter(isTool));
+export const TOOLS: AiTool[] = [mcp, clients, filings, ledger, documents, onboarding, collections, birMail, registration, calendar, paymentProof, batch, marketing, tasks, audit, benchmark].flatMap((m) => Object.values(m).filter(isTool));
 
 export const toolByName = (name: string) => TOOLS.find((t) => t.name === name);
