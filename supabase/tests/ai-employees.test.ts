@@ -53,6 +53,8 @@ const BRIEF_RECORDS = ["client_briefs", "client_industries", "client_internal_pr
 const AUDIT_RECORDS = ["audit_cases", "audit_case_events", "audit_risk_explanations", "audit_deadlines"];
 /** Registration cases and their steps, read with the client for the Client Wiki's routing slips (migration 20270119000003). Never the step files. */
 const REGISTRATION_RECORDS = ["registration_cases", "registration_steps"];
+/** SEC GIS and AFS (Owner decision Q100, migration 20270120000001): the SEC profile, the year's meeting and the computed dates, read with the client. */
+const SEC_RECORDS = ["client_sec_profiles", "client_annual_meetings", "sec_deadline_dates", "sec_deadlines"];
 /** Meetings (Second Memory step 4, migration 20270117000001): read-only, the client's accepted meetings and the AI employee's own drafts. */
 const MEETING_RECORDS = ["meetings"];
 /** Call scripts (Second Memory steps 5a/5b, migration 20270118000001): read-only, a client's kick-off agenda with the client. */
@@ -64,7 +66,7 @@ const SCRIPT_RECORDS = ["call_scripts"];
  */
 const RESEARCH_LEAD_RECORDS = ["leads", "discovery_calls", "lead_notes", "prospect_briefs"];
 /** Firm reference, no client data: read by any switched-on AI employee, Marketing included (migrations 20270115000002, 20270116000002, 20270117000004). */
-const FIRM_REFERENCE = ["deadline_rules", "industries", "benchmark_sets", "benchmark_lines", "industry_benchmark_lines", "audit_rules", "audit_risk_thresholds", "industry_playbook_sections", "industry_playbook_section_versions"];
+const FIRM_REFERENCE = ["deadline_rules", "industries", "benchmark_sets", "benchmark_lines", "industry_benchmark_lines", "audit_rules", "audit_risk_thresholds", "industry_playbook_sections", "industry_playbook_section_versions", "sec_afs_schedules"];
 
 describe.skipIf(!url)("AI employees: managed by the Owner, sign nothing, read only what is granted", () => {
   const admin = new Client({ connectionString: url });
@@ -161,6 +163,9 @@ describe.skipIf(!url)("AI employees: managed by the Owner, sign nothing, read on
       const k = (await db.query(`insert into public.registration_cases (client_id, kind, period_year, lgu_served, employer) values ($1, 'renewal', 2026, true, false) returning id`, [c])).rows[0].id;
       const s = (await db.query(`insert into public.registration_steps (case_id, code, agency, label, reference_label, sort_order) values ($1, 'barangay', 'barangay', 'Barangay clearance', 'Clearance no.', 1) returning id`, [k])).rows[0].id;
       await db.query(`insert into public.registration_step_files (step_id, case_id, client_id, file_name, mime_type, size_bytes, storage_path) values ($1, $2, $3, 'clearance.pdf', 'application/pdf', 10, $4)`, [s, k, c, `${c}/${k}/clearance.pdf`]);
+      await as(PREPARER, `select public.set_client_sec_profile($1, 'CS2019001', 'fixed', 5, 15, null, null, '')`, [c]);
+      await as(PREPARER, `select public.record_annual_meeting($1, 2026, false, null, '')`, [c]);
+      await db.query(`insert into public.sec_deadline_dates (client_id, year, kind, due_on, last_day, basis) values ($1, 2026, 'gis', '2026-06-15', '2026-06-14', 'test')`, [c]);
     }
     // The AI employees, created by the Owner.
     await as(OWNER, `insert into public.ai_employees (user_id, brand_id, key, name, department, runs_on, books_level) values ($1, $2, 'document_clerk', 'Document Clerk', 'compliance', 'both', 'full')`, [CLERK, brand]);
@@ -298,7 +303,7 @@ describe.skipIf(!url)("AI employees: managed by the Owner, sign nothing, read on
       await setClerk({ enabled: true, books_level: "full", all_clients: false });
       const extra: string[] = [];
       for (const t of relations) {
-        if ([BOOKS, OWN, CLIENT_RECORDS, DOCUMENT_RECORDS, BRIEF_RECORDS, FIRM_REFERENCE, NOTES, AUDIT_RECORDS, MEETING_RECORDS, SCRIPT_RECORDS, REGISTRATION_RECORDS].some((list) => list.includes(t))) continue;
+        if ([BOOKS, OWN, CLIENT_RECORDS, DOCUMENT_RECORDS, BRIEF_RECORDS, FIRM_REFERENCE, NOTES, AUDIT_RECORDS, MEETING_RECORDS, SCRIPT_RECORDS, REGISTRATION_RECORDS, SEC_RECORDS].some((list) => list.includes(t))) continue;
         const ai = await count(CLERK, t);
         const stranger = await count(STRANGER, t);
         if (ai > stranger) extra.push(`${t} (${ai} vs ${stranger})`);
@@ -312,7 +317,7 @@ describe.skipIf(!url)("AI employees: managed by the Owner, sign nothing, read on
         const seen = await clientIdsSeen(CLERK, t);
         expect(seen.every((c) => c === jaro), t).toBe(true);
       }
-      for (const t of [...BRIEF_RECORDS, ...AUDIT_RECORDS, ...MEETING_RECORDS, ...SCRIPT_RECORDS]) expect((await clientIdsSeen(CLERK, t)).every((c) => c === jaro), t).toBe(true);
+      for (const t of [...BRIEF_RECORDS, ...AUDIT_RECORDS, ...SEC_RECORDS, ...MEETING_RECORDS, ...SCRIPT_RECORDS]) expect((await clientIdsSeen(CLERK, t)).every((c) => c === jaro), t).toBe(true);
       // Registration cases and steps of its client only; never a step's files.
       expect(await clientIdsSeen(CLERK, "registration_cases")).toEqual([jaro]);
       expect((await attempt(CLERK, `select distinct k.client_id::text as c from public.registration_steps s join public.registration_cases k on k.id = s.case_id`)).rows.map((r) => r.c)).toEqual([jaro]);
@@ -375,7 +380,7 @@ describe.skipIf(!url)("AI employees: managed by the Owner, sign nothing, read on
     it("marketing reads no client data even when switched on", async () => {
       await db.query(`update public.ai_employees set enabled = true where user_id = $1`, [MARKETER]);
       expect(await count(MARKETER, "clients")).toBe(0);
-      for (const t of [...BOOKS, ...BRIEF_RECORDS, ...NOTES, ...AUDIT_RECORDS, ...MEETING_RECORDS, ...SCRIPT_RECORDS, ...REGISTRATION_RECORDS, ...RESEARCH_LEAD_RECORDS]) expect(await count(MARKETER, t), t).toBe(0);
+      for (const t of [...BOOKS, ...BRIEF_RECORDS, ...NOTES, ...AUDIT_RECORDS, ...MEETING_RECORDS, ...SCRIPT_RECORDS, ...REGISTRATION_RECORDS, ...SEC_RECORDS, ...RESEARCH_LEAD_RECORDS]) expect(await count(MARKETER, t), t).toBe(0);
     });
 
     it("the server-side check gives the same books level", async () => {

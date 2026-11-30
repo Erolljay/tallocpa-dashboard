@@ -51,6 +51,18 @@ describe("morning email", () => {
     expect(e?.bodyText).not.toContain("Later Inc.");
   });
 
+  it("adds the SEC GIS and AFS not yet filed, overdue or due within 14 days (Q100)", () => {
+    const at = (days: number) => new Date(Date.parse(`${today}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+    const sec = [
+      { clientId: "c1", clientName: "Jaro Hardware", year: 2027, label: "SEC – GIS", dueOn: at(10), flag: "Meeting not held — confirm with client" },
+      { clientId: "c2", clientName: "Later Inc.", year: 2027, label: "SEC – AFS", dueOn: at(30), flag: null },
+    ];
+    const e = ownerEmail(today, [board[1]], [], "https://os", "owner@x", [], sec);
+    expect(e?.subject).toBe("Deadlines: 0 critical or overdue, 1 SEC deadline");
+    expect(e?.bodyText).toMatch(/Due .* · Jaro Hardware · SEC – GIS 2027 \(Meeting not held — confirm with client\)\n  https:\/\/os\/app\/clients\/c1/);
+    expect(e?.bodyText).not.toContain("Later Inc.");
+  });
+
   it("gives each preparer and reviewer only their own filings that need attention", () => {
     const emails = staffEmails(today, board, new Map([["u-rhea", "rhea@x"], ["u-marco", "marco@x"], ["u-joy", "joy@x"]]), "https://os");
     const of = (to: string) => emails.find((e) => e.to === to)?.bodyText ?? "";

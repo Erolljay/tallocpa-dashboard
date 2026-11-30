@@ -5,6 +5,7 @@ import { requireOwner } from "@/lib/auth";
 import { dayBefore, holidaySchema, holidayYearRowSchema, ruleEditSchema } from "@/lib/deadlines/settings-schema";
 import { formToObject } from "@/lib/clients/schema";
 import { refreshDueDates } from "@/lib/filings/run";
+import { refreshSecDeadlines } from "@/lib/sec/refresh";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { supabaseServer } from "@/lib/supabase/server";
 
@@ -23,6 +24,8 @@ async function refreshAfterChange(saved: string): Promise<SettingsState> {
   revalidatePath("/app");
   try {
     const r = await refreshDueDates(supabaseAdmin());
+    // The SEC GIS and AFS dates roll past holidays too (Q100).
+    await refreshSecDeadlines(supabaseAdmin());
     return { ok: `${saved} ${r.moved === 0 ? "No open filing dates changed." : `${r.moved} open filing(s) moved to the new due date.`}` };
   } catch (e) {
     return { ok: `${saved} Open filings were not updated yet (${(e as Error).message}); the next nightly run uses the new rule for new filings.` };

@@ -34,6 +34,9 @@ export default function SettingsPage() {
         <Card title="BIR Audit Rules" actions={<Link href="/app/settings/audit-rules" className="text-body-regular text-button-ghost-foreground hover:underline">Open</Link>}>
           <p className="text-body-regular text-text-secondary">One card per BIR audit issuance with its status and your approval, and the audit risk thresholds the Audit Risk Check uses.</p>
         </Card>
+        <Card title="SEC filing schedule" actions={<Link href="/app/settings/sec-schedule" className="text-body-regular text-button-ghost-foreground hover:underline">Open</Link>}>
+          <p className="text-body-regular text-text-secondary">Each year&apos;s SEC dates for the annual financial statements, by the last digit of the SEC registration number. No approved schedule, no AFS due date.</p>
+        </Card>
         <Card title="BIR benchmarks" actions={<Link href="/app/settings/benchmarks" className="text-body-regular text-button-ghost-foreground hover:underline">Open</Link>}>
           <p className="text-body-regular text-text-secondary">The RMO 5-2012 industry benchmark rates: check each line against the scan, correct a figure, then mark the set as checked.</p>
         </Card>
