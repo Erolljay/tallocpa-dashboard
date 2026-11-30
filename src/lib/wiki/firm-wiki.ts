@@ -155,6 +155,11 @@ export interface FirmWikiInput {
   /** Every industry's playbook; approved text is shown, drafts are marked DRAFT. */
   playbooks: readonly WikiPlaybook[];
   docs: readonly WikiDoc[];
+  /**
+   * Parts the reader may not read, with what to say in their place (an AI employee's copy:
+   * the deadline rules and the fee schedule are staff-only tables). Left out for the Owner.
+   */
+  withheld?: { deadlineRules?: string; feeSchedule?: string };
 }
 
 /** Firm Wiki parts the design (SECOND-MEMORY §4.1) names that the app does not have yet. */
@@ -271,7 +276,7 @@ function deadlinePages(input: FirmWikiInput, paths: Paths): { pages: WikiPage[];
   const indexBody = [
     "# BIR deadline rules",
     "The rules the app uses to set every filing's due date, as saved under Settings. Figures are as stored; nothing here is computed.",
-    ...(sections.length ? sections : ["No deadline rules saved yet."]),
+    ...(sections.length ? sections : [input.withheld?.deadlineRules ?? "No deadline rules saved yet."]),
     unverified ? `${unverified} rule(s) still to check against current BIR issuances.` : "",
     "## Non-working days",
     holidayLinks.length ? holidayLinks.map((l) => `- ${l}`).join("\n") : "None saved yet.",
@@ -636,7 +641,7 @@ export function buildFirmWiki(input: FirmWikiInput): WikiPage[] {
   const sections: string[] = [
     `## AI employees\n\n- ${wikilink(P.houseRules, "House rules")}\n- ${wikilink(P.marketingRules, "Marketing rules")}\n- ${wikilink(P.workforce, "AI workforce")}`,
     `## BIR deadlines\n\n- ${wikilink(P.deadlines, "BIR deadline rules")}${deadlines.holidayLinks.map((l) => `\n- ${l}`).join("")}`,
-    `## Fees\n\n${fees ? `- ${wikilink(P.fees, "Fee schedule")}` : "No fee schedule is active yet."}`,
+    `## Fees\n\n${fees ? `- ${wikilink(P.fees, "Fee schedule")}` : (input.withheld?.feeSchedule ?? "No fee schedule is active yet.")}`,
   ];
   if (charts.index) sections.push(`## Chart of accounts\n\n- ${wikilink(P.charts, "Chart-of-accounts templates")}`);
   sections.push(`## The firm\n\n${firm ? `- ${wikilink(P.firm, "Firm profile")}\n` : ""}- ${wikilink(P.meetingTemplate, "Meeting minutes template")}`);

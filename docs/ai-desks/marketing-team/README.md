@@ -30,6 +30,8 @@ One connector for the whole **Marketing & Growth** department. You use it from *
 | `draft_proposal` | A proposal draft priced **only** from the fee schedule |
 | `draft_follow_up` | A follow-up message draft (email, SMS, Messenger, call script) |
 
+   Optional: **firm_wiki_index**, **firm_wiki_read** and **firm_wiki_search**, the Firm Wiki (house and marketing rules, services, playbooks; no client data). The Client Wiki tools are not for Marketing.
+
 ## 2. Claude Code (once per computer)
 
 1. Make a folder for marketing work, for example `tallo-marketing`. Open a terminal there and add the connector:

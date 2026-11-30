@@ -54,7 +54,7 @@ const MARKETER = "00000000-0000-0000-0000-00000000f3a4";
 const RESEARCH_READS = new Set([
   "prospect_briefs", "call_scripts",
   "ai_employees", "ai_assignments", "ai_tool_grants", "ai_drafts",
-  "industries", "benchmark_sets", "benchmark_lines", "industry_benchmark_lines", "audit_rules", "audit_risk_thresholds", "industry_playbook_sections", "industry_playbook_section_versions",
+  "deadline_rules", "industries", "benchmark_sets", "benchmark_lines", "industry_benchmark_lines", "audit_rules", "audit_risk_thresholds", "industry_playbook_sections", "industry_playbook_section_versions",
 ]);
 
 type Reply = { result?: { isError?: boolean; structuredContent?: Record<string, unknown>; content: { text: string }[] }; error?: { message: string } };

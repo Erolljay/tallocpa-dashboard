@@ -31,7 +31,10 @@ Settings → AI employees → **Meeting Secretary** (if it is not listed, click 
   assigned to that client in any case.
 - Connector → Tools: grant **save_meeting_minutes**, **client_meetings**, **draft_client_brief**,
   **client_brief**, **list_my_clients** and **get_client** (and **whoami** for the check below).
-  At Full books, also **propose_coa_rule** and **coa_rules**.
+  At Full books, also **propose_coa_rule** and **coa_rules**. For the Second Memory also
+  **firm_wiki_index**, **firm_wiki_read**, **firm_wiki_search** (the minutes template, house rules)
+  and **client_wiki_index**, **client_wiki_read**, **client_wiki_search** (the client's earlier
+  meetings, brief and notes; at books access None there are no Books pages).
 - Daily limit: a meeting uses 3–5 calls; the catch-up about 4 per meeting plus 3 per client.
   **150** is enough for a catch-up day, **50** after.
 

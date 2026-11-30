@@ -32,7 +32,7 @@ a prospect.
 Settings → AI employees → **Research Assistant** (if it is not listed, click **Add workforce**):
 
 - **On**. Books access stays **None** and there are no clients to assign (no client data).
-- Connector → Tools: grant **industry_playbooks**, **audit_rules**, **save_playbook_draft** and **save_audit_rule_draft** (and **whoami** for the check below). For Prospect Briefs (Q98) also grant **prospect_briefs_needed**, **read_lead**, **save_prospect_brief**, **save_discovery_script** and **call_script_template**.
+- Connector → Tools: grant **industry_playbooks**, **audit_rules**, **save_playbook_draft** and **save_audit_rule_draft** (and **whoami** for the check below). For Prospect Briefs (Q98) also grant **prospect_briefs_needed**, **read_lead**, **save_prospect_brief**, **save_discovery_script** and **call_script_template**. For the Firm Wiki also **firm_wiki_index**, **firm_wiki_read** and **firm_wiki_search** (firm knowledge only; the Client Wiki tools are not for the Research Assistant: it has no client data).
 - Daily limit: a monthly watch with a few cards, or one playbook, uses under 30 calls; a Prospect Brief and its script about 8. **80** is enough.
 
 ## Set up the desk (Cowork, once)

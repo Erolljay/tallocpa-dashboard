@@ -57,7 +57,7 @@ TalloCPA OS (Supabase) ── source of truth
    │                                            Obsidian vaults (people browse:
    │                                            graph view, backlinks, search)
    │
-   └─► MCP server: wiki_search / wiki_read ──► AI employees (filtered per employee)
+   └─► MCP server: firm_/client_wiki_search, _read, _index ──► AI employees (filtered per employee)
             ▲
    Notes, minutes and AI drafts are saved IN the app, accepted by a person,
    and appear in the wiki on the next build.
@@ -69,6 +69,11 @@ TalloCPA OS (Supabase) ── source of truth
 |---|---|---|
 | **Firm Wiki** | SOPs, BIR deadline rules, fee schedule, chart-of-accounts templates, FS notes library, tone guide, decisions, the AI workforce, **Industry Playbooks** (§10), **BIR benchmarks** (§11), **BIR Audit Rules** (§12) | All staff and all AI employees, Marketing included |
 | **Client Wiki** | One section per client (§5) | Owner only (solo practice): in-app view, or a vault downloaded to the Owner's device; no Obsidian Sync; staff use the in-app view; AI employees and the Owner's Claude only through the connector |
+
+The Client Wiki download exists (build steps 11 and 13): Settings → **Client Wiki (Obsidian)** → *Download all clients*
+(`GET /app/settings/client-wiki`, Owner only, read with the Owner's own session), or one client from its Client
+Brief (`?client=<id>`). It unzips into a `Client Wiki/` folder: `Home.md`, `Clients/Clients.md` and one section per
+client being worked for (onboarding or active), laid out as in §5. Built from the app on each download, never synced.
 
 ## 5. What each client section holds
 
@@ -445,11 +450,26 @@ The Owner approved these nine decisions on 29 Nov 2026. They are recorded in
 8. **Benchmarks** — table, verified import of RMO 5-2012 Annex B, benchmark check.
 9. **BIR Audit Rules library** — cards approved by the Owner; house rule §12.4.
 10. **Audit Risk Check** and **audit cases** with computed deadlines (BIR Mail Clerk link).
-11. **Client Wiki generator** — builds client pages from the app.
-12. **MCP wiki tools** (`wiki_search`, `wiki_read`) and draft tools, with permission tests.
+11. **Client Wiki generator** — builds client pages from the app. Built: the pure builder `src/lib/wiki/client-wiki.ts`
+    (`buildClientWiki`, `clientWikiPagePaths`, `buildClientWikiIndex`) and the loader `src/lib/wiki/client-load.ts`
+    (caller's session, RLS). Books pages carry month totals only; draft, rejected and court-flagged meetings never
+    enter (Q87).
+12. **MCP wiki tools** (`wiki_search`, `wiki_read`) and draft tools, with permission tests. Built as two sets
+    (`src/lib/wiki/ai-tools.ts`, AI-WORKFORCE §7.2), because a tool for everyone may touch no client data:
+    `firm_wiki_index` / `firm_wiki_read` / `firm_wiki_search` for every AI employee (Marketing and the Research
+    Assistant included), and `client_wiki_index` / `client_wiki_read` / `client_wiki_search` for the client-data
+    AI employees but the Client Concierge. The pages are built by the same loaders as the Owner's downloads, run
+    on the connector's connection as the AI employee (`src/lib/wiki/pg-rest.ts`, `ai-load.ts`), so row-level
+    security decides: its assigned clients only; Books pages, the benchmark check and the Audit Risk Check only at
+    Summary or Full books access (migration `20270119000001_ai_wiki_books_months.sql`); no inquiry contact details.
+    Read only, ungranted at first; tested in `supabase/tests/ai-wiki.test.ts`. The draft tools are the earlier
+    steps' (`save_meeting_minutes`, `draft_client_brief`, `propose_coa_rule`, …). No MCP resources for the wiki:
+    a resource read is neither granted per tool nor logged, so the index tools serve instead.
 5a. **Prospect Brief + discovery call script** (Q98, built: migration `20270118000001_call_scripts_prospect_briefs.sql`, `src/lib/scripts/`): Research Assistant reads leads; drafts automatically when a discovery call is booked, from docs/templates/discovery-call-script.md.
 5b. **Kick-off agenda** (Q98, built with 5a): the Onboarding Officer's kick-off brief as a full agenda from docs/templates/onboarding-kickoff-agenda.md; scripts pre-fill the meeting minutes.
-13. **Client Wiki download** (vault for the Owner, like the Firm Wiki) and Obsidian setup on the Owner's device; no Sync.
+13. **Client Wiki download** (vault for the Owner, like the Firm Wiki) and Obsidian setup on the Owner's device; no Sync. Built: `GET /app/settings/client-wiki`
+    (Owner only) and the Settings card; one client's vault from its Client Brief. Obsidian setup on the Owner's device
+    is the Owner's step: unzip, then "Open folder as vault".
 
 ## 18. Sources (first research, 29 Nov 2026)
 

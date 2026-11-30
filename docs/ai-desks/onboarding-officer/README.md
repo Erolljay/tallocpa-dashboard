@@ -12,7 +12,7 @@ Settings → AI employees → **Onboarding Officer**:
 
 - **On**; Books access **Full** (it drafts opening balances).
 - **Clients:** assign the clients being onboarded (remove them once they are active).
-- Connector → Tools: **Grant all** (who am I, my clients, a client, upcoming returns, trial balance, clients being onboarded, onboarding checklist, staff and their load, draft an onboarding item), plus for the kick-off agenda **call_script_template**, **save_kickoff_agenda**, **call_scripts**, **client_meetings** (the discovery call minutes) and **industry_playbooks**.
+- Connector → Tools: **Grant all** (who am I, my clients, a client, upcoming returns, trial balance, clients being onboarded, onboarding checklist, staff and their load, draft an onboarding item), plus for the kick-off agenda **call_script_template**, **save_kickoff_agenda**, **call_scripts**, **client_meetings** (the discovery call minutes) and **industry_playbooks**. For the Second Memory also **firm_wiki_index**, **firm_wiki_read**, **firm_wiki_search**, **client_wiki_index**, **client_wiki_read** and **client_wiki_search** (read the client's Client Brief and Notes before drafting).
 
 ## Set up the desk (Cowork, once)
 

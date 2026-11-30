@@ -62,7 +62,7 @@ const SCRIPT_RECORDS = ["call_scripts"];
  */
 const RESEARCH_LEAD_RECORDS = ["leads", "discovery_calls", "lead_notes", "prospect_briefs"];
 /** Firm reference, no client data: read by any switched-on AI employee, Marketing included (migrations 20270115000002, 20270116000002, 20270117000004). */
-const FIRM_REFERENCE = ["industries", "benchmark_sets", "benchmark_lines", "industry_benchmark_lines", "audit_rules", "audit_risk_thresholds", "industry_playbook_sections", "industry_playbook_section_versions"];
+const FIRM_REFERENCE = ["deadline_rules", "industries", "benchmark_sets", "benchmark_lines", "industry_benchmark_lines", "audit_rules", "audit_risk_thresholds", "industry_playbook_sections", "industry_playbook_section_versions"];
 
 describe.skipIf(!url)("AI employees: managed by the Owner, sign nothing, read only what is granted", () => {
   const admin = new Client({ connectionString: url });

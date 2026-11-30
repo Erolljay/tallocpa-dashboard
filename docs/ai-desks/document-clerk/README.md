@@ -10,7 +10,7 @@ document's review page under *Suggested by the Document Clerk*, with Accept / Re
 Settings → AI employees → **Document Clerk**:
 
 - **On**; Books access **Full** (needed to suggest accounts; at Summary or None it still reads documents); assign its clients (or tick **Every client**).
-- Connector → Tools: grant **documents_to_review**, **read_document** and **suggest_document_review** (and the shared ones you want, e.g. who am I, my clients).
+- Connector → Tools: grant **documents_to_review**, **read_document** and **suggest_document_review** (and the shared ones you want, e.g. who am I, my clients). For the Second Memory also **client_wiki_index**, **client_wiki_read**, **client_wiki_search** (the client's brief and notes: habits, account preferences) and **firm_wiki_index**, **firm_wiki_read**, **firm_wiki_search**.
 
 ## Set up the desk (Cowork, once)
 

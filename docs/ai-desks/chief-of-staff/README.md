@@ -10,6 +10,7 @@ Settings → AI employees → **Chief of Staff**:
 
 - **On**; Books access **Summary**; **Every client** ticked.
 - Connector → Tools: **Grant all** (who am I, my clients, a client, upcoming returns, trial balance, **my schedule**). If the Chief of Staff was set up before `my_schedule` existed, grant **my_schedule** now and replace the `morning-brief` skill with the new version.
+- The Second Memory: **Grant all** now includes **firm_wiki_index**, **firm_wiki_read**, **firm_wiki_search**, **client_wiki_index**, **client_wiki_read** and **client_wiki_search**; grant them if the desk was set up before. At Summary books access the Client Wiki shows each books month's totals, never entries.
 - `my_schedule` is always the **Owner's** schedule: client meetings and discovery calls booked with you in the app, returns due, your tasks and requests due, and registration target dates. It does not include Google Calendar events; the desk reads those through Cowork's Google Calendar connector (step 2 below) and lists each meeting once.
 
 ## Set up the desk (Cowork, once)
