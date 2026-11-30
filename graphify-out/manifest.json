@@ -5604,15 +5604,15 @@
     "semantic_hash": ""
   },
   "supabase/tests/ai-employees.test.ts": {
-    "mtime": 1796037836.1456597,
-    "seen": 1796038179.3604255,
-    "ast_hash": "f5ae41584b58704fe0bdd8e11e5d6364",
+    "mtime": 1796039114.2511544,
+    "seen": 1796039382.8460338,
+    "ast_hash": "31f37138074fe1c892c18f1370b0f627",
     "semantic_hash": ""
   },
   "docs/AI-WORKFORCE.md": {
-    "mtime": 1796037836.1190784,
-    "seen": 1796038179.3630466,
-    "ast_hash": "5c85c6a41bc57057b7d9b1d81619b79a",
+    "mtime": 1796039114.2471542,
+    "seen": 1796039382.8498018,
+    "ast_hash": "85a97c8dc001dcff08843d760d4ffb46",
     "semantic_hash": ""
   },
   "src/app/api/mcp/[ai]/route.ts": {
@@ -7524,15 +7524,15 @@
     "semantic_hash": ""
   },
   "docs/ai-desks/research-assistant/README.md": {
-    "mtime": 1796037836.1230783,
-    "seen": 1796038179.3639941,
-    "ast_hash": "530a7ae1720de54e540897994c0e155c",
+    "mtime": 1796039114.2511544,
+    "seen": 1796039382.8511136,
+    "ast_hash": "ef502b6545220ddafd733d9e85fb1ab1",
     "semantic_hash": ""
   },
   "docs/ai-desks/research-assistant/project-instructions.md": {
-    "mtime": 1796037836.1230783,
-    "seen": 1796038179.3639956,
-    "ast_hash": "763a02547663792f6d69ebec4d336590",
+    "mtime": 1796039114.2511544,
+    "seen": 1796039382.8511162,
+    "ast_hash": "8a1695531b7bd3eb90818afe8cc38a59",
     "semantic_hash": ""
   },
   "docs/ai-desks/research-assistant/research/SKILL.md": {
@@ -7572,9 +7572,9 @@
     "semantic_hash": ""
   },
   "docs/ai-desks/meeting-secretary/minutes/SKILL.md": {
-    "mtime": 1796036061.1031995,
-    "seen": 1796036339.2375998,
-    "ast_hash": "49d8d9032a52f1f3a5919cdd7352be60",
+    "mtime": 1796039114.2471542,
+    "seen": 1796039382.8506527,
+    "ast_hash": "c2db0fc0895ab581fedf79ab76f1eaa9",
     "semantic_hash": ""
   },
   "docs/ai-desks/meeting-secretary/project-instructions.md": {
@@ -7620,9 +7620,9 @@
     "semantic_hash": ""
   },
   "src/lib/scripts/ai-tools.ts": {
-    "mtime": 1796037836.1396182,
-    "seen": 1796038179.3586657,
-    "ast_hash": "5b19811d48282608a8da70a906596984",
+    "mtime": 1796039114.2511544,
+    "seen": 1796039382.8435643,
+    "ast_hash": "92d0fe2d7d0727ef1e29f02af94cd010",
     "semantic_hash": ""
   },
   "src/lib/scripts/load.ts": {
@@ -7656,15 +7656,15 @@
     "semantic_hash": ""
   },
   "supabase/tests/call-scripts.test.ts": {
-    "mtime": 1796037836.1456597,
-    "seen": 1796038179.3608677,
-    "ast_hash": "556b2173ae8ce714fcf7ba97851e1a49",
+    "mtime": 1796039114.2511544,
+    "seen": 1796039382.8467124,
+    "ast_hash": "05fb39eed7419a9ec27bc4758451f868",
     "semantic_hash": ""
   },
   "docs/ai-desks/research-assistant/prospect-brief/SKILL.md": {
-    "mtime": 1796037836.1230783,
-    "seen": 1796038179.3639972,
-    "ast_hash": "176ef3f435f3cbcd781e4b918b3a4e45",
+    "mtime": 1796039114.2511544,
+    "seen": 1796039382.8511186,
+    "ast_hash": "b1a9148115f4f24d131b5093193a7cbc",
     "semantic_hash": ""
   },
   "pnpm-lock.yaml": {
