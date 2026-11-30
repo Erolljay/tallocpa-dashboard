@@ -138,7 +138,9 @@ export async function loadCoverage(db: SupabaseClient, today: IsoDate): Promise<
     db.from("obligations").select("client_id, form, end_date").or(`end_date.is.null,end_date.gte.${today}`),
     db.from("staff_assignments").select("client_id, role"),
     db.from("payroll_entries").select("client_id").gte("pay_month", since).limit(5000),
-    db.from("register_lines").select("client_id").eq("kind", "purchase").gt("withholding", 0).gte("month", since).limit(5000),
+    // EWT withheld on purchases recorded in the Books (not the documents' register): an invoice
+    // entered directly counts, and a voided one does not.
+    db.from("book_invoices").select("client_id").eq("kind", "purchase").gt("withholding", 0).is("voided_at", null).gte("issue_date", since).limit(5000),
     db.from("client_books").select("client_id"),
   ]);
   const charted = new Set((books ?? []).map((b: { client_id: string }) => b.client_id));

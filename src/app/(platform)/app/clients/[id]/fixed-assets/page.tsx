@@ -8,6 +8,7 @@ import { accumulated, bookFor, monthTotals, startMonth } from "@/lib/assets/sche
 import { requireStaff } from "@/lib/auth";
 import { showMonth } from "@/lib/documents/labels";
 import { manilaToday } from "@/lib/filings/run";
+import { booksHref } from "@/lib/books/ui";
 import { formatAmount } from "@/lib/returns/money";
 import { supabaseServer } from "@/lib/supabase/server";
 import { cx } from "@/utils/cx";
@@ -85,12 +86,13 @@ async function FixedAssets({ params, searchParams }: Pick<PageProps<"/app/client
       <div className="space-y-6">
         {waiting.length > 0 && (
           <Card title={`Set up depreciation (${waiting.length})`}>
-            <p className="mb-3 text-caption-1-regular text-text-tertiary">Capital goods from the purchases register (₱10,000 and up). Give each item its useful life; the residual value is ₱1 and depreciation starts the month after purchase.</p>
+            <p className="mb-3 text-caption-1-regular text-text-tertiary">Capital goods from the Purchase Invoices (₱10,000 and up on a property and equipment account). Give each item its useful life; the residual value is ₱1 and depreciation starts the month after purchase.</p>
             <ul className="divide-y divide-separator-border">
               {waiting.map((a) => (
                 <li key={a.id} className="space-y-2 py-3">
                   <p className="text-body-regular text-text-primary">
                     <span className="font-medium">E-{a.number}</span> · {a.assetAccount} · bought {a.acquiredOn} · cost {formatAmount(a.cost)}
+                    {a.invoiceId && <> · <Link href={booksHref(id, "purchase-invoices", null, {}, `/${a.invoiceId}`)} className="text-button-ghost-foreground hover:underline">Purchase Invoice</Link></>}
                     {a.documentId && <> · <Link href={`/app/documents/${a.documentId}`} className="text-button-ghost-foreground hover:underline">source document</Link></>}
                   </p>
                   <SetupAssetForm clientId={id} assetId={a.id} description={a.description} />

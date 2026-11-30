@@ -45,6 +45,31 @@ export interface PeriodFile {
   adjustments: Adjustment[];
   /** Documents vs the Books for the month (null when the client has no Books or the user does not keep them). */
   reconciliation: ReconRow[] | null;
+  /** The month's live Sales and Purchase Invoices in the Books: what was recorded (empty without Books). */
+  invoices: BookInvoiceLine[];
+}
+
+/** A live Sales or Purchase Invoice of the month, amounts in centavos. */
+export interface BookInvoiceLine {
+  id: string;
+  kind: "sales" | "purchase";
+  date: string;
+  reference: string | null;
+  partyName: string;
+  /** Before VAT and before the SC/PWD discount (the gross sales or purchases). */
+  subtotal: number;
+  vat: number;
+  total: number;
+  /** Tax withheld plus VAT withheld. */
+  withheld: number;
+  /** What reached or left cash: total less what was withheld. */
+  net: number;
+  documentId: string | null;
+}
+
+/** Totals of a list of invoices, in centavos. */
+export function invoiceTotals(list: BookInvoiceLine[]) {
+  return list.reduce((t, i) => ({ count: t.count + 1, subtotal: t.subtotal + i.subtotal, vat: t.vat + i.vat, total: t.total + i.total, withheld: t.withheld + i.withheld, net: t.net + i.net }), { count: 0, subtotal: 0, vat: 0, total: 0, withheld: 0, net: 0 });
 }
 
 /**
@@ -105,7 +130,23 @@ export async function loadPeriodFile(db: SupabaseClient, clientId: string, month
   const lines = all.filter((l) => l.month === month);
 
   let reconciliation: ReconRow[] | null = null;
+  let invoices: BookInvoiceLine[] = [];
   if (books) {
+    const { data: inv, error: ie } = await db
+      .from("book_invoices")
+      .select("id, kind, issue_date, reference, party_name, subtotal, tax_total, total, withholding, vat_withheld, document_id")
+      .eq("client_id", clientId).is("voided_at", null).gte("issue_date", month).lte("issue_date", to)
+      .order("issue_date").order("created_at").limit(5000);
+    if (ie) throw new Error(`Could not read the invoices: ${ie.message}`);
+    invoices = ((inv ?? []) as Record<string, unknown>[]).map((r) => {
+      const total = c(r.total);
+      const withheld = c(r.withholding) + c(r.vat_withheld);
+      return {
+        id: r.id as string, kind: r.kind as BookInvoiceLine["kind"], date: String(r.issue_date).slice(0, 10), reference: (r.reference as string) ?? null,
+        partyName: r.party_name as string, subtotal: c(r.subtotal), vat: c(r.tax_total), total, withheld, net: total - withheld, documentId: (r.document_id as string) ?? null,
+      };
+    });
+
     // Staff who do not keep this client's books are refused; the section is then left out.
     const { data: rec, error: re } = await db.rpc("document_books_reconciliation", { p_client: clientId, p_from: month, p_to: to });
     if (!re) {
@@ -176,6 +217,7 @@ export async function loadPeriodFile(db: SupabaseClient, clientId: string, month
     ties: tieOuts({ month: lines, quarterToDate: all, ledger, payroll, assets, explanations }), explainedBy, activity,
     adjustments,
     reconciliation,
+    invoices,
     signoffs: ((signRows ?? []) as { ref: SignedRef; prepared_at: string | null; reviewed_at: string | null }[]).map((r) => ({ ref: r.ref, preparedAt: r.prepared_at, reviewedAt: r.reviewed_at })),
     notes: ((noteRows ?? []) as { id: string; ref: SignedRef; note: string; raised_at: string; response: string | null; responded_at: string | null; cleared_at: string | null }[]).map((n) => ({
       id: n.id, ref: n.ref, note: n.note, raisedAt: n.raised_at, response: n.response, respondedAt: n.responded_at, clearedAt: n.cleared_at,

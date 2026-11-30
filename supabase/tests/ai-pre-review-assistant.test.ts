@@ -137,6 +137,23 @@ describe.skipIf(!url)("AI Pre-Review Assistant: prepared returns, prior periods,
     // January 2027: a sale with ₱2,000 CWT and no 2307 yet; nothing in the books.
     await addRegisterLine(jaro, "sale", "2027-01-01", { party_name: "Bacolod Feeds Corp", party_tin: "123-456-789-00000", vatable: 100000, vat: 12000, total: 112000, withholding: 2000, net: 110000, vat_registered: true });
     await addRegisterLine(molo, "sale", "2027-01-01", { party_name: "Molo customer", vatable: 5000, total: 5000, net: 5000 });
+    // February 2027: the same customer's Sales Invoice in the Books, ₱2,000 CWT, no 2307. The
+    // VAT threshold and the missing 2307s read what was recorded (the Books), not the register.
+    await db.query("begin");
+    await db.query("select set_config('request.jwt.claim.sub', $1, true)", [PREPARER]);
+    await db.query("set local role authenticated");
+    await db.query(`select public.save_book_invoice($1, $2)`, [
+      jaro,
+      JSON.stringify({
+        kind: "sales", party_name: "Bacolod Feeds Corp", party_tin: "123-456-789-00000", issue_date: "2027-02-10",
+        withholding_code_id: (await db.query(`select id from public.tax_codes where code = 'WC158'`)).rows[0].id, withholding: "2000",
+        lines: [{
+          account_id: (await db.query(`select id from public.ledger_accounts where client_id = $1 and template_key = 'sales'`, [jaro])).rows[0].id,
+          amount: "100000", tax_code_id: (await db.query(`select id from public.tax_codes where code = 'OVAT12'`)).rows[0].id,
+        }],
+      }),
+    ]);
+    await db.query("commit");
 
     await db.query(`insert into public.ai_employees (user_id, brand_id, key, name, department, runs_on, books_level, enabled) values ($1, $2, 'pre_review_assistant', 'Pre-Review Assistant', 'compliance', 'cowork', 'full', true)`, [ASSISTANT, brand]);
     await db.query(`insert into public.ai_assignments (ai_user_id, client_id) values ($1, $2)`, [ASSISTANT, jaro]);
@@ -184,10 +201,12 @@ describe.skipIf(!url)("AI Pre-Review Assistant: prepared returns, prior periods,
 
   it("names customers whose CWT has no 2307, and places the client against the VAT threshold", async () => {
     const r = await data("pre_review_return", { filing_id: filing.waiting });
-    // The quarter of the period's last month (March 2027) starts in January, so the sale is in it.
+    // The quarter of the period's last month (March 2027) starts in January, so February's Sales Invoice is in it.
     expect(r.customers_without_2307).toEqual([{ customer: "Bacolod Feeds Corp", tin: "123-456-789-00000", cwt_on_sales: 2000, received_2307: 0, missing: 2000 }]);
     expect(r.vat_threshold).toMatchObject({ status: "below", sales_last_12_months: 100000, threshold: 3000000 });
-    expect(r.books_for_period).toBe("No posted entries in the period, or no books.");
+    // The twelve months start in April 2026, before the books start: those months come from the approved documents.
+    expect(r.vat_threshold).toMatchObject({ basis: "Sales Invoices in the Books from 2027-01-01; approved documents before it." });
+    expect(r.books_for_period).toEqual(expect.arrayContaining([expect.objectContaining({ type: "revenue", credits: 100000 })]));
   });
 
   it("at Summary books access, reads the return and its earlier periods but no books detail", async () => {

@@ -15,8 +15,11 @@ export const RESIDUAL: Centavos = 100; // ₱1 (decision 14)
 export interface Asset {
   id: string;
   number: number;
-  source: "register" | "opening";
+  /** "books": from a Purchase Invoice; "register": from an approved document before the Books took over; "opening": with the opening balances. */
+  source: "register" | "opening" | "books";
   documentId: string | null;
+  /** The Purchase Invoice it came from, when it came from the Books. */
+  invoiceId?: string | null;
   description: string;
   assetAccount: string;
   acquiredOn: string;
@@ -68,7 +71,7 @@ export function startMonth(acquiredOn: string): string {
 export function monthTotals(assets: Asset[], month: string) {
   const key = month.slice(0, 7);
   return {
-    additions: assets.filter((a) => a.source === "register" && a.acquiredOn.slice(0, 7) === key).reduce((s, a) => s + a.cost, 0),
+    additions: assets.filter((a) => a.source !== "opening" && a.acquiredOn.slice(0, 7) === key).reduce((s, a) => s + a.cost, 0),
     book: assets.reduce((s, a) => s + bookFor(a, month), 0),
     tax: assets.reduce((s, a) => s + taxFor(a, month), 0),
     waiting: assets.filter((a) => a.status === "setup"),

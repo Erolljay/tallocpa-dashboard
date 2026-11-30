@@ -11,7 +11,7 @@ import { totals } from "@/lib/register/parts";
 import { formatAmount } from "@/lib/returns/money";
 import { supabaseServer } from "@/lib/supabase/server";
 import { booksHref } from "@/lib/books/ui";
-import { loadPeriodFile, type ReconRow } from "@/lib/workpapers/load";
+import { invoiceTotals, loadPeriodFile, type ReconRow } from "@/lib/workpapers/load";
 import { blockingTies, TIES_FOR_FORM, type TieOut, type TieStatus } from "@/lib/workpapers/tieouts";
 import { cx } from "@/utils/cx";
 import { refsToSign, SIGNED_REFS, type SignedRef, type Signoff } from "@/lib/workpapers/review";
@@ -45,9 +45,9 @@ function shiftMonth(month: string, n: number) {
  * The period file (W1; Owner's decision 6): one client and month, with the
  * audit-style index — 0 the lead (the returns of the period), 0-2 the tie-outs,
  * 10 sales, 20 purchases and expenses, 30 payroll, B-2 the 2307s received,
- * BB-2 withholding on payments. The register lines are summed here (the binder
- * prints them; payroll has its own page), tied to the books, with the
- * explanations.
+ * BB-2 withholding on payments. 10, 20 and BB-2 sum the Books' invoices (what was
+ * recorded; the binder lists them); the tie-outs set the approved documents beside
+ * the ledger, with the explanations.
  */
 async function Workpapers({ params, searchParams }: Pick<PageProps<"/app/clients/[id]/workpapers">, "params" | "searchParams">) {
   const { id } = await params;
@@ -74,11 +74,10 @@ async function Workpapers({ params, searchParams }: Pick<PageProps<"/app/clients
     loadPeriodFile(supabase, id, first),
     supabase.from("filing_instances").select("id, form, period_label, period_start, period_end, due_date, status").eq("client_id", id).lte("period_start", first).gte("period_end", first).order("due_date"),
   ]);
-  const sales = file.lines.filter((l) => l.kind === "sale");
-  const purchases = file.lines.filter((l) => l.kind === "purchase");
+  // 10, 20 and BB-2 sum what was recorded (the Books); B-2 counts the 2307s received (documents).
+  const s = invoiceTotals(file.invoices.filter((i) => i.kind === "sales"));
+  const p = invoiceTotals(file.invoices.filter((i) => i.kind === "purchase"));
   const received = file.quarterToDate.filter((l) => l.kind === "cwt_received");
-  const s = totals(sales);
-  const p = totals(purchases);
   const open = file.ties.filter((t) => t.status === "open");
   const href = (m: string) => `/app/clients/${id}/workpapers?month=${m}`;
 
@@ -89,11 +88,11 @@ async function Workpapers({ params, searchParams }: Pick<PageProps<"/app/clients
     { ref: "ADJ", title: "Adjustments (journal entries marked as adjustments)", detail: file.adjustments.length ? `${file.adjustments.length} · ${file.adjustments.filter((a) => !a.tickedAt && !a.reversed).length} to tick` : "None this month", href: "#adjustments", tone: file.adjustments.some((a) => !a.tickedAt && !a.reversed) ? "blocked" : file.adjustments.length ? "done" : undefined },
     { ref: "0-1", title: "Review notes", detail: openNotes.length ? `${openNotes.length} open` : file.notes.length ? "All cleared" : "None raised", href: "#notes", tone: openNotes.length ? "blocked" : "done" },
     { ref: "0-2", title: "Tie-outs T-1 to T-10", detail: open.length ? `${open.length} to explain` : "Nothing to explain", href: "#tieouts", tone: open.length ? "blocked" : "done" },
-    { ref: "10", title: "Revenue · sales register", detail: `${s.count} line${s.count === 1 ? "" : "s"} · net receipts ${amt(s.net)}` },
-    { ref: "20", title: "Cost of sales and expenses · purchases register", detail: `${p.count} line${p.count === 1 ? "" : "s"} · net paid ${amt(p.net)}` },
+    { ref: "10", title: "Revenue · Sales Invoices", detail: `${s.count} invoice${s.count === 1 ? "" : "s"} · sales ${amt(s.subtotal)} · net of tax withheld ${amt(s.net)}`, href: booksHref(id, "sales-invoices", month) },
+    { ref: "20", title: "Cost of sales and expenses · Purchase Invoices", detail: `${p.count} invoice${p.count === 1 ? "" : "s"} · purchases ${amt(p.subtotal)} · net of tax withheld ${amt(p.net)}`, href: booksHref(id, "purchase-invoices", month) },
     { ref: "30", title: "Payroll register", detail: file.payroll ? `Gross ${amt(file.payroll.gross)} · tax withheld ${amt(file.payroll.taxWithheld)}` : "No payroll this month", href: `/app/clients/${id}/payroll` },
     { ref: "B-2", title: "Creditable withholding tax (2307s received)", detail: `Quarter to date: ${received.length} certificate${received.length === 1 ? "" : "s"} · ${amt(totals(received).withholding)}` },
-    { ref: "BB-2", title: "Withholding on payments", detail: `EWT on purchases ${amt(p.withholding)}` },
+    { ref: "BB-2", title: "Withholding on payments", detail: `EWT on Purchase Invoices ${amt(p.withheld)}` },
     {
       ref: "E", title: "Property and equipment · fixed asset register and depreciation",
       detail: file.assets ? `Additions ${amt(file.assets.additions)} · depreciation ${amt(file.assets.depreciation)}${file.assets.waiting ? ` · ${file.assets.waiting} waiting for setup` : ""}` : "No account titles yet",
