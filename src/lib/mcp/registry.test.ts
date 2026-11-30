@@ -87,7 +87,8 @@ describe("connector tool registry", () => {
   });
 
   it("gives the Meeting Secretary its minutes and brief drafts, the meetings read to the minutes readers, and chart-of-accounts proposals", () => {
-    const own = TOOLS.filter((t) => t.employees !== "all" && t.employees.includes("meeting_secretary") && t.employees.length < CLIENT_DATA_EMPLOYEES.length);
+    // The Client Wiki tools are for every client-data AI employee but the Client Concierge (checked below).
+    const own = TOOLS.filter((t) => t.employees !== "all" && t.employees.includes("meeting_secretary") && t.employees.length < CLIENT_DATA_EMPLOYEES.length && !t.name.startsWith("client_wiki_"));
     expect(own.map((t) => [t.name, t.effect]).sort()).toEqual([
       ["call_scripts", "read"],
       ["client_meetings", "read"],
@@ -119,6 +120,16 @@ describe("connector tool registry", () => {
     expect([template.effect, template.employees]).toEqual(["read", "all"]);
     for (const n of ["save_kickoff_agenda", "call_scripts", "save_discovery_script", "save_prospect_brief", "read_lead", "prospect_briefs_needed"]) {
       expect(toolFor(toolByName(n)!, "marketing_team"), `${n} for marketing`).toBe(false);
+    }
+  });
+
+  it("gives the Firm Wiki to everyone and the Client Wiki to the client-data AI employees but the Client Concierge, read only (Second Memory step 12)", () => {
+    for (const n of ["firm_wiki_index", "firm_wiki_read", "firm_wiki_search"]) expect([toolByName(n)!.effect, toolByName(n)!.employees], n).toEqual(["read", "all"]);
+    for (const n of ["client_wiki_index", "client_wiki_read", "client_wiki_search"]) {
+      const t = toolByName(n)!;
+      expect(t.effect, n).toBe("read");
+      expect([...(t.employees as string[])].sort(), n).toEqual(CLIENT_DATA_EMPLOYEES.filter((k) => k !== "client_concierge").sort());
+      for (const k of [...MARKETING, "client_concierge"]) expect(toolFor(t, k), `${n} for ${k}`).toBe(false);
     }
   });
 

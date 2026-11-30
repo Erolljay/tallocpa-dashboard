@@ -177,6 +177,11 @@ Read-only at every level. Proposed defaults:
 The books policies (`books_read` and the ledger tables) gain a check on this level for
 AI callers. Summary is served only through summary functions, never the entry tables.
 
+The Second Memory follows the same levels (SECOND-MEMORY step 12): in the Client Wiki
+an AI employee at **None** gets no Books pages, no benchmark check in the Client Brief and
+no Audit Risk Check; at **Summary** or **Full** each books month shows its trial balance
+totals (`public.ai_trial_balance`, `public.ai_books_month_status`), never entries.
+
 ## 7. The TalloCPA OS MCP server
 
 ### 7.1 Parts
@@ -207,6 +212,8 @@ it in the app.
 | For | Tools |
 |---|---|
 | Everyone | who am I; my work queue; search (uses the global search behind Ctrl/Cmd K); open a client file; add a note; draft a request to a client; open a ticket |
+| Everyone (Firm Wiki) | **Built (SECOND-MEMORY step 12):** `firm_wiki_index`, `firm_wiki_read` (one page as Markdown, by path), `firm_wiki_search` (pages with every word of the query; title matches first; path, title, type, snippet; 10 results, at most 25). Firm knowledge only, so Marketing and the Research Assistant may be granted them too. The deadline rules and the fee schedule are staff-only tables and are left out of an AI employee's copy (the page says so) |
+| Client-data AI employees but the Client Concierge (Client Wiki) | **Built (SECOND-MEMORY step 12):** `client_wiki_index` (its clients, or one client's pages), `client_wiki_read` (one page, by path, e.g. `Clients/<client>/Client Brief.md`), `client_wiki_search` (one client's pages; without a client, the titles, Client Brief and Notes of its first 10 clients alphabetically, saying when more were not searched). Built with the Owner's own loaders, run as the AI employee under row-level security: only its assigned clients (another client's page is "not found", like a page that does not exist); Books pages (month totals from `ai_trial_balance` and `ai_books_month_status`, never entries) and the benchmark and Audit Risk checks only at Summary or Full books access; the website inquiry's contact name, email and mobile left out; court-flagged, rejected and draft minutes never. Two sets of tools because a tool for everyone may touch no client data (registry rule). `src/lib/wiki/ai-tools.ts`, migration `20270119000001_ai_wiki_books_months.sql` |
 | Document Clerk | **Built (step 3):** `documents_to_review`, `read_document` (OCR reading, the app's checks, possible duplicates, supplier, account history at Full), `suggest_document_review` (draft: type, period, account, duplicate, return note). Images: later |
 | Batch Reviewer | **Built:** `batches_to_review`, `read_batch` (the app's findings: totals by month against the six months before; each row's TIN and name against the directory; the file's and the usual account title per party; the chart), `suggest_batch_review` (one draft per file: memo, account code and note for the rows that need one). Posting needs the review saved, or the Owner with a reason (migration `20270113000005_batch_review.sql`) |
 | Onboarding Officer | **Built (step 3):** `onboarding_clients`, `onboarding_checklist` (the app's own checklist, COR facts), `staff_for_team` (names, roles, branch, load only), `draft_onboarding_item` (draft: engagement, team, chart of accounts, opening balances that balance, kickoff brief, client request). Sending invites: later, as a person's action. **Kick-off agenda (Q98):** `save_kickoff_agenda` (draft from docs/templates/onboarding-kickoff-agenda.md, for one of its clients; it pre-fills the kick-off minutes) and `call_scripts` (read; also for the Meeting Secretary and the Chief of Staff). Migration `20270118000001_call_scripts_prospect_briefs.sql` |

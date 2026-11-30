@@ -13,7 +13,7 @@ back, approves or files it.
 Settings → AI employees → **Pre-Review Assistant**:
 
 - **On**; Books access **Full** (needed for the tie-outs, the 2307 check, the VAT threshold and the books; at Summary it still reads the return and its earlier periods); assign its clients (or tick **Every client**).
-- Connector → Tools: grant **returns_to_pre_review**, **pre_review_return** and **save_review_memo** (and the shared ones you want, e.g. who am I, my clients).
+- Connector → Tools: grant **returns_to_pre_review**, **pre_review_return** and **save_review_memo** (and the shared ones you want, e.g. who am I, my clients). For the Second Memory also **client_wiki_index**, **client_wiki_read**, **client_wiki_search** (the client's brief, notes and earlier returns) and **firm_wiki_index**, **firm_wiki_read**, **firm_wiki_search** (BIR audit rule cards, thresholds, playbooks).
 - Daily limit: each run uses about 2 calls, plus 2 per return. For two runs a day and about 20 returns, **60** is enough.
 
 ## Set up the desk (Cowork, once)

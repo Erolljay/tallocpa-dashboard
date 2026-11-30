@@ -35,10 +35,12 @@ const nextConfig: NextConfig = {
     ]);
   },
   partialPrefetching: true,
-  // The Firm Wiki download reads the firm documents from disk at request time
-  // (src/lib/wiki/docs.ts), so they must ship with its function.
+  // The Firm Wiki download and the connector's Firm Wiki tools (src/lib/wiki/ai-tools.ts)
+  // read the firm documents from disk at request time (src/lib/wiki/docs.ts), so they
+  // must ship with both functions.
   outputFileTracingIncludes: {
     "/app/settings/firm-wiki": ["./docs/AI-WORKFORCE.md", "./docs/SECOND-MEMORY.md", "./docs/DECISIONS.md", "./docs/ai-desks/**/*.md"],
+    "/api/mcp/[ai]": ["./docs/AI-WORKFORCE.md", "./docs/SECOND-MEMORY.md", "./docs/DECISIONS.md", "./docs/ai-desks/**/*.md"],
   },
   experimental: {
     // Keep a visited page in the browser for 30 seconds, so going back to a tab you just

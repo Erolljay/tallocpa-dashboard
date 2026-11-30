@@ -77,8 +77,30 @@ const monthEnd = (ym: string) => {
   return `${ym}-${String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, "0")}`;
 };
 
+/**
+ * What the loader reads besides the client's records. The Owner's download takes the
+ * defaults; the connector (ai-load.ts) reads as the AI employee and passes its own:
+ *
+ *   - books: "totals" reads each month's status and trial balance totals; "months" only
+ *     which months are in the books (cheaper, for searching many clients); "withheld"
+ *     reads nothing of the books, and the builder leaves out the Books pages and the
+ *     benchmark check (an AI employee at books access None, AI-WORKFORCE §6);
+ *   - checks: whether to run the benchmark check and the Audit Risk Check;
+ *   - functions: the database functions for the books month status and the trial
+ *     balance (the AI employee's own, which check its books access).
+ */
+export interface ClientWikiLoadOptions {
+  books: "totals" | "months" | "withheld";
+  checks: boolean;
+  functions: { monthStatus: string; trialBalance: string };
+}
+
+export const STAFF_LOAD: ClientWikiLoadOptions = { books: "totals", checks: true, functions: { monthStatus: "books_month_status", trialBalance: "trial_balance" } };
+
 /** One client's ClientWikiInput. Throws when the caller cannot see the client. */
-export async function loadClientWiki(supabase: SupabaseClient, clientId: string, today: string): Promise<ClientWikiInput> {
+export async function loadClientWiki(supabase: SupabaseClient, clientId: string, today: string, options: ClientWikiLoadOptions = STAFF_LOAD): Promise<ClientWikiInput> {
+  const withheld = options.books === "withheld";
+  const checks = options.checks && !withheld;
   const client = must(
     await supabase
       .from("clients")
@@ -131,7 +153,7 @@ export async function loadClientWiki(supabase: SupabaseClient, clientId: string,
     supabase.from("audit_case_events").select("case_id, kind, received_on, due_on, due_basis, done_on, notes").eq("client_id", id),
     supabase.from("call_scripts").select("status, prepared_at, body_md").eq("client_id", id).eq("kind", "kickoff").order("prepared_at", { ascending: false }).limit(1),
     supabase.from("audit_risk_explanations").select("signal_key, explanation, documents, prepared_at, accepted_at").eq("client_id", id).eq("taxable_year", checkYear),
-    ...Array.from({ length: BOOKS_YEARS }, (_, i) => supabase.rpc("books_month_status", { p_client: id, p_year: year - BOOKS_YEARS + 1 + i })),
+    ...(withheld ? [] : Array.from({ length: BOOKS_YEARS }, (_, i) => supabase.rpc(options.functions.monthStatus, { p_client: id, p_year: year - BOOKS_YEARS + 1 + i }))),
   ]);
 
   const nameOf = new Map(((staff.data ?? []) as { user_id: string; full_name: string }[]).map((s) => [s.user_id, s.full_name]));
@@ -143,8 +165,8 @@ export async function loadClientWiki(supabase: SupabaseClient, clientId: string,
   const lineId = (profile.data?.benchmark_line_id as string | null) ?? null;
   const [lineRow, checked, risked] = await Promise.all([
     lineId ? supabase.from("benchmark_lines").select("row_no, psic, industry, gpr, it_rate, vat_rate, benchmark_sets(source, regions, as_of, verified)").eq("id", lineId).maybeSingle() : Promise.resolve({ data: null }),
-    loadBenchmarkCheck(supabase, id, checkYear).then((c) => ({ c, e: null }), (e: Error) => ({ c: null, e: e.message })),
-    loadRiskCheck(supabase, id, checkYear, today).then((c) => ({ c, e: null }), (e: Error) => ({ c: null, e: e.message })),
+    checks ? loadBenchmarkCheck(supabase, id, checkYear).then((c) => ({ c, e: null }), (e: Error) => ({ c: null, e: e.message })) : { c: null, e: null },
+    checks ? loadRiskCheck(supabase, id, checkYear, today).then((c) => ({ c, e: null }), (e: Error) => ({ c: null, e: e.message })) : { c: null, e: null },
   ]);
   const line = lineRow.data as { row_no: number; psic: string | null; industry: string; gpr: unknown; it_rate: unknown; vat_rate: unknown; benchmark_sets: unknown } | null;
   const lineSet = line ? ([line.benchmark_sets].flat()[0] as { source: string; regions: string; as_of: string; verified: boolean } | undefined) : undefined;
@@ -158,11 +180,11 @@ export async function loadClientWiki(supabase: SupabaseClient, clientId: string,
     return r.source === "note" && a?.type === "books_month" && typeof a.id === "string" ? [a.id] : [];
   });
   const inBooks = statusRows.filter((r) => r.in_books && r.month.slice(0, 7) <= thisMonth).map((r) => r.month.slice(0, 7));
-  const bookMonths = [...new Set([...inBooks, ...noteMonths])].sort();
+  const bookMonths = withheld ? [] : [...new Set([...inBooks, ...noteMonths])].sort();
   const tbs = await Promise.all(
     bookMonths.map((ym) =>
-      inBooks.includes(ym)
-        ? supabase.rpc("trial_balance", { p_client: id, p_from: `${ym}-01`, p_to: monthEnd(ym) }).then((r) => {
+      inBooks.includes(ym) && options.books === "totals"
+        ? supabase.rpc(options.functions.trialBalance, { p_client: id, p_from: `${ym}-01`, p_to: monthEnd(ym) }).then((r) => {
             if (r.error) throw new Error(`Reading the trial balance for ${ym}: ${r.error.message}`);
             return booksTotals((r.data ?? []) as { type: string; debit: unknown; credit: unknown; closing: unknown }[]);
           })
@@ -191,6 +213,7 @@ export async function loadClientWiki(supabase: SupabaseClient, clientId: string,
 
   return {
     generatedOn: today,
+    ...(withheld ? { booksWithheld: true } : {}),
     client: {
       id,
       code: client.code as string,

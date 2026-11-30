@@ -57,7 +57,7 @@ TalloCPA OS (Supabase) ── source of truth
    │                                            Obsidian vaults (people browse:
    │                                            graph view, backlinks, search)
    │
-   └─► MCP server: wiki_search / wiki_read ──► AI employees (filtered per employee)
+   └─► MCP server: firm_/client_wiki_search, _read, _index ──► AI employees (filtered per employee)
             ▲
    Notes, minutes and AI drafts are saved IN the app, accepted by a person,
    and appear in the wiki on the next build.
@@ -454,7 +454,17 @@ The Owner approved these nine decisions on 29 Nov 2026. They are recorded in
     (`buildClientWiki`, `clientWikiPagePaths`, `buildClientWikiIndex`) and the loader `src/lib/wiki/client-load.ts`
     (caller's session, RLS). Books pages carry month totals only; draft, rejected and court-flagged meetings never
     enter (Q87).
-12. **MCP wiki tools** (`wiki_search`, `wiki_read`) and draft tools, with permission tests.
+12. **MCP wiki tools** (`wiki_search`, `wiki_read`) and draft tools, with permission tests. Built as two sets
+    (`src/lib/wiki/ai-tools.ts`, AI-WORKFORCE §7.2), because a tool for everyone may touch no client data:
+    `firm_wiki_index` / `firm_wiki_read` / `firm_wiki_search` for every AI employee (Marketing and the Research
+    Assistant included), and `client_wiki_index` / `client_wiki_read` / `client_wiki_search` for the client-data
+    AI employees but the Client Concierge. The pages are built by the same loaders as the Owner's downloads, run
+    on the connector's connection as the AI employee (`src/lib/wiki/pg-rest.ts`, `ai-load.ts`), so row-level
+    security decides: its assigned clients only; Books pages, the benchmark check and the Audit Risk Check only at
+    Summary or Full books access (migration `20270119000001_ai_wiki_books_months.sql`); no inquiry contact details.
+    Read only, ungranted at first; tested in `supabase/tests/ai-wiki.test.ts`. The draft tools are the earlier
+    steps' (`save_meeting_minutes`, `draft_client_brief`, `propose_coa_rule`, …). No MCP resources for the wiki:
+    a resource read is neither granted per tool nor logged, so the index tools serve instead.
 5a. **Prospect Brief + discovery call script** (Q98, built: migration `20270118000001_call_scripts_prospect_briefs.sql`, `src/lib/scripts/`): Research Assistant reads leads; drafts automatically when a discovery call is booked, from docs/templates/discovery-call-script.md.
 5b. **Kick-off agenda** (Q98, built with 5a): the Onboarding Officer's kick-off brief as a full agenda from docs/templates/onboarding-kickoff-agenda.md; scripts pre-fill the meeting minutes.
 13. **Client Wiki download** (vault for the Owner, like the Firm Wiki) and Obsidian setup on the Owner's device; no Sync. Built: `GET /app/settings/client-wiki`

@@ -4,6 +4,7 @@ import {
   buildClientWiki,
   buildClientWikiIndex,
   buildClientWikiPage,
+  BOOKS_WITHHELD,
   CLIENT_WIKI_HOME,
   CLIENT_WIKI_NOTICE,
   CLIENTS_INDEX_PATH,
@@ -179,5 +180,33 @@ describe("buildClientWikiIndex and clientFolders", () => {
     const list = index[1].markdown;
     expect(wikilinkTargets(list)).toEqual(["Clients/Cruz Store (C-0002)/Cruz Store (C-0002)", "Clients/cruz store (C-0003)/cruz store (C-0003)", "Clients/Delta Corp/Delta Corp", "Home"]);
     expect(index[0].markdown).toContain("For the Owner only");
+  });
+});
+
+describe("buildClientWiki for a reader without books access (booksWithheld, step 12)", () => {
+  const input: ClientWikiInput = { ...fixture(), books: [], benchmarkCheck: null, benchmarkCheckError: null, riskCheck: null, riskCheckError: null, booksWithheld: true };
+  const pages = buildClientWiki(input);
+  const byPath = new Map(pages.map((p) => [p.path, p.markdown]));
+
+  it("has no Books pages, no benchmark check and no Audit Risk Check, and its links still resolve", () => {
+    expect(pages.filter((p) => p.path.includes("/Books/"))).toEqual([]);
+    expect(clientWikiPagePaths(input).filter((r) => r.type === "books-month")).toEqual([]);
+    expect(byPath.get(at("Client Brief"))).not.toContain("## Benchmark check");
+    expect(byPath.get(at("Audit Risk"))).toContain(BOOKS_WITHHELD);
+    expect(byPath.get(clientIndexPath(FOLDER))).toContain(BOOKS_WITHHELD);
+    checkVault([...buildClientWikiIndex([{ name: input.client.name, code: input.client.code, status: "Active" }], input.generatedOn), ...pages]);
+  });
+
+  it("keeps the notes written on a books month, on the Notes page", () => {
+    const notes = byPath.get(at("Notes"))!;
+    expect(notes).toContain("Note on the September month.");
+    expect(notes).toContain("on the books for 2026-09");
+    expect(byPath.get(at("Timeline"))).not.toContain("/Books/");
+  });
+
+  it("leaves the Owner's copy unchanged", () => {
+    const owner = buildClientWiki(fixture());
+    expect(owner.some((p) => p.path.includes("/Books/"))).toBe(true);
+    expect(owner.find((p) => p.path === at("Client Brief"))!.markdown).toContain("## Benchmark check");
   });
 });

@@ -292,6 +292,12 @@ export interface ClientWikiInput {
   benchmarkCheckError: string | null;
   riskCheck: WikiRiskCheck | null;
   riskCheckError: string | null;
+  /**
+   * The reader may not see the client's books (an AI employee at books access None,
+   * AI-WORKFORCE §6): no Books pages, no benchmark check in the brief, and no Audit Risk
+   * Check. Notes written on a books month then show on the Notes page.
+   */
+  booksWithheld?: boolean;
   obligations: WikiObligation[];
   filings: WikiFiling[];
   birMail: WikiBirMail[];
@@ -403,7 +409,7 @@ function plan(input: ClientWikiInput): Plan {
     if (filingHasPage(f, input.birMail, input.notes, input.generatedOn)) filings.set(f.id, add(at("Filings", filingName(f)), "filing", `${f.form} ${f.periodLabel}${f.amendmentNo > 0 ? ` (amended ${f.amendmentNo})` : ""}`));
   }
   const books = new Map<string, string>();
-  for (const ym of booksMonths(input)) books.set(ym, add(at("Books", ym), "books-month", `Books, ${monthLabel(ym)}`));
+  if (!input.booksWithheld) for (const ym of booksMonths(input)) books.set(ym, add(at("Books", ym), "books-month", `Books, ${monthLabel(ym)}`));
   const meetings = new Map<string, string>();
   for (const m of keptMeetings(input.meetings)) meetings.set(m.id, add(at("Meetings", `${m.heldOn} ${m.title}`), "meeting", `${m.title} (${m.heldOn})`));
   const auditYears = new Map<number, string>();
@@ -468,7 +474,7 @@ function indexPage(input: ClientWikiInput, p: Plan): WikiPage {
       ...(p.kickoff ? [wikilink(p.kickoff, "Kick-off agenda")] : []),
     ].map((l) => `- ${l}`).join("\n")}`,
     `## Filings\n\n${filingLinks.length ? filingLinks.map((f) => `- ${wikilink(p.filings.get(f.id)!, `${f.form} ${f.periodLabel}${f.amendmentNo ? ` (amended ${f.amendmentNo})` : ""}`)}: ${filingStatusLabel[f.status] ?? f.status}`).join("\n") : "No returns started or due yet."}`,
-    `## Books\n\n${p.books.size ? [...p.books].reverse().map(([ym, path]) => `- ${wikilink(path, monthLabel(ym))}`).join("\n") : "No books months yet."}`,
+    `## Books\n\n${input.booksWithheld ? BOOKS_WITHHELD : p.books.size ? [...p.books].reverse().map(([ym, path]) => `- ${wikilink(path, monthLabel(ym))}`).join("\n") : "No books months yet."}`,
     `## Meetings\n\n${p.meetings.size ? keptMeetings(input.meetings).reverse().map((m) => `- ${wikilink(p.meetings.get(m.id)!, `${m.heldOn} ${m.title}`)}`).join("\n") : "No accepted minutes yet."}`,
     `## Audit cases\n\n${p.auditYears.size ? [...p.auditYears].map(([y, path]) => `- ${wikilink(path, String(y))}`).join("\n") : "No BIR audit cases."}`,
   ];
@@ -495,11 +501,14 @@ function briefPage(input: ClientWikiInput, p: Plan): WikiPage {
         : "- Benchmark line: not chosen yet",
       "- A risk indicator, never a target: never adjust the client's figures to meet it.",
     ].join("\n")}`,
-    `## Benchmark check\n\n${benchmarkCheckText(input)}`,
+    ...(input.booksWithheld ? [] : [`## Benchmark check\n\n${benchmarkCheckText(input)}`]),
     `## Audit history\n\n- ${text(input.audit.history)}\n- ${text(input.audit.signal)}\n- Audit Risk Check: ${wikilink(p.auditRisk, "Audit Risk")}${p.auditYears.size ? `\n- Audit cases: ${[...p.auditYears].map(([y, path]) => wikilink(path, String(y))).join(", ")}` : ""}`,
   ];
   return page(input, p, p.brief, { title: "Client Brief", type: "client-brief", extra: { version: b.version } }, parts.join("\n\n"));
 }
+
+/** In place of the books, for a reader without books access (booksWithheld). */
+export const BOOKS_WITHHELD = "Not shown: your books access to this client is None. The Owner sets books access in Settings → AI employees.";
 
 const pct = (v: number | null) => (v === null ? "—" : `${v}%`);
 
@@ -688,11 +697,11 @@ function meetingPage(input: ClientWikiInput, p: Plan, m: WikiMeeting): WikiPage 
 
 function notesPage(input: ClientWikiInput, p: Plan): WikiPage {
   // Notes on a filing, month or request live on that page; client-level and entry notes are here.
-  const here = orderNotes(input.notes.filter((n) => !n.anchor || n.anchor.type === "journal_entry" || (n.anchor.type === "filing" && !p.filings.has(n.anchor.id)) || (n.anchor.type === "request" && !input.requests.some((r) => r.id === n.anchor!.id))));
+  const here = orderNotes(input.notes.filter((n) => !n.anchor || n.anchor.type === "journal_entry" || (n.anchor.type === "filing" && !p.filings.has(n.anchor.id)) || (n.anchor.type === "request" && !input.requests.some((r) => r.id === n.anchor!.id)) || (n.anchor.type === "books_month" && !p.books.has(n.anchor.id))));
   const elsewhere = input.notes.length - here.length;
   const line = (n: WikiNote) => {
     const label = text(n.anchor?.label ?? "");
-    const where = n.anchor?.type === "journal_entry" ? `on entry ${label}` : n.anchor?.type === "filing" ? `on return ${label}` : n.anchor?.type === "request" ? `on request ${label}` : null;
+    const where = n.anchor?.type === "journal_entry" ? `on entry ${label}` : n.anchor?.type === "filing" ? `on return ${label}` : n.anchor?.type === "request" ? `on request ${label}` : n.anchor?.type === "books_month" ? `on the books for ${n.anchor.id}` : null;
     return noteLine(n, where?.trim());
   };
   const first = [...input.firstContact].sort((a, b) => byString(a.at, b.at) || byString(a.label, b.label));
@@ -717,7 +726,8 @@ const RISK_STATUS: Record<WikiRiskStatus, string> = { green: "Green", amber: "Am
 function auditRiskPage(input: ClientWikiInput, p: Plan): WikiPage {
   const r = input.riskCheck;
   const parts = [`# ${input.client.name}: Audit Risk`];
-  if (input.riskCheckError) parts.push(`The Audit Risk Check is not available: ${text(input.riskCheckError)}`);
+  if (input.booksWithheld) parts.push(`The Audit Risk Check is calculated from the books. ${BOOKS_WITHHELD}`);
+  else if (input.riskCheckError) parts.push(`The Audit Risk Check is not available: ${text(input.riskCheckError)}`);
   else if (!r) parts.push("The Audit Risk Check is not available.");
   else {
     const counts = (["red", "amber", "green", "no_data"] as const).map((s) => `${RISK_STATUS[s]} ${r.rows.filter((x) => x.status === s).length}`).join(" · ");
@@ -791,7 +801,7 @@ function timelinePage(input: ClientWikiInput, p: Plan): WikiPage {
     if (d) ev.push({ on: d, what });
   };
   for (const n of input.notes) {
-    const where = n.anchor?.type === "filing" && p.filings.has(n.anchor.id) ? wikilink(p.filings.get(n.anchor.id)!) : n.anchor?.type === "books_month" ? wikilink(p.books.get(n.anchor.id)!) : n.anchor?.type === "request" ? wikilink(p.requests, "Requests") : wikilink(p.notes, "Notes");
+    const where = n.anchor?.type === "filing" && p.filings.has(n.anchor.id) ? wikilink(p.filings.get(n.anchor.id)!) : n.anchor?.type === "books_month" && p.books.has(n.anchor.id) ? wikilink(p.books.get(n.anchor.id)!) : n.anchor?.type === "request" ? wikilink(p.requests, "Requests") : wikilink(p.notes, "Notes");
     push(n.at, `Note (${n.kind}) ${where}: ${oneLine(n.body)}`);
   }
   for (const e of input.firstContact) push(e.at, `${oneLine(e.label)} ${wikilink(p.notes, "Notes")}`);
