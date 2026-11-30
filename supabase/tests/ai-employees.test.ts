@@ -51,8 +51,8 @@ const NOTES = ["client_notes", "client_notes_timeline"];
 const BRIEF_RECORDS = ["client_briefs", "client_industries", "client_internal_profiles"];
 /** Audit cases, their notices and deadlines, and the Audit Risk Check's explanations, read with the client (Second Memory step 10, migration 20270116000003). */
 const AUDIT_RECORDS = ["audit_cases", "audit_case_events", "audit_risk_explanations", "audit_deadlines"];
-/** Firm reference, no client data: read by any switched-on AI employee, Marketing included (migrations 20270115000002, 20270116000002). */
-const FIRM_REFERENCE = ["industries", "benchmark_sets", "benchmark_lines", "industry_benchmark_lines", "audit_rules", "audit_risk_thresholds"];
+/** Firm reference, no client data: read by any switched-on AI employee, Marketing included (migrations 20270115000002, 20270116000002, 20270117000004). */
+const FIRM_REFERENCE = ["industries", "benchmark_sets", "benchmark_lines", "industry_benchmark_lines", "audit_rules", "audit_risk_thresholds", "industry_playbook_sections", "industry_playbook_section_versions"];
 
 describe.skipIf(!url)("AI employees: managed by the Owner, sign nothing, read only what is granted", () => {
   const admin = new Client({ connectionString: url });

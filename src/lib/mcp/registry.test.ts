@@ -56,7 +56,8 @@ describe("connector tool registry", () => {
   it("keeps marketing's tools apart: a tool for a marketing employee is for marketing only, and tools for everyone touch no client data", () => {
     for (const t of TOOLS) {
       if (t.employees === "all") {
-        expect(t.name, t.name).not.toMatch(/client|filing|trial|ledger|books|document|receivable|return/);
+        // "playbooks" are firm reference, not a client's books.
+        expect(t.name, t.name).not.toMatch(/client|filing|trial|ledger|(?<!play)books|document|receivable|return/);
         continue;
       }
       if (t.employees.some((k) => MARKETING.has(k))) {
@@ -65,6 +66,17 @@ describe("connector tool registry", () => {
     }
     const team = TOOLS.filter((t) => t.employees !== "all" && t.employees.includes("marketing_team")).map((t) => t.name).sort();
     expect(team).toEqual(["draft_follow_up", "draft_proposal", "fee_schedule", "firm_profile", "lead", "leads_pipeline", "marketing_report", "website_pages"]);
+  });
+
+  it("gives the Research Assistant (no client data) only its two drafts, and the playbooks to everyone", () => {
+    const own = TOOLS.filter((t) => t.employees !== "all" && t.employees.includes("research_assistant"));
+    expect(own.map((t) => [t.name, t.effect, t.employees]).sort()).toEqual([
+      ["save_audit_rule_draft", "draft", ["research_assistant"]],
+      ["save_playbook_draft", "draft", ["research_assistant"]],
+    ]);
+    expect(STANDARD_WORKFORCE.find((e) => e.key === "research_assistant")).toMatchObject({ department: "managing_partner", runsOn: "cowork", booksLevel: "none", clientData: false, allClients: false });
+    const read = TOOLS.find((t) => t.name === "industry_playbooks")!;
+    expect([read.effect, read.employees]).toEqual(["read", "all"]);
   });
 
   it("only reads or drafts, and never signs anything off", () => {

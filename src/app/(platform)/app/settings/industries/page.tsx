@@ -13,7 +13,7 @@ export default function IndustriesPage() {
       </p>
       <PageHeader
         title="Industries"
-        description="The list a client's industry is chosen from, on the client's Brief. A client may have several; one with none shows as Not yet classified. Industry changes no filing, deadline or tax figure, and the client portal never shows it."
+        description="The list a client's industry is chosen from, on the client's Brief, each with its Industry Playbook. A client may have several; one with none shows as Not yet classified. Industry changes no filing, deadline or tax figure, and the client portal never shows it."
       />
       <Suspense fallback={<Skeleton rows={5} />}>
         <Industries />
@@ -25,10 +25,11 @@ export default function IndustriesPage() {
 async function Industries() {
   await requireOwner();
   const supabase = await supabaseServer();
-  const [{ data: industries }, { data: tagged }, { data: suggested }] = await Promise.all([
+  const [{ data: industries }, { data: tagged }, { data: suggested }, { data: approved }] = await Promise.all([
     supabase.from("industries").select("id, name, active").order("active", { ascending: false }).order("sort_order").order("name"),
     supabase.from("client_industries").select("industry_id"),
     supabase.from("industry_benchmark_lines").select("industry_id"),
+    supabase.from("industry_playbook_sections").select("industry_id").not("approved_version", "is", null),
   ]);
   const count = (rows: { industry_id: string }[] | null, id: string) => (rows ?? []).filter((r) => r.industry_id === id).length;
   return (
@@ -44,8 +45,10 @@ async function Industries() {
                 {i.name}
                 {!i.active && <Badge>Not offered</Badge>}
                 <span className="text-caption-1-regular text-text-tertiary">
-                  {count(tagged, i.id)} client{count(tagged, i.id) === 1 ? "" : "s"} · {count(suggested, i.id)} suggested benchmark line{count(suggested, i.id) === 1 ? "" : "s"}
+                  {count(tagged, i.id)} client{count(tagged, i.id) === 1 ? "" : "s"} · {count(suggested, i.id)} suggested benchmark line{count(suggested, i.id) === 1 ? "" : "s"} ·{" "}
+                  {count(approved, i.id)} of 6 playbook sections approved
                 </span>
+                <Link href={`/app/settings/industries/${i.id}/playbook`} className="ms-auto text-body-regular text-button-ghost-foreground hover:underline">Playbook</Link>
               </p>
               <IndustryRowForm industry={i} />
             </li>

@@ -62,6 +62,9 @@ export const STANDARD_WORKFORCE: StandardEmployee[] = [
   // to "drafts only": it creates, changes and closes staff tasks the Owner approved in
   // Cowork, and nothing else (AGENTS.md "AI employees").
   role("taskman", "Taskman", "managing_partner", "cowork", "none", "The Owner's task assistant: turns what the Owner asks in Cowork into tasks for staff or the Owner, for a client and month, with a due date and priority. Shows each task as a draft and writes it only after the Owner approves it there. Tasks only; the Owner's calendar through Cowork's Google Calendar connector.", { allClients: true }),
+  // Drafts the Industry Playbooks and BIR Audit Rules cards for the Owner (SECOND-MEMORY §13.2).
+  // Firm reference only: no client data.
+  role("research_assistant", "Research Assistant", "managing_partner", "cowork", "none", "Drafts the Industry Playbooks and BIR Audit Rules cards with citations from the official texts, each with a 'valid as of' date, and checks every month for new RMOs, RRs and RMCs. Everything is a draft for the Owner; nothing it writes is tax advice until the Owner approves it.", { clientData: false }),
   role("onboarding_officer", "Onboarding Officer", "client_services", "both", "full", "Works each new client's onboarding checklist: COR, engagement draft, portal invites, chart of accounts, opening balances draft and kickoff brief."),
   role("client_concierge", "Client Concierge", "client_services", "app", "none", "Answers clients on Telegram and the portal: deadlines, missing documents, 2307s and registration status. Opens a ticket for anything else."),
   role("document_clerk", "Document Clerk", "compliance", "both", "full", "After OCR: document type, period, account title, duplicates and odd amounts, and the note when a document goes back to the client."),

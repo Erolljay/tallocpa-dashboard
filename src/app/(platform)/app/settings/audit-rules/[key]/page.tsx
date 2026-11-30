@@ -29,9 +29,9 @@ async function AuditRule({ params }: { params: PageProps<"/app/settings/audit-ru
   const me = await requireStaff();
   const isOwner = me.staff.role === "owner";
   const supabase = await supabaseServer();
-  const { data } = await supabase.from("audit_rules").select(`${AUDIT_RULE_COLUMNS}, approved_by`).eq("key", key).maybeSingle();
+  const { data } = await supabase.from("audit_rules").select(`${AUDIT_RULE_COLUMNS}, approved_by, prepared_by_name, prepared_at`).eq("key", key).maybeSingle();
   if (!data) notFound();
-  const r = data as unknown as AuditRuleRow & { approved_by: string | null };
+  const r = data as unknown as AuditRuleRow & { approved_by: string | null; prepared_by_name: string | null; prepared_at: string | null };
   const { data: approver } = r.approved_by ? await supabase.from("staff_profiles").select("full_name").eq("user_id", r.approved_by).maybeSingle() : { data: null };
   const link = sourceUrl(r.official_source);
 
@@ -44,6 +44,7 @@ async function AuditRule({ params }: { params: PageProps<"/app/settings/audit-ru
     ["Official source", link ? <a href={link} target="_blank" rel="noopener noreferrer" dir="ltr" className="break-all text-button-ghost-foreground hover:underline">{r.official_source}</a> : r.official_source || "—"],
     ["Checked against", r.verified_against],
     ["Researched on", r.researched_on ?? "—"],
+    ...(r.prepared_by_name ? ([["Prepared by", `${r.prepared_by_name}${r.prepared_at ? `, ${fmtDateTime(r.prepared_at)}` : ""}`]] as [string, ReactNode][]) : []),
   ];
 
   return (
@@ -55,6 +56,7 @@ async function AuditRule({ params }: { params: PageProps<"/app/settings/audit-ru
           <div className="flex flex-wrap items-center gap-2">
             <Badge tone={r.verification === "official" ? "done" : "waiting"}>{VERIFICATION_LABEL[r.verification]}</Badge>
             <Badge tone={APPROVAL_TONE[r.approval]}>{APPROVAL_LABEL[r.approval]}</Badge>
+            {r.prepared_by_name && <Badge>Prepared by {r.prepared_by_name}</Badge>}
           </div>
         }
       />

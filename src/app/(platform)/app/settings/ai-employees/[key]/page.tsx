@@ -80,7 +80,7 @@ async function Employee({ params }: Pick<PageProps<"/app/settings/ai-employees/[
   ]);
   const connected = (apps ?? []) as unknown as { id: string; created_at: string; last_used_at: string | null; oauth_clients: { client_name: string } | null }[];
   const granted = new Set((grants ?? []).map((g) => g.tool));
-  const jobTools = TOOLS.filter((t) => toolFor(t, ai.key) && (ai.client_data || t.employees === "all"));
+  const jobTools = TOOLS.filter((t) => toolFor(t, ai.key));
   const ungranted = jobTools.filter((t) => !granted.has(t.name)).map((t) => t.name);
   const address = `${siteOrigin() ?? origin ?? "https://app.tallocpa.com"}/api/mcp/${ai.key}`;
   const assignedClients = ((assigned ?? []) as unknown as { client_id: string; clients: { id: string; name: string; code: string } | null }[])

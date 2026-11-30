@@ -81,7 +81,7 @@ async function ClientBrief({ params, searchParams }: Pick<PageProps<"/app/client
   const canWork = isOwner || teamRows.some((a) => a.user_id === me.userId);
   const allIndustries = (industries.data ?? []) as IndustryOption[];
   const chosenIds = (chosen.data ?? []).map((r) => r.industry_id as string);
-  const chosenNames = allIndustries.filter((i) => chosenIds.includes(i.id)).map((i) => i.name);
+  const chosenIndustries = allIndustries.filter((i) => chosenIds.includes(i.id));
   const allLines = (lines.data ?? []) as (BenchmarkLine & { set_id: string })[];
   const line = allLines.find((l) => l.id === profile.data?.benchmark_line_id) ?? null;
   const set = line ? ((sets.data ?? []) as BenchmarkSet[]).find((s) => s.id === line.set_id) ?? null : null;
@@ -140,7 +140,19 @@ async function ClientBrief({ params, searchParams }: Pick<PageProps<"/app/client
             <dt className="text-text-tertiary">Registered</dt><dd className="min-w-0 text-text-primary">{registeredOn ? fmtDate(registeredOn) : "—"}</dd>
             <dt className="text-text-tertiary">Branch</dt><dd className="min-w-0 text-text-primary">{branch?.name ?? "—"}</dd>
             <dt className="text-text-tertiary">Industry</dt>
-            <dd className="min-w-0 text-text-primary">{chosenNames.length ? chosenNames.join(", ") : <Badge tone="neutral">Not yet classified</Badge>}</dd>
+            <dd className="min-w-0 text-text-primary">
+              {chosenIndustries.length ? (
+                <span className="flex flex-wrap gap-x-3 gap-y-1">
+                  {chosenIndustries.map((i) => (
+                    <Link key={i.id} href={`/app/settings/industries/${i.id}/playbook`} className="text-button-ghost-foreground hover:underline" title={`${i.name} playbook`}>
+                      {i.name} playbook
+                    </Link>
+                  ))}
+                </span>
+              ) : (
+                <Badge tone="neutral">Not yet classified</Badge>
+              )}
+            </dd>
           </dl>
         </Card>
 

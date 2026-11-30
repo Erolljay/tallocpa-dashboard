@@ -49,6 +49,7 @@ app on the Qwen API.
 |---|---|---|---|---|
 | Office of the Managing Partner | Chief of Staff | Morning brief: approvals waiting, clients turning red, staff load, receivables at risk | Owner | Cowork |
 | Office of the Managing Partner | Taskman | The Owner's task assistant: adds, changes and closes staff tasks (for the Owner or staff, linked to a client) and the Owner's calendar events, each shown as a draft in Cowork and written only after the Owner approves there | Owner | Cowork |
+| Office of the Managing Partner | Research Assistant | Drafts the Industry Playbooks and BIR Audit Rules cards with citations ("valid as of"); monthly watch for new RMOs, RRs and RMCs. Drafts only, no client data (SECOND-MEMORY §13.2) | Owner | Cowork |
 | Client Services | Onboarding Officer | Works the client's Onboarding checklist (§4.1): COR, engagement draft, portal invites, chart of accounts, opening balances draft, kickoff brief | Preparer | Cowork; chat replies in the app |
 | Client Services | Client Concierge | Answers clients on Telegram and the portal: deadlines, missing documents, 2307s, registration status; opens tickets for the rest | Preparer | App (Qwen) |
 | Tax Compliance & Bookkeeping | Document Clerk | After OCR: document type, period, account title, duplicates, odd amounts, the return note to the client | Preparer | App (Qwen) first pass; Cowork catch-up |
@@ -217,6 +218,7 @@ it in the app.
 | Collections Clerk | receivables aging; a client's payment history; jobs ready to bill; draft a reminder |
 | Chief of Staff | dashboard summary; scores; staff load |
 | Marketing | leads by channel; fee schedule; draft a proposal; website pages and FAQs |
+| Research Assistant | **Built (SECOND-MEMORY step 7):** `industry_playbooks` (read; any AI employee may be granted it), `audit_rules`, `save_playbook_draft` and `save_audit_rule_draft` (drafts for the Owner; never an approved or on-hold card; migration `20270117000004_industry_playbooks.sql`) |
 
 The in-app (Qwen) employees call **the same tools** through the same registry, so
 nothing is built twice and the same permissions apply.

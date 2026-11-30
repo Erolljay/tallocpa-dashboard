@@ -16,6 +16,7 @@ import { BIR_LINES } from "@/lib/ledger/bir-lines";
 import { FS_LINES } from "@/lib/ledger/fs-lines";
 import type { AccountDef } from "@/lib/ledger/types";
 import { describeLimit, type ThresholdDirection, type ThresholdUnit } from "@/lib/audit/thresholds";
+import { PLAYBOOK_SECTIONS, SECTION_LABEL, type Citation, type PlaybookSection, type PlaybookStatus } from "@/lib/playbooks/sections";
 import { frontmatter, type FrontmatterValue, pagePath, redactTins, splitFrontmatter, table, wikilink, type WikiPage } from "./markdown";
 
 export const FIRM_WIKI_NOTICE = "Generated from TalloCPA OS — do not edit here; edit in the app.";
@@ -101,6 +102,28 @@ export interface WikiAuditThreshold {
   notes: string;
 }
 
+/** One section of an Industry Playbook (public.industry_playbook_sections), firm reference. */
+export interface WikiPlaybookSection {
+  section: PlaybookSection;
+  status: PlaybookStatus;
+  version: number;
+  bodyMd: string;
+  citations: readonly Citation[];
+  /** The Owner's last approved text; null until a version is approved. */
+  approvedVersion: number | null;
+  approvedBodyMd: string | null;
+  approvedCitations: readonly Citation[] | null;
+  approvedAt: string | null;
+  reviewDue: string | null;
+}
+
+/** An industry's playbook: its sections, in any order (pages follow the plan's order). */
+export interface WikiPlaybook {
+  industry: string;
+  active: boolean;
+  sections: readonly WikiPlaybookSection[];
+}
+
 /** A firm document from the repository, by its repo path (e.g. "docs/ai-desks/taskman/README.md"). */
 export interface WikiDoc {
   repoPath: string;
@@ -128,6 +151,8 @@ export interface FirmWikiInput {
   /** Every card, approved or not; each page shows its approval. */
   auditRules: readonly WikiAuditRule[];
   auditThresholds: readonly WikiAuditThreshold[];
+  /** Every industry's playbook; approved text is shown, drafts are marked DRAFT. */
+  playbooks: readonly WikiPlaybook[];
   docs: readonly WikiDoc[];
 }
 
@@ -136,7 +161,6 @@ export const COMING_LATER: readonly string[] = [
   "FS notes library",
   "Tone guide",
   "Chart-of-accounts mapping rules (SECOND-MEMORY §9, build step 6)",
-  "Industry Playbooks (§10, build step 7)",
   "BIR industry benchmarks (§11, build step 8)",
 ];
 
@@ -153,6 +177,7 @@ const P = {
   docs: pagePath("Docs", "Firm documents"),
   auditRules: pagePath("BIR Audit Rules", "BIR Audit Rules"),
   auditThresholds: pagePath("BIR Audit Rules", "Audit risk thresholds"),
+  playbooks: pagePath("Industry Playbooks", "Industry Playbooks"),
 } as const;
 
 const KIND_LABEL: Record<string, string> = { regular: "Regular", special: "Special non-working", suspension: "Work suspension", local: "Local" };
@@ -474,6 +499,60 @@ function auditRulePages(input: FirmWikiInput, paths: Paths): { pages: WikiPage[]
   return { pages, index, thresholds };
 }
 
+// ── Industry Playbooks ──────────────────────────────────────
+
+const day = (t: string | null) => (t ? t.slice(0, 10) : null);
+const citationTable = (c: readonly Citation[]) =>
+  c.length ? table(["Source", "Link", "Valid as of"], c.map((x) => [x.source, x.url || null, x.valid_as_of])) : "No citations yet.";
+
+/** A playbook section as the wiki shows it: the approved text, or the draft marked DRAFT. */
+function playbookSection(s: WikiPlaybookSection | undefined): string {
+  if (!s) return "Not written yet.";
+  if (s.approvedBodyMd !== null) {
+    return [
+      s.approvedBodyMd.trim(),
+      `**Sources** (approved version ${s.approvedVersion}, ${day(s.approvedAt)}; review by ${s.reviewDue}):`,
+      citationTable(s.approvedCitations ?? []),
+      s.status === "draft" ? `> A newer DRAFT (version ${s.version}) is waiting for the Owner; the approved text above stays in force until then.` : "",
+    ].filter(Boolean).join("\n\n");
+  }
+  return [`> **DRAFT: not approved by the Owner** (version ${s.version}). Do not rely on it until the Owner approves it.`, s.bodyMd.trim(), "**Sources:**", citationTable(s.citations)].join("\n\n");
+}
+
+function playbookPages(input: FirmWikiInput, paths: Paths): { pages: WikiPage[]; index: WikiPage } | null {
+  if (input.playbooks.length === 0) return null;
+  const pathOf = new Map(input.playbooks.map((p) => [p.industry, paths.claim(pagePath("Industry Playbooks", p.industry))]));
+  const approvedCount = (p: WikiPlaybook) => p.sections.filter((s) => s.approvedBodyMd !== null).length;
+  const pages = input.playbooks.map((p) => {
+    const body = [
+      `# ${p.industry} — Industry Playbook`,
+      "How businesses in this industry run, and what to check. Explains reasoning only: figures always come from the books and the app. Every tax point carries its source and a \"valid as of\" date, and is reviewed yearly and after major issuances.",
+      ...PLAYBOOK_SECTIONS.map((key) => `## ${SECTION_LABEL[key]}\n\n${playbookSection(p.sections.find((s) => s.section === key))}`),
+      `All playbooks: ${wikilink(P.playbooks, "Industry Playbooks")}.`,
+    ].join("\n\n");
+    return page(
+      pathOf.get(p.industry)!,
+      { title: `${p.industry} playbook`, type: "industry-playbook", source: "app: industry_playbook_sections", tags: ["industry-playbook"], extra: { industry: p.industry, approved_sections: approvedCount(p), sections: PLAYBOOK_SECTIONS.length } },
+      input.generatedOn,
+      body,
+    );
+  });
+  const index = page(
+    P.playbooks,
+    { title: "Industry Playbooks", type: "index", source: "app: industry_playbook_sections", tags: ["industry-playbook"] },
+    input.generatedOn,
+    [
+      "# Industry Playbooks",
+      "One playbook per industry, drafted with citations and approved by the Owner section by section. Rely only on approved sections; a DRAFT is not yet the firm's view.",
+      table(
+        ["Industry", "Approved sections", "Drafts waiting", "Offered"],
+        input.playbooks.map((p) => [wikilink(pathOf.get(p.industry)!, p.industry), `${approvedCount(p)} of ${PLAYBOOK_SECTIONS.length}`, p.sections.filter((s) => s.status === "draft").length, p.active ? "Yes" : "No"]),
+      ),
+    ].join("\n\n"),
+  );
+  return { pages, index };
+}
+
 // ── Repository documents────────────────────────────────────
 
 /** Resolves a relative link from one repo file to another ("a/b.md" + "../c.md" → "c.md"); null if it leaves the repo. */
@@ -531,6 +610,7 @@ export function buildFirmWiki(input: FirmWikiInput): WikiPage[] {
   const firm = firmPage(input);
   const docs = docPages(input, docPath);
   const audit = auditRulePages(input, paths);
+  const playbooks = playbookPages(input, paths);
 
   const sections: string[] = [
     `## AI employees\n\n- ${wikilink(P.houseRules, "House rules")}\n- ${wikilink(P.marketingRules, "Marketing rules")}\n- ${wikilink(P.workforce, "AI workforce")}`,
@@ -542,6 +622,10 @@ export function buildFirmWiki(input: FirmWikiInput): WikiPage[] {
   if (audit) {
     const approved = input.auditRules.filter((r) => r.approval === "approved").length;
     sections.push(`## BIR Audit Rules\n\n- ${wikilink(P.auditRules, "BIR Audit Rules")} (${approved} of ${input.auditRules.length} cards approved)\n- ${wikilink(P.auditThresholds, "Audit risk thresholds")}`);
+  }
+  if (playbooks) {
+    const all = input.playbooks.flatMap((p) => p.sections);
+    sections.push(`## Industry Playbooks\n\n- ${wikilink(P.playbooks, "Industry Playbooks")} (${all.filter((s) => s.approvedBodyMd !== null).length} of ${input.playbooks.length * PLAYBOOK_SECTIONS.length} sections approved)`);
   }
   if (docs.index) sections.push(`## Firm documents\n\n- ${wikilink(P.docs, "Firm documents")} (design notes, decisions and desk SOPs)`);
   sections.push(`## Coming later\n\n${COMING_LATER.map((c) => `- ${c}`).join("\n")}`);
@@ -558,5 +642,5 @@ export function buildFirmWiki(input: FirmWikiInput): WikiPage[] {
     ].join("\n\n"),
   );
 
-  return [home, ...ai, deadlines.index, ...deadlines.pages, ...(fees ? [fees] : []), ...(charts.index ? [charts.index, ...charts.pages] : []), ...(firm ? [firm] : []), ...(audit ? [audit.index, audit.thresholds, ...audit.pages] : []), ...(docs.index ? [docs.index, ...docs.pages] : [])];
+  return [home, ...ai, deadlines.index, ...deadlines.pages, ...(fees ? [fees] : []), ...(charts.index ? [charts.index, ...charts.pages] : []), ...(firm ? [firm] : []), ...(audit ? [audit.index, audit.thresholds, ...audit.pages] : []), ...(playbooks ? [playbooks.index, ...playbooks.pages] : []), ...(docs.index ? [docs.index, ...docs.pages] : [])];
 }

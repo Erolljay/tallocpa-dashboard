@@ -17,6 +17,7 @@ data (clients, returns, books) stays in TalloCPA OS; a desk only holds instructi
 | Payment Proof Clerk | [`payment-proof-clerk/`](payment-proof-clerk/README.md) |
 | Pre-Review Assistant | [`pre-review-assistant/`](pre-review-assistant/README.md) |
 | Registration Runner | [`registration-runner/`](registration-runner/README.md) |
+| Research Assistant (drafts Industry Playbooks and BIR Audit Rules cards for the Owner) | [`research-assistant/`](research-assistant/README.md) |
 | Taskman (the Owner's task assistant; writes tasks after the Owner approves in Cowork) | [`taskman/`](taskman/README.md) |
 
 More desks come with the AI employees' tools (build step 3 onwards).

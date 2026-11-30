@@ -31,6 +31,7 @@ interface CardRow {
   verification: Verification;
   approval: Approval;
   summary: string;
+  prepared_by_name: string | null;
 }
 
 async function AuditRules() {
@@ -38,7 +39,7 @@ async function AuditRules() {
   const isOwner = me.staff.role === "owner";
   const supabase = await supabaseServer();
   const [{ data: cards }, { data: thresholds }] = await Promise.all([
-    supabase.from("audit_rules").select("key, issuance, date_label, status_label, verification, approval, summary").order("sort_order").order("key"),
+    supabase.from("audit_rules").select("key, issuance, date_label, status_label, verification, approval, summary, prepared_by_name").order("sort_order").order("key"),
     supabase.from("audit_risk_thresholds").select(THRESHOLD_COLUMNS).order("sort_order").order("key"),
   ]);
   const rules = (cards ?? []) as CardRow[];
@@ -67,6 +68,7 @@ async function AuditRules() {
                     <td className="py-3 pe-4">
                       <Link href={`/app/settings/audit-rules/${r.key}`} className="text-body-medium text-text-primary hover:underline">{r.issuance}</Link>
                       <p className="text-caption-1-regular text-text-tertiary">{r.summary}</p>
+                      {r.prepared_by_name && <p className="text-caption-1-regular text-text-secondary">Prepared by {r.prepared_by_name}</p>}
                     </td>
                     <td className="py-3 pe-4 whitespace-nowrap text-text-secondary">{r.date_label}</td>
                     <td className="py-3 pe-4 text-text-secondary">{r.status_label}</td>

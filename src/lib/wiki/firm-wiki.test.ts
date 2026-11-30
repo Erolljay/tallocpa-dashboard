@@ -8,7 +8,8 @@ import { COA_TEMPLATES } from "@/lib/ledger/coa";
 import { TEMPLATES, type TemplateCode } from "@/lib/ledger/types";
 import { HOUSE_RULES, MARKETING_RULES } from "@/lib/mcp/resources";
 import { readFirmDocs } from "./docs";
-import { buildFirmWiki, COMING_LATER, conditionsText, FIRM_WIKI_NOTICE, HOME_PATH, resolveRepoLink, type FirmWikiInput, type WikiAuditRule, type WikiAuditThreshold } from "./firm-wiki";
+import { toWikiPlaybooks } from "@/lib/playbooks/load";
+import { buildFirmWiki, COMING_LATER, conditionsText, FIRM_WIKI_NOTICE, HOME_PATH, resolveRepoLink, type FirmWikiInput, type WikiAuditRule, type WikiAuditThreshold, type WikiPlaybook } from "./firm-wiki";
 import { linkTarget, safeName, TIN_PATTERN, wikilinkTargets } from "./markdown";
 
 /** The seven researched cards, as the migration seeds them from docs/bir-audit-rules. */
@@ -26,6 +27,24 @@ const AUDIT_THRESHOLDS: WikiAuditThreshold[] = [
   { key: "sales_drop", label: "Sales down from the prior year", direction: "above", amber: 20, red: 30, amberInclusive: true, redInclusive: true, unit: "pct", ruleKey: "rmo-22-2026", notes: "Q95." },
   { key: "income_tax_ratio", label: "Income tax due as % of gross sales", direction: "below", amber: null, red: 2, amberInclusive: true, redInclusive: false, unit: "pct", ruleKey: "rmo-22-2026", notes: "" },
 ];
+
+/** Retail: one section approved with a newer draft waiting, one approved, one still a draft. Service: all drafts. A retired industry with nothing written is left out. */
+const PLAYBOOKS: WikiPlaybook[] = toWikiPlaybooks(
+  [
+    { id: "r", name: "Retail", active: true },
+    { id: "s", name: "Service", active: true },
+    { id: "x", name: "Old trade", active: false },
+  ],
+  [
+    {
+      industry_id: "r", section: "tax_points", status: "draft", version: 3, body_md: "- ₱3M VAT threshold, newer wording.", citations: [{ source: "RR No. 3-2024", url: "https://bir-cdn.bir.gov.ph/x.pdf", valid_as_of: "2026-11-30" }],
+      approved_version: 2, approved_body_md: "- ₱3M VAT threshold.", approved_citations: [{ source: "NIRC Sec. 109", url: "", valid_as_of: "2026-11-01" }], approved_at: "2026-11-02T01:00:00Z", review_due: "2027-11-02",
+    },
+    { industry_id: "r", section: "how_it_runs", status: "approved", version: 1, body_md: "- Buys and sells goods.", citations: [], approved_version: 1, approved_body_md: "- Buys and sells goods.", approved_citations: [], approved_at: "2026-11-02T01:00:00Z", review_due: "2027-11-02" },
+    { industry_id: "r", section: "audit_findings", status: "draft", version: 1, body_md: "- POS sales against declared sales.", citations: [], approved_version: null, approved_body_md: null, approved_citations: null, approved_at: null, review_due: null },
+    { industry_id: "s", section: "how_it_runs", status: "draft", version: 1, body_md: "- Earns fees for services.", citations: [], approved_version: null, approved_body_md: null, approved_citations: null, approved_at: null, review_due: null },
+  ],
+);
 
 const fixture = (docs: FirmWikiInput["docs"]): FirmWikiInput => ({
   generatedOn: "2026-11-29",
@@ -65,6 +84,7 @@ const fixture = (docs: FirmWikiInput["docs"]): FirmWikiInput => ({
   chartTemplates: (Object.keys(TEMPLATES) as TemplateCode[]).map((code) => ({ code, label: TEMPLATES[code], accounts: COA_TEMPLATES[code] })),
   auditRules: AUDIT_RULES,
   auditThresholds: AUDIT_THRESHOLDS,
+  playbooks: PLAYBOOKS,
   docs,
 });
 
@@ -195,8 +215,32 @@ describe("buildFirmWiki", () => {
     expect(thresholds).toContain("[[BIR Audit Rules/RMO No. 5-2012]]");
   });
 
+  it("has the Industry Playbooks: an index and one page per industry, approved text shown, drafts marked DRAFT", () => {
+    const pages = checkVault(fixture([]));
+    const byPath = new Map(pages.map((p) => [p.path, p.markdown]));
+    const home = byPath.get(HOME_PATH)!;
+    expect(wikilinkTargets(home)).toContain("Industry Playbooks/Industry Playbooks");
+    expect(home).toContain("2 of 12 sections approved");
+    expect(COMING_LATER.join()).not.toMatch(/Playbook/);
+    expect(pages.filter((p) => p.markdown.includes('type: "industry-playbook"')).map((p) => p.path).sort()).toEqual(["Industry Playbooks/Retail.md", "Industry Playbooks/Service.md"]);
+
+    const index = byPath.get("Industry Playbooks/Industry Playbooks.md")!;
+    expect(index).toContain("| [[Industry Playbooks/Retail]] | 2 of 6 | 2 | Yes |");
+
+    const retail = byPath.get("Industry Playbooks/Retail.md")!;
+    expect(retail).toContain("approved_sections: 2");
+    // Approved text, with its sources and review date; the newer draft only announced.
+    expect(retail).toContain("## Tax points\n\n- ₱3M VAT threshold.\n\n**Sources** (approved version 2, 2026-11-02; review by 2027-11-02):");
+    expect(retail).toContain("| NIRC Sec. 109 | — | 2026-11-01 |");
+    expect(retail).toContain("A newer DRAFT (version 3) is waiting for the Owner");
+    expect(retail).not.toContain("newer wording");
+    // A section never approved: the draft, marked.
+    expect(retail).toContain("## Common audit findings\n\n> **DRAFT: not approved by the Owner** (version 1).");
+    expect(retail).toContain("## Documents to ask for\n\nNot written yet.");
+  });
+
   it("skips what does not exist yet", () => {
-    const pages = checkVault({ ...fixture([]), feeSchedule: null, deadlineRules: [], holidays: [], chartTemplates: [], firm: null, auditRules: [], auditThresholds: [] });
+    const pages = checkVault({ ...fixture([]), feeSchedule: null, deadlineRules: [], holidays: [], chartTemplates: [], firm: null, auditRules: [], auditThresholds: [], playbooks: [] });
     expect(pages.map((p) => p.path).sort()).toEqual(["AI/AI workforce.md", "AI/House rules.md", "AI/Marketing rules.md", "Deadlines/BIR deadline rules.md", "Home.md"]);
     expect(pages.find((p) => p.path === HOME_PATH)!.markdown).toContain("No fee schedule is active yet.");
   });
