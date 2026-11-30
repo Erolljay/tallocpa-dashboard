@@ -1,11 +1,31 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { cardKey, parseCard } from "@/lib/audit/cards";
+import { readmeRows } from "@/lib/audit/readme";
 import { BOOKS_LEVELS, DEPARTMENTS, RUNS_ON, STANDARD_WORKFORCE } from "@/lib/ai/workforce";
 import { COA_TEMPLATES } from "@/lib/ledger/coa";
 import { TEMPLATES, type TemplateCode } from "@/lib/ledger/types";
 import { HOUSE_RULES, MARKETING_RULES } from "@/lib/mcp/resources";
 import { readFirmDocs } from "./docs";
-import { buildFirmWiki, COMING_LATER, conditionsText, FIRM_WIKI_NOTICE, HOME_PATH, resolveRepoLink, type FirmWikiInput } from "./firm-wiki";
+import { buildFirmWiki, COMING_LATER, conditionsText, FIRM_WIKI_NOTICE, HOME_PATH, resolveRepoLink, type FirmWikiInput, type WikiAuditRule, type WikiAuditThreshold } from "./firm-wiki";
 import { linkTarget, safeName, TIN_PATTERN, wikilinkTargets } from "./markdown";
+
+/** The seven researched cards, as the migration seeds them from docs/bir-audit-rules. */
+const RULES_DIR = path.resolve(import.meta.dirname, "../../../docs/bir-audit-rules");
+const AUDIT_RULES: WikiAuditRule[] = readmeRows(readFileSync(path.join(RULES_DIR, "README.md"), "utf8")).map((r) => {
+  const c = parseCard(readFileSync(path.join(RULES_DIR, r.file), "utf8"));
+  return {
+    key: cardKey(r.file), issuance: c.issuance, title: c.title, dateIssued: c.dateIssued, dateLabel: r.date, effectivity: c.effectivity, status: c.status, statusLabel: r.status,
+    supersedes: c.supersedes, officialSource: c.officialSource, verifiedAgainst: c.verifiedAgainst, verification: c.verification, approval: c.approval,
+    approvedAt: c.approval === "approved" ? "2026-11-30T00:00:00+08:00" : null, approvalNote: c.approvalNote, summary: r.summary, bodyMd: c.body, researchedOn: c.researchedOn,
+  };
+});
+const AUDIT_THRESHOLDS: WikiAuditThreshold[] = [
+  { key: "benchmark_gap", label: "Below the industry benchmark (GPR, VAT rate)", direction: "above", amber: 16, red: 30, amberInclusive: true, redInclusive: false, unit: "pct", ruleKey: "rmo-05-2012", notes: "RMO 5-2012 III(6)." },
+  { key: "sales_drop", label: "Sales down from the prior year", direction: "above", amber: 20, red: 30, amberInclusive: true, redInclusive: true, unit: "pct", ruleKey: "rmo-22-2026", notes: "Q95." },
+  { key: "income_tax_ratio", label: "Income tax due as % of gross sales", direction: "below", amber: null, red: 2, amberInclusive: true, redInclusive: false, unit: "pct", ruleKey: "rmo-22-2026", notes: "" },
+];
 
 const fixture = (docs: FirmWikiInput["docs"]): FirmWikiInput => ({
   generatedOn: "2026-11-29",
@@ -43,6 +63,8 @@ const fixture = (docs: FirmWikiInput["docs"]): FirmWikiInput => ({
     ],
   },
   chartTemplates: (Object.keys(TEMPLATES) as TemplateCode[]).map((code) => ({ code, label: TEMPLATES[code], accounts: COA_TEMPLATES[code] })),
+  auditRules: AUDIT_RULES,
+  auditThresholds: AUDIT_THRESHOLDS,
   docs,
 });
 
@@ -142,8 +164,39 @@ describe("buildFirmWiki", () => {
     expect(pages.filter((p) => p.path.startsWith("Chart of accounts/"))).toHaveLength(Object.keys(TEMPLATES).length + 1);
   });
 
+  it("has the BIR Audit Rules: an index, a thresholds page and one page per card with its approval", () => {
+    const pages = checkVault(fixture([]));
+    const byPath = new Map(pages.map((p) => [p.path, p.markdown]));
+    const home = byPath.get(HOME_PATH)!;
+    expect(wikilinkTargets(home)).toEqual(expect.arrayContaining(["BIR Audit Rules/BIR Audit Rules", "BIR Audit Rules/Audit risk thresholds"]));
+    expect(home).toContain("5 of 7 cards approved");
+    expect(COMING_LATER.join()).not.toMatch(/Audit Rules/);
+
+    const cards = pages.filter((p) => p.path.startsWith("BIR Audit Rules/") && p.markdown.includes('type: "audit-rule"'));
+    expect(cards).toHaveLength(7);
+    const index = byPath.get("BIR Audit Rules/BIR Audit Rules.md")!;
+    for (const c of cards) expect(wikilinkTargets(index)).toContain(c.path.replace(/\.md$/, ""));
+    expect(index).toMatch(/Never change sales, costs or entries/);
+
+    const rmo22 = byPath.get("BIR Audit Rules/RMO No. 22-2026.md")!;
+    expect(rmo22).toContain('approval: "approved"');
+    expect(rmo22).toContain("# RMO No. 22-2026 — Consolidated BIR Audit Program");
+    expect(rmo22).toContain("Approved — APPROVED by the Owner, 30 Nov 2026");
+    expect(rmo22).not.toContain("not approved by the Owner");
+    expect(rmo22).toContain("Sales down from the prior year");
+    const nirc = byPath.get("BIR Audit Rules/NIRC Sections 203 and 222.md")!;
+    expect(nirc).toContain('approval: "on_hold"');
+    expect(nirc).toContain("**On hold: not approved by the Owner.**");
+
+    const thresholds = byPath.get("BIR Audit Rules/Audit risk thresholds.md")!;
+    expect(thresholds).toContain("| Below the industry benchmark (GPR, VAT rate) | 16% or more | above 30% |");
+    expect(thresholds).toContain("| Sales down from the prior year | 20% or more | 30% or more |");
+    expect(thresholds).toContain("| Income tax due as % of gross sales | Off | below 2% |");
+    expect(thresholds).toContain("[[BIR Audit Rules/RMO No. 5-2012]]");
+  });
+
   it("skips what does not exist yet", () => {
-    const pages = checkVault({ ...fixture([]), feeSchedule: null, deadlineRules: [], holidays: [], chartTemplates: [], firm: null });
+    const pages = checkVault({ ...fixture([]), feeSchedule: null, deadlineRules: [], holidays: [], chartTemplates: [], firm: null, auditRules: [], auditThresholds: [] });
     expect(pages.map((p) => p.path).sort()).toEqual(["AI/AI workforce.md", "AI/House rules.md", "AI/Marketing rules.md", "Deadlines/BIR deadline rules.md", "Home.md"]);
     expect(pages.find((p) => p.path === HOME_PATH)!.markdown).toContain("No fee schedule is active yet.");
   });

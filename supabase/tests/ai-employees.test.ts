@@ -47,8 +47,8 @@ const DOCUMENT_RECORDS = ["documents", "extractions", "client_parties", "parties
 const NOTES = ["client_notes", "client_notes_timeline"];
 /** The Client Brief and the client's industries, benchmark line and audit history, read with the client (migration 20270115000002). */
 const BRIEF_RECORDS = ["client_briefs", "client_industries", "client_internal_profiles"];
-/** Firm reference, no client data: read by any switched-on AI employee, Marketing included (migration 20270115000002). */
-const FIRM_REFERENCE = ["industries", "benchmark_sets", "benchmark_lines", "industry_benchmark_lines"];
+/** Firm reference, no client data: read by any switched-on AI employee, Marketing included (migrations 20270115000002, 20270116000002). */
+const FIRM_REFERENCE = ["industries", "benchmark_sets", "benchmark_lines", "industry_benchmark_lines", "audit_rules", "audit_risk_thresholds"];
 
 describe.skipIf(!url)("AI employees: managed by the Owner, sign nothing, read only what is granted", () => {
   const admin = new Client({ connectionString: url });
