@@ -43,6 +43,7 @@ export async function SettlementList({ kind, params, searchParams }: Props & { k
           muted: Boolean(r.voided_at),
           editHref: r.voided_at || r.legacy || r.document_id ? null : booksHref(c.id, k.module, c.month, {}, `/${r.id}/edit`),
           viewHref: booksHref(c.id, k.module, c.month, {}, `/${r.id}`),
+          sourceHref: r.document_id ? `/app/documents/${r.document_id}` : null,
           cells: [
             <span key="d" className="whitespace-nowrap tabular-nums">{fmtDate(r.settle_date)}</span>,
             r.reference ?? "",
@@ -93,7 +94,7 @@ export async function SettlementView({ kind, params, searchParams }: { kind: Kin
       <div className="flex flex-wrap items-center gap-2">
         <LinkButton href={booksHref(c.id, k.module, c.month)} variant="ghost" size="sm">Back to {k.title}</LinkButton>
         {editable && <LinkButton href={booksHref(c.id, k.module, c.month, {}, `/${s.id}/edit`)} variant="secondary" size="sm">Edit</LinkButton>}
-        {s.document_id && <LinkButton href={`/app/documents/${s.document_id}`} variant="secondary" size="sm">Document in the Inbox</LinkButton>}
+        {s.document_id && <LinkButton href={`/app/documents/${s.document_id}`} variant="secondary" size="sm">Open source document</LinkButton>}
       </div>
       <TransactionJournal clientName={c.client.name} type={`${k.one}${s.reference ? ` · ${s.reference}` : ""} · ${s.party_name}`} date={date} rows={rows} status={s.voided_at ? <Badge>Void</Badge> : undefined}>
         {invoices.length > 0 && (
@@ -110,8 +111,13 @@ export async function SettlementView({ kind, params, searchParams }: { kind: Kin
           </div>
         )}
         {s.voided_at && <Notice tone="blocked">Void: {s.void_reason}. Its entry was reversed.</Notice>}
-        {s.document_id && !s.voided_at && <p className="text-caption-1-regular text-text-tertiary">Posted from an approved document with its invoice: correct the document in the Inbox.</p>}
-        {!s.voided_at && <VoidForm clientId={c.id} target={{ settlementId: s.id, kind }} />}
+        {s.document_id && !s.voided_at && (
+          <Notice tone="waiting">
+            Posted from an approved document with its invoice. To correct or void it, open the source document in the Inbox and approve it again or take it back; the Books follow.{" "}
+            <Link href={`/app/documents/${s.document_id}`} className="text-button-ghost-foreground hover:underline">Open source document</Link>
+          </Notice>
+        )}
+        {!s.voided_at && !s.document_id && <VoidForm clientId={c.id} target={{ settlementId: s.id, kind }} />}
       </TransactionJournal>
     </BooksFrame>
   );

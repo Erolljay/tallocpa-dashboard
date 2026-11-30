@@ -10,7 +10,8 @@ import { manilaToday } from "@/lib/filings/run";
 import { totals } from "@/lib/register/parts";
 import { formatAmount } from "@/lib/returns/money";
 import { supabaseServer } from "@/lib/supabase/server";
-import { loadPeriodFile } from "@/lib/workpapers/load";
+import { booksHref } from "@/lib/books/ui";
+import { loadPeriodFile, type ReconRow } from "@/lib/workpapers/load";
 import { blockingTies, TIES_FOR_FORM, type TieOut, type TieStatus } from "@/lib/workpapers/tieouts";
 import { cx } from "@/utils/cx";
 import { refsToSign, SIGNED_REFS, type SignedRef, type Signoff } from "@/lib/workpapers/review";
@@ -229,6 +230,8 @@ async function Workpapers({ params, searchParams }: Pick<PageProps<"/app/clients
           </Card>
         </section>
 
+        {file.reconciliation && <DocumentsVsBooks rows={file.reconciliation} clientId={id} month={month} />}
+
         <div className="flex flex-wrap gap-2">
           <LinkButton href={`/app/clients/${id}`} variant="secondary">Back to the client</LinkButton>
           <LinkButton href={`/app/clients/${id}/books`} variant="secondary">Books</LinkButton>
@@ -270,4 +273,56 @@ function SignStatus({ s, needed }: { s: Signoff | undefined; needed: boolean }) 
   if (s?.reviewedAt) return <Badge tone="done">Reviewed</Badge>;
   if (s?.preparedAt) return <Badge tone="waiting">Prepared</Badge>;
   return needed ? <Badge tone="blocked">To sign</Badge> : <Badge>Not needed this month</Badge>;
+}
+
+const RECON_LABEL: Record<ReconRow["status"], { label: string; tone: "blocked" | "neutral" }> = {
+  difference: { label: "Differs", tone: "blocked" },
+  not_in_books: { label: "Not in the Books", tone: "blocked" },
+  no_document: { label: "No source document", tone: "neutral" },
+};
+
+/**
+ * Documents vs the Books (migration 20270120000003): approved documents whose invoice
+ * disagrees with them or is missing block the month's lock; invoices entered with no
+ * document are listed for the reviewer.
+ */
+function DocumentsVsBooks({ rows, clientId, month }: { rows: ReconRow[]; clientId: string; month: string }) {
+  const blocking = rows.filter((r) => r.status !== "no_document").length;
+  return (
+    <section id="documents-vs-books">
+      <Card title="Documents vs Books" actions={<Badge tone={blocking ? "blocked" : "done"}>{blocking ? `${blocking} to fix before the lock` : "Agree"}</Badge>}>
+        <p className="mb-3 text-caption-1-regular text-text-tertiary">
+          Each approved sale or purchase against its invoice in the Books: total, VAT, withholding and date. Fix a difference by opening the source document and approving it again; the Books follow.
+        </p>
+        {rows.length === 0 ? (
+          <p className="text-body-regular text-text-secondary">Every approved document of the month is in the Books with the same figures, and nothing was entered without a document.</p>
+        ) : (
+          <ul className="divide-y divide-separator-border">
+            {rows.map((r) => {
+              const l = RECON_LABEL[r.status];
+              const href = r.documentId ? `/app/documents/${r.documentId}` : r.invoiceId ? booksHref(clientId, r.kind === "sale" ? "sales-invoices" : "purchase-invoices", month, {}, `/${r.invoiceId}`) : null;
+              return (
+                <li key={`${r.status}-${r.documentId ?? r.invoiceId}`} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
+                  <div className="min-w-0">
+                    <p className="text-body-medium text-text-primary">{r.kind === "sale" ? "Sale" : "Purchase"}{r.reference ? ` · ${r.reference}` : ""}{r.partyName ? ` · ${r.partyName}` : ""}</p>
+                    <p className="text-caption-1-regular text-text-secondary tabular-nums">
+                      {r.status === "difference"
+                        ? `Document ${amt(r.doc.total)} (VAT ${amt(r.doc.vat)}, withheld ${amt(r.doc.withholding)}, ${r.docDate ?? "no date"}) · Books ${amt(r.books.total)} (VAT ${amt(r.books.vat)}, withheld ${amt(r.books.withholding)}, ${r.booksDate ?? "no date"})`
+                        : r.status === "not_in_books"
+                          ? `Document ${amt(r.doc.total)} · approved, but no invoice in the Books`
+                          : `Books ${amt(r.books.total)} · ${r.booksDate ?? ""}`}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Badge tone={l.tone}>{l.label}</Badge>
+                    {href && <LinkButton href={href} variant="secondary" size="sm">{r.documentId ? "Open source document" : "Open invoice"}</LinkButton>}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </Card>
+    </section>
+  );
 }

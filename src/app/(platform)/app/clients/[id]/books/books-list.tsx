@@ -14,13 +14,16 @@ export interface ListRow {
   cells: ReactNode[];
   editHref?: string | null;
   viewHref?: string | null;
+  /** The approved document the row was posted from (opened in the Inbox): it is changed there, not here. */
+  sourceHref?: string | null;
   /** Void rows read struck through and quiet. */
   muted?: boolean;
 }
 
 /**
  * A Books list in Manager.io style: a toolbar (muted title, "New …" button, search),
- * a table with Edit and View on each row, and a totals row at the foot. The table
+ * a table with Edit and View on each row (and the source document, last, when a row
+ * was posted from one), and a totals row at the foot. The table
  * scrolls sideways inside its card when the screen is narrow.
  */
 export function BooksList({
@@ -50,6 +53,7 @@ export function BooksList({
 }) {
   const actions = rows.some((r) => r.editHref !== undefined);
   const views = rows.some((r) => r.viewHref !== undefined);
+  const sources = rows.some((r) => r.sourceHref !== undefined);
   return (
     <section className="min-w-0 rounded-3xl border border-border-button-default bg-background-primary-default">
       <div className="flex flex-wrap items-center gap-3 border-b border-separator-border px-5 py-4">
@@ -83,7 +87,8 @@ export function BooksList({
                 {columns.map((c, i) => (
                   <th key={i} scope="col" className={cx("px-3 py-2.5 whitespace-nowrap", c.align === "end" ? "text-end" : "text-start", !actions && i === 0 && "ps-5")}>{c.label}</th>
                 ))}
-                {views && <th scope="col" className="w-16 px-3 py-2.5 pe-5"><span className="sr-only">View</span></th>}
+                {views && <th scope="col" className={cx("w-16 px-3 py-2.5", !sources && "pe-5")}><span className="sr-only">View</span></th>}
+                {sources && <th scope="col" className="w-20 px-3 py-2.5 pe-5 text-end">Source</th>}
               </tr>
             </thead>
             <tbody>
@@ -98,8 +103,13 @@ export function BooksList({
                     <td key={i} className={cx("px-3 py-2", columns[i]?.align === "end" ? "text-end tabular-nums" : "text-start", !actions && i === 0 && "ps-5", r.muted && i > 0 && "line-through")}>{cell}</td>
                   ))}
                   {views && (
-                    <td className="px-3 py-2 pe-5 text-end">
+                    <td className={cx("px-3 py-2 text-end", !sources && "pe-5")}>
                       {r.viewHref ? <RowLink href={r.viewHref}>View</RowLink> : null}
+                    </td>
+                  )}
+                  {sources && (
+                    <td className="px-3 py-2 pe-5 text-end">
+                      {r.sourceHref ? <RowLink href={r.sourceHref}>Source</RowLink> : null}
                     </td>
                   )}
                 </tr>
@@ -112,7 +122,8 @@ export function BooksList({
                   {totals.map((t, i) => (
                     <td key={i} className={cx("px-3 py-2.5 whitespace-nowrap", columns[i]?.align === "end" ? "text-end tabular-nums" : "text-start", !actions && i === 0 && "ps-5")}>{t}</td>
                   ))}
-                  {views && <td className="px-3 py-2.5 pe-5" />}
+                  {views && <td className={cx("px-3 py-2.5", !sources && "pe-5")} />}
+                  {sources && <td className="px-3 py-2.5 pe-5" />}
                 </tr>
               </tfoot>
             )}
