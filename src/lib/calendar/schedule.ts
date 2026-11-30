@@ -1,13 +1,13 @@
 /**
  * The Chief of Staff's schedule (docs/AI-WORKFORCE.md §8b): turns the rows of
  * public.ai_my_schedule() into one list, day by day. Within a day the all-day items
- * (returns due, registration targets, tasks, requests) come first, then the meetings by
+ * (BIR audit-case deadlines, returns due, registration targets, tasks, requests) come first, then the meetings by
  * start time. Times are shown in Manila.
  */
 
 export const SCHEDULE_MAX_DAYS = 31;
 
-export type ScheduleKind = "meeting" | "call" | "returns" | "task" | "request" | "registration";
+export type ScheduleKind = "meeting" | "call" | "returns" | "audit" | "task" | "request" | "registration";
 
 export interface ScheduleRow {
   kind: ScheduleKind;
@@ -32,7 +32,7 @@ export interface ScheduleItem {
   source: string;
 }
 
-const KIND_ORDER: Record<ScheduleKind, number> = { returns: 0, registration: 1, task: 2, request: 3, meeting: 4, call: 4 };
+const KIND_ORDER: Record<ScheduleKind, number> = { audit: 0, returns: 0, registration: 1, task: 2, request: 3, meeting: 4, call: 4 };
 
 const manilaTime = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Manila", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 const manilaDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila", year: "numeric", month: "2-digit", day: "2-digit" });

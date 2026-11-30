@@ -3,7 +3,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { sendBrandedEmail } from "@/lib/cycle/email";
 import { loadEmailBrand } from "@/lib/email/brand";
 import { settingsUrlFor } from "@/lib/email/layout";
-import { ownerEmail, staffEmails, type Email } from "./morning";
+import { auditDeadlineLabel } from "@/lib/audit/case-deadlines";
+import { ownerEmail, staffEmails, type AuditDeadline, type Email } from "./morning";
 import { loadBoard, loadCoverage } from "./safeguards-load";
 
 /**
@@ -15,11 +16,21 @@ export async function runMorningEmail(admin: SupabaseClient, today: string, orig
   const { data: done } = await admin.from("deadline_digests").select("day").eq("day", today).maybeSingle();
   if (done) return { day: today, skipped: "already sent" };
 
-  const [board, gaps, { data: staff }] = await Promise.all([
+  const [board, gaps, { data: staff }, { data: auditRows }] = await Promise.all([
     loadBoard(admin, today),
     loadCoverage(admin, today),
     admin.from("staff_profiles").select("user_id, role").eq("active", true),
+    // BIR audit-case notices still to answer (docs/SECOND-MEMORY.md §12.3).
+    admin.from("audit_deadlines").select("case_id, client_id, client_name, taxable_year, authority_kind, kind, due_on").order("due_on"),
   ]);
+  const audit: AuditDeadline[] = ((auditRows ?? []) as { case_id: string; client_id: string; client_name: string; taxable_year: number; authority_kind: string; kind: string; due_on: string }[]).map((a) => ({
+    caseId: a.case_id,
+    clientId: a.client_id,
+    clientName: a.client_name,
+    taxableYear: a.taxable_year,
+    label: auditDeadlineLabel(a.kind, a.authority_kind),
+    dueOn: a.due_on,
+  }));
   const emailOf = new Map<string, string>();
   for (const s of (staff ?? []) as { user_id: string; role: string }[]) {
     const { data: u } = await admin.auth.admin.getUserById(s.user_id);
@@ -27,7 +38,7 @@ export async function runMorningEmail(admin: SupabaseClient, today: string, orig
   }
   const owners = ((staff ?? []) as { user_id: string; role: string }[]).filter((s) => s.role === "owner");
   const emails: Email[] = [
-    ...owners.map((o) => (emailOf.has(o.user_id) ? ownerEmail(today, board, gaps, origin, emailOf.get(o.user_id)!) : null)).filter((e): e is Email => e != null),
+    ...owners.map((o) => (emailOf.has(o.user_id) ? ownerEmail(today, board, gaps, origin, emailOf.get(o.user_id)!, audit) : null)).filter((e): e is Email => e != null),
     // The Owner's own filings are already in the Owner's email.
     ...staffEmails(today, board, new Map([...emailOf].filter(([id]) => !owners.some((o) => o.user_id === id))), origin),
   ];

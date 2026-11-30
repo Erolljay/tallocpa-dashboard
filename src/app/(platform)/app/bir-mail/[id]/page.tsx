@@ -4,7 +4,8 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { DismissBirMailButton, LinkBirMailForm } from "@/components/bir-mail/forms";
 import { BirMailProposals, birMailLabel, showWhen, type ProposalRow } from "@/components/bir-mail/panels";
-import { Badge, Card, Notice, PageHeader, Skeleton } from "@/components/ui";
+import { Badge, Card, LinkButton, Notice, PageHeader, Skeleton } from "@/components/ui";
+import { EVENT_LABEL, eventKindForNotice } from "@/lib/audit/case-deadlines";
 import { requireStaff } from "@/lib/auth";
 import { URGENT_NOTICES, respondBy, type NoticeType } from "@/lib/bir-mail/classify";
 import { currentClientStatuses } from "@/lib/clients/labels";
@@ -65,6 +66,11 @@ async function Message({ params }: { params: Promise<{ id: string }> }) {
   const { data: returns } = named.length
     ? await supabase.from("filing_instances").select("id, client_id, form, period_label, due_date").in("client_id", named.map((c) => c.id)).order("due_date", { ascending: false }).limit(40)
     : { data: [] };
+  // BIR Mail Clerk link (docs/SECOND-MEMORY.md §12.3): a linked notice that opens or adds to an audit case.
+  const auditKind = m.status === "matched" && m.client_id ? eventKindForNotice(m.notice_type) : null;
+  const { data: auditEvents } = auditKind
+    ? await supabase.from("audit_case_events").select("id, kind, due_on").eq("bir_mail_id", m.id)
+    : { data: [] as { id: string; kind: string; due_on: string | null }[] };
   const urgent = m.notice_type ? URGENT_NOTICES.includes(m.notice_type as NoticeType) : false;
   const deadline = m.kind === "notice" ? respondBy(m.body_text, manilaDay(m.received_at)) : null;
 
@@ -154,6 +160,22 @@ async function Message({ params }: { params: Promise<{ id: string }> }) {
               )}
             </dl>
           </Card>
+          {auditKind && m.client_id && (
+            <Card title="Audit case">
+              {(auditEvents ?? []).length > 0 ? (
+                <p className="mb-3 text-body-regular text-text-secondary">
+                  Recorded on the client&apos;s audit case{(auditEvents ?? []).map((e) => ` as ${EVENT_LABEL[e.kind as keyof typeof EVENT_LABEL] ?? e.kind}${e.due_on ? `, due ${e.due_on}` : ""}`).join(";")}.
+                </p>
+              ) : (
+                <p className="mb-3 text-body-regular text-text-secondary">
+                  This is a BIR audit notice ({EVENT_LABEL[auditKind.kind]}). Record it on the client&apos;s audit case so its answer date shows in the deadlines; the form is filled from this email.
+                </p>
+              )}
+              <LinkButton href={`/app/clients/${m.client_id}/audit?mail=${m.id}`} variant={(auditEvents ?? []).length ? "secondary" : "primary"} size="sm">
+                {auditKind.kind === "authority" ? "Open the audit case" : "Add to the audit case"}
+              </LinkButton>
+            </Card>
+          )}
           {owner && m.status === "unmatched" && (
             <Card title="Link it yourself">
               <div className="flex flex-col gap-4">

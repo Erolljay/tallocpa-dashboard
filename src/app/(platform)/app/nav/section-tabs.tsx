@@ -7,7 +7,7 @@ import { cx } from "@/utils/cx";
 /*
  * The pages that sit under one sidebar place (rework, 25 November 2026): Home has
  * My work, tasks and the team calendar, Clients has customers and suppliers, requests and registrations,
- * Filings has Review, the SSS, PhilHealth and Pag-IBIG remittances, BIR mail and the BIR audit rules (read by all staff; the Owner approves and sets thresholds). BoardUI underline tabs, as links so each page keeps its URL.
+ * Filings has Review, the SSS, PhilHealth and Pag-IBIG remittances, BIR mail, the Audit page (audit risk and audit cases, step 10) and the BIR audit rules (read by all staff; the Owner approves and sets thresholds). BoardUI underline tabs, as links so each page keeps its URL.
  */
 export const SECTIONS = {
   home: [
@@ -28,6 +28,7 @@ export const SECTIONS = {
     { key: "review", label: "To review", href: "/app/review" },
     { key: "remittances", label: "SSS · PhilHealth · Pag-IBIG", href: "/app/remittances" },
     { key: "bir_mail", label: "BIR mail", href: "/app/bir-mail" },
+    { key: "audit", label: "Audit", href: "/app/audit" },
     { key: "audit_rules", label: "BIR audit rules", href: "/app/settings/audit-rules" },
   ],
   inbox: [

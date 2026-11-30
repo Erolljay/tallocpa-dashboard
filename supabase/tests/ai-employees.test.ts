@@ -47,6 +47,8 @@ const DOCUMENT_RECORDS = ["documents", "extractions", "client_parties", "parties
 const NOTES = ["client_notes", "client_notes_timeline"];
 /** The Client Brief and the client's industries, benchmark line and audit history, read with the client (migration 20270115000002). */
 const BRIEF_RECORDS = ["client_briefs", "client_industries", "client_internal_profiles"];
+/** Audit cases, their notices and deadlines, and the Audit Risk Check's explanations, read with the client (Second Memory step 10, migration 20270116000003). */
+const AUDIT_RECORDS = ["audit_cases", "audit_case_events", "audit_risk_explanations", "audit_deadlines"];
 /** Firm reference, no client data: read by any switched-on AI employee, Marketing included (migrations 20270115000002, 20270116000002). */
 const FIRM_REFERENCE = ["industries", "benchmark_sets", "benchmark_lines", "industry_benchmark_lines", "audit_rules", "audit_risk_thresholds"];
 
@@ -276,7 +278,7 @@ describe.skipIf(!url)("AI employees: managed by the Owner, sign nothing, read on
       await setClerk({ enabled: true, books_level: "full", all_clients: false });
       const extra: string[] = [];
       for (const t of relations) {
-        if ([BOOKS, OWN, CLIENT_RECORDS, DOCUMENT_RECORDS, BRIEF_RECORDS, FIRM_REFERENCE, NOTES].some((list) => list.includes(t))) continue;
+        if ([BOOKS, OWN, CLIENT_RECORDS, DOCUMENT_RECORDS, BRIEF_RECORDS, FIRM_REFERENCE, NOTES, AUDIT_RECORDS].some((list) => list.includes(t))) continue;
         const ai = await count(CLERK, t);
         const stranger = await count(STRANGER, t);
         if (ai > stranger) extra.push(`${t} (${ai} vs ${stranger})`);
@@ -290,7 +292,7 @@ describe.skipIf(!url)("AI employees: managed by the Owner, sign nothing, read on
         const seen = await clientIdsSeen(CLERK, t);
         expect(seen.every((c) => c === jaro), t).toBe(true);
       }
-      for (const t of BRIEF_RECORDS) expect((await clientIdsSeen(CLERK, t)).every((c) => c === jaro), t).toBe(true);
+      for (const t of [...BRIEF_RECORDS, ...AUDIT_RECORDS]) expect((await clientIdsSeen(CLERK, t)).every((c) => c === jaro), t).toBe(true);
       expect(await count(CLERK, "journal_entries")).toBe(1);
       expect(await count(CLERK, "journal_lines")).toBeGreaterThan(0);
       expect(await count(CLERK, "ledger_accounts")).toBeGreaterThan(0);
@@ -347,7 +349,7 @@ describe.skipIf(!url)("AI employees: managed by the Owner, sign nothing, read on
     it("marketing reads no client data even when switched on", async () => {
       await db.query(`update public.ai_employees set enabled = true where user_id = $1`, [MARKETER]);
       expect(await count(MARKETER, "clients")).toBe(0);
-      for (const t of [...BOOKS, ...BRIEF_RECORDS, ...NOTES]) expect(await count(MARKETER, t), t).toBe(0);
+      for (const t of [...BOOKS, ...BRIEF_RECORDS, ...NOTES, ...AUDIT_RECORDS]) expect(await count(MARKETER, t), t).toBe(0);
     });
 
     it("the server-side check gives the same books level", async () => {

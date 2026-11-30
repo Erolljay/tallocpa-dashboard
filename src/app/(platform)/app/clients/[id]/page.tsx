@@ -16,6 +16,7 @@ import { telegramEnv } from "@/lib/env";
 import { TelegramSwitch, TelegramUnlinkButton } from "@/components/telegram/telegram-link";
 import { UploadLinkControls } from "@/components/upload-link/upload-link-controls";
 import { StandingSwitches } from "@/components/requests/standing-forms";
+import { AuditRiskBadge } from "./audit-risk-badge";
 import { ClientTabs } from "./client-tabs";
 import { DocumentsCard } from "./documents-card";
 import { EmployerCard } from "./employer-card";
@@ -90,7 +91,10 @@ async function ClientDetail({ params, searchParams }: Pick<PageProps<"/app/clien
         title={client.name}
         description={<span className="tabular-nums">{client.code} · {taxpayerTypeLabel[client.taxpayer_type]}{client.tin ? ` · TIN ${client.tin}` : ""}</span>}
         actions={
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <Suspense fallback={null}>
+              <AuditRiskBadge clientId={id} fiscalYearEndMonth={(client.fiscal_year_end_month as number | null) ?? 12} />
+            </Suspense>
             <Badge tone={statusTone[client.status as keyof typeof statusTone]}>{statusLabel[client.status]}</Badge>
             {isOwner && <LinkButton href={`/app/clients/${id}/edit`} variant="secondary">Edit</LinkButton>}
             {isOwner && client.status === "onboarding" && !openNewBusiness && <StatusButton clientId={id} to="active" label="Mark active" />}

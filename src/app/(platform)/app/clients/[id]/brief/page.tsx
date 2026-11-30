@@ -16,11 +16,13 @@ import {
   type BriefSections,
 } from "@/lib/clients/brief";
 import { lastCompleteYear, loadBenchmarkCheck, type BenchmarkCheck } from "@/lib/audit/benchmark-check";
+import { loadRiskCheck, type RiskCheck } from "@/lib/audit/risk-check";
 import { statusLabel, statusTone, taxpayerTypeLabel } from "@/lib/clients/labels";
 import { TAX_TYPES, type TaxType } from "@/lib/clients/obligations";
 import { manilaToday } from "@/lib/filings/run";
 import { supabaseServer } from "@/lib/supabase/server";
 import { ClientTabs } from "../client-tabs";
+import { AuditReadinessPanel, type ExplanationRow } from "./audit-readiness";
 import { BenchmarkCheckPanel } from "./benchmark-check";
 import { BriefForm, ClassificationForm, type IndustryOption } from "./forms";
 
@@ -91,25 +93,28 @@ async function ClientBrief({ params, searchParams }: Pick<PageProps<"/app/client
   const version = (brief.data?.version as number | undefined) ?? 0;
   const draftWaiting = brief.data?.draft_status === "awaiting_acceptance";
 
-  const versionRows = (versions.data ?? []) as { version: number; sections: Partial<BriefSections>; saved_by: string | null; saved_at: string }[];
-  const savers = [...new Set(versionRows.map((v) => v.saved_by).filter((v): v is string => Boolean(v)))];
-  const { data: saverRows } = savers.length ? await supabase.from("staff_profiles").select("user_id, full_name").in("user_id", savers) : { data: [] };
-  const nameOf = new Map(((saverRows ?? []) as { user_id: string; full_name: string }[]).map((s) => [s.user_id, s.full_name]));
-  const latest = versionRows[0];
-
-  // The benchmark check: the last complete taxable year by default, or the one asked for.
+  // The benchmark check and the Audit Risk Check: the last complete taxable year by default, or the one asked for.
   const fye = (client.fiscal_year_end_month as number | null) ?? 12;
   const defaultYear = lastCompleteYear(manilaToday(), fye);
   const years = Array.from({ length: 6 }, (_, i) => defaultYear - i);
   const asked = Number(typeof q.year === "string" ? q.year : NaN);
   const checkYear = years.includes(asked) ? asked : defaultYear;
-  let check: BenchmarkCheck | null = null;
-  let checkError: string | null = null;
-  try {
-    check = await loadBenchmarkCheck(supabase, id, checkYear);
-  } catch (e) {
-    checkError = (e as Error).message;
-  }
+  const [checked, risked, { data: explanationData }] = await Promise.all([
+    loadBenchmarkCheck(supabase, id, checkYear).then((c) => ({ c, e: null }), (e: Error) => ({ c: null, e: e.message })),
+    loadRiskCheck(supabase, id, checkYear).then((c) => ({ c, e: null }), (e: Error) => ({ c: null, e: e.message })),
+    supabase.from("audit_risk_explanations").select("id, signal_key, explanation, documents, prepared_by, prepared_at, accepted_by, accepted_at").eq("client_id", id).eq("taxable_year", checkYear),
+  ]);
+  const check: BenchmarkCheck | null = checked.c;
+  const checkError: string | null = checked.e;
+  const risk: RiskCheck | null = risked.c;
+  const explanations = (explanationData ?? []) as ExplanationRow[];
+  const canAccept = isOwner || teamRows.some((a) => a.user_id === me.userId && a.role === "reviewer");
+
+  const versionRows = (versions.data ?? []) as { version: number; sections: Partial<BriefSections>; saved_by: string | null; saved_at: string }[];
+  const savers = [...new Set([...versionRows.map((v) => v.saved_by), ...explanations.flatMap((e) => [e.prepared_by, e.accepted_by])].filter((v): v is string => Boolean(v)))];
+  const { data: saverRows } = savers.length ? await supabase.from("staff_profiles").select("user_id, full_name").in("user_id", savers) : { data: [] };
+  const nameOf = new Map(((saverRows ?? []) as { user_id: string; full_name: string }[]).map((s) => [s.user_id, s.full_name]));
+  const latest = versionRows[0];
 
   return (
     <>
@@ -183,6 +188,17 @@ async function ClientBrief({ params, searchParams }: Pick<PageProps<"/app/client
         </Card>
 
         <BenchmarkCheckPanel clientId={id} check={check} error={checkError} years={years} fiscalYearEndMonth={fye} />
+
+        <AuditReadinessPanel
+          clientId={id}
+          check={risk}
+          error={risked.e}
+          fiscalYearEndMonth={fye}
+          explanations={explanations}
+          nameOf={nameOf}
+          canWork={canWork}
+          canAccept={canAccept}
+        />
 
         {canWork && (
           <Card title="Industry, benchmark line and audit history" className="xl:col-span-2">
