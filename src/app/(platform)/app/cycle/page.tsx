@@ -81,7 +81,7 @@ async function Cycle({ searchParams }: { searchParams: PageProps<"/app/cycle">["
       .from("documents")
       .select("client_id, status, late, carried_from")
       .eq("period", period)
-      .not("doc_type", "in", "(filed_return,payment_proof,cor)")
+      .not("doc_type", "in", "(filed_return,payment_proof,cor,meeting_minutes)")
       .not("status", "in", "(uploading,split)")
       .limit(5000),
     supabase

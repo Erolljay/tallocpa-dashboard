@@ -146,9 +146,11 @@ describe("buildFirmWiki", () => {
     expect(home).toContain("Generated from TalloCPA OS — do not edit here; edit in the app");
     for (const c of COMING_LATER) expect(home).toContain(c);
     // Home reaches every section index.
-    for (const t of ["AI/House rules", "AI/Marketing rules", "AI/AI workforce", "Deadlines/BIR deadline rules", "Fees/Fee schedule", "Chart of accounts/Chart-of-accounts templates", "Firm/Firm profile", "Docs/Firm documents"]) {
+    for (const t of ["AI/House rules", "AI/Marketing rules", "AI/AI workforce", "Deadlines/BIR deadline rules", "Fees/Fee schedule", "Chart of accounts/Chart-of-accounts templates", "Firm/Firm profile", "Firm/Meeting minutes template", "Docs/Firm documents"]) {
       expect(wikilinkTargets(home)).toContain(t);
     }
+    // The meeting minutes template (SECOND-MEMORY §7), word for word.
+    expect(byPath.get("Firm/Meeting minutes template.md")).toContain("Action items (who · what · by when):\nNew information about the client (business, people, accounts, tax):");
 
     // Deadline figures as stored, one page per form.
     const c1601 = byPath.get("Deadlines/1601-C.md")!;
@@ -241,7 +243,7 @@ describe("buildFirmWiki", () => {
 
   it("skips what does not exist yet", () => {
     const pages = checkVault({ ...fixture([]), feeSchedule: null, deadlineRules: [], holidays: [], chartTemplates: [], firm: null, auditRules: [], auditThresholds: [], playbooks: [] });
-    expect(pages.map((p) => p.path).sort()).toEqual(["AI/AI workforce.md", "AI/House rules.md", "AI/Marketing rules.md", "Deadlines/BIR deadline rules.md", "Home.md"]);
+    expect(pages.map((p) => p.path).sort()).toEqual(["AI/AI workforce.md", "AI/House rules.md", "AI/Marketing rules.md", "Deadlines/BIR deadline rules.md", "Firm/Meeting minutes template.md", "Home.md"]);
     expect(pages.find((p) => p.path === HOME_PATH)!.markdown).toContain("No fee schedule is active yet.");
   });
 

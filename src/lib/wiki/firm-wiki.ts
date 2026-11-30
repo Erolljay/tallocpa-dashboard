@@ -17,6 +17,7 @@ import { FS_LINES } from "@/lib/ledger/fs-lines";
 import type { AccountDef } from "@/lib/ledger/types";
 import { describeLimit, type ThresholdDirection, type ThresholdUnit } from "@/lib/audit/thresholds";
 import { PLAYBOOK_SECTIONS, SECTION_LABEL, type Citation, type PlaybookSection, type PlaybookStatus } from "@/lib/playbooks/sections";
+import { MINUTES_TEMPLATE } from "@/lib/meetings/minutes";
 import { frontmatter, type FrontmatterValue, pagePath, redactTins, splitFrontmatter, table, wikilink, type WikiPage } from "./markdown";
 
 export const FIRM_WIKI_NOTICE = "Generated from TalloCPA OS — do not edit here; edit in the app.";
@@ -172,6 +173,7 @@ const P = {
   workforce: pagePath("AI", "AI workforce"),
   deadlines: pagePath("Deadlines", "BIR deadline rules"),
   firm: pagePath("Firm", "Firm profile"),
+  meetingTemplate: pagePath("Firm", "Meeting minutes template"),
   fees: pagePath("Fees", "Fee schedule"),
   charts: pagePath("Chart of accounts", "Chart-of-accounts templates"),
   docs: pagePath("Docs", "Firm documents"),
@@ -416,6 +418,25 @@ function firmPage(input: FirmWikiInput): WikiPage | null {
   return page(P.firm, { title: "Firm profile", type: "firm-profile", source: "code: src/lib/site (config, content)", tags: ["firm"] }, input.generatedOn, body);
 }
 
+// ── Meeting minutes template ────────────────────────────────
+
+/** The template for staff minutes (SECOND-MEMORY §7), as the Add minutes page prints it. */
+function meetingTemplatePage(input: FirmWikiInput): WikiPage {
+  const body = [
+    "# Meeting minutes template",
+    "Staff hand over the minutes of a client meeting on this template: typed, a Word or PDF file, or a photo of handwritten notes. In the app: Client → Meetings → Add minutes. Typed minutes pasted with these headings fill the form's fields.",
+    "```text\n" + MINUTES_TEMPLATE + "\n```",
+    [
+      "- **Client first.** Every meeting belongs to a client that already exists in the app.",
+      "- **Action items:** one per line, as who · what · by when. On acceptance each can become a staff task or a request to the client.",
+      "- **Consent:** where a recording was used, write whether the client consented (Data Privacy Act).",
+      "- **Scope:** liquidation, rehabilitation and receivership stay outside TalloCPA OS. Minutes that mention a court, a receiver, a rehabilitation plan, a liquidator, a creditors' committee, a stay order or FRIA are flagged for the Owner and cannot be accepted until the Owner clears them.",
+      "- Minutes are saved as a draft; the Owner or the staff assigned to the client accept or reject them. Internal: never shown in the client portal.",
+    ].join("\n"),
+  ].join("\n\n");
+  return page(P.meetingTemplate, { title: "Meeting minutes template", type: "template", source: "code: src/lib/meetings/minutes.ts (MINUTES_TEMPLATE)", tags: ["firm", "meetings"] }, input.generatedOn, body);
+}
+
 // ── BIR Audit Rules ─────────────────────────────────────────
 
 const APPROVAL_TEXT = { approved: "Approved", on_hold: "On hold", draft: "Draft" } as const;
@@ -618,7 +639,7 @@ export function buildFirmWiki(input: FirmWikiInput): WikiPage[] {
     `## Fees\n\n${fees ? `- ${wikilink(P.fees, "Fee schedule")}` : "No fee schedule is active yet."}`,
   ];
   if (charts.index) sections.push(`## Chart of accounts\n\n- ${wikilink(P.charts, "Chart-of-accounts templates")}`);
-  if (firm) sections.push(`## The firm\n\n- ${wikilink(P.firm, "Firm profile")}`);
+  sections.push(`## The firm\n\n${firm ? `- ${wikilink(P.firm, "Firm profile")}\n` : ""}- ${wikilink(P.meetingTemplate, "Meeting minutes template")}`);
   if (audit) {
     const approved = input.auditRules.filter((r) => r.approval === "approved").length;
     sections.push(`## BIR Audit Rules\n\n- ${wikilink(P.auditRules, "BIR Audit Rules")} (${approved} of ${input.auditRules.length} cards approved)\n- ${wikilink(P.auditThresholds, "Audit risk thresholds")}`);
@@ -642,5 +663,5 @@ export function buildFirmWiki(input: FirmWikiInput): WikiPage[] {
     ].join("\n\n"),
   );
 
-  return [home, ...ai, deadlines.index, ...deadlines.pages, ...(fees ? [fees] : []), ...(charts.index ? [charts.index, ...charts.pages] : []), ...(firm ? [firm] : []), ...(audit ? [audit.index, audit.thresholds, ...audit.pages] : []), ...(playbooks ? [playbooks.index, ...playbooks.pages] : []), ...(docs.index ? [docs.index, ...docs.pages] : [])];
+  return [home, ...ai, deadlines.index, ...deadlines.pages, ...(fees ? [fees] : []), ...(charts.index ? [charts.index, ...charts.pages] : []), ...(firm ? [firm] : []), meetingTemplatePage(input), ...(audit ? [audit.index, audit.thresholds, ...audit.pages] : []), ...(playbooks ? [playbooks.index, ...playbooks.pages] : []), ...(docs.index ? [docs.index, ...docs.pages] : [])];
 }

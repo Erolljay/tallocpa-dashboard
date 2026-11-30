@@ -68,6 +68,31 @@ export async function saveExplanationAction(clientId: string, year: number, sign
   return { ok: "Saved. The Owner or the client's reviewer accepts it." };
 }
 
+/**
+ * The Owner or staff assigned to the client accept the AI draft of the brief: it is saved
+ * as the next version (the history keeps the one before). The database checks.
+ */
+export async function acceptBriefDraftAction(clientId: string): Promise<BriefState> {
+  await requireStaff();
+  const supabase = await supabaseServer();
+  const { data, error } = await supabase.rpc("accept_client_brief_draft", { p_client: clientId });
+  if (error) return { error: error.message };
+  revalidatePath(`/app/clients/${clientId}/brief`);
+  return { ok: `Accepted as version ${Number(data)}.`, version: Number(data) };
+}
+
+/** The Owner or staff assigned to the client reject the AI draft of the brief, with the reason. */
+export async function rejectBriefDraftAction(clientId: string, _: BriefState, form: FormData): Promise<BriefState> {
+  await requireStaff();
+  const reason = String(form.get("reason") ?? "").trim();
+  if (!reason) return { error: "Say why.", fieldErrors: { reason: "Say why." } };
+  const supabase = await supabaseServer();
+  const { error } = await supabase.rpc("reject_client_brief_draft", { p_client: clientId, p_reason: reason });
+  if (error) return { error: error.message };
+  revalidatePath(`/app/clients/${clientId}/brief`);
+  return { ok: "Rejected." };
+}
+
 /** The Owner, or the client's reviewer, accepts an explanation. */
 export async function acceptExplanationAction(clientId: string, id: string): Promise<BriefState> {
   await requireStaff();

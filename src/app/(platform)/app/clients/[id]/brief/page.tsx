@@ -24,6 +24,7 @@ import { supabaseServer } from "@/lib/supabase/server";
 import { ClientTabs } from "../client-tabs";
 import { AuditReadinessPanel, type ExplanationRow } from "./audit-readiness";
 import { BenchmarkCheckPanel } from "./benchmark-check";
+import { BriefDraftDecision } from "./draft-forms";
 import { BriefForm, ClassificationForm, type IndustryOption } from "./forms";
 import { loadMappingRules } from "../books/accounts/mapping-rules";
 import { BriefCoaRules } from "./coa-rules";
@@ -74,7 +75,7 @@ async function ClientBrief({ params, searchParams }: Pick<PageProps<"/app/client
     supabase.from("benchmark_sets").select("id, source, title, regions, as_of, verified"),
     supabase.from("industry_benchmark_lines").select("industry_id, line_id"),
     supabase.from("client_briefs").select("*").eq("client_id", id).maybeSingle(),
-    supabase.from("client_brief_versions").select("version, sections, saved_by, saved_at").eq("client_id", id).order("version", { ascending: false }).limit(20),
+    supabase.from("client_brief_versions").select("version, sections, saved_by, saved_at, drafted_by").eq("client_id", id).order("version", { ascending: false }).limit(20),
   ]);
 
   const teamRows = (team.data ?? []) as unknown as { user_id: string; role: string; staff_profiles: { full_name: string } | null }[];
@@ -94,6 +95,9 @@ async function ClientBrief({ params, searchParams }: Pick<PageProps<"/app/client
   const sections = briefFromRow(brief.data as Partial<BriefSections> | null);
   const version = (brief.data?.version as number | undefined) ?? 0;
   const draftWaiting = brief.data?.draft_status === "awaiting_acceptance";
+  const draft = draftWaiting ? briefDraft(brief.data?.draft) : null;
+  const draftBy = draftWaiting ? ((brief.data?.draft_by as string | null) ?? null) : null;
+  const { data: drafter } = draftBy ? await supabase.from("ai_employees").select("name").eq("user_id", draftBy).maybeSingle() : { data: null };
 
   // The benchmark check and the Audit Risk Check: the last complete taxable year by default, or the one asked for.
   const fye = (client.fiscal_year_end_month as number | null) ?? 12;
@@ -114,7 +118,7 @@ async function ClientBrief({ params, searchParams }: Pick<PageProps<"/app/client
   const explanations = (explanationData ?? []) as ExplanationRow[];
   const canAccept = isOwner || teamRows.some((a) => a.user_id === me.userId && a.role === "reviewer");
 
-  const versionRows = (versions.data ?? []) as { version: number; sections: Partial<BriefSections>; saved_by: string | null; saved_at: string }[];
+  const versionRows = (versions.data ?? []) as { version: number; sections: Partial<BriefSections>; saved_by: string | null; saved_at: string; drafted_by: string | null }[];
   const savers = [...new Set([...versionRows.map((v) => v.saved_by), ...explanations.flatMap((e) => [e.prepared_by, e.accepted_by])].filter((v): v is string => Boolean(v)))];
   const { data: saverRows } = savers.length ? await supabase.from("staff_profiles").select("user_id, full_name").in("user_id", savers) : { data: [] };
   const nameOf = new Map(((saverRows ?? []) as { user_id: string; full_name: string }[]).map((s) => [s.user_id, s.full_name]));
@@ -238,7 +242,44 @@ async function ClientBrief({ params, searchParams }: Pick<PageProps<"/app/client
           {latest ? `Version ${latest.version}, saved by ${(latest.saved_by && nameOf.get(latest.saved_by)) || "someone"} on ${fmtStamp(latest.saved_at)}` : "Not written yet"}
         </p>
       </div>
-      {draftWaiting && <p className="mb-3 text-body-regular text-text-secondary">A proposed redraft is waiting for acceptance.</p>}
+      {draft && (
+        <Card title="AI draft awaiting acceptance" className="mb-6" actions={<Badge tone="waiting">Draft</Badge>}>
+          <p className="mb-1 text-body-regular text-text-secondary">
+            Proposed by {(drafter as { name: string } | null)?.name ?? "an AI employee"}
+            {brief.data?.draft_at ? ` on ${fmtStamp(brief.data.draft_at as string)}` : ""}. Only the sections it would change are shown; the others stay as they are.
+          </p>
+          {brief.data?.draft_note && <p className="mb-1 whitespace-pre-wrap text-body-regular text-text-primary">{brief.data.draft_note as string}</p>}
+          {typeof brief.data?.draft_base_version === "number" && brief.data.draft_base_version < version && (
+            <p className="mb-1 text-body-regular text-text-error-primary">
+              The brief was saved again after this draft was written (version {brief.data.draft_base_version} then, {version} now). Accepting replaces the sections shown.
+            </p>
+          )}
+          <div className="mt-4 flex flex-col gap-5">
+            {BRIEF_SECTIONS.filter((s) => draft[s.key] !== undefined).map((s) => (
+              <section key={s.key}>
+                <h3 className="mb-2 text-body-medium text-text-primary">{s.title}{draft[s.key] === sections[s.key] ? <span className="text-text-tertiary"> · no change</span> : null}</h3>
+                <div className="grid gap-3 md:grid-cols-2">
+                  <div className="min-w-0 rounded-xl border border-separator-border p-3">
+                    <p className="mb-1 text-caption-1-semibold text-text-secondary">Now</p>
+                    <p className="whitespace-pre-wrap break-words text-body-regular text-text-primary">{sections[s.key] || "—"}</p>
+                  </div>
+                  <div className="min-w-0 rounded-xl border border-accent-300 bg-background-secondary-default p-3">
+                    <p className="mb-1 text-caption-1-semibold text-text-secondary">Proposed</p>
+                    <p className="whitespace-pre-wrap break-words text-body-regular text-text-primary">{draft[s.key] || "—"}</p>
+                  </div>
+                </div>
+              </section>
+            ))}
+          </div>
+          <div className="mt-5">
+            {canWork ? (
+              <BriefDraftDecision clientId={id} />
+            ) : (
+              <p className="text-body-regular text-text-secondary">The Owner or staff assigned to this client accept or reject it.</p>
+            )}
+          </div>
+        </Card>
+      )}
       <div className="grid gap-6 xl:grid-cols-[1fr_20rem]">
         <Card>
           {canWork ? (
@@ -256,7 +297,7 @@ async function ClientBrief({ params, searchParams }: Pick<PageProps<"/app/client
                 <li key={v.version} className="py-2 first:pt-0 last:pb-0">
                   <details>
                     <summary className="cursor-pointer rounded-md text-body-regular text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring">
-                      Version {v.version} <span className="text-text-secondary">· {(v.saved_by && nameOf.get(v.saved_by)) || "someone"}, {fmtStamp(v.saved_at)}</span>
+                      Version {v.version} <span className="text-text-secondary">· {(v.saved_by && nameOf.get(v.saved_by)) || "someone"}, {fmtStamp(v.saved_at)}{v.drafted_by ? ", from an AI draft" : ""}</span>
                     </summary>
                     <div className="mt-2">
                       <BriefSectionsView sections={briefFromRow(v.sections)} compact />
@@ -270,6 +311,17 @@ async function ClientBrief({ params, searchParams }: Pick<PageProps<"/app/client
       </div>
     </>
   );
+}
+
+/** The sections an AI draft proposes (keys left out stay as they are). */
+function briefDraft(v: unknown): Partial<BriefSections> | null {
+  if (!v || typeof v !== "object") return null;
+  const out: Partial<BriefSections> = {};
+  for (const s of BRIEF_SECTIONS) {
+    const t = (v as Record<string, unknown>)[s.key];
+    if (typeof t === "string") out[s.key] = t;
+  }
+  return out;
 }
 
 function BriefSectionsView({ sections, compact = false, coaRules }: { sections: BriefSections; compact?: boolean; coaRules?: ReactNode }) {

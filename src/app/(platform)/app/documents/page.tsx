@@ -106,7 +106,7 @@ async function Documents({ searchParams }: Pick<PageProps<"/app/documents">, "se
 
   const select = "id, client_id, doc_type, period, document_month, late, prior_year, carried_from, deferred_from, deferred_reason, file_name, bundle_id, bundle_page, bundle_index, status, source, uploaded_by, sender_name, created_at, extractions(status, fields, confidence, error, approved_at, approved_fields)";
   // Everything waiting, across the streams: the tab counts need all of it.
-  let pendingQuery = supabase.from("documents").select(select).not("doc_type", "in", "(filed_return,payment_proof)").in("status", ["received", "under_review"]).order("created_at").limit(1000);
+  let pendingQuery = supabase.from("documents").select(select).not("doc_type", "in", "(filed_return,payment_proof,meeting_minutes)").in("status", ["received", "under_review"]).order("created_at").limit(1000);
   // Payroll registers clients sent in the Tallo template (portal Payroll tab) wait in the Payroll tab too.
   let subQuery = supabase.from("payroll_submissions").select("id, client_id, pay_month, file_name, row_count, late, created_at").eq("status", "pending").order("created_at").limit(500);
   if (clientId) {

@@ -5,6 +5,7 @@ import type { OcrOutput } from "./fields";
 import { ocrProviderFromEnv } from "./gemini";
 import type { OcrProvider } from "./provider";
 import { DOC_TYPES, type DocType } from "@/lib/documents/labels";
+import { runMeetingRead } from "@/lib/meetings/read";
 import { lookupParties } from "@/lib/parties/lookup";
 import { fillFromDirectory } from "@/lib/parties/resolve";
 import { partyKey } from "@/lib/parties/tin";
@@ -16,7 +17,7 @@ import { runZReading } from "@/lib/z-reading/run";
  * format is not read into extractions either: it has its own reader, into the
  * Tallo payroll register for staff review (lib/payroll/read).
  */
-export const SKIP: DocType[] = ["filed_return", "payment_proof", "payroll", "z_reading"];
+export const SKIP: DocType[] = ["filed_return", "payment_proof", "payroll", "z_reading", "meeting_minutes"];
 const MAX_ATTEMPTS = 3;
 /** A document left for the night's batch longer than this is read by the safety net. */
 const QUEUE_GIVE_UP_HOURS = 36;
@@ -51,6 +52,7 @@ export async function runOcr(
   await admin.from("ocr_queue").delete().eq("document_id", documentId);
   if (doc.doc_type === "payroll") return runPayrollRead(admin, documentId);
   if (doc.doc_type === "z_reading") return runZReading(admin, documentId);
+  if (doc.doc_type === "meeting_minutes") return runMeetingRead(admin, documentId);
   if (doc.bundle_id) return { skipped: "This invoice is part of a bundled PDF: read the PDF again from its bundle." };
   if (!provider) return { skipped: "No OCR key is set (GEMINI_API_KEY)." };
   if (SKIP.includes(doc.doc_type as DocType) || !["received", "under_review", "split"].includes(doc.status) || !doc.storage_path) return { skipped: "Not a document for OCR." };
