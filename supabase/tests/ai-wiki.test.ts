@@ -333,7 +333,7 @@ describe.skipIf(!url)("the wiki tools, run as AI employees under row-level secur
         const { loadAiClientWiki, wikiReader } = await import("../../src/lib/wiki/ai-load");
         await db.query("begin");
         try {
-          // As if the policies of migration 20270120000001 were not there.
+          // As if the policies of migration 20270119000003 were not there.
           await db.query(`drop policy ai_registration_cases_read on public.registration_cases`);
           await db.query(`drop policy ai_registration_steps_read on public.registration_steps`);
           await db.query("set local role authenticated");

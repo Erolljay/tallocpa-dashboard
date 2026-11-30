@@ -102,7 +102,7 @@ Clients/
 
 Registration pages carry the case's timestamps and notes only (no responsible or approver
 fields: Owner). An AI employee reads its clients' cases and steps (read only, migration
-`20270120000001`), never the step files, so its copy lists no file names; one whose session
+`20270119000003`), never the step files, so its copy lists no file names; one whose session
 reads no registration rows simply has no Registrations pages.
 
 Transactions are **not** copied one by one into the wiki: volume is too high and the

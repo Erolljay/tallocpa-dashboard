@@ -51,7 +51,7 @@ const NOTES = ["client_notes", "client_notes_timeline"];
 const BRIEF_RECORDS = ["client_briefs", "client_industries", "client_internal_profiles"];
 /** Audit cases, their notices and deadlines, and the Audit Risk Check's explanations, read with the client (Second Memory step 10, migration 20270116000003). */
 const AUDIT_RECORDS = ["audit_cases", "audit_case_events", "audit_risk_explanations", "audit_deadlines"];
-/** Registration cases and their steps, read with the client for the Client Wiki's routing slips (migration 20270120000001). Never the step files. */
+/** Registration cases and their steps, read with the client for the Client Wiki's routing slips (migration 20270119000003). Never the step files. */
 const REGISTRATION_RECORDS = ["registration_cases", "registration_steps"];
 /** Meetings (Second Memory step 4, migration 20270117000001): read-only, the client's accepted meetings and the AI employee's own drafts. */
 const MEETING_RECORDS = ["meetings"];

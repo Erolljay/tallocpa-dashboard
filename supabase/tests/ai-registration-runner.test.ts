@@ -14,7 +14,7 @@
  *     from the app, the firm's representative always left blank for staff;
  *   - another AI employee, or the Runner switched off, reads nothing;
  *   - it still cannot move a step or send a request; it reads its clients' cases and steps
- *     (read only, for the Client Wiki, migration 20270120000001), never the step files.
+ *     (read only, for the Client Wiki, migration 20270119000003), never the step files.
  *
  * Runs in its own database. `pnpm test:db`.
  */
@@ -257,7 +257,7 @@ describe.skipIf(!url)("AI Registration Runner: open cases, days held, BIR form a
   });
 
   it("still cannot move a step, send a request or attach a file; reads its clients' cases and steps, never the step files", async () => {
-    // Read only, its clients only (migration 20270120000001, for the Client Wiki's routing slips).
+    // Read only, its clients only (migration 20270119000003, for the Client Wiki's routing slips).
     const seen = await asAi(conn, RUNNER, true, async (q) => ({
       cases: (await q.query(`select distinct client_id::text as c from public.registration_cases`)).rows.map((r) => r.c),
       steps: (await q.query(`select count(*)::int as n from public.registration_steps`)).rows[0].n,
