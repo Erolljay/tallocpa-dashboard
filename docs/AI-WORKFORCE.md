@@ -42,7 +42,7 @@ app on the Qwen API.
 
 ## 3. The AI employees
 
-19 AI employees in 6 departments. Org chart:
+20 AI employees in 6 departments. Org chart:
 <https://claude.ai/artifact/2Nj7saPXTEJe1QAJ1KBgrc> (private to the Owner).
 
 | Department | AI employee | Job | Supervisor | Runs on |
@@ -51,6 +51,7 @@ app on the Qwen API.
 | Office of the Managing Partner | Taskman | The Owner's task assistant: adds, changes and closes staff tasks (for the Owner or staff, linked to a client) and the Owner's calendar events, each shown as a draft in Cowork and written only after the Owner approves there | Owner | Cowork |
 | Office of the Managing Partner | Research Assistant | Drafts the Industry Playbooks and BIR Audit Rules cards with citations ("valid as of"); monthly watch for new RMOs, RRs and RMCs. Drafts only, no client data (SECOND-MEMORY §13.2) | Owner | Cowork |
 | Client Services | Onboarding Officer | Works the client's Onboarding checklist (§4.1): COR, engagement draft, portal invites, chart of accounts, opening balances draft, kickoff brief | Preparer | Cowork; chat replies in the app |
+| Client Services | Meeting Secretary | Structures pasted TwinMind summaries and handed-over staff minutes into the standard minutes as drafts on the named client; proposes action items, Client Brief updates and chart-of-accounts rules (rules at Full books only). Flags court-appointed work to the Owner instead of drafting (SECOND-MEMORY §3, §7, §13.2) | Assigned preparer (in the app: the Owner as supervisor; the client's assigned staff or the Owner accept each draft) | Cowork |
 | Client Services | Client Concierge | Answers clients on Telegram and the portal: deadlines, missing documents, 2307s, registration status; opens tickets for the rest | Preparer | App (Qwen) |
 | Tax Compliance & Bookkeeping | Document Clerk | After OCR: document type, period, account title, duplicates, odd amounts, the return note to the client | Preparer | App (Qwen) first pass; Cowork catch-up |
 | Tax Compliance & Bookkeeping | Batch Reviewer | Reviews each sales or purchases register uploaded in bulk (by the client in the portal, or by staff): totals against earlier months, every party's TIN and name against the customer and supplier directory, an account title per row from the client's history; saves one draft per file. Staff choose the titles and post | Preparer | Cowork |
@@ -218,6 +219,7 @@ it in the app.
 | Collections Clerk | receivables aging; a client's payment history; jobs ready to bill; draft a reminder |
 | Chief of Staff | dashboard summary; scores; staff load |
 | Marketing | leads by channel; fee schedule; draft a proposal; website pages and FAQs |
+| Meeting Secretary | **Built (SECOND-MEMORY step 5):** `save_meeting_minutes` (draft minutes on the §7 template; court-flagged text kept without minutes for the Owner), `draft_client_brief` (a Client Brief draft the assigned staff accept), `client_meetings` (read: accepted meetings and its own drafts; also for the Chief of Staff, Onboarding Officer, Pre-Review Assistant, Annual Reviewer and FS Preparer), plus `client_brief`, `list_my_clients`, `get_client` and, at Full books, `coa_rules` / `propose_coa_rule` (source `meeting`). Functions in migration `20270117000001_meetings.sql` |
 | Research Assistant | **Built (SECOND-MEMORY step 7):** `industry_playbooks` (read; any AI employee may be granted it), `audit_rules`, `save_playbook_draft` and `save_audit_rule_draft` (drafts for the Owner; never an approved or on-hold card; migration `20270117000004_industry_playbooks.sql`) |
 
 The in-app (Qwen) employees call **the same tools** through the same registry, so

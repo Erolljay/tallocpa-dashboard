@@ -12,8 +12,12 @@ import { clientRef, findClient, notYours } from "@/lib/clients/ai-tools";
 import { defineTool, ToolRefusal } from "@/lib/mcp/tool";
 import { COA_MATCH_KINDS, COA_RULE_DOC_TYPES, COA_RULE_SOURCES, COA_RULE_STATUSES, matchText, type CoaMatchKind } from "./coa-rules";
 
-/** The AI employees whose work suggests account titles (Meeting Secretary to follow, Second Memory step 5). */
-const RULE_EMPLOYEES = ["document_clerk", "batch_reviewer", "onboarding_officer"] as const;
+/**
+ * The AI employees whose work suggests account titles. The Meeting Secretary proposes
+ * rules agreed in a meeting (source 'meeting', with the meeting's id); it starts at books
+ * None, so its proposals are refused until the Owner raises it to Full.
+ */
+const RULE_EMPLOYEES = ["document_clerk", "batch_reviewer", "onboarding_officer", "meeting_secretary"] as const;
 
 const fullBooks = (level: string) => {
   if (level !== "full") throw new ToolRefusal("Chart-of-accounts rules need Full books access.");
@@ -94,6 +98,12 @@ export const proposeCoaRule = defineTool({
     noteClient(found.id);
     if (input.match_kind === "document_kind" && !(COA_RULE_DOC_TYPES as string[]).includes(input.match_value.toLowerCase())) {
       throw new ToolRefusal(`A document-type rule names one of: ${COA_RULE_DOC_TYPES.join(", ")}.`);
+    }
+    if (input.source === "meeting") {
+      // The meeting must be one of this client's that the AI employee can read (accepted, or its own draft).
+      if (!input.meeting_id) throw new ToolRefusal("A rule from a meeting names the meeting (meeting_id, from client_meetings).");
+      const { rows: m } = await db.query(`select 1 from public.meetings where id = $1 and client_id = $2`, [input.meeting_id, found.id]);
+      if (!m[0]) throw new ToolRefusal(`No meeting ${input.meeting_id} you can read for ${found.name}.`);
     }
     const { rows: acct } = await db.query<{ id: string; code: string; name: string; active: boolean }>(
       `select id, code, name, active from public.ledger_accounts where client_id = $1 and upper(code) = upper($2) limit 1`,

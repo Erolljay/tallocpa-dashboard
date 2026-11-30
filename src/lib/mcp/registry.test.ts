@@ -9,8 +9,8 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { STANDARD_WORKFORCE } from "@/lib/ai/workforce";
 import { toolInfo } from "./handler";
-import { TOOLS } from "./registry";
-import { WRITE_TOOLS } from "./tool";
+import { toolByName, TOOLS } from "./registry";
+import { CLIENT_DATA_EMPLOYEES, toolFor, WRITE_TOOLS } from "./tool";
 
 const SRC = path.resolve(import.meta.dirname, "../..");
 const KEYS = new Set(STANDARD_WORKFORCE.map((e) => e.key));
@@ -77,6 +77,30 @@ describe("connector tool registry", () => {
     expect(STANDARD_WORKFORCE.find((e) => e.key === "research_assistant")).toMatchObject({ department: "managing_partner", runsOn: "cowork", booksLevel: "none", clientData: false, allClients: false });
     const read = TOOLS.find((t) => t.name === "industry_playbooks")!;
     expect([read.effect, read.employees]).toEqual(["read", "all"]);
+  });
+
+  it("gives the Meeting Secretary its minutes and brief drafts, the meetings read to the minutes readers, and chart-of-accounts proposals", () => {
+    const own = TOOLS.filter((t) => t.employees !== "all" && t.employees.includes("meeting_secretary") && t.employees.length < CLIENT_DATA_EMPLOYEES.length);
+    expect(own.map((t) => [t.name, t.effect]).sort()).toEqual([
+      ["client_meetings", "read"],
+      ["coa_rules", "read"],
+      ["draft_client_brief", "draft"],
+      ["propose_coa_rule", "draft"],
+      ["save_meeting_minutes", "draft"],
+    ]);
+    for (const n of ["save_meeting_minutes", "draft_client_brief"]) expect(toolByName(n)!.employees, n).toEqual(["meeting_secretary"]);
+    expect([...(toolByName("client_meetings")!.employees as string[])].sort()).toEqual(
+      ["annual_reviewer", "chief_of_staff", "fs_preparer", "meeting_secretary", "onboarding_officer", "pre_review_assistant"],
+    );
+    // The shared client tools it needs to confirm a client and read the brief.
+    for (const n of ["list_my_clients", "get_client", "client_brief", "whoami"]) expect(toolFor(toolByName(n)!, "meeting_secretary"), n).toBe(true);
+    // No writing tool, whatever it is granted, and nothing for Marketing.
+    expect(TOOLS.filter((t) => toolFor(t, "meeting_secretary")).every((t) => t.effect !== "write")).toBe(true);
+    for (const n of ["save_meeting_minutes", "draft_client_brief", "client_meetings"]) {
+      for (const k of MARKETING) expect(toolFor(toolByName(n)!, k), `${n} for ${k}`).toBe(false);
+    }
+    expect(toolByName("save_meeting_minutes")!.description).toMatch(/never draft minutes for liquidation, rehabilitation or receivership/);
+    expect(STANDARD_WORKFORCE.find((e) => e.key === "meeting_secretary")).toMatchObject({ department: "client_services", runsOn: "cowork", booksLevel: "none", clientData: true, allClients: false });
   });
 
   it("only reads or drafts, and never signs anything off", () => {

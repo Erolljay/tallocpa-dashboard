@@ -66,6 +66,12 @@ export const STANDARD_WORKFORCE: StandardEmployee[] = [
   // Firm reference only: no client data.
   role("research_assistant", "Research Assistant", "managing_partner", "cowork", "none", "Drafts the Industry Playbooks and BIR Audit Rules cards with citations from the official texts, each with a 'valid as of' date, and checks every month for new RMOs, RRs and RMCs. Everything is a draft for the Owner; nothing it writes is tax advice until the Owner approves it.", { clientData: false }),
   role("onboarding_officer", "Onboarding Officer", "client_services", "both", "full", "Works each new client's onboarding checklist: COR, engagement draft, portal invites, chart of accounts, opening balances draft and kickoff brief."),
+  // Structures meeting minutes into drafts on the client (SECOND-MEMORY §7, §13.2). Needs
+  // client records, not ledgers: books None (proposing a chart-of-accounts rule needs Full,
+  // which the Owner may raise). §13.2 names the assigned preparer as supervisor; the
+  // workforce has one supervisor per AI employee, so it starts with the Owner, and each
+  // draft is accepted by the Owner or the staff assigned to that client.
+  role("meeting_secretary", "Meeting Secretary", "client_services", "cowork", "none", "Structures pasted TwinMind summaries and handed-over staff minutes into the standard minutes, saved as drafts on the client the Owner names; proposes action items, Client Brief updates and chart-of-accounts rules. Flags court-appointed work (liquidation, rehabilitation, receivership) to the Owner instead of drafting. The Owner or the client's assigned staff accept every draft."),
   role("client_concierge", "Client Concierge", "client_services", "app", "none", "Answers clients on Telegram and the portal: deadlines, missing documents, 2307s and registration status. Opens a ticket for anything else."),
   role("document_clerk", "Document Clerk", "compliance", "both", "full", "After OCR: document type, period, account title, duplicates and odd amounts, and the note when a document goes back to the client."),
   role("batch_reviewer", "Batch Reviewer", "compliance", "cowork", "full", "Reviews each sales or purchases register a client or staff uploads in bulk: totals against earlier months, every party's TIN and name against the customer and supplier directory, and the account title per row from the client's history. Staff choose and post."),
