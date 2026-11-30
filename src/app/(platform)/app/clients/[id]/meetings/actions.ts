@@ -90,6 +90,9 @@ export async function addMeetingAction(clientId: string, _: MeetingState, form: 
   });
   if (error) return { error: error.message };
   const meeting = data as { id: string };
+  // Minutes pre-filled from the kick-off agenda (Q98): link the meeting to it. The minutes are saved either way.
+  const scriptId = text(form, "script_id");
+  if (UUID.test(scriptId)) await supabase.rpc("link_call_script_meeting", { p_script: scriptId, p_meeting: meeting.id });
   // Read the upload once the person has their answer (the existing OCR, lib/ocr/run.ts).
   if (source === "upload") after(() => runOcr(supabaseAdmin(), documentId));
   revalidatePath(path(clientId));

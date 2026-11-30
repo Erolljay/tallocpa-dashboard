@@ -368,7 +368,7 @@ reason and the support, and recording the answer.
 | AI employee | Department | Job | Supervisor |
 |---|---|---|---|
 | **Meeting Secretary** | Client Services | Structures pasted or handed-over minutes into drafts; proposes action items, Client Brief updates and chart-of-accounts rules | Assigned preparer |
-| **Research Assistant** | Office of the Managing Partner | Drafts Industry Playbooks and BIR Audit Rules cards with citations; monthly watch for new RMOs, RRs and RMCs | Owner |
+| **Research Assistant** | Office of the Managing Partner | Drafts Industry Playbooks and BIR Audit Rules cards with citations; monthly watch for new RMOs, RRs and RMCs; reads leads for the Prospect Brief and discovery call script (Q98) | Owner |
 
 Both prepare drafts only.
 
@@ -447,8 +447,8 @@ The Owner approved these nine decisions on 29 Nov 2026. They are recorded in
 10. **Audit Risk Check** and **audit cases** with computed deadlines (BIR Mail Clerk link).
 11. **Client Wiki generator** — builds client pages from the app.
 12. **MCP wiki tools** (`wiki_search`, `wiki_read`) and draft tools, with permission tests.
-5a. **Prospect Brief + discovery call script** (Q98): Research Assistant reads leads; drafts automatically when a discovery call is booked, from docs/templates/discovery-call-script.md.
-5b. **Kick-off agenda** (Q98): the Onboarding Officer's kick-off brief as a full agenda from docs/templates/onboarding-kickoff-agenda.md; scripts pre-fill the meeting minutes.
+5a. **Prospect Brief + discovery call script** (Q98, built: migration `20270118000001_call_scripts_prospect_briefs.sql`, `src/lib/scripts/`): Research Assistant reads leads; drafts automatically when a discovery call is booked, from docs/templates/discovery-call-script.md.
+5b. **Kick-off agenda** (Q98, built with 5a): the Onboarding Officer's kick-off brief as a full agenda from docs/templates/onboarding-kickoff-agenda.md; scripts pre-fill the meeting minutes.
 13. **Client Wiki download** (vault for the Owner, like the Firm Wiki) and Obsidian setup on the Owner's device; no Sync.
 
 ## 18. Sources (first research, 29 Nov 2026)

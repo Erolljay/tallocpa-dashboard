@@ -37,6 +37,9 @@ export default function SettingsPage() {
         <Card title="BIR benchmarks" actions={<Link href="/app/settings/benchmarks" className="text-body-regular text-button-ghost-foreground hover:underline">Open</Link>}>
           <p className="text-body-regular text-text-secondary">The RMO 5-2012 industry benchmark rates: check each line against the scan, correct a figure, then mark the set as checked.</p>
         </Card>
+        <Card title="Call script templates" actions={<Link href="/app/settings/call-scripts" className="text-body-regular text-button-ghost-foreground hover:underline">Open</Link>}>
+          <p className="text-body-regular text-text-secondary">The discovery call script and the kick-off agenda the AI employees start from, read-only.</p>
+        </Card>
         <Card title="Acting approver" actions={<Link href="/app/settings/acting-approver" className="text-body-regular text-button-ghost-foreground hover:underline">Open</Link>}>
           <p className="text-body-regular text-text-secondary">Name a Reviewer to give the final approval while you are away, with a peso limit and a daily digest.</p>
         </Card>

@@ -3,13 +3,15 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { RiCheckboxCircleFill, RiCheckboxBlankCircleLine, RiIndeterminateCircleLine } from "@remixicon/react";
 import { AiDraftsPanel } from "@/components/ai/ai-drafts-panel";
-import { Badge, Card, Notice, PageHeader, Skeleton } from "@/components/ui";
+import { ScriptCard } from "@/components/scripts/script-cards";
+import { Badge, Card, LinkButton, Notice, PageHeader, Skeleton } from "@/components/ui";
 import { DRAFT_KINDS as ONBOARDING_DRAFT_KINDS } from "@/lib/onboarding/ai-tools";
 import { requireStaff } from "@/lib/auth";
 import { statusLabel, statusTone } from "@/lib/clients/labels";
 import { ONBOARDING_GROUPS, onboardingChecklist, onboardingProgress } from "@/lib/onboarding/checklist";
 import { CLIENT_FILE_KINDS } from "@/lib/onboarding/files";
 import { loadOnboarding } from "@/lib/onboarding/load";
+import { loadScript } from "@/lib/scripts/load";
 import { supabaseServer } from "@/lib/supabase/server";
 import { cx } from "@/utils/cx";
 import { ClientTabs } from "../client-tabs";
@@ -48,6 +50,8 @@ async function Onboarding({ params, searchParams }: Pick<PageProps<"/app/clients
   ]);
   const canWork = isOwner || (team ?? []).some((t) => t.user_id === me.userId);
   const nameOf = new Map((staff ?? []).map((s) => [s.user_id, s.full_name as string]));
+  // Q98: the kick-off agenda, from the firm's template; it pre-fills the kick-off minutes.
+  const kickoff = await loadScript(supabase, "kickoff", id, nameOf);
   const items = onboardingChecklist(facts);
   const progress = onboardingProgress(items);
   const complete = progress.done === progress.total;
@@ -116,6 +120,22 @@ async function Onboarding({ params, searchParams }: Pick<PageProps<"/app/clients
         </Card>
 
         <AiDraftsPanel clientId={id} kinds={[...ONBOARDING_DRAFT_KINDS]} path={`/app/clients/${id}/onboarding`} title="Suggested by the Onboarding Officer" />
+
+        <div id="kickoff">
+          <ScriptCard
+            kind="kickoff"
+            subjectId={id}
+            script={kickoff}
+            canWork={canWork}
+            footer={
+              kickoff?.meeting_id ? (
+                <Link href={`/app/clients/${id}/meetings/${kickoff.meeting_id}`} className="text-body-regular text-button-ghost-foreground hover:underline">Minutes of the kick-off</Link>
+              ) : kickoff ? (
+                <LinkButton href={`/app/clients/${id}/meetings/new?script=kickoff`} variant="secondary" size="sm">Use kick-off agenda for the minutes</LinkButton>
+              ) : null
+            }
+          />
+        </div>
 
         <div id="sales">
           <Card title="How the client issues invoices">

@@ -23,12 +23,13 @@ import * as onboarding from "@/lib/onboarding/ai-tools";
 import * as paymentProof from "@/lib/payment-proof/ai-tools";
 import * as playbooks from "@/lib/playbooks/ai-tools";
 import * as registration from "@/lib/registration/ai-tools";
+import * as scripts from "@/lib/scripts/ai-tools";
 import * as tasks from "@/lib/tasks/ai-tools";
 import * as mcp from "./ai-tools";
 import type { AiTool } from "./tool";
 
 const isTool = (v: unknown): v is AiTool => typeof v === "object" && v !== null && "name" in v && "run" in v && "input" in v;
 
-export const TOOLS: AiTool[] = [mcp, clients, filings, ledger, documents, onboarding, collections, birMail, registration, calendar, paymentProof, batch, marketing, tasks, audit, benchmark, auditRisk, coaRules, playbooks, auditResearch, meetings].flatMap((m) => Object.values(m).filter(isTool));
+export const TOOLS: AiTool[] = [mcp, clients, filings, ledger, documents, onboarding, collections, birMail, registration, calendar, paymentProof, batch, marketing, tasks, audit, benchmark, auditRisk, coaRules, playbooks, auditResearch, meetings, scripts].flatMap((m) => Object.values(m).filter(isTool));
 
 export const toolByName = (name: string) => TOOLS.find((t) => t.name === name);

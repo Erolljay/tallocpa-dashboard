@@ -68,12 +68,19 @@ describe("connector tool registry", () => {
     expect(team).toEqual(["draft_follow_up", "draft_proposal", "fee_schedule", "firm_profile", "lead", "leads_pipeline", "marketing_report", "website_pages"]);
   });
 
-  it("gives the Research Assistant (no client data) only its two drafts, and the playbooks to everyone", () => {
+  it("gives the Research Assistant (no client data) its drafts and its lead reads (Q98), and the playbooks to everyone", () => {
     const own = TOOLS.filter((t) => t.employees !== "all" && t.employees.includes("research_assistant"));
     expect(own.map((t) => [t.name, t.effect, t.employees]).sort()).toEqual([
+      ["prospect_briefs_needed", "read", ["research_assistant"]],
+      ["read_lead", "read", ["research_assistant"]],
       ["save_audit_rule_draft", "draft", ["research_assistant"]],
+      ["save_discovery_script", "draft", ["research_assistant"]],
       ["save_playbook_draft", "draft", ["research_assistant"]],
+      ["save_prospect_brief", "draft", ["research_assistant"]],
     ]);
+    expect(toolByName("save_prospect_brief")!.description).toMatch(/PUBLIC BUSINESS INFORMATION ONLY/);
+    expect(toolByName("save_prospect_brief")!.description).toMatch(/Never profile people/);
+    expect(toolByName("save_prospect_brief")!.description).toMatch(/ASSUMPTIONS TO CONFIRM/);
     expect(STANDARD_WORKFORCE.find((e) => e.key === "research_assistant")).toMatchObject({ department: "managing_partner", runsOn: "cowork", booksLevel: "none", clientData: false, allClients: false });
     const read = TOOLS.find((t) => t.name === "industry_playbooks")!;
     expect([read.effect, read.employees]).toEqual(["read", "all"]);
@@ -82,6 +89,7 @@ describe("connector tool registry", () => {
   it("gives the Meeting Secretary its minutes and brief drafts, the meetings read to the minutes readers, and chart-of-accounts proposals", () => {
     const own = TOOLS.filter((t) => t.employees !== "all" && t.employees.includes("meeting_secretary") && t.employees.length < CLIENT_DATA_EMPLOYEES.length);
     expect(own.map((t) => [t.name, t.effect]).sort()).toEqual([
+      ["call_scripts", "read"],
       ["client_meetings", "read"],
       ["coa_rules", "read"],
       ["draft_client_brief", "draft"],
@@ -101,6 +109,17 @@ describe("connector tool registry", () => {
     }
     expect(toolByName("save_meeting_minutes")!.description).toMatch(/never draft minutes for liquidation, rehabilitation or receivership/);
     expect(STANDARD_WORKFORCE.find((e) => e.key === "meeting_secretary")).toMatchObject({ department: "client_services", runsOn: "cowork", booksLevel: "none", clientData: true, allClients: false });
+  });
+
+  it("gives the Onboarding Officer the kick-off agenda draft, and the kick-off readers the agenda, never Marketing (Q98)", () => {
+    expect([toolByName("save_kickoff_agenda")!.effect, toolByName("save_kickoff_agenda")!.employees]).toEqual(["draft", ["onboarding_officer"]]);
+    expect(toolByName("call_scripts")!.effect).toBe("read");
+    expect([...(toolByName("call_scripts")!.employees as string[])].sort()).toEqual(["chief_of_staff", "meeting_secretary", "onboarding_officer"]);
+    const template = toolByName("call_script_template")!;
+    expect([template.effect, template.employees]).toEqual(["read", "all"]);
+    for (const n of ["save_kickoff_agenda", "call_scripts", "save_discovery_script", "save_prospect_brief", "read_lead", "prospect_briefs_needed"]) {
+      expect(toolFor(toolByName(n)!, "marketing_team"), `${n} for marketing`).toBe(false);
+    }
   });
 
   it("only reads or drafts, and never signs anything off", () => {

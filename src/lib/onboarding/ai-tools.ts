@@ -263,7 +263,7 @@ export const draftOnboardingItem = defineTool({
   name: "draft_onboarding_item",
   title: "Draft an onboarding item",
   description:
-    "Save a draft for staff to accept or reject on the client's Onboarding tab: an engagement, a team (preparer and reviewer), the chart-of-accounts template and books start, opening balances (must balance), a kickoff brief, or a request to the client. Nothing is changed in the app; a new draft of the same kind replaces your open one.",
+    "Save a draft for staff to accept or reject on the client's Onboarding tab: an engagement, a team (preparer and reviewer), the chart-of-accounts template and books start, opening balances (must balance), a short kickoff brief, or a request to the client. For the kick-off meeting itself, draft the full agenda from the firm's template with save_kickoff_agenda. Nothing is changed in the app; a new draft of the same kind replaces your open one.",
   input: draftInput,
   employees: EMPLOYEES,
   effect: "draft",

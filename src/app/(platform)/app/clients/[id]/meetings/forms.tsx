@@ -166,6 +166,7 @@ export function MeetingForm({
   initial,
   mode,
   canEditSource = true,
+  scriptId,
 }: {
   clientId: string;
   meetingId?: string;
@@ -173,6 +174,8 @@ export function MeetingForm({
   initial: MeetingInitial;
   mode: "add" | "edit";
   canEditSource?: boolean;
+  /** The kick-off agenda that pre-filled the form (Q98): the meeting is linked to it on saving. */
+  scriptId?: string;
 }) {
   const action = mode === "add" ? addMeetingAction.bind(null, clientId) : updateMeetingAction.bind(null, clientId, meetingId ?? "");
   const [state, formAction, pending] = useActionState(action, {} as MeetingState);
@@ -206,6 +209,7 @@ export function MeetingForm({
     <form action={formAction} className="flex flex-col gap-5">
       {sourceValue && <input type="hidden" name="source" value={sourceValue} readOnly />}
       {documentId && <input type="hidden" name="source_document_id" value={documentId} readOnly />}
+      {scriptId && <input type="hidden" name="script_id" value={scriptId} readOnly />}
 
       <div className="grid gap-4 sm:grid-cols-[minmax(0,10rem)_minmax(0,1fr)]">
         <Field label="Date of the meeting" htmlFor="held_on" error={e.held_on}>
