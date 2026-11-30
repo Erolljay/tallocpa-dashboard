@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { computeBenchmarkCheck, type BenchmarkFigures, type Figure } from "./benchmark-check";
-import { computeRiskCheck, countStatuses, riskInputFromFigures, valueText, type AuditRiskFigures, type RiskInput, type RiskRow } from "./risk-check";
+import { computeRiskCheck, countStatuses, quarterOfYear, riskInputFromFigures, valueText, type AuditRiskFigures, type RiskInput, type RiskRow } from "./risk-check";
 import type { ThresholdRow } from "./thresholds";
 
 /** The seeded thresholds (migration 20270116000002, benchmark_gap per Q96). */
@@ -220,6 +220,25 @@ describe("riskInputFromFigures", () => {
     const rows = computeRiskCheck(i, T);
     expect(rows.find((r) => r.key === "sales_drop")).toMatchObject({ status: "red", value: 50 });
     expect(rows.find((r) => r.key === "input_vat_ratio")?.value).toBeCloseTo(58.333, 2);
+  });
+
+  it("input VAT ratio is year to date: the 2550Q from the first quarter without a gap (Q97)", () => {
+    const quarters = q(2025, { total_sales: 1_000_00, net_vat_payable: 50_00, total_output_tax: 100_00, total_current_input_tax: 60_00 });
+    const ytd2 = riskInputFromFigures(figures(2025, quarters.slice(0, 2)), figures(2024, []), extra(), null, "2026-11-30");
+    expect(ytd2.inputTax).toMatchObject({ amount: 120_00 });
+    expect(ytd2.outputTax).toMatchObject({ source: expect.stringContaining("Q1–Q2 of 2025, year to date") });
+    // The full-year signals still need all four quarters.
+    expect(ytd2.vatPayable.amount).toBeNull();
+    const gap = riskInputFromFigures(figures(2025, [quarters[0], quarters[2]]), figures(2024, []), extra(), null, "2026-11-30");
+    expect(gap.inputTax).toMatchObject({ amount: 60_00 });
+    expect(gap.inputTax).toMatchObject({ source: expect.stringContaining("Q1 of 2025, year to date") });
+    const noQ1 = riskInputFromFigures(figures(2025, [quarters[1]]), figures(2024, []), extra(), null, "2026-11-30");
+    expect(noQ1.inputTax.amount).toBeNull();
+  });
+
+  it("finds a 2550Q's quarter for calendar and fiscal years", () => {
+    expect([quarterOfYear("2025-03-31", 12), quarterOfYear("2025-12-31", 12)]).toEqual([1, 4]);
+    expect([quarterOfYear("2025-09-30", 6), quarterOfYear("2026-06-30", 6)]).toEqual([1, 4]);
   });
 
   it("without books, 2307s or audit history: no_data, never green", () => {

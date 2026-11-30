@@ -13,7 +13,8 @@
  *   sales_drop             % drop in sales vs the prior taxable year: the four 2550Q / 2551Q
  *                          totals or the books (gross sales), else the annual ITR (net sales)
  *   vat_drop               % drop in net VAT payable (61B) over the four 2550Q of each year
- *   input_vat_ratio        current input tax (50B) ÷ output tax (34B), four 2550Q of the year
+ *   input_vat_ratio        current input tax (50B) ÷ output tax (34B), year to date: the 2550Q
+ *                          filed so far in the year, from its first quarter (Owner, Q97)
  *   income_tax_ratio       income tax due ÷ gross sales (the benchmark check's IT rate)
  *   asset_growth_with_loss % rise in total assets (books, asset accounts) from the prior
  *                          year-end, only when the books show a net loss for the year
@@ -310,6 +311,30 @@ function salesOf(b: BenchmarkInput): Figure {
   return b.grossSales;
 }
 
+/** The quarter of the taxable year a 2550Q ends (1–4), from its period end and the fiscal year end month. */
+export function quarterOfYear(periodEnd: string, fiscalYearEndMonth: number): number {
+  const m = Number(periodEnd.slice(5, 7));
+  const k = ((m - fiscalYearEndMonth + 12) % 12) / 3;
+  return k === 0 ? 4 : k;
+}
+
+/**
+ * Year to date (Owner, Q97): the 2550Q of the year from its first quarter, as far as they
+ * run without a gap. Q1 alone counts; Q1 and Q3 without Q2 counts Q1 only.
+ */
+function vatSumYtd(raw: BenchmarkFigures, key: string, label: string, line: string): Figure {
+  const q = vatQuarters(raw);
+  const { label: y } = taxableYear(raw.year, raw.fiscal_year_end_month);
+  if (!raw.vat_filer && q.count === 0) return { amount: null, reason: `The client files no quarterly VAT return (2550Q) for ${y}.` };
+  const byQuarter = new Map(q.rows.map((r) => [quarterOfYear(r.period_end, raw.fiscal_year_end_month), r]));
+  const run: ReturnFigures[] = [];
+  for (let n = 1; n <= 4 && byQuarter.has(n); n++) run.push(byQuarter.get(n)!);
+  if (run.length === 0) return { amount: null, reason: `The first quarterly VAT return (2550Q) of ${y} is not approved by the Owner or filed with a worksheet in the app yet.` };
+  if (!run.every((r) => has(r.figures, key))) return { amount: null, reason: `A 2550Q worksheet of ${y} has no ${label} (${line}); recompute it.` };
+  const span = run.length === 4 ? `the four quarters of ${y}` : `Q1${run.length > 1 ? `–Q${run.length}` : ""} of ${y}, year to date`;
+  return { amount: run.reduce((t, r) => t + r.figures[key], 0), source: `2550Q, ${span}, ${label} (${line})` };
+}
+
 function vatSum(raw: BenchmarkFigures, key: string, label: string, line: string): Figure {
   const q = vatQuarters(raw);
   const { label: y } = taxableYear(raw.year, raw.fiscal_year_end_month);
@@ -382,8 +407,8 @@ export function riskInputFromFigures(
     priorVatFiler: prior.vat_filer || vatQuarters(prior).count > 0,
     vatPayable: vatSum(current, "net_vat_payable", "net VAT payable", "61B"),
     priorVatPayable: vatSum(prior, "net_vat_payable", "net VAT payable", "61B"),
-    outputTax: vatSum(current, "total_output_tax", "total output tax", "34B"),
-    inputTax: vatSum(current, "total_current_input_tax", "total current input tax", "50B"),
+    outputTax: vatSumYtd(current, "total_output_tax", "total output tax", "34B"),
+    inputTax: vatSumYtd(current, "total_current_input_tax", "total current input tax", "50B"),
     totalAssetsStart,
     totalAssetsEnd,
     netIncome,
