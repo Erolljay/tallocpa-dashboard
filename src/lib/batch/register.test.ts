@@ -58,6 +58,13 @@ describe("sales rows", () => {
     expect(r.booked).toBe(true);
   });
 
+  it("catches what the Books would refuse at posting: a discount without exempt sales or with VAT withheld, and withholding above the total", () => {
+    const errs = (over: Record<string, string>) => checkBatch([row({ ...SALE, ...over })], ctx()).rows[0].errors;
+    expect(errs({ discount: "100" })).toContain("The SC/PWD discount goes with VAT-exempt sales: enter the sale's exempt amount.");
+    expect(errs({ discount: "100", vat_withheld: "500", vat_exempt: "1000" })).toContain("An SC/PWD discount is for individuals: a government customer's sale (with VAT withheld) has none.");
+    expect(errs({ withholding: "200000" })).toContain("The tax withheld is more than the total.");
+  });
+
   it("names each problem on the row", () => {
     const c = checkBatch([row({ ...SALE, date: "2027-04-01", number: "", account: "Utilities", atc: "", vatable: "x" })], ctx());
     expect(c.rows[0].errors).toEqual([

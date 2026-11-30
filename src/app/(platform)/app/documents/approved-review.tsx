@@ -36,6 +36,7 @@ export interface ApprovedRow {
 }
 
 type Filter = "all" | "attention" | "agrees";
+type Counts = { total: number; agrees: number; differs: number; notInBooks: number; attention: number };
 
 /**
  * Approved documents of one stream, newest first: what each document says and whether the
@@ -43,16 +44,30 @@ type Filter = "all" | "attention" | "agrees";
  * they are fixed from the document. The client's reviewer or the Owner can tick open sales
  * and purchases to move them to a later period or put them back to unapproved.
  */
-export function ApprovedReview({ clientId, rows, canMove = false, fyeMonth = 12 }: { clientId: string; rows: ApprovedRow[]; canMove?: boolean; fyeMonth?: number }) {
+export function ApprovedReview({
+  clientId,
+  rows,
+  canMove = false,
+  fyeMonth = 12,
+  counts: given,
+  filters,
+  paging,
+}: {
+  clientId: string;
+  /** The page shown, already filtered. */
+  rows: ApprovedRow[];
+  canMove?: boolean;
+  fyeMonth?: number;
+  /** Counts for the whole period (every page); worked out from the rows when not given. */
+  counts?: Counts;
+  /** The filters as links, the current one marked. */
+  filters?: { key: Filter; href: string; current: boolean }[];
+  paging?: { page: number; pages: number; shown: number; prev: string | null; next: string | null };
+}) {
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [filter, setFilter] = useState<Filter>("all");
-  const counts = statusCounts(rows.map((r) => r.inBooks?.status ?? null));
-  const shown = rows.filter((r) => {
-    const s = r.inBooks?.status;
-    if (filter === "attention") return Boolean(s && BOOKS_STATUS[s].attention);
-    if (filter === "agrees") return s === "agrees" || s === "matched" || s === "in_books";
-    return true;
-  });
+  const counts = given ?? statusCounts(rows.map((r) => r.inBooks?.status ?? null));
+  const shown = rows;
+  const filter: Filter = filters?.find((f) => f.current)?.key ?? "all";
   const tickable = (r: ApprovedRow) => canMove && r.titled && !r.lock;
   const all = shown.filter(tickable);
   const picked = rows.filter((r) => selected.has(r.id) && tickable(r));
@@ -70,11 +85,11 @@ export function ApprovedReview({ clientId, rows, canMove = false, fyeMonth = 12 
     ["Differ", counts.differs, counts.differs ? "text-status-rose-text" : "text-text-primary"],
     ["Not in the Books", counts.notInBooks, counts.notInBooks ? "text-status-yellow-text" : "text-text-primary"],
   ];
-  const filters: [Filter, string][] = [["all", "All"], ["attention", `Needs attention · ${counts.attention}`], ["agrees", "Agrees"]];
+  const label: Record<Filter, string> = { all: "All", attention: `Needs attention · ${counts.attention}`, agrees: "Agrees" };
 
   return (
     <div className="space-y-4">
-      {rows.length > 0 && (
+      {counts.total > 0 && (
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           {tiles.map(([label, n, tone]) => (
             <div key={label} className="rounded-2xl border border-border-button-default bg-background-primary-default px-4 py-3">
@@ -85,29 +100,28 @@ export function ApprovedReview({ clientId, rows, canMove = false, fyeMonth = 12 
         </div>
       )}
       <Card
-        title={`Approved documents (${rows.length})`}
+        title={`Approved documents (${counts.total})`}
         actions={
-          rows.length > 0 ? (
-            <div role="group" aria-label="Show" className="flex flex-wrap gap-1.5">
-              {filters.map(([k, label]) => (
-                <button
-                  key={k}
-                  type="button"
-                  aria-pressed={filter === k}
-                  onClick={() => setFilter(k)}
+          counts.total > 0 && filters ? (
+            <nav aria-label="Show" className="flex flex-wrap gap-1.5">
+              {filters.map((f) => (
+                <Link
+                  key={f.key}
+                  href={f.href}
+                  aria-current={f.current ? "page" : undefined}
                   className={cx(
-                    "min-h-9 rounded-full border px-3 text-caption-1-medium transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring",
-                    filter === k ? "border-accent-600 bg-accent-50 text-accent-700" : "border-border-button-default bg-background-primary-default text-text-secondary hover:bg-background-secondary-hover",
+                    "inline-flex min-h-9 items-center rounded-full border px-3 text-caption-1-medium transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring",
+                    f.current ? "border-accent-600 bg-accent-50 text-accent-700" : "border-border-button-default bg-background-primary-default text-text-secondary hover:bg-background-secondary-hover",
                   )}
                 >
-                  {label}
-                </button>
+                  {label[f.key]}
+                </Link>
               ))}
-            </div>
+            </nav>
           ) : null
         }
       >
-        {rows.length === 0 ? (
+        {counts.total === 0 ? (
           <p className="text-body-regular text-text-secondary">No approved documents for this period.</p>
         ) : shown.length === 0 ? (
           <p className="text-body-regular text-text-secondary">
@@ -197,6 +211,13 @@ export function ApprovedReview({ clientId, rows, canMove = false, fyeMonth = 12 
                 </tbody>
               </table>
             </div>
+            {paging && paging.pages > 1 && (
+              <nav aria-label="Pages" className="mt-3 flex flex-wrap items-center gap-3">
+                {paging.prev ? <Link href={paging.prev} className="text-body-medium text-button-ghost-foreground hover:underline">Previous</Link> : <span className="text-body-regular text-text-tertiary">Previous</span>}
+                <span className="text-body-regular text-text-secondary tabular-nums">Page {paging.page} of {paging.pages} · {paging.shown} documents</span>
+                {paging.next ? <Link href={paging.next} className="text-body-medium text-button-ghost-foreground hover:underline">Next</Link> : <span className="text-body-regular text-text-tertiary">Next</span>}
+              </nav>
+            )}
             <p className="mt-3 text-caption-1-regular text-text-tertiary">
               &ldquo;Differs&rdquo; and &ldquo;Not in the Books&rdquo; keep the month from being locked: open the document and approve it again, or take it back.
             </p>

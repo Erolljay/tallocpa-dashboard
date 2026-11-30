@@ -6,7 +6,7 @@ import { requireStaff } from "@/lib/auth";
 import { LOCKED_STATUSES, lockKind, lockingFiling, type LockFiling } from "@/lib/documents/lock";
 import { bundleLabel, DOC_TYPES, docStatusTone, showMonth, SOURCE_LABELS, STREAMS, streamOf, type DocType, type Stream } from "@/lib/documents/labels";
 import { manilaToday } from "@/lib/filings/run";
-import { booksSummary, type BooksStatusRow } from "@/lib/documents/books-status";
+import { BOOKS_STATUS, booksSummary, statusCounts, type BooksStatusRow } from "@/lib/documents/books-status";
 import { bulkReadiness, type AccountSource } from "@/lib/documents/bulk";
 import { ACCOUNT_TYPES } from "@/lib/ledger/types";
 import { booksMonthStatus, pendingDocumentTaxCodes, type BooksMonthRow, type PendingTaxCodes } from "@/lib/books/actions";
@@ -61,6 +61,21 @@ interface Row {
   extractions: { status: string; fields: Record<string, string | null> | null; confidence: Record<string, number> | null; error: string | null; approved_at: string | null; approved_fields: Record<string, string | null> | null } | null;
 }
 
+/** An Excel file (batch upload) waiting for review or part posted. */
+interface WaitingFile {
+  id: string;
+  client_id: string;
+  kind: "sales" | "purchases";
+  file_name: string;
+  row_count: number;
+  total: string | number | null;
+  first_date: string | null;
+  last_date: string | null;
+  status: "waiting_review" | "posting";
+  source: "staff" | "portal";
+  created_at: string;
+}
+
 interface Submission {
   id: string;
   client_id: string;
@@ -105,34 +120,40 @@ async function Documents({ searchParams }: Pick<PageProps<"/app/documents">, "se
   const canMove = Boolean(clientId) && (owner || Boolean(reviewerOf));
   const fyeMonth = Number(clientInfo?.fiscal_year_end_month ?? 12) || 12;
 
-  const select = "id, client_id, doc_type, period, document_month, late, prior_year, carried_from, deferred_from, deferred_reason, file_name, bundle_id, bundle_page, bundle_index, status, source, uploaded_by, sender_name, created_at, extractions(status, fields, confidence, error, approved_at, approved_fields)";
+  const select = ROW_SELECT;
   // Everything waiting, across the streams: the tab counts need all of it.
   let pendingQuery = supabase.from("documents").select(select).not("doc_type", "in", "(filed_return,payment_proof,meeting_minutes)").in("status", ["received", "under_review"]).order("created_at").limit(1000);
   // Payroll registers clients sent in the Tallo template (portal Payroll tab) wait in the Payroll tab too.
   let subQuery = supabase.from("payroll_submissions").select("id, client_id, pay_month, file_name, row_count, late, created_at").eq("status", "pending").order("created_at").limit(500);
+  // Excel files (batch upload) waiting for review, or part posted, wait in the Sales and Purchases tabs.
+  let fileQuery = supabase.from("batch_uploads").select("id, client_id, kind, file_name, row_count, total, first_date, last_date, status, source, created_at").in("status", ["waiting_review", "posting"]).order("created_at").limit(500);
   if (clientId) {
     pendingQuery = pendingQuery.eq("client_id", clientId);
     subQuery = subQuery.eq("client_id", clientId);
+    fileQuery = fileQuery.eq("client_id", clientId);
   }
   if (range) {
     pendingQuery = pendingQuery.gte("period", range.from).lte("period", range.to);
     subQuery = subQuery.gte("pay_month", range.from).lte("pay_month", range.to);
   }
-  let approvedQuery = supabase.from("documents").select(select).in("doc_type", [...STREAMS[tab].types]).eq("status", "posted").order("created_at", { ascending: false }).limit(1000);
+  // Approved: only the ids here (a busy client has a thousand a month); ApprovedTable loads the page shown.
+  let approvedQuery = supabase.from("documents").select("id, client_id").in("doc_type", [...STREAMS[tab].types]).eq("status", "posted").order("created_at", { ascending: false }).limit(10000);
   if (clientId) approvedQuery = approvedQuery.eq("client_id", clientId);
   if (range) approvedQuery = approvedQuery.gte("period", range.from).lte("period", range.to);
-  const [pendingRes, subRes, approvedRes] = await Promise.all([pendingQuery, subQuery, approvedQuery]);
+  const [pendingRes, subRes, approvedRes, fileRes] = await Promise.all([pendingQuery, subQuery, approvedQuery, fileQuery]);
   if (pendingRes.error) throw pendingRes.error;
   if (approvedRes.error) throw approvedRes.error;
   const ids = new Set(clients.map((c) => c.id));
   const pendingAll = ((pendingRes.data ?? []) as unknown as Row[]).filter((r) => ids.has(r.client_id));
   const submissions = ((subRes.data ?? []) as Submission[]).filter((r) => ids.has(r.client_id));
+  const files = ((fileRes.data ?? []) as WaitingFile[]).filter((f) => ids.has(f.client_id));
+  const filesInTab = files.filter((f) => f.kind === tab);
   const waitingRows = pendingAll.filter((r) => streamOf(r.doc_type) === tab);
-  const approvedRows = ((approvedRes.data ?? []) as unknown as Row[]).filter((r) => ids.has(r.client_id));
-  const rows = view === "approved" ? approvedRows : waitingRows;
+  const approvedRows = ((approvedRes.data ?? []) as { id: string; client_id: string }[]).filter((r) => ids.has(r.client_id));
+  const rows = waitingRows;
   const inClient = (list: { client_id: string }[]) => (clientId ? list.filter((r) => r.client_id === clientId) : list).length;
   const subs = tab === "payroll" ? inClient(submissions) : 0;
-  const viewCounts: Record<View, number> = { waiting: inClient(waitingRows) + subs, approved: inClient(approvedRows) };
+  const viewCounts: Record<View, number> = { waiting: inClient(waitingRows) + subs + inClient(filesInTab), approved: inClient(approvedRows) };
 
   // Waiting per stream (the tab counts) and per client in the open tab (the client list).
   const streamCounts = new Map<Stream, number>(STREAM_KEYS.map((k) => [k, 0]));
@@ -141,13 +162,15 @@ async function Documents({ searchParams }: Pick<PageProps<"/app/documents">, "se
     if (st) streamCounts.set(st, streamCounts.get(st)! + 1);
   }
   streamCounts.set("payroll", streamCounts.get("payroll")! + submissions.length);
+  for (const f of files) streamCounts.set(f.kind, streamCounts.get(f.kind)! + 1);
   const pendingCounts = new Map<string, number>();
   for (const r of view === "approved" ? approvedRows : waitingRows) pendingCounts.set(r.client_id, (pendingCounts.get(r.client_id) ?? 0) + 1);
   if (tab === "payroll" && view === "waiting") for (const r of submissions) pendingCounts.set(r.client_id, (pendingCounts.get(r.client_id) ?? 0) + 1);
+  if (view === "waiting") for (const f of filesInTab) pendingCounts.set(f.client_id, (pendingCounts.get(f.client_id) ?? 0) + 1);
 
   const link = (over: Record<string, string>) => {
     const p = new URLSearchParams();
-    const base: Record<string, string> = { client: clientId, tab, view, period: range?.key ?? "", from: one(sp.from), to: one(sp.to), sort: sort === "name" ? "" : sort };
+    const base: Record<string, string> = { client: clientId, tab, view, period: range?.key ?? "", from: one(sp.from), to: one(sp.to), sort: sort === "name" ? "" : sort, show: "", page: "" };
     for (const [k, v] of Object.entries({ ...base, ...over })) if (v && !(k === "tab" && v === "sales") && !(k === "view" && v === "waiting") && !((k === "from" || k === "to") && (over.period ?? base.period) !== "custom")) p.set(k, v);
     const s = p.toString();
     return s ? `/app/documents?${s}` : "/app/documents";
@@ -161,6 +184,9 @@ async function Documents({ searchParams }: Pick<PageProps<"/app/documents">, "se
         actions={
           <>
             <ClientSelect form={FORM_ID} value={clientId} clients={clients} />
+            {client && (tab === "sales" || tab === "purchases") && (
+              <LinkButton href={`/app/clients/${clientId}/batch?kind=${tab}`} variant="secondary">Upload Excel</LinkButton>
+            )}
             <LinkButton href="/app/cycle" variant="secondary">Month status</LinkButton>
           </>
         }
@@ -201,14 +227,25 @@ async function Documents({ searchParams }: Pick<PageProps<"/app/documents">, "se
         <ClientList clients={clients} view={view} sort={sort} link={link} counts={pendingCounts} complete={await confirmedMonths(supabase, clients.map((c) => c.id))} />
       ) : view === "approved" ? (
         <Suspense fallback={<Skeleton rows={6} />}>
-          <ApprovedTable rows={rows} clientId={clientId} canMove={canMove} fyeMonth={fyeMonth} />
+          <ApprovedTable
+            ids={approvedRows.filter((r) => r.client_id === clientId).map((r) => r.id)}
+            clientId={clientId}
+            canMove={canMove}
+            fyeMonth={fyeMonth}
+            show={SHOWS.find((x) => x === one(sp.show)) ?? "all"}
+            page={Math.max(1, Number(one(sp.page)) || 1)}
+            link={link}
+          />
         </Suspense>
       ) : tab === "payroll" ? (
         <PayrollPending rows={rows} submissions={submissions} clientId={clientId} />
       ) : (
-        <Suspense fallback={<Skeleton rows={6} />}>
-          <ClientPending rows={rows} clientId={clientId} canMove={canMove} fyeMonth={fyeMonth} />
-        </Suspense>
+        <>
+          {filesInTab.length > 0 && <WaitingFiles files={filesInTab} />}
+          <Suspense fallback={<Skeleton rows={6} />}>
+            <ClientPending rows={rows} clientId={clientId} canMove={canMove} fyeMonth={fyeMonth} />
+          </Suspense>
+        </>
       )}
     </>
   );
@@ -449,19 +486,49 @@ async function ClientPending({ rows, clientId, canMove, fyeMonth }: { rows: Row[
 }
 
 /** Approved documents, newest first. Open ones can still be corrected; filed months are locked. */
-async function ApprovedTable({ rows, clientId, canMove, fyeMonth }: { rows: Row[]; clientId: string; canMove: boolean; fyeMonth: number }) {
+const ROW_SELECT =
+  "id, client_id, doc_type, period, document_month, late, prior_year, carried_from, deferred_from, deferred_reason, file_name, bundle_id, bundle_page, bundle_index, status, source, uploaded_by, sender_name, created_at, extractions(status, fields, confidence, error, approved_at, approved_fields)";
+const SHOWS = ["all", "attention", "agrees"] as const;
+type Show = (typeof SHOWS)[number];
+/** Approved documents shown per page: a busy client approves a thousand a month. */
+const APPROVED_PAGE = 200;
+
+/**
+ * Approved documents of one client and stream, newest first, a page at a time. Each one's
+ * place in the Books is worked out for the whole period (document_books_status, 2,000 at a
+ * time), so the counts and the Needs attention filter cover every page.
+ */
+async function ApprovedTable({ ids, clientId, canMove, fyeMonth, show, page, link }: { ids: string[]; clientId: string; canMove: boolean; fyeMonth: number; show: Show; page: number; link: (o: Record<string, string>) => string }) {
   const supabase = await supabaseServer();
+  const statusOf = new Map<string, BooksStatusRow>();
+  for (let i = 0; i < ids.length; i += 2000) {
+    const { data: part } = await supabase.rpc("document_books_status", { p_documents: ids.slice(i, i + 2000) });
+    for (const x of (part ?? []) as BooksStatusRow[]) statusOf.set(x.document_id, x);
+  }
+  const counts = statusCounts(ids.map((id) => statusOf.get(id)?.status ?? null));
+  const shownIds = ids.filter((id) => {
+    const st = statusOf.get(id)?.status;
+    if (show === "attention") return Boolean(st && BOOKS_STATUS[st].attention);
+    if (show === "agrees") return st === "agrees" || st === "matched" || st === "in_books";
+    return true;
+  });
+  const pages = Math.max(1, Math.ceil(shownIds.length / APPROVED_PAGE));
+  const at = Math.min(page, pages);
+  const pageIds = shownIds.slice((at - 1) * APPROVED_PAGE, at * APPROVED_PAGE);
+  // The page's documents, in chunks that keep the request short.
+  const rows: Row[] = [];
+  for (let i = 0; i < pageIds.length; i += 100) {
+    const { data: part, error } = await supabase.from("documents").select(ROW_SELECT).in("id", pageIds.slice(i, i + 100));
+    if (error) throw error;
+    rows.push(...((part ?? []) as unknown as Row[]));
+  }
   const { data } = await supabase
     .from("filing_instances")
     .select("id, client_id, form, period_label, period_start, period_end, status")
     .eq("client_id", clientId)
     .in("status", LOCKED_STATUSES);
   const filings = (data ?? []) as LockFiling[];
-  const [inBundle, { data: statusRows }] = await Promise.all([
-    bundleLabels(supabase, rows),
-    rows.length ? supabase.rpc("document_books_status", { p_documents: rows.map((r) => r.id) }) : Promise.resolve({ data: [] }),
-  ]);
-  const statusOf = new Map(((statusRows ?? []) as BooksStatusRow[]).map((x) => [x.document_id, x]));
+  const inBundle = await bundleLabels(supabase, rows);
   const sorted = [...rows].sort((a, b) => (b.extractions?.approved_at ?? b.created_at).localeCompare(a.extractions?.approved_at ?? a.created_at));
   // The Books lock of each month shown: a reviewer's lock must be lifted before a document in it moves.
   const years = [...new Set(rows.map((r) => Number(r.document_month.slice(0, 4))))];
@@ -505,7 +572,17 @@ async function ApprovedTable({ rows, clientId, canMove, fyeMonth }: { rows: Row[
       books: booksOf(r.document_month),
     };
   });
-  return <ApprovedReview clientId={clientId} rows={approved} canMove={canMove} fyeMonth={fyeMonth} />;
+  return (
+    <ApprovedReview
+      clientId={clientId}
+      rows={approved}
+      canMove={canMove}
+      fyeMonth={fyeMonth}
+      counts={counts}
+      filters={SHOWS.map((k) => ({ key: k, href: link({ show: k === "all" ? "" : k }), current: k === show }))}
+      paging={{ page: at, pages, shown: shownIds.length, prev: at > 1 ? link({ show: show === "all" ? "" : show, page: String(at - 1) }) : null, next: at < pages ? link({ show: show === "all" ? "" : show, page: String(at + 1) }) : null }}
+    />
+  );
 }
 
 /**
@@ -555,6 +632,38 @@ function PayrollPending({ rows, submissions, clientId }: { rows: Row[]; submissi
           </table>
         </div>
       )}
+    </Card>
+  );
+}
+
+/**
+ * Excel files (batch upload, up to 500 rows each) waiting in this stream: the Batch Reviewer
+ * checks each file, then staff review its rows and post it from its page. Their months
+ * cannot be locked meanwhile.
+ */
+async function WaitingFiles({ files }: { files: WaitingFile[] }) {
+  const supabase = await supabaseServer();
+  const { data: drafts } = await supabase.from("ai_drafts").select("subject_id").eq("subject_table", "batch_uploads").eq("kind", "batch_review").in("status", ["open", "accepted"]).in("subject_id", files.map((f) => f.id));
+  const reviewed = new Set((drafts ?? []).map((d) => d.subject_id as string));
+  return (
+    <Card title={`Excel files to review (${files.length})`} className="mb-6">
+      <ul className="divide-y divide-separator-border">
+        {files.map((f) => (
+          <li key={f.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+            <div className="min-w-0">
+              <p className="text-body-medium text-text-primary">{f.file_name}</p>
+              <p className="text-caption-1-regular text-text-secondary tabular-nums">
+                {f.row_count} row{f.row_count === 1 ? "" : "s"} · {f.total != null ? peso.format(Number(f.total)) : "—"} · {f.first_date ?? "—"} to {f.last_date ?? "—"} · {f.source === "portal" ? "sent by the client" : "uploaded by staff"} {when(f.created_at)}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {f.status === "posting" ? <Badge tone="waiting">Part posted</Badge> : reviewed.has(f.id) ? <Badge tone="done">Checked by the Batch Reviewer</Badge> : <Badge tone="neutral">Waiting for the Batch Reviewer</Badge>}
+              <LinkButton href={`/app/clients/${f.client_id}/batch/${f.id}`} variant="secondary" size="sm">{f.status === "posting" ? "Post the rest" : "Review and post"}</LinkButton>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-2 text-caption-1-regular text-text-tertiary">The months these files cover cannot be locked until they are posted or set aside.</p>
     </Card>
   );
 }

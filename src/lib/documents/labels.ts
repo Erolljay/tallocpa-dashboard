@@ -43,7 +43,7 @@ export const SOURCE_LABELS: Record<string, string> = {
   portal: "Portal",
   staff: "Staff upload",
   email: "Email",
-  batch: "Batch",
+  batch: "Excel upload",
   telegram: "Telegram",
   link: "Upload link",
 };

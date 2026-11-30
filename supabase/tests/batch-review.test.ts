@@ -161,6 +161,33 @@ describe.skipIf(!url)("batch files: staged, reviewed by the AI, posted by staff"
     expect((await db.query(`select status, override_reason from public.batch_uploads where id = $1`, [id])).rows[0]).toEqual({ status: "posted", override_reason: "Deadline today; desk down" });
   });
 
+  it("posts a large file in parts, resumes after a part that fails, and keeps its months from being locked meanwhile", async () => {
+    const rows = [3, 4, 5, 6, 7].map((n) => ({ ...sale(n, `SI 40${n}`, "Arevalo Mart", "444-555-666", { date: "2027-02-0" + n }), account_id: acct.sales }));
+    // Row 6 is a charge sale with an other deduction, which the Books refuse: its part fails.
+    rows[3].fields = { ...rows[3].fields, other_deduction: "50.00" } as typeof rows[3]["fields"];
+    const id = await stage(STAFF, rows, "february.xlsx");
+    await as(REVIEWER_AI, `select public.ai_save_draft('batch_review', $1, 'batch_uploads', $2, '{"rows": []}', 'ok')`, [client, id]);
+    // A file still to review counts as waiting in the months it covers, which keeps them from being locked.
+    const waiting = async (month: string) => (await db.query(`select private.books_inbox_waiting($1, $2) as n`, [client, month])).rows[0].n as number;
+    expect([await waiting("2027-02-01"), await waiting("2027-03-01")]).toEqual([1, 0]);
+
+    const post = (limit: number, choices: unknown[] = []) => as(STAFF, `select public.post_staged_batch($1, $2, null, $3) as left`, [id, JSON.stringify(choices), limit]).then((r) => r.rows[0].left as number);
+    expect(await post(2)).toBe(3);
+    expect(await status(id)).toBe("posting");
+    // A part posted cannot be set aside.
+    await expect(as(STAFF, `select public.discard_batch($1, 'x')`, [id])).rejects.toThrow(/Part of this file is already posted/);
+    // The next part reaches row 6 and stops there, posting none of that part.
+    expect((await db.query(`select count(*)::int n from public.documents where batch_id = $1`, [id])).rows[0].n).toBe(2);
+    await expect(post(2)).rejects.toThrow(/Row 6: An other deduction is booked only on a cash sale/);
+    // The row is corrected (the test drops the deduction), and the rest posts.
+    await db.query(`update public.batch_rows set fields = fields - 'other_deduction' where batch_id = $1 and row_no = 6`, [id]);
+    expect(await post(100)).toBe(0);
+    const b = (await db.query(`select status, booked_count, total::text from public.batch_uploads where id = $1`, [id])).rows[0];
+    expect(b).toEqual({ status: "posted", booked_count: 5, total: "56000.00" });
+    expect(await waiting("2027-02-01")).toBe(0);
+    expect((await db.query(`select count(*)::int n from public.book_invoices i join public.documents d on d.id = i.document_id where d.batch_id = $1 and i.voided_at is null`, [id])).rows[0].n).toBe(5);
+  });
+
   it("lets the uploader set a waiting file aside, withdrawing the AI's draft", async () => {
     const id = await stage(CONTACT, [sale(3, "SI 3001", "Arevalo Mart", "444-555-666")]);
     await as(REVIEWER_AI, `select public.ai_save_draft('batch_review', $1, 'batch_uploads', $2, '{"rows": []}', 'ok')`, [client, id]);

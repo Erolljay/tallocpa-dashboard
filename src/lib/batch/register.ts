@@ -292,6 +292,11 @@ function checkRow(r: RawRow, ctx: BatchContext, seen: Set<string>): BatchRow {
   if (withholding > 0 && !atc) errors.push(`${sales ? "CWT" : "EWT"} needs its ATC.`);
   if (atc && !ATC_RE.test(atc)) errors.push(`The ATC "${atc}" is not in the form WC158.`);
   if (atc && withholding === 0) errors.push(`ATC ${atc} without a ${sales ? "CWT" : "EWT"} amount.`);
+  // What the Books refuse when the row posts as an invoice (book_write_invoice), caught here
+  // so the file is corrected before it is sent.
+  if (discount > 0 && vatWithheld > 0) errors.push("An SC/PWD discount is for individuals: a government customer's sale (with VAT withheld) has none.");
+  if (discount > 0 && exempt === 0) errors.push("The SC/PWD discount goes with VAT-exempt sales: enter the sale's exempt amount.");
+  if (total > 0 && withholding + vatWithheld > total) errors.push("The tax withheld is more than the total.");
 
   // Cash or charge.
   const paidText = (c.paid ?? "").trim().toLowerCase();
