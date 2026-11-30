@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { classify, describeLimit, parseLimit, toThreshold, type Threshold } from "./thresholds";
 
 /** As seeded by migration 20270116000002. */
-const benchmarkGap: Threshold = { direction: "above", amber: 16, red: 30, amberInclusive: true, redInclusive: false };
+const benchmarkGap: Threshold = { direction: "above", amber: 15, red: 30, amberInclusive: false, redInclusive: false };
 const salesDrop: Threshold = { direction: "above", amber: 20, red: 30, amberInclusive: true, redInclusive: true };
 const inputVat: Threshold = { direction: "above", amber: null, red: 75, amberInclusive: true, redInclusive: false };
 const incomeTax: Threshold = { direction: "below", amber: null, red: 2, amberInclusive: true, redInclusive: false };
@@ -12,8 +12,8 @@ describe("classify", () => {
   it("benchmark gap: amber at 16% below, red only over 30% below (RMO 5-2012)", () => {
     expect(classify(0, benchmarkGap)).toBe("green");
     expect(classify(15, benchmarkGap)).toBe("green");
-    expect(classify(15.99, benchmarkGap)).toBe("green");
-    expect(classify(16, benchmarkGap)).toBe("amber");
+    expect(classify(15.01, benchmarkGap)).toBe("amber");
+    expect(classify(16, benchmarkGap)).toBe("amber"); // RMO 5-2012: over 15% below is no longer low risk
     expect(classify(30, benchmarkGap)).toBe("amber");
     expect(classify(30.01, benchmarkGap)).toBe("red");
   });
@@ -58,7 +58,7 @@ describe("classify", () => {
   });
 
   it("reads a database row, numerics as text", () => {
-    expect(toThreshold({ direction: "above", amber: "16", red: "30", amber_inclusive: true, red_inclusive: false })).toEqual(benchmarkGap);
+    expect(toThreshold({ direction: "above", amber: "15", red: "30", amber_inclusive: false, red_inclusive: false })).toEqual(benchmarkGap);
     expect(toThreshold({ direction: "above", amber: null, red: 75, amber_inclusive: true, red_inclusive: false })).toEqual(inputVat);
   });
 });

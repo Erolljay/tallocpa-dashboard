@@ -22,7 +22,7 @@ const AUDIT_RULES: WikiAuditRule[] = readmeRows(readFileSync(path.join(RULES_DIR
   };
 });
 const AUDIT_THRESHOLDS: WikiAuditThreshold[] = [
-  { key: "benchmark_gap", label: "Below the industry benchmark (GPR, VAT rate)", direction: "above", amber: 16, red: 30, amberInclusive: true, redInclusive: false, unit: "pct", ruleKey: "rmo-05-2012", notes: "RMO 5-2012 III(6)." },
+  { key: "benchmark_gap", label: "Below the industry benchmark (GPR, VAT rate)", direction: "above", amber: 15, red: 30, amberInclusive: false, redInclusive: false, unit: "pct", ruleKey: "rmo-05-2012", notes: "RMO 5-2012 III(6)." },
   { key: "sales_drop", label: "Sales down from the prior year", direction: "above", amber: 20, red: 30, amberInclusive: true, redInclusive: true, unit: "pct", ruleKey: "rmo-22-2026", notes: "Q95." },
   { key: "income_tax_ratio", label: "Income tax due as % of gross sales", direction: "below", amber: null, red: 2, amberInclusive: true, redInclusive: false, unit: "pct", ruleKey: "rmo-22-2026", notes: "" },
 ];
@@ -189,7 +189,7 @@ describe("buildFirmWiki", () => {
     expect(nirc).toContain("**On hold: not approved by the Owner.**");
 
     const thresholds = byPath.get("BIR Audit Rules/Audit risk thresholds.md")!;
-    expect(thresholds).toContain("| Below the industry benchmark (GPR, VAT rate) | 16% or more | above 30% |");
+    expect(thresholds).toContain("| Below the industry benchmark (GPR, VAT rate) | above 15% | above 30% |");
     expect(thresholds).toContain("| Sales down from the prior year | 20% or more | 30% or more |");
     expect(thresholds).toContain("| Income tax due as % of gross sales | Off | below 2% |");
     expect(thresholds).toContain("[[BIR Audit Rules/RMO No. 5-2012]]");

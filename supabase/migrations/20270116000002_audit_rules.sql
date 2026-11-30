@@ -823,8 +823,8 @@ create table public.audit_risk_thresholds (
 create trigger audit after insert or update or delete on public.audit_risk_thresholds for each row execute function private.audit();
 
 insert into public.audit_risk_thresholds (key, label, direction, amber, red, amber_inclusive, red_inclusive, unit, rule_key, notes, sort_order) values
-  ('benchmark_gap', 'Below the industry benchmark (GPR, VAT rate)', 'above', 16, 30, true, false, 'pct', 'rmo-05-2012',
-   'The gap is how far below the benchmark, in % of the benchmark. RMO 5-2012 III(6): 15% or less below is low risk, 16% to 30% middle (amber from 16%), over 30% high (red above 30%). A risk indicator, never a target.', 10),
+  ('benchmark_gap', 'Below the industry benchmark (GPR, VAT rate)', 'above', 15, 30, false, false, 'pct', 'rmo-05-2012',
+   'The gap is how far below the benchmark, in % of the benchmark. RMO 5-2012 III(6): 15% or less below is low risk, 16% to 30% middle (amber above 15%, Owner 30 Nov 2026), over 30% high (red above 30%). A risk indicator, never a target.', 10),
   ('sales_drop', 'Sales down from the prior year', 'above', 20, 30, true, true, 'pct', 'rmo-22-2026',
    'Firm''s own line (Q95): amber at 20%, red at 30%. RMO 22-2026 names a "drastic decrease" in sales but states no percentage.', 20),
   ('vat_drop', 'VAT payments down from the prior year', 'above', 20, 30, true, true, 'pct', 'rmo-22-2026',

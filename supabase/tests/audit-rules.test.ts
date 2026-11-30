@@ -164,7 +164,7 @@ describe.skipIf(!url)("BIR audit rules library and audit-risk thresholds", () =>
     it("has exactly the eight keys step 10 reads, with these limits", async () => {
       const rows = (await db.query(`select key, direction, amber::float8 as amber, red::float8 as red, amber_inclusive, red_inclusive, unit, rule_key from public.audit_risk_thresholds order by sort_order`)).rows;
       expect(rows).toEqual([
-        { key: "benchmark_gap", direction: "above", amber: 16, red: 30, amber_inclusive: true, red_inclusive: false, unit: "pct", rule_key: "rmo-05-2012" },
+        { key: "benchmark_gap", direction: "above", amber: 15, red: 30, amber_inclusive: false, red_inclusive: false, unit: "pct", rule_key: "rmo-05-2012" },
         { key: "sales_drop", direction: "above", amber: 20, red: 30, amber_inclusive: true, red_inclusive: true, unit: "pct", rule_key: "rmo-22-2026" },
         { key: "vat_drop", direction: "above", amber: 20, red: 30, amber_inclusive: true, red_inclusive: true, unit: "pct", rule_key: "rmo-22-2026" },
         { key: "input_vat_ratio", direction: "above", amber: null, red: 75, amber_inclusive: true, red_inclusive: false, unit: "pct", rule_key: "rmo-22-2026" },
@@ -178,7 +178,8 @@ describe.skipIf(!url)("BIR audit rules library and audit-risk thresholds", () =>
 
     it("classifies at the stored limits as the rules say", async () => {
       const t = async (key: string) => toThreshold(await threshold(key));
-      expect(classify(16, await t("benchmark_gap"))).toBe("amber");
+      expect(classify(15, await t("benchmark_gap"))).toBe("green");
+      expect(classify(15.5, await t("benchmark_gap"))).toBe("amber");
       expect(classify(30, await t("benchmark_gap"))).toBe("amber");
       expect(classify(30.5, await t("benchmark_gap"))).toBe("red");
       expect(classify(20, await t("sales_drop"))).toBe("amber");

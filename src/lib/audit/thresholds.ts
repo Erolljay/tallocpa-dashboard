@@ -8,7 +8,7 @@
  * when that level is inclusive. Direction "below": value < limit, or value <= limit when
  * inclusive. Anything else is green.
  *
- * Seeded examples: benchmark_gap (amber 16 inclusive, red 30 exclusive) is amber at 16%
+ * Seeded examples: benchmark_gap (amber 15 exclusive, red 30 exclusive) is amber above 15%
  * below and red only over 30% below (RMO 5-2012); sales_drop (amber 20, red 30, both
  * inclusive) is amber at 20% and red at 30% (Q95); income_tax_ratio (below, red 2
  * exclusive) is red under 2% of gross sales.
