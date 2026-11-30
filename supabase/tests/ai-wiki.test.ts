@@ -192,7 +192,16 @@ describe.skipIf(!url)("the wiki tools, run as AI employees under row-level secur
       for (const p of all.pages as { path: string }[]) text.push(String((await run(MARKETER, firmWikiRead, { path: p.path })).markdown));
       const joined = text.join("\n");
       for (const s of ["Jaro Hardware", "Molo Builders", "TC-9981", EMAIL, "Prefers Viber"]) expect(joined).not.toContain(s);
-      expect(joined).toContain("The deadline rules are kept for staff and are not in your copy");
+      // Q99: the BIR deadline rules are firm reference AI employees read; the fee schedule stays out.
+      expect(joined).not.toContain("The deadline rules are kept for staff");
+      expect((all.pages as { path: string }[]).map((p) => p.path)).toContain("Deadlines/BIR deadline rules.md");
+      expect(joined).toContain("The fee schedule is not in your copy");
+    });
+
+    it("is not for the Client Concierge (Q99)", async () => {
+      await expect(run(CONCIERGE, firmWikiIndex)).rejects.toThrow(/not for the Client Concierge/);
+      await expect(run(CONCIERGE, firmWikiRead, { path: "Home" })).rejects.toThrow(/not for the Client Concierge/);
+      await expect(run(CONCIERGE, firmWikiSearch, { query: "house rules" })).rejects.toThrow(/not for the Client Concierge/);
     });
 
     it("refuses a path outside the wiki", async () => {

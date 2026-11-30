@@ -44,8 +44,9 @@ const notFound = (path: string) => new ToolRefusal(`No page "${path}" among the 
 const notYourClient = (ref: string) => new ToolRefusal(`No client "${ref}" in the Client Wiki among the clients assigned to you.`);
 
 async function firmPages(ctx: ToolContext): Promise<WikiPage[]> {
-  const { wikiReader, loadAiFirmWiki } = await load();
+  const { wikiReader, mayReadFirmWiki, loadAiFirmWiki } = await load();
   const reader = await wikiReader(ctx.db);
+  mayReadFirmWiki(reader);
   return buildFirmWiki(await loadAiFirmWiki(ctx.db, reader, ctx.today));
 }
 

@@ -288,9 +288,9 @@
     "semantic_hash": ""
   },
   "docs/DECISIONS.md": {
-    "mtime": 1796035609.6947637,
-    "seen": 1796036339.2370677,
-    "ast_hash": "0ccdd63202be775d72c85ec1002e4aaa",
+    "mtime": 1796043905.6632988,
+    "seen": 1796044392.2877874,
+    "ast_hash": "6858c221643b8b934b6a053438434b3e",
     "semantic_hash": ""
   },
   "docs/SETUP.md": {
@@ -5604,15 +5604,15 @@
     "semantic_hash": ""
   },
   "supabase/tests/ai-employees.test.ts": {
-    "mtime": 1796039114.2511544,
-    "seen": 1796039382.8460338,
-    "ast_hash": "31f37138074fe1c892c18f1370b0f627",
+    "mtime": 1796043905.6627612,
+    "seen": 1796044392.284729,
+    "ast_hash": "fdf045e2fb7824d934634c19944b44d3",
     "semantic_hash": ""
   },
   "docs/AI-WORKFORCE.md": {
-    "mtime": 1796043293.4434028,
-    "seen": 1796043555.973061,
-    "ast_hash": "5f3be686907756c8e4bf1bbd8471d20b",
+    "mtime": 1796044382.322222,
+    "seen": 1796044392.2877853,
+    "ast_hash": "181010a133e2d7e0aabfcacaaa7b0ca0",
     "semantic_hash": ""
   },
   "src/app/api/mcp/[ai]/route.ts": {
@@ -7656,9 +7656,9 @@
     "semantic_hash": ""
   },
   "supabase/tests/call-scripts.test.ts": {
-    "mtime": 1796039114.2511544,
-    "seen": 1796039382.8467124,
-    "ast_hash": "05fb39eed7419a9ec27bc4758451f868",
+    "mtime": 1796044176.645056,
+    "seen": 1796044392.2851524,
+    "ast_hash": "e78fd46311a8141e876a1750578c71a9",
     "semantic_hash": ""
   },
   "docs/ai-desks/research-assistant/prospect-brief/SKILL.md": {
@@ -7722,15 +7722,15 @@
     "semantic_hash": ""
   },
   "src/lib/wiki/ai-load.ts": {
-    "mtime": 1796043293.4474027,
-    "seen": 1796043555.9696028,
-    "ast_hash": "6040c4693c8b77b7d5577ee264964998",
+    "mtime": 1796043905.6623282,
+    "seen": 1796044392.2837896,
+    "ast_hash": "d13f7c652593a94b17948d9738fadc1b",
     "semantic_hash": ""
   },
   "src/lib/wiki/ai-tools.ts": {
-    "mtime": 1796043293.4474027,
-    "seen": 1796043555.969605,
-    "ast_hash": "b9b1b45e5c80964eaeb832dce605396d",
+    "mtime": 1796043911.045214,
+    "seen": 1796044392.2837918,
+    "ast_hash": "f91e5257c087d07e205fabc639802faa",
     "semantic_hash": ""
   },
   "src/lib/wiki/pg-rest.test.ts": {
@@ -7758,9 +7758,9 @@
     "semantic_hash": ""
   },
   "supabase/tests/ai-wiki.test.ts": {
-    "mtime": 1796043293.4474027,
-    "seen": 1796043555.970666,
-    "ast_hash": "25d7c76f072663a5aa970f3380d05aae",
+    "mtime": 1796043920.0725055,
+    "seen": 1796044392.2849221,
+    "ast_hash": "d221ed61debb2932badf720eeb7d2749",
     "semantic_hash": ""
   },
   "pnpm-lock.yaml": {

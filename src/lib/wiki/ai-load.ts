@@ -47,6 +47,13 @@ export async function wikiReader(db: Queryable): Promise<WikiReader> {
 }
 
 /** Refuses an AI employee that may not read any client's wiki. */
+/** The Firm Wiki holds the firm's internal plans and decisions: not for the client-facing Client Concierge (Owner, Q99). */
+export const NO_FIRM_WIKI = ["client_concierge"] as const;
+
+export function mayReadFirmWiki(r: WikiReader): void {
+  if ((NO_FIRM_WIKI as readonly string[]).includes(r.key)) throw new ToolRefusal("The Firm Wiki is not for the Client Concierge.");
+}
+
 export function mayReadClientWiki(r: WikiReader): void {
   if (!r.clientData) throw new ToolRefusal("You do not read client data: only the Firm Wiki (firm_wiki_index, firm_wiki_read, firm_wiki_search).");
   if ((NO_CLIENT_WIKI as readonly string[]).includes(r.key)) throw new ToolRefusal("The Client Wiki is not for the Client Concierge.");
@@ -60,7 +67,6 @@ export async function loadAiFirmWiki(db: Queryable, reader: WikiReader, today: s
   return {
     ...input,
     withheld: {
-      deadlineRules: "The deadline rules are kept for staff and are not in your copy of the Firm Wiki. Each return's due date is on the client's Deadlines page.",
       feeSchedule: "The fee schedule is not in your copy of the Firm Wiki.",
     },
   };
