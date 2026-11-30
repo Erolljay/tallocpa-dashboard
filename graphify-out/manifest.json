@@ -288,9 +288,9 @@
     "semantic_hash": ""
   },
   "docs/DECISIONS.md": {
-    "mtime": 1796006264.3916466,
-    "seen": 1796007708.1798224,
-    "ast_hash": "f6ab1e00c0216715c04d7f9c0e96b2ba",
+    "mtime": 1796007866.0791383,
+    "seen": 1796009646.669593,
+    "ast_hash": "c40bf5d356c94547cb7067ce4e00d3c0",
     "semantic_hash": ""
   },
   "docs/SETUP.md": {
@@ -1842,21 +1842,21 @@
     "semantic_hash": ""
   },
   "src/lib/deadlines/morning.test.ts": {
-    "mtime": 1795962088.0332913,
-    "seen": 1795964893.6495821,
-    "ast_hash": "10a4a34f075960fd1d4b9fb23a2d60df",
+    "mtime": 1796009401.9269674,
+    "seen": 1796009646.6601105,
+    "ast_hash": "89d2e7fcb5f64081c7819e22bb46ef2a",
     "semantic_hash": ""
   },
   "src/lib/deadlines/morning.ts": {
-    "mtime": 1795962088.0332913,
-    "seen": 1795964893.6495838,
-    "ast_hash": "0e1b968e70543dea4f3c303eeeeeb240",
+    "mtime": 1796009401.9269674,
+    "seen": 1796009646.660112,
+    "ast_hash": "1dfd330eb5b75068dcf3ecc0dcc6de7a",
     "semantic_hash": ""
   },
   "src/lib/deadlines/run.ts": {
-    "mtime": 1795962088.0332913,
-    "seen": 1795964893.649586,
-    "ast_hash": "c81438f749c636952b6eb0f4d6596705",
+    "mtime": 1796009401.9269674,
+    "seen": 1796009646.6601136,
+    "ast_hash": "d00a078c220b3e9713ea77189ace7447",
     "semantic_hash": ""
   },
   "src/lib/deadlines/safeguards-load.ts": {
@@ -3576,9 +3576,9 @@
     "semantic_hash": ""
   },
   "src/app/(platform)/app/clients/[id]/client-tabs.tsx": {
-    "mtime": 1795969420.7948043,
-    "seen": 1795970178.5038257,
-    "ast_hash": "34d5804fe430cfa67359850142d7bf3e",
+    "mtime": 1796009401.924572,
+    "seen": 1796009646.6482701,
+    "ast_hash": "56d312b628fba8e647806cef4e5a6683",
     "semantic_hash": ""
   },
   "src/app/(platform)/app/clients/[id]/doc-review-actions.tsx": {
@@ -3648,9 +3648,9 @@
     "semantic_hash": ""
   },
   "src/app/(platform)/app/clients/[id]/page.tsx": {
-    "mtime": 1795969271.5413606,
-    "seen": 1795970178.504308,
-    "ast_hash": "601788b789569774c7a0809146a0e556",
+    "mtime": 1796009401.924572,
+    "seen": 1796009646.6485498,
+    "ast_hash": "75c5b84060365ee649c976727629a1d2",
     "semantic_hash": ""
   },
   "src/app/(platform)/app/clients/[id]/payroll/actions.ts": {
@@ -3900,9 +3900,9 @@
     "semantic_hash": ""
   },
   "src/app/(platform)/app/deadlines/page.tsx": {
-    "mtime": 1795962087.9948955,
-    "seen": 1795964893.646701,
-    "ast_hash": "1a1745fa027a5fef9cfded56c9935387",
+    "mtime": 1796009401.924572,
+    "seen": 1796009646.649626,
+    "ast_hash": "046297c526a929e4ca4a67d5204887a9",
     "semantic_hash": ""
   },
   "src/app/(platform)/app/deadlines/step-progress.tsx": {
@@ -4110,15 +4110,15 @@
     "semantic_hash": ""
   },
   "src/app/(platform)/app/nav/app-nav.tsx": {
-    "mtime": 1795962087.9983294,
-    "seen": 1795964893.646784,
-    "ast_hash": "e0789656341fd9adec845bcd9a9302e0",
+    "mtime": 1796009401.924572,
+    "seen": 1796009646.650679,
+    "ast_hash": "bac852cd7164cf471b2f130d5cb1a5dc",
     "semantic_hash": ""
   },
   "src/app/(platform)/app/nav/section-tabs.tsx": {
-    "mtime": 1795962087.9992146,
-    "seen": 1795964893.6467855,
-    "ast_hash": "205b52d7d67e18faa1b1502ea6e46d63",
+    "mtime": 1796009401.924572,
+    "seen": 1796009646.650681,
+    "ast_hash": "40ada9ed62cc01453c23c6f1d5645c05",
     "semantic_hash": ""
   },
   "src/app/(platform)/app/nav/sidebar-toggle.tsx": {
@@ -5604,9 +5604,9 @@
     "semantic_hash": ""
   },
   "supabase/tests/ai-employees.test.ts": {
-    "mtime": 1796007381.2948952,
-    "seen": 1796007708.1771495,
-    "ast_hash": "e92fa61cabbeb6458be3b2b332104ec8",
+    "mtime": 1796009401.9269674,
+    "seen": 1796009646.6673884,
+    "ast_hash": "cbdf8e2c875296fead9936ad2b0eeb66",
     "semantic_hash": ""
   },
   "docs/AI-WORKFORCE.md": {
@@ -5628,9 +5628,9 @@
     "semantic_hash": ""
   },
   "src/lib/filings/ai-tools.ts": {
-    "mtime": 1795962088.0386617,
-    "seen": 1795964893.649788,
-    "ast_hash": "d8741eab68c188579175316d02a95de4",
+    "mtime": 1796009401.9269674,
+    "seen": 1796009646.6609812,
+    "ast_hash": "1f69bc9eeaa40e727a60fb420cabb2b9",
     "semantic_hash": ""
   },
   "src/lib/ledger/ai-tools.ts": {
@@ -5688,9 +5688,9 @@
     "semantic_hash": ""
   },
   "src/lib/mcp/registry.ts": {
-    "mtime": 1796007463.341421,
-    "seen": 1796007708.1707213,
-    "ast_hash": "90fef1b330178af9d4c944da28286290",
+    "mtime": 1796009401.9269674,
+    "seen": 1796009646.6624453,
+    "ast_hash": "fa0408da92d74a483f69258de9b47309",
     "semantic_hash": ""
   },
   "src/lib/mcp/resources.ts": {
@@ -6018,9 +6018,9 @@
     "semantic_hash": ""
   },
   "src/app/(platform)/app/bir-mail/[id]/page.tsx": {
-    "mtime": 1795962087.986545,
-    "seen": 1795964893.6465,
-    "ast_hash": "7a6f8fb6dd71c4924e2cdea7065df652",
+    "mtime": 1796009401.9229674,
+    "seen": 1796009646.6440055,
+    "ast_hash": "39263da0c4a1148f7dd3d325c5a08ac1",
     "semantic_hash": ""
   },
   "src/app/(platform)/app/bir-mail/actions.ts": {
@@ -6120,9 +6120,9 @@
     "semantic_hash": ""
   },
   "src/lib/calendar/ai-tools.ts": {
-    "mtime": 1795962088.026011,
-    "seen": 1795964893.6490164,
-    "ast_hash": "da670176378f794ab597742e5752d41f",
+    "mtime": 1796009401.9269674,
+    "seen": 1796009646.6591482,
+    "ast_hash": "5c374b24c126d29bb75bf64dfd923239",
     "semantic_hash": ""
   },
   "src/lib/calendar/schedule.test.ts": {
@@ -6132,9 +6132,9 @@
     "semantic_hash": ""
   },
   "src/lib/calendar/schedule.ts": {
-    "mtime": 1795962088.0292912,
-    "seen": 1795964893.6490366,
-    "ast_hash": "bfdd0011114947637ef4db4d5cd56f0c",
+    "mtime": 1796009401.9269674,
+    "seen": 1796009646.659315,
+    "ast_hash": "b63e38cec4021d0727fddf6e24e427fc",
     "semantic_hash": ""
   },
   "src/lib/payment-proof/ai-tools.ts": {
@@ -6870,9 +6870,9 @@
     "semantic_hash": ""
   },
   "docs/SECOND-MEMORY.md": {
-    "mtime": 1796007449.4628975,
-    "seen": 1796007708.179867,
-    "ast_hash": "8e984e82a62becbed32c8b48bfe63864",
+    "mtime": 1796007866.078638,
+    "seen": 1796009646.6696284,
+    "ast_hash": "49ae984e4b0383f5be5952d9e5d893df",
     "semantic_hash": ""
   },
   "src/app/(platform)/app/settings/firm-wiki/route.ts": {
@@ -6888,9 +6888,9 @@
     "semantic_hash": ""
   },
   "src/lib/wiki/firm-wiki.test.ts": {
-    "mtime": 1796007381.2926595,
-    "seen": 1796007708.176405,
-    "ast_hash": "ec8fd0d8eaba15aa2516b6e9daaa4c08",
+    "mtime": 1796008020.1599848,
+    "seen": 1796009646.666711,
+    "ast_hash": "508fc83c08a872acb2014be4c95eb321",
     "semantic_hash": ""
   },
   "src/lib/wiki/firm-wiki.ts": {
@@ -6990,9 +6990,9 @@
     "semantic_hash": ""
   },
   "src/app/(platform)/app/clients/[id]/brief/actions.ts": {
-    "mtime": 1795969420.7881606,
-    "seen": 1795970178.503816,
-    "ast_hash": "ee8bf24b3ed76a4f954da52aeb49ded3",
+    "mtime": 1796009401.924572,
+    "seen": 1796009646.6481133,
+    "ast_hash": "b7430b9615c6e11b8fc19873e9bf919a",
     "semantic_hash": ""
   },
   "src/app/(platform)/app/clients/[id]/brief/forms.tsx": {
@@ -7002,9 +7002,9 @@
     "semantic_hash": ""
   },
   "src/app/(platform)/app/clients/[id]/brief/page.tsx": {
-    "mtime": 1796007449.4628975,
-    "seen": 1796007708.1529205,
-    "ast_hash": "7adb8595fa3d4b4fd80ea5451b6822ea",
+    "mtime": 1796009401.924572,
+    "seen": 1796009646.648267,
+    "ast_hash": "5ce72c372e8a25ff6c8203d9021b0268",
     "semantic_hash": ""
   },
   "src/app/(platform)/app/settings/industries/actions.ts": {
@@ -7122,9 +7122,9 @@
     "semantic_hash": ""
   },
   "src/app/(platform)/app/settings/audit-rules/page.tsx": {
-    "mtime": 1796007381.2918375,
-    "seen": 1796007708.1576686,
-    "ast_hash": "8b55c6079176af0f07872d5d78a768ad",
+    "mtime": 1796008120.932209,
+    "seen": 1796009646.6515856,
+    "ast_hash": "08b7d973f2d1d0d5db1f31974d112b89",
     "semantic_hash": ""
   },
   "src/app/(platform)/app/settings/benchmarks/actions.ts": {
@@ -7224,15 +7224,15 @@
     "semantic_hash": ""
   },
   "src/lib/audit/thresholds.test.ts": {
-    "mtime": 1796007381.2926595,
-    "seen": 1796007708.1652644,
-    "ast_hash": "cabbdf30b900dfc7a7af907d9d165078",
+    "mtime": 1796008020.1580393,
+    "seen": 1796009646.6583667,
+    "ast_hash": "0b571d8802b093f0dfbeb35bc4362dfb",
     "semantic_hash": ""
   },
   "src/lib/audit/thresholds.ts": {
-    "mtime": 1796007381.2926595,
-    "seen": 1796007708.1652663,
-    "ast_hash": "7721073202245a5567471b6efb79f287",
+    "mtime": 1796007858.2635655,
+    "seen": 1796009646.658369,
+    "ast_hash": "66e86bc81a08c151064e911af6dd3402",
     "semantic_hash": ""
   },
   "src/lib/mcp/resources.test.ts": {
@@ -7242,15 +7242,93 @@
     "semantic_hash": ""
   },
   "supabase/tests/audit-rules.test.ts": {
-    "mtime": 1796007381.2948952,
-    "seen": 1796007708.1773698,
-    "ast_hash": "a1dfad306944cc022e97f0a99113fea6",
+    "mtime": 1796007858.2631598,
+    "seen": 1796009646.6675646,
+    "ast_hash": "05b97924ad12a31c99bd68739529d6d9",
     "semantic_hash": ""
   },
   "supabase/tests/benchmark-check.test.ts": {
     "mtime": 1796007467.7829638,
     "seen": 1796007708.1774354,
     "ast_hash": "4378cb205ec4fbec252fe0da87923d5e",
+    "semantic_hash": ""
+  },
+  "src/app/(platform)/app/audit/page.tsx": {
+    "mtime": 1796009401.9229674,
+    "seen": 1796009646.6440017,
+    "ast_hash": "9a505e8d3a224a928e04860ed26bcc4b",
+    "semantic_hash": ""
+  },
+  "src/app/(platform)/app/clients/[id]/audit-risk-badge.tsx": {
+    "mtime": 1796009401.9229674,
+    "seen": 1796009646.6442025,
+    "ast_hash": "8a85b94bf85465ffbe1a450ad9204c82",
+    "semantic_hash": ""
+  },
+  "src/app/(platform)/app/clients/[id]/audit/actions.ts": {
+    "mtime": 1796009401.9229674,
+    "seen": 1796009646.644205,
+    "ast_hash": "30d9d3836199b57cbe4c37e461c63c4c",
+    "semantic_hash": ""
+  },
+  "src/app/(platform)/app/clients/[id]/audit/forms.tsx": {
+    "mtime": 1796009401.924572,
+    "seen": 1796009646.6442065,
+    "ast_hash": "45e363fb78f8c6a5c6700a172acd5bb8",
+    "semantic_hash": ""
+  },
+  "src/app/(platform)/app/clients/[id]/audit/page.tsx": {
+    "mtime": 1796009401.924572,
+    "seen": 1796009646.6442091,
+    "ast_hash": "a40ae4d2faa202a6aa0ffd944785fb9d",
+    "semantic_hash": ""
+  },
+  "src/app/(platform)/app/clients/[id]/brief/audit-forms.tsx": {
+    "mtime": 1796009401.924572,
+    "seen": 1796009646.648134,
+    "ast_hash": "ab01a28bbda190221972a6d52be5ff9c",
+    "semantic_hash": ""
+  },
+  "src/app/(platform)/app/clients/[id]/brief/audit-readiness.tsx": {
+    "mtime": 1796009401.924572,
+    "seen": 1796009646.6481376,
+    "ast_hash": "76e1094b092e67b108c8a9f72960615c",
+    "semantic_hash": ""
+  },
+  "src/lib/audit/case-deadlines.test.ts": {
+    "mtime": 1796009401.924572,
+    "seen": 1796009646.6582828,
+    "ast_hash": "a0afe7b9336a465ea378b5d62df8437c",
+    "semantic_hash": ""
+  },
+  "src/lib/audit/case-deadlines.ts": {
+    "mtime": 1796009401.924572,
+    "seen": 1796009646.6582854,
+    "ast_hash": "d6522de2be5764b1b3256a458539bdf3",
+    "semantic_hash": ""
+  },
+  "src/lib/audit/risk-ai-tools.ts": {
+    "mtime": 1796009401.924572,
+    "seen": 1796009646.6583426,
+    "ast_hash": "36b78c23071bb7ef030d09aaef0911c1",
+    "semantic_hash": ""
+  },
+  "src/lib/audit/risk-check.test.ts": {
+    "mtime": 1796009401.924572,
+    "seen": 1796009646.6583445,
+    "ast_hash": "b0eab648d2360ab63da757d743168eab",
+    "semantic_hash": ""
+  },
+  "src/lib/audit/risk-check.ts": {
+    "mtime": 1796009401.924572,
+    "seen": 1796009646.658346,
+    "ast_hash": "c91614da0b75b9e6774134b69eba5a08",
+    "semantic_hash": ""
+  },
+  "supabase/tests/audit-risk-and-cases.test.ts": {
+    "mtime": 1796009401.9269674,
+    "seen": 1796009646.6675618,
+    "ast_hash": "0560a850e03f8de69d69024e5c95dade",
     "semantic_hash": ""
   },
   "pnpm-lock.yaml": {
