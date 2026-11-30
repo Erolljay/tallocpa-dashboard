@@ -292,4 +292,20 @@ describe("buildClientWiki for a reader without books access (booksWithheld, step
     expect(owner.some((p) => p.path.includes("/Books/"))).toBe(true);
     expect(owner.find((p) => p.path === at("Client Brief"))!.markdown).toContain("## Benchmark check");
   });
+
+  it("lists the SEC GIS and AFS due dates on Deadlines, and nothing without them (Q100)", () => {
+    const base = fixture();
+    expect(buildClientWikiPage(base, at("Deadlines"))!.markdown).not.toContain("## SEC annual filings");
+    const input = {
+      ...base,
+      secDeadlines: [
+        { year: 2026, kind: "afs" as const, label: "SEC – AFS", dueOn: "2026-05-11", basis: "Last digit 1 of the 2026 schedule", flag: null, filed: false, filedOn: null, filedReference: null },
+        { year: 2026, kind: "gis" as const, label: "SEC – GIS", dueOn: "2026-05-15", basis: "30 days after the 15 April meeting", flag: "Meeting not held — confirm with client", filed: true, filedOn: "2026-05-10", filedReference: "EF-123" },
+      ],
+    };
+    const md = buildClientWikiPage(input, at("Deadlines"))!.markdown;
+    expect(md).toContain("## SEC annual filings");
+    expect(md).toContain("| 2026-05-15 | SEC – GIS | 2026 | Filed 2026-05-10 · EF-123 | 30 days after the 15 April meeting — Meeting not held — confirm with client |");
+    expect(md).toMatch(/\| 2026-05-11 \| SEC – AFS \| 2026 \| (Overdue|Open) \|/);
+  });
 });

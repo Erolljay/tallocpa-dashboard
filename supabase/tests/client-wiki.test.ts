@@ -112,7 +112,7 @@ describe.skipIf(!url)("the Client Wiki's sources follow row-level security", () 
       await db.query(`insert into public.audit_risk_explanations (client_id, taxable_year, signal_key, explanation, prepared_by) values ($1, 2025, (select key from public.audit_risk_thresholds limit 1), 'Because.', $2)`, [c, author]);
       const k = (await db.query(`insert into public.registration_cases (client_id, kind, period_year, lgu_served, employer, opened_by) values ($1, 'renewal', 2026, true, false, $2) returning id`, [c, OWNER])).rows[0].id;
       const step = (await db.query(`insert into public.registration_steps (case_id, code, agency, label, reference_label, sort_order) values ($1, 'barangay', 'barangay', 'Barangay clearance', 'Clearance no.', 1) returning id`, [k])).rows[0].id;
-      await db.query(`insert into public.registration_step_files (step_id, case_id, client_id, file_name, mime_type, size_bytes, storage_path) values ($1, $2, $3, 'clearance.pdf', 'application/pdf', 10, $4)`, [step, k, c, `${c}/${k}/clearance.pdf`]);
+      await db.query(`insert into public.registration_step_files (step_id, case_id, client_id, file_name, mime_type, size_bytes, storage_path) values ($1, $2, $3, 'clearance.pdf', 'application/pdf', 10, $4)`, [step, k, c, `${c}/${k}/clearance.pdf`]);      await db.query(`insert into public.sec_deadline_dates (client_id, year, kind, due_on, last_day, basis) values ($1, 2026, 'gis', '2026-05-15', '2026-05-15', 'test')`, [c]);
     }
   });
 

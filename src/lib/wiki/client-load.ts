@@ -164,7 +164,7 @@ export async function loadClientWiki(supabase: SupabaseClient, clientId: string,
 
   const [
     registration, branch, contacts, team, staff, engagements, chosen, profile, brief, latestVersion, rules, obligations, filings, files, paymentMail, birMail,
-    requests, meetings, timeline, cases, events, scripts, explanations, registrationCases, registrationFiles, ...monthStatus
+    requests, meetings, timeline, cases, events, scripts, explanations, registrationCases, registrationFiles, secDeadlines, ...monthStatus
   ] = await Promise.all([
     supabase.from("client_registrations").select("registration_date, tax_types").eq("client_id", id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
     client.branch_id ? supabase.from("branches").select("name").eq("id", client.branch_id as string).maybeSingle() : Promise.resolve({ data: null, error: null }),
@@ -208,6 +208,8 @@ export async function loadClientWiki(supabase: SupabaseClient, clientId: string,
       .eq("client_id", id)
       .order("opened_at"),
     supabase.from("registration_step_files").select("step_id, file_name").eq("client_id", id).order("created_at").order("file_name"),
+    // SEC GIS and AFS due dates (Q100), computed by the app and stored; filed from the year's SEC filings case.
+    supabase.from("sec_deadlines").select("year, kind, label, due_on, basis, flag, filed, filed_on, filed_reference").eq("client_id", id).order("due_on"),
     ...(withheld ? [] : Array.from({ length: BOOKS_YEARS }, (_, i) => supabase.rpc(options.functions.monthStatus, { p_client: id, p_year: year - BOOKS_YEARS + 1 + i }))),
   ]);
 
@@ -460,6 +462,18 @@ export async function loadClientWiki(supabase: SupabaseClient, clientId: string,
       events: eventsOf(c.id).map((e) => ({ kind: EVENT_LABEL[e.kind] ?? e.kind, due: auditDeadlineLabel(e.kind, c.authority_kind), receivedOn: e.received_on, dueOn: e.due_on, dueBasis: e.due_basis, doneOn: e.done_on, notes: e.notes })),
     })),
     kickoffScripts: ((scripts.data ?? []) as { status: string; prepared_at: string; body_md: string }[]).map((s) => ({ status: s.status === "ready" ? "Ready" : "Draft", preparedAt: s.prepared_at, bodyMd: s.body_md })),
+    // None when the reader may not see them (row-level security) or the client files no SEC reports.
+    secDeadlines: ((secDeadlines.data ?? []) as { year: number; kind: "gis" | "afs"; label: string; due_on: string; basis: string | null; flag: string | null; filed: boolean; filed_on: string | null; filed_reference: string | null }[]).map((d) => ({
+      year: d.year,
+      kind: d.kind,
+      label: d.label,
+      dueOn: d.due_on,
+      basis: d.basis,
+      flag: d.flag,
+      filed: d.filed,
+      filedOn: d.filed_on,
+      filedReference: d.filed_reference,
+    })),
     registrations: caseRows.map((k) => ({
       id: k.id,
       kind: CASE_KINDS[k.kind] ?? k.kind,

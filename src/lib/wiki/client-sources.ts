@@ -30,6 +30,7 @@ export const CLIENT_WIKI_TABLES = [
   "registration_cases",
   "registration_steps",
   "registration_step_files",
+  "sec_deadlines",
 ] as const;
 
 /**

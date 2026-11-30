@@ -356,6 +356,21 @@ export interface ClientWikiInput {
   kickoffScripts: WikiKickoffScript[];
   /** Registration cases, open and closed. None when the reader may not see them (row-level security). */
   registrations: WikiRegistrationCase[];
+  /** SEC GIS and AFS due dates (Q100). Optional: none for clients that file no SEC reports. */
+  secDeadlines?: WikiSecDeadline[];
+}
+
+/** One SEC annual filing due date, as computed and stored by the app (Q100). */
+export interface WikiSecDeadline {
+  year: number;
+  kind: "gis" | "afs";
+  label: string;
+  dueOn: string;
+  basis: string | null;
+  flag: string | null;
+  filed: boolean;
+  filedOn: string | null;
+  filedReference: string | null;
 }
 
 // ── Helpers ─────────────────────────────────────────────────────
@@ -671,8 +686,21 @@ function deadlinesPage(input: ClientWikiInput, p: Plan): WikiPage {
         ? table(["Due", "What", "Case", "Basis"], auditDue.map(({ c, e }) => [e.dueOn, e.due, wikilink(p.auditYears.get(c.year)!, `${c.year} case`), e.dueBasis]))
         : "No open audit deadlines."
     }`,
+    ...secSection(input),
   ];
   return page(input, p, p.deadlines, { title: "Deadlines", type: "deadlines" }, parts.join("\n\n"));
+}
+
+/** SEC annual filings (Q100): the GIS and AFS due dates, by year then due date; nothing for a client with none. */
+function secSection(input: ClientWikiInput): string[] {
+  const rows = [...(input.secDeadlines ?? [])].sort((a, b) => b.year - a.year || byString(a.dueOn, b.dueOn) || byString(a.kind, b.kind));
+  if (!rows.length) return [];
+  return [
+    `## SEC annual filings\n\n${table(
+      ["Due", "Filing", "Year", "Status", "Basis"],
+      rows.map((d) => [d.dueOn, d.label, String(d.year), d.filed ? `Filed${d.filedOn ? ` ${d.filedOn}` : ""}${d.filedReference ? ` · ${d.filedReference}` : ""}` : d.dueOn < input.generatedOn ? "Overdue" : "Open", [d.basis, d.flag].filter(Boolean).join(" — ") || null]),
+    )}`,
+  ];
 }
 
 const FILE_KIND: Record<string, string> = { filed_copy: "Filed copy", payment_proof: "Proof of payment", validation_report: "Validation report", esubmission_dat: "eSubmission DAT file" };
