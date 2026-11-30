@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
-import { Badge, Card, PageHeader, Skeleton } from "@/components/ui";
+import { AnchorButton, Badge, Card, PageHeader, Skeleton } from "@/components/ui";
 import { requireStaff } from "@/lib/auth";
 import type { Branch } from "@/lib/branches";
 import {
@@ -17,7 +17,7 @@ import {
 } from "@/lib/clients/brief";
 import { lastCompleteYear, loadBenchmarkCheck, type BenchmarkCheck } from "@/lib/audit/benchmark-check";
 import { loadRiskCheck, type RiskCheck } from "@/lib/audit/risk-check";
-import { statusLabel, statusTone, taxpayerTypeLabel } from "@/lib/clients/labels";
+import { currentClientStatuses, statusLabel, statusTone, taxpayerTypeLabel } from "@/lib/clients/labels";
 import { TAX_TYPES, type TaxType } from "@/lib/clients/obligations";
 import { manilaToday } from "@/lib/filings/run";
 import { supabaseServer } from "@/lib/supabase/server";
@@ -129,7 +129,16 @@ async function ClientBrief({ params, searchParams }: Pick<PageProps<"/app/client
       <PageHeader
         title={client.name}
         description={<span className="tabular-nums">{client.code} · Client Brief: what every person and AI employee reads before working on this client. Internal; never shown in the portal.</span>}
-        actions={<Badge tone={statusTone[client.status as keyof typeof statusTone]}>{statusLabel[client.status]}</Badge>}
+        actions={
+          <>
+            {isOwner && currentClientStatuses.includes(client.status) && (
+              <AnchorButton href={`/app/settings/client-wiki?client=${id}`} download variant="secondary" size="sm" title="This client's section of your Client Wiki, as an Obsidian vault. Contains client data: keep it on your own device.">
+                Download Client Wiki
+              </AnchorButton>
+            )}
+            <Badge tone={statusTone[client.status as keyof typeof statusTone]}>{statusLabel[client.status]}</Badge>
+          </>
+        }
       />
       <ClientTabs clientId={id} active="brief" work={canWork} />
 

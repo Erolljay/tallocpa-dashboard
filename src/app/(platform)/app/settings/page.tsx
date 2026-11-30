@@ -16,7 +16,7 @@ export default function SettingsPage() {
     <>
       <PageHeader
         title="Settings"
-        description="Brand, fee schedule, branches and your stand-in, the Firm Wiki, where clients pay, BIR deadline rules and non-working days. Rule changes move the due dates of filings not yet filed; filed ones keep their dates."
+        description="Brand, fee schedule, branches and your stand-in, the Firm Wiki and Client Wiki, where clients pay, BIR deadline rules and non-working days. Rule changes move the due dates of filings not yet filed; filed ones keep their dates."
       />
       <div className="mb-6 grid gap-4 sm:grid-cols-2">
         <Card title="Brand" actions={<Link href="/app/settings/brand" className="text-body-regular text-button-ghost-foreground hover:underline">Open</Link>}>
@@ -51,6 +51,9 @@ export default function SettingsPage() {
         </Card>
         <Card title="Firm Wiki (Obsidian)" actions={<AnchorButton href="/app/settings/firm-wiki" download variant="secondary" size="sm">Download vault</AnchorButton>}>
           <p className="text-body-regular text-text-secondary">The firm&apos;s rules, deadlines, fee schedule, chart templates and SOPs as an Obsidian vault, built from the app when you download it. No client data. Make changes in the app, never in the vault.</p>
+        </Card>
+        <Card title="Client Wiki (Obsidian)" actions={<AnchorButton href="/app/settings/client-wiki" download variant="secondary" size="sm">Download all clients</AnchorButton>}>
+          <p className="text-body-regular text-text-secondary">Your clients&apos; memory as an Obsidian vault — for you only; contains client data; keep it on your own device. One client&apos;s vault downloads from its Client Brief.</p>
         </Card>
       </div>
       <Suspense fallback={<Skeleton rows={3} />}>
