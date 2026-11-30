@@ -1,6 +1,6 @@
 /** A client with something on every page, for the Client Wiki tests. */
 import { EMPTY_BRIEF } from "@/lib/clients/brief";
-import type { ClientWikiInput, WikiMeeting } from "./client-wiki";
+import type { ClientWikiInput, WikiMeeting, WikiRegistrationStep } from "./client-wiki";
 
 const F1 = "11111111-1111-4111-8111-111111111111";
 const F2 = "22222222-2222-4222-8222-222222222222";
@@ -115,5 +115,73 @@ export const fixture = (): ClientWikiInput => ({
     { id: "a1", year: 2025, authority: "eLA (electronic Letter of Authority)", authorityNo: "eLA-001", issuedOn: "2026-11-01", receivedOn: "2026-11-02", taxesCovered: ["Income tax", "VAT"], periods: "2025", status: "open", notes: "First audit.", events: [{ kind: "Authority received (records requested)", due: "Records for the eLA", receivedOn: "2026-11-02", dueOn: "2026-11-12", dueBasis: "10 calendar days (RMO 22-2026 V(4)(a))", doneOn: null, notes: "" }] },
   ],
   kickoffScripts: [{ status: "Ready", preparedAt: "2026-11-18T00:00:00Z", bodyMd: "# Kick-off agenda\n\n1. Introductions" }],
+  registrations: [
+    // Open: SEC done in 3 days (normal), the mayor's permit in 10 (amber), the COR at the BIR for 15 so far (red).
+    {
+      id: "k1",
+      kind: "New business",
+      title: "New business",
+      details: ["City / municipality: Iloilo City"],
+      status: "open",
+      openedAt: "2026-11-02T01:00:00Z",
+      openedBy: "Owner",
+      closedAt: null,
+      closedBy: null,
+      targetDate: "2026-11-28",
+      notes: "Rush: the client signs a lease on 1 December.",
+      cancelReason: null,
+      steps: [
+        regStep({ id: "s1", code: "sec", agency: "SEC", label: "SEC registration", referenceLabel: "SEC reg. no.", sortOrder: 1, status: "done", referenceNo: "CS2026-1111", doneOn: "2026-11-05", governmentFee: 2000, notes: "Name verified first.", statusChangedAt: "2026-11-05T06:30:00Z", files: ["SEC certificate.pdf", "Articles.pdf"] }),
+        regStep({ id: "s2", code: "barangay", agency: "Barangay", label: "Barangay clearance", sortOrder: 2, status: "not_applicable", notes: "The client gets it.", statusChangedAt: "2026-11-02T01:00:00Z" }),
+        regStep({ id: "s3", code: "mayors_permit", agency: "City Hall", label: "Mayor's permit", referenceLabel: "Permit no.", sortOrder: 3, status: "done", referenceNo: "MP-77", doneOn: "2026-11-15", governmentFee: 1500.5, statusChangedAt: "2026-11-15T03:00:00Z" }),
+        regStep({ id: "s4", code: "bir_cor", agency: "BIR", label: "COR (Form 2303)", referenceLabel: "TIN", sortOrder: 4, status: "waiting_agency", notes: "Filed at RDO 074; | pipe in a note.", statusChangedAt: "2026-11-20T02:15:00Z" }),
+        regStep({ id: "s5", code: "sss", agency: "SSS", label: "SSS employer number", sortOrder: 5, status: "waiting_client", notes: "Waiting for the signed R-1.", statusChangedAt: "2026-11-25T00:00:00Z" }),
+      ],
+    },
+    {
+      id: "k2",
+      kind: "Annual renewal",
+      title: "Annual renewal 2025",
+      details: [],
+      status: "completed",
+      openedAt: "2025-01-05T01:00:00Z",
+      openedBy: "Owner",
+      closedAt: "2025-01-20T08:00:00Z",
+      closedBy: "Ana Preparer",
+      targetDate: "2025-01-20",
+      notes: null,
+      cancelReason: null,
+      steps: [
+        regStep({ id: "s6", code: "barangay", agency: "Barangay", label: "Barangay clearance", sortOrder: 1, status: "done", doneOn: "2025-01-08", governmentFee: 500, statusChangedAt: "2025-01-08T02:00:00Z" }),
+        regStep({ id: "s7", code: "mayors_permit", agency: "City Hall", label: "Mayor's permit", sortOrder: 2, status: "done", doneOn: "2025-01-15", governmentFee: 3000, statusChangedAt: "2025-01-15T02:00:00Z" }),
+      ],
+    },
+    {
+      id: "k3",
+      kind: "BIR update / SEC amendment",
+      title: "BIR update / SEC amendment",
+      details: ["Effective 2026-06-01", "Changes: Change of address (same city / RDO)"],
+      status: "cancelled",
+      openedAt: "2026-06-01T02:00:00Z",
+      openedBy: null,
+      closedAt: "2026-06-03T02:00:00Z",
+      closedBy: "Owner",
+      targetDate: null,
+      notes: null,
+      cancelReason: "The client stayed at the old address.",
+      steps: [regStep({ id: "s8", code: "bir_1905", agency: "BIR", label: "Form 1905 filed", sortOrder: 1, status: "pending", statusChangedAt: "2026-06-01T02:00:00Z" })],
+    },
+  ],
+});
+
+/** A registration step, with the optional fields empty. */
+export const regStep = (over: Partial<WikiRegistrationStep> & Pick<WikiRegistrationStep, "id" | "code" | "agency" | "label" | "sortOrder" | "status" | "statusChangedAt">): WikiRegistrationStep => ({
+  referenceLabel: "Reference no.",
+  referenceNo: null,
+  doneOn: null,
+  governmentFee: null,
+  notes: null,
+  files: [],
+  ...over,
 });
 

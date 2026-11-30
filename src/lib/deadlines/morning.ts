@@ -41,12 +41,32 @@ function auditLine(a: AuditDeadline, day: string, origin: string): string {
   return `- ${a.dueOn < day ? "Overdue since" : "Due"} ${shortDay(a.dueOn)} · ${a.clientName} · ${a.label} (TY ${a.taxableYear})\n  ${origin}/app/clients/${a.clientId}/audit`;
 }
 
-export function ownerEmail(day: string, board: BoardRow[], gaps: Gap[], origin: string, to: string, audit: AuditDeadline[] = []): Email | null {
+/** An SEC GIS or AFS not yet filed (public.sec_deadlines; Owner decision Q100). */
+export interface SecDeadline {
+  clientId: string;
+  clientName: string;
+  year: number;
+  /** "SEC – GIS" or "SEC – AFS". */
+  label: string;
+  dueOn: string;
+  flag: string | null;
+}
+
+/** Days ahead an SEC deadline shows in the Owner's morning email. */
+export const SEC_EMAIL_DAYS = 14;
+
+function secLine(s: SecDeadline, day: string, origin: string): string {
+  return `- ${s.dueOn < day ? "Overdue since" : "Due"} ${shortDay(s.dueOn)} · ${s.clientName} · ${s.label} ${s.year}${s.flag ? ` (${s.flag})` : ""}\n  ${origin}/app/clients/${s.clientId}`;
+}
+
+export function ownerEmail(day: string, board: BoardRow[], gaps: Gap[], origin: string, to: string, audit: AuditDeadline[] = [], sec: SecDeadline[] = []): Email | null {
   const urgent = board.filter((r) => r.risk.state === "overdue" || r.risk.state === "critical");
   const atRisk = board.filter((r) => r.risk.state === "at_risk").length;
   const limit = new Date(Date.parse(`${day}T00:00:00Z`) + AUDIT_EMAIL_DAYS * 86_400_000).toISOString().slice(0, 10);
   const auditSoon = audit.filter((a) => a.dueOn <= limit).sort((a, b) => a.dueOn.localeCompare(b.dueOn));
-  if (urgent.length === 0 && gaps.length === 0 && auditSoon.length === 0) return null;
+  const secLimit = new Date(Date.parse(`${day}T00:00:00Z`) + SEC_EMAIL_DAYS * 86_400_000).toISOString().slice(0, 10);
+  const secSoon = sec.filter((s) => s.dueOn <= secLimit).sort((a, b) => a.dueOn.localeCompare(b.dueOn));
+  if (urgent.length === 0 && gaps.length === 0 && auditSoon.length === 0 && secSoon.length === 0) return null;
   const text = [
     urgent.length ? `Overdue and critical (${urgent.length}):` : "Nothing overdue or critical.",
     ...urgent.map((r) => line(r, origin)),
@@ -57,10 +77,13 @@ export function ownerEmail(day: string, board: BoardRow[], gaps: Gap[], origin: 
     "",
     auditSoon.length ? `BIR audit deadlines, overdue or in the next ${AUDIT_EMAIL_DAYS} days (${auditSoon.length}):` : "",
     ...auditSoon.map((a) => auditLine(a, day, origin)),
+    "",
+    secSoon.length ? `SEC GIS and AFS, overdue or in the next ${SEC_EMAIL_DAYS} days (${secSoon.length}):` : "",
+    ...secSoon.map((s) => secLine(s, day, origin)),
   ].filter((l, i, a) => l !== "" || a[i - 1] !== "");
   return {
     to,
-    subject: `Deadlines: ${urgent.length} critical or overdue${gaps.length ? `, ${gaps.length} coverage gap${gaps.length === 1 ? "" : "s"}` : ""}${auditSoon.length ? `, ${auditSoon.length} BIR audit deadline${auditSoon.length === 1 ? "" : "s"}` : ""}`,
+    subject: `Deadlines: ${urgent.length} critical or overdue${gaps.length ? `, ${gaps.length} coverage gap${gaps.length === 1 ? "" : "s"}` : ""}${auditSoon.length ? `, ${auditSoon.length} BIR audit deadline${auditSoon.length === 1 ? "" : "s"}` : ""}${secSoon.length ? `, ${secSoon.length} SEC deadline${secSoon.length === 1 ? "" : "s"}` : ""}`,
     heading: `Deadlines for ${longDay(day)}`,
     bodyText: text.join("\n").trim(),
     action: { label: "All deadlines", url: `${origin}/app/deadlines?show=all` },

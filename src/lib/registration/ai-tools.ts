@@ -22,6 +22,35 @@ import { AUTHORITY_DOCUMENTS, authorityRequirement, buildAuthority, type Authori
 
 const RUNNER = ["registration_runner"] as const;
 
+type SecDue = {
+  client_id: string;
+  year: number;
+  label: string;
+  due_on: string;
+  basis: string;
+  flag: string | null;
+  filed: boolean;
+};
+
+/**
+ * The GIS and AFS due dates (public.sec_deadlines, Owner decision Q100) of SEC annual
+ * filings cases, keyed by client and year. Read under the AI employee's own policies.
+ */
+async function secDueOf(db: Queryable, cases: { kind: string; client_id: string; period_year: number | null }[]) {
+  const sec = cases.filter((k) => k.kind === "sec_filing" && k.period_year != null);
+  const out = new Map<string, { deadline: string; due_on: string; basis: string; flag: string | null; filed: boolean }[]>();
+  if (sec.length === 0) return out;
+  const { rows } = await db.query<SecDue>(
+    `select client_id, year, label, due_on::text, basis, flag, filed from public.sec_deadlines where client_id = any ($1::uuid[]) order by kind desc`,
+    [[...new Set(sec.map((k) => k.client_id))]],
+  );
+  for (const r of rows) {
+    const key = `${r.client_id}|${r.year}`;
+    out.set(key, [...(out.get(key) ?? []), { deadline: r.label, due_on: r.due_on, basis: r.basis, flag: r.flag, filed: r.filed }]);
+  }
+  return out;
+}
+
 interface CaseListRow {
   id: string;
   kind: CaseKind;
@@ -121,7 +150,7 @@ export const registrationCases = defineTool({
   name: "registration_cases",
   title: "Open registration cases",
   description:
-    "Your clients' open registration cases (new business, renewal, BIR update, branch, SEC filings, certificate, employer registration, closure), the file held longest at its current step first: where the file is now (step and office), how many days it has sat there, days open, progress, who it waits on, and a flag: 'late' over 14 days at one step, 'follow_up' over 7. Optionally for one client.",
+    "Your clients' open registration cases (new business, renewal, BIR update, branch, SEC filings, certificate, employer registration, closure), the file held longest at its current step first: where the file is now (step and office), how many days it has sat there, days open, progress, who it waits on, and a flag: 'late' over 14 days at one step, 'follow_up' over 7. An SEC filings case also gives its GIS and AFS due dates (sec_deadlines). Optionally for one client.",
   input: z.object({ client: clientRef.optional().describe("Only this client (id or code)") }),
   employees: RUNNER,
   effect: "read",
@@ -134,8 +163,9 @@ export const registrationCases = defineTool({
       noteClient(found.id);
     }
     const { rows } = await db.query<{ c: CaseListRow[] }>(`select public.ai_registration_cases() as c`);
-    const cases = rows[0].c
-      .filter((k) => !only || k.client_id === only)
+    const mine = rows[0].c.filter((k) => !only || k.client_id === only);
+    const secDue = await secDueOf(db, mine);
+    const cases = mine
       .map((k) => ({
         id: k.id,
         client_code: k.client_code,
@@ -145,6 +175,7 @@ export const registrationCases = defineTool({
         lgu: k.lgu,
         opened_on: openedOn(k),
         target_date: k.target_date,
+        ...(k.kind === "sec_filing" ? { sec_deadlines: secDue.get(`${k.client_id}|${k.period_year}`) ?? [] } : {}),
         ...whereIsTheFile(k.steps, openedOn(k), today),
       }))
       .sort((a, b) => (b.current?.days_held ?? -1) - (a.current?.days_held ?? -1));
@@ -168,6 +199,7 @@ export const registrationCase = defineTool({
     const k = await readCase(db, case_id);
     noteClient(k.client.id);
     const where = whereIsTheFile(k.steps, openedOn(k), today);
+    const secDue = await secDueOf(db, [{ kind: k.kind, client_id: k.client.id, period_year: k.period_year }]);
     return {
       case: {
         id: k.id,
@@ -182,6 +214,7 @@ export const registrationCase = defineTool({
         opened_on: openedOn(k),
         details: k.details,
         notes: k.notes,
+        ...(k.kind === "sec_filing" ? { sec_deadlines: secDue.get(`${k.client.id}|${k.period_year}`) ?? [] } : {}),
       },
       client: {
         code: k.client.code,

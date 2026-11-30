@@ -18,7 +18,7 @@ as that staff member) or **Reject**; the preparer checks and files the form.
 
 Settings → AI employees → **Registration Runner**:
 
-- **On**; Books access stays **None** (it reads cases, not books); assign its clients (or tick **Every client**). Only the Registration Runner can read registration cases through the connector.
+- **On**; Books access stays **None** (it reads cases, not books); assign its clients (or tick **Every client**). Only the Registration Runner has the registration case tools; AI employees with the Client Wiki tools also read their clients' routing slips there (read only, no file names).
 - Connector → Tools: grant **registration_cases**, **registration_case**, **draft_bir_registration_form**, **draft_authority_document** and **draft_client_requests** (and the shared ones you want, e.g. who am I, my clients).
 - Run the `migrate` workflow once after this feature is merged (migrations `20270110000002` and `20270111000003`).
 

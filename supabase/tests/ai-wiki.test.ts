@@ -45,6 +45,9 @@ const MARKETER = "00000000-0000-0000-0000-00000000d1a3";
 const RESEARCHER = "00000000-0000-0000-0000-00000000d1a4";
 const CONCIERGE = "00000000-0000-0000-0000-00000000d1a5";
 const IDLE_AI = "00000000-0000-0000-0000-00000000d1a6";
+const RUNNER = "00000000-0000-0000-0000-00000000d1a7";
+const CASE_PAGE = "Clients/Jaro Hardware/Registrations/2026-11-02 New business.md";
+const MOLO_CASE = "MOLO-REGISTRATION-SECRET";
 
 const EMAIL = "ana.cruz@example.com";
 const MOBILE = "09171234567";
@@ -101,7 +104,7 @@ describe.skipIf(!url)("the wiki tools, run as AI employees under row-level secur
     for (const f of readdirSync(path.join(root, "migrations")).sort()) await db.query(read(`migrations/${f}`));
     await db.query(read("tests/grants.sql"));
     await db.query(read("seed.sql"));
-    await db.query(`insert into auth.users (id) select unnest($1::uuid[])`, [[OWNER, PREPARER, OTHER, SUMMARY_AI, NONE_AI, MARKETER, RESEARCHER, CONCIERGE, IDLE_AI]]);
+    await db.query(`insert into auth.users (id) select unnest($1::uuid[])`, [[OWNER, PREPARER, OTHER, SUMMARY_AI, NONE_AI, MARKETER, RESEARCHER, CONCIERGE, IDLE_AI, RUNNER]]);
     const brand = (await db.query(`select id from public.brands where code = 'TC'`)).rows[0].id;
     await db.query(
       `insert into public.staff_profiles (user_id, brand_id, full_name, role) values ($1, $4, 'Owner', 'owner'), ($2, $4, 'Preparer', 'staff'), ($3, $4, 'Other', 'staff')`,
@@ -134,6 +137,29 @@ describe.skipIf(!url)("the wiki tools, run as AI employees under row-level secur
       [jaro, PREPARER, `The ${COURT} and the receiver.`],
     );
     expect((await db.query(`select court_flag from public.meetings where title = 'Status call'`)).rows[0].court_flag).toBe(true);
+    // Registration cases: Jaro's new business with its routing slip and a proof file; Molo's renewal.
+    const jaroCase = (await db.query(
+      `insert into public.registration_cases (client_id, kind, lgu_served, employer, target_date, notes, opened_by, opened_at) values ($1, 'new_business', true, true, '2026-11-28', 'Rush: the lease starts 1 December.', $2, '2026-11-02T01:00:00Z') returning id`,
+      [jaro, OWNER],
+    )).rows[0].id;
+    const sec = (await db.query(
+      `insert into public.registration_steps (case_id, code, agency, label, reference_label, sort_order, status, reference_no, done_on, government_fee, status_changed_at) values
+         ($1, 'sec', 'sec', 'SEC registration', 'SEC reg. no.', 1, 'done', 'CS2026-1111', '2026-11-05', 2000, '2026-11-05T06:30:00Z') returning id`,
+      [jaroCase],
+    )).rows[0].id;
+    await db.query(
+      `insert into public.registration_steps (case_id, code, agency, label, reference_label, sort_order, status, reference_no, done_on, government_fee, notes, status_changed_at) values
+         ($1, 'mayors_permit', 'lgu', 'Mayor''s permit', 'Permit no.', 2, 'done', 'MP-77', '2026-11-15', 1500, null, '2026-11-15T03:00:00Z'),
+         ($1, 'bir_cor', 'bir', 'COR (Form 2303)', 'TIN', 3, 'waiting_agency', null, null, null, 'Filed at RDO 074.', '2026-11-20T02:15:00Z'),
+         ($1, 'sss', 'sss', 'SSS employer number', 'Employer no.', 4, 'waiting_client', null, null, null, null, '2026-11-25T00:00:00Z')`,
+      [jaroCase],
+    );
+    await db.query(
+      `insert into public.registration_step_files (step_id, case_id, client_id, file_name, mime_type, size_bytes, storage_path) values ($1, $2, $3, 'SEC certificate.pdf', 'application/pdf', 10, $4)`,
+      [sec, jaroCase, jaro, `${jaro}/${jaroCase}/sec.pdf`],
+    );
+    const moloCase = (await db.query(`insert into public.registration_cases (client_id, kind, period_year, lgu_served, employer, notes) values ($1, 'renewal', 2026, true, false, $2) returning id`, [molo, MOLO_CASE])).rows[0].id;
+    await db.query(`insert into public.registration_steps (case_id, code, agency, label, reference_label, sort_order, notes) values ($1, 'barangay', 'barangay', 'Barangay clearance', 'Clearance no.', 1, $2)`, [moloCase, MOLO_CASE]);
 
     const ai = (user: string, key: string, name: string, department: string, books: string, extra: { clientData?: boolean; enabled?: boolean } = {}) =>
       db.query(
@@ -146,7 +172,8 @@ describe.skipIf(!url)("the wiki tools, run as AI employees under row-level secur
     await ai(RESEARCHER, "research_assistant", "Research Assistant", "managing_partner", "none", { clientData: false });
     await ai(CONCIERGE, "client_concierge", "Client Concierge", "client_services", "none");
     await ai(IDLE_AI, "annual_reviewer", "Annual Reviewer", "compliance", "full", { enabled: false });
-    for (const u of [SUMMARY_AI, NONE_AI, CONCIERGE, IDLE_AI]) await db.query(`insert into public.ai_assignments (ai_user_id, client_id) values ($1, $2)`, [u, jaro]);
+    await ai(RUNNER, "registration_runner", "Registration Runner", "registration", "none");
+    for (const u of [SUMMARY_AI, NONE_AI, CONCIERGE, IDLE_AI, RUNNER]) await db.query(`insert into public.ai_assignments (ai_user_id, client_id) values ($1, $2)`, [u, jaro]);
   });
 
   afterAll(async () => {
@@ -167,6 +194,9 @@ describe.skipIf(!url)("the wiki tools, run as AI employees under row-level secur
       const notes = buildClientWiki(input).find((p) => p.path.endsWith("/Notes.md"))!.markdown;
       // The Owner's copy keeps the inquiry's contact details (unchanged by step 12).
       expect(notes).toContain(EMAIL);
+      // Registration cases through the query layer too: the routing slip, who opened it, and the proof file's name.
+      const reg = buildClientWiki(input).find((p) => p.path === CASE_PAGE)!.markdown;
+      for (const s of ["| Opened | 2026-11-02 09:00 by Owner |", "| 3 | COR (Form 2303) (here now) | BIR | Waiting on agency | 2026-11-15 | — | 15 (red: late) |", "- SEC registration: SEC certificate.pdf", "Total government fees: ₱3,500.00."]) expect(reg).toContain(s);
     } finally {
       await db.query("rollback");
     }
@@ -275,6 +305,49 @@ describe.skipIf(!url)("the wiki tools, run as AI employees under row-level secur
       expect(many.searched).toEqual({ clients: 1, of: 1 });
       const titles = await run(SUMMARY_AI, clientWikiSearch, { query: "kickoff" });
       expect((titles.results as { type: string }[]).map((r) => r.type)).toContain("meeting");
+    });
+
+    describe("registration cases", () => {
+      it("the Registration Runner and the other AI employees assigned to the client read the routing slips, file names left out", async () => {
+        for (const ai of [RUNNER, SUMMARY_AI, NONE_AI]) {
+          const pages = (await run(ai, clientWikiIndex, { client: "TC-9981" })).pages as { path: string; type: string }[];
+          expect(pages.filter((p) => p.type.startsWith("registration")).map((p) => p.path), ai).toEqual(["Clients/Jaro Hardware/Registrations.md", CASE_PAGE]);
+          const page = String((await run(ai, clientWikiRead, { path: CASE_PAGE })).markdown);
+          for (const s of ["| Case | New business |", "| Waiting on | The client |", "| 1 | SEC registration | SEC | Done | 2026-11-02 | 2026-11-05 | 3 (normal) | SEC reg. no. CS2026-1111 | ₱2,000.00 |", "15 (red: late)", "Rush: the lease starts 1 December.", "Filed at RDO 074."]) expect(page, `${ai}: ${s}`).toContain(s);
+          // An AI employee reads no step files (a row would open the stored file).
+          expect(page).toContain("No files attached.");
+          expect(page).not.toContain("SEC certificate.pdf");
+          const timeline = String((await run(ai, clientWikiRead, { path: "Clients/Jaro Hardware/Timeline.md" })).markdown);
+          expect(timeline).toContain("Registration opened: [[Clients/Jaro Hardware/Registrations/2026-11-02 New business");
+        }
+        const hits = (await run(RUNNER, clientWikiSearch, { query: "COR (Form 2303)", client: "TC-9981" })).results as { path: string }[];
+        expect(hits.map((h) => h.path)).toContain(CASE_PAGE);
+      });
+
+      it("another client's cases stay out", async () => {
+        for (const ai of [RUNNER, SUMMARY_AI]) expect(await everything(ai)).not.toContain(MOLO_CASE);
+        await expect(run(RUNNER, clientWikiRead, { path: "Clients/Molo Builders/Registrations.md" })).rejects.toThrow(/No page/);
+      });
+
+      it("an AI employee without access to the registration tables gets no Registrations pages, not an error", async () => {
+        const { loadAiClientWiki, wikiReader } = await import("../../src/lib/wiki/ai-load");
+        await db.query("begin");
+        try {
+          // As if the policies of migration 20270119000003 were not there.
+          await db.query(`drop policy ai_registration_cases_read on public.registration_cases`);
+          await db.query(`drop policy ai_registration_steps_read on public.registration_steps`);
+          await db.query("set local role authenticated");
+          await db.query("select set_config('request.jwt.claim.sub', $1, true), set_config('request.jwt.claims', $2, true)", [SUMMARY_AI, JSON.stringify({ sub: SUMMARY_AI, role: "authenticated" })]);
+          const reader = await wikiReader(db);
+          const input = await loadAiClientWiki(db, reader, { id: jaro, folder: "Jaro Hardware" }, TODAY);
+          expect(input.registrations).toEqual([]);
+          const pages = buildClientWiki(input);
+          expect(pages.map((p) => p.path)).toContain("Clients/Jaro Hardware/Client Brief.md");
+          expect(pages.filter((p) => p.path.includes("Registrations"))).toEqual([]);
+        } finally {
+          await db.query("rollback");
+        }
+      });
     });
 
     it("never shows the website inquiry's contact details or a court-flagged meeting", async () => {
