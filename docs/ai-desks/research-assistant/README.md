@@ -16,11 +16,16 @@ fills the firm's discovery call script template (docs/templates/discovery-call-s
 Both wait on the lead's page (Leads → the lead) for the Owner or the lead's reviewer.
 
 **No client data.** It works from the official BIR texts, the firm's own reference
-(industries, playbooks, audit rules) and, since Q98, the **leads**: the open, real leads of
-the brand that are not yet a client, with their discovery calls and notes (read-only
-policy `leads_ai_research_read`, migration `20270118000001_call_scripts_prospect_briefs.sql`).
-It sees no client, return, book, document, meeting, kick-off agenda or proposal, and no
-lead's email or mobile through its tools. It never contacts a prospect.
+(industries, playbooks, audit rules) and, since Q98, the **leads' business information
+only**: the open, real leads of the brand that are not yet a client. It reads no lead row
+itself; two functions give it the business fields and nothing else
+(`public.ai_research_leads_needed` for the queue and `public.ai_research_lead` for one lead,
+migration `20270118000002_research_lead_fields.sql`): the business name, taxpayer type,
+services asked for, the inquiry and its answers, the discovery call times and status, its
+own Prospect Brief and the discovery call script. **Never the contact's details**: no
+name, email, mobile, booking link or call notes, in the tools or in the database. It sees
+no client, return, book, document, meeting, kick-off agenda or proposal. It never contacts
+a prospect.
 
 ## Before you start (TalloCPA OS)
 

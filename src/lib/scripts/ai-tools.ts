@@ -2,12 +2,14 @@
  * Connector tools for the Prospect Brief and the call scripts (docs/DECISIONS.md Q98;
  * migration 20270118000001_call_scripts_prospect_briefs.sql):
  *
- *   Research Assistant (client_data = false: it reads leads, never clients)
+ *   Research Assistant (client_data = false: leads' business information, never clients)
  *     - prospect_briefs_needed (read): leads with a discovery call booked and no brief yet;
- *     - read_lead (read): one lead (business, inquiry, calls; no email, mobile or quote
- *       link), its Prospect Brief and its discovery call script. Its own tool, not the
- *       Marketing Team's `lead`: that one is a marketing-only function with the lead's
- *       contact details, which research does not need;
+ *     - read_lead (read): one lead's business information (business, inquiry, call times
+ *       and status; never the contact's name, email, mobile or booking link), its Prospect
+ *       Brief and its discovery call script. Its own tool, not the Marketing Team's
+ *       `lead`: that one is a marketing-only function with the lead's contact details.
+ *     Both read through security-definer functions (public.ai_research_leads_needed,
+ *     public.ai_research_lead; migration 20270118000002): it has no row policy on leads;
  *     - save_prospect_brief (draft): public facts with sources, tax profile as assumptions;
  *     - save_discovery_script (draft): the discovery call script from the template.
  *   Onboarding Officer
@@ -71,28 +73,25 @@ export const prospectBriefsNeeded = defineTool({
   name: "prospect_briefs_needed",
   title: "Prospect Briefs needed",
   description:
-    "Leads with a discovery call booked and no Prospect Brief yet, soonest call first: the business name, the contact's name, taxpayer type, services asked for, the inquiry and when the call is. For each, research the business (public business information only), save_prospect_brief, then save_discovery_script.",
+    "Leads with a discovery call booked and no Prospect Brief yet, soonest call first: the business name, taxpayer type, services asked for, the inquiry and when the call is. Business information only: you never see the contact's name, email or mobile. For each, research the business (public business information only), save_prospect_brief, then save_discovery_script.",
   input: z.object({ limit: z.number().int().min(1).max(50).default(20) }),
   employees: RESEARCH_ASSISTANT,
   effect: "read",
   async run({ db }, { limit }) {
-    const { rows } = await db.query<{ id: string; business_name: string; contact_name: string; taxpayer_type: string; services: string[]; message: string | null; stage: string; queued_at: Date; call_at: Date | null }>(
-      `select l.id, l.business_name, l.contact_name, l.taxpayer_type, l.services, l.message, l.stage, l.prospect_brief_needed_at as queued_at,
-              (select min(c.scheduled_at) from public.discovery_calls c where c.lead_id = l.id and c.held_at is null and c.cancelled_at is null) as call_at
-       from public.leads l
-       where l.prospect_brief_needed_at is not null and l.stage in ('lead', 'prospect')
-       order by call_at nulls last, l.prospect_brief_needed_at
-       limit $1`,
-      [limit],
+    // A security-definer function (migration 20270118000002): business fields only, its leads only.
+    const { rows } = await refusing(() =>
+      db.query<{ lead_id: string; business_name: string; taxpayer_type: string; services: string[]; inquiry: string | null; stage: string; call_at: Date | null; queued_at: Date }>(
+        `select lead_id, business_name, taxpayer_type, services, inquiry, stage, call_at, queued_at from public.ai_research_leads_needed($1)`,
+        [limit],
+      ),
     );
     return {
       leads: rows.map((r) => ({
-        lead_id: r.id,
+        lead_id: r.lead_id,
         business_name: r.business_name,
-        contact_name: r.contact_name,
         taxpayer_type: r.taxpayer_type,
         services: r.services,
-        inquiry: r.message,
+        inquiry: r.inquiry,
         stage: r.stage,
         call_at: r.call_at ? new Date(r.call_at).toISOString() : null,
         queued_at: new Date(r.queued_at).toISOString(),
@@ -106,36 +105,25 @@ export const readLead = defineTool({
   name: "read_lead",
   title: "Read a lead",
   description:
-    "One lead you research: the business name, the contact's name (to greet them on the call; never to research the person), taxpayer type, services asked for, the inquiry and the answers it gave, its stage, its discovery calls (booked and held, with the call notes), its Prospect Brief and its discovery call script. No email, mobile or proposal: you never contact the prospect.",
+    "One lead you research, business information only: the business name, taxpayer type, services asked for, the inquiry and the answers it gave, its stage, its discovery calls (when booked or held, and their status), its Prospect Brief and its discovery call script. Never the contact's name, email, mobile, booking link or proposal: you research the business, not the person, and never contact the prospect.",
   input: z.object({ lead_id: leadId }),
   employees: RESEARCH_ASSISTANT,
   effect: "read",
   async run({ db }, { lead_id }) {
-    const { rows } = await db.query<Record<string, unknown>>(
-      `select l.id, l.business_name, l.contact_name, l.taxpayer_type, l.services, l.profile, l.message, l.stage, l.created_at, l.prospect_brief_needed_at,
-              coalesce((select jsonb_agg(jsonb_build_object('scheduled_at', c.scheduled_at, 'held_at', c.held_at, 'cancelled', c.cancelled_at is not null, 'notes', c.notes)
-                                   order by coalesce(c.held_at, c.scheduled_at))
-                        from public.discovery_calls c where c.lead_id = l.id), '[]'::jsonb) as discovery_calls,
-              (select to_jsonb(b) - 'lead_id' || jsonb_build_object('likely_industry', i.name)
-               from public.prospect_briefs b left join public.industries i on i.id = b.likely_industry_id where b.lead_id = l.id) as prospect_brief,
-              (select jsonb_build_object('id', s.id, 'status', s.status, 'template_version', s.template_version, 'body_md', s.body_md, 'edited_by_a_person', s.edited_by is not null)
-               from public.call_scripts s where s.kind = 'discovery' and s.lead_id = l.id) as discovery_script
-       from public.leads l where l.id = $1`,
-      [lead_id],
-    );
-    const l = rows[0];
-    if (!l) throw new ToolRefusal(`No lead ${lead_id} you can read.`);
+    // A security-definer function (migration 20270118000002): business fields only, null outside its leads.
+    const { rows } = await refusing(() => db.query<{ lead: Record<string, unknown> | null }>(`select public.ai_research_lead($1) as lead`, [lead_id]));
+    const l = rows[0]?.lead;
+    if (!l) throw new ToolRefusal(`No lead ${lead_id} you can read (an open lead of your brand, not yet a client).`);
     return {
       lead_id: l.id,
       business_name: l.business_name,
-      contact_name: l.contact_name,
       taxpayer_type: l.taxpayer_type,
       services: l.services,
-      inquiry: l.message,
-      inquiry_answers: l.profile,
+      inquiry: l.inquiry,
+      inquiry_answers: l.inquiry_answers,
       stage: l.stage,
-      received: l.created_at,
-      prospect_brief_needed: l.prospect_brief_needed_at !== null,
+      received: l.received,
+      prospect_brief_needed: l.prospect_brief_needed,
       discovery_calls: l.discovery_calls,
       prospect_brief: l.prospect_brief,
       discovery_script: l.discovery_script,

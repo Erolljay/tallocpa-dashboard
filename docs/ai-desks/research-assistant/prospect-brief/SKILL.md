@@ -12,7 +12,7 @@ Start with `whoami`. If it fails or you are switched off, say so in one line and
 ## Steps
 
 1. **Queue.** Call `prospect_briefs_needed`. Nothing waiting: say "No Prospect Brief is waiting" and stop. Otherwise work the leads in the order given (soonest call first), one at a time.
-2. **Read the lead.** `read_lead` with its `lead_id`: business name, taxpayer type, services asked for, the inquiry and its answers, the booked call. The contact's name is only for greeting them on the call.
+2. **Read the lead.** `read_lead` with its `lead_id`: business name, taxpayer type, services asked for, the inquiry and its answers, the booked call (business information only: you never see the contact's name, email or mobile).
 3. **Research the business: public business information only.**
    - Allowed sources: the business's **own website**; its **Facebook page** (the business page, not anyone's personal profile); its **Google Business Profile** (Maps listing, hours, reviews about the business); **DTI** business name and **SEC** company listings that are public; **news** about the business.
    - For **each fact** keep the link and the day you saw it (`seen_on`, YYYY-MM-DD). A fact without a public link does not go in the brief.
@@ -25,7 +25,7 @@ Start with `whoami`. If it fails or you are switched off, say so in one line and
 6. **Save the brief** with `save_prospect_brief`: `business_summary`, `likely_industry`, `likely_tax_profile` (assumptions), `services_fit` (which of bookkeeping, tax compliance, business registration fit and why), and `sources` [{fact, url, seen_on}]. If the result lists `benchmark_lines_for_industry`, pick the line that fits (PSIC, taxpayer kind) and save again with `likely_benchmark_line_id`; if none fits, leave it out.
 7. **Draft the discovery call script.** `call_script_template` with kind `discovery`. Keep the whole template word for word, numbered headings included, and fill the **[bracketed]** parts:
    - `[industry]`: the likely industry (or "your business" if none);
-   - `[contact name]`: as given in the lead; `[your name]`, `[morning/afternoon]`: leave for the caller unless the Owner said who calls;
+   - `[contact name]`, `[your name]`, `[morning/afternoon]`: leave for the caller unless the Owner said who calls;
    - `[locations found]`, `[assumption]`: from the brief (assumptions stay marked "confirm");
    - **section 6:** replace the examples with the questions for the lead's industry from the playbook (keep the bullets), and list the playbook's documents in section 9;
    - `[cutoff day — default 5th]`: "5th" unless the Owner said otherwise; `[n]`: leave for the Owner.

@@ -20,6 +20,7 @@ From the **Tallo Meeting Secretary** connector. You save drafts; a person accept
    - `action_items`: one per thing to be done: `who` (as named), `what`, `due_on` (YYYY-MM-DD only when a date was said), `becomes` (`task` for staff work, `request` for something the client must send or do, `none` to just note it).
    - `new_information`: about the business, people, accounts or tax.
    - `documents_noted`: documents received, or to follow.
+   - **Kick-off meeting:** call `call_scripts` for the client; when it has a kick-off agenda, follow the agenda's questions, section by section, as the structure of the kick-off minutes (each question with the answer the text gives, or left open).
    - Leave a field empty rather than guess. Never invent figures, names or dates; keep amounts exactly as given.
 5. **Recording consent.** A TwinMind summary means it was recorded: `yes` if the Owner said the client agreed, `no` if not; ask if you do not know. Typed notes with no recording: `not_recorded`.
 6. **Save.** Call `save_meeting_minutes` with `client`, `held_on`, a short `title`, `attendees` as named, `source` (`twinmind_summary` or `staff_minutes`), `source_text` (the text exactly as pasted), `minutes` and `recording_consent`. To fix your own draft after the Owner's comments, call it again with its `meeting_id`.

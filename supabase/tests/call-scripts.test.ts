@@ -5,10 +5,13 @@
  *   - booking a discovery call queues the lead's Prospect Brief; a test lead, a call
  *     recorded as held, or a lead that already has a brief is not queued; cancelling the
  *     only booking takes it off; saving the brief clears it;
- *   - the switched-on Research Assistant reads leads (and their calls and notes), never a
- *     client, books, returns, documents, meetings, proposals or kick-off agendas; switched
- *     off it reads no lead;
- *   - its tools: prospect_briefs_needed, read_lead (no email or mobile), save_prospect_brief
+ *   - the Research Assistant reads no row of leads, discovery calls, lead notes or
+ *     proposals (migration 20270118000002): only leads' business fields, through
+ *     public.ai_research_leads_needed and public.ai_research_lead, never the contact's
+ *     name, email, mobile or booking link; those refuse everyone else and return nothing
+ *     for a lead outside its scope (test, converted, lost); it reads no client, books,
+ *     returns, documents, meetings or kick-off agendas;
+ *   - its tools: prospect_briefs_needed, read_lead (business fields only), save_prospect_brief
  *     (sources required) and save_discovery_script (questions read from the script);
  *   - the draft functions refuse the wrong AI employee, people and a switched-off one; the
  *     Onboarding Officer's kick-off agenda refuses a client not assigned to it;
@@ -47,9 +50,9 @@ const ONBOARD = "00000000-0000-0000-0000-00000000f3a2";
 const SECRETARY = "00000000-0000-0000-0000-00000000f3a3";
 const MARKETER = "00000000-0000-0000-0000-00000000f3a4";
 
-/** What the Research Assistant may read on purpose: leads (Q98), its own records, and firm reference. */
+/** What the Research Assistant may read rows of on purpose: its own briefs and discovery scripts, its own records, and firm reference. Leads only through its two functions. */
 const RESEARCH_READS = new Set([
-  "leads", "discovery_calls", "lead_notes", "prospect_briefs", "call_scripts",
+  "prospect_briefs", "call_scripts",
   "ai_employees", "ai_assignments", "ai_tool_grants", "ai_drafts",
   "industries", "benchmark_sets", "benchmark_lines", "industry_benchmark_lines", "audit_rules", "audit_risk_thresholds", "industry_playbook_sections", "industry_playbook_section_versions",
 ]);
@@ -69,6 +72,7 @@ describe.skipIf(!url)("Prospect Briefs and call scripts: the queue, the Research
   let leadB: string;
   let leadTest: string;
   let leadConverted: string;
+  let leadLost: string;
   let retail: string;
   let relations: string[] = [];
   const keys = { research_assistant: newKey(), onboarding_officer: newKey(), meeting_secretary: newKey(), marketing_team: newKey() };
@@ -171,6 +175,9 @@ describe.skipIf(!url)("Prospect Briefs and call scripts: the queue, the Research
     leadTest = await newLead("Staff test lead", { test: true });
     leadConverted = await newLead("Converted Co.");
     await db.query(`update public.leads set client_id = $2 where id = $1`, [leadConverted, molo]);
+    leadLost = await newLead("Lost Lumber");
+    // The booking link's token: a secret the Research Assistant must never see.
+    await db.query(`update public.leads set booking_token = $2 where id = $1`, [leadA, "ab".repeat(32)]);
     retail = (await db.query(`select id from public.industries where name = 'Retail'`)).rows[0].id;
 
     await db.query(
@@ -227,12 +234,76 @@ describe.skipIf(!url)("Prospect Briefs and call scripts: the queue, the Research
     });
   });
 
-  describe("the Research Assistant reads leads, never client records", () => {
-    it("reads the open, real leads of its brand, their calls and notes", async () => {
-      const seen = (await attempt(RESEARCH, `select id from public.leads order by business_name`)).rows.map((r) => r.id);
-      expect(seen.sort()).toEqual([leadA, leadB].sort());
-      expect(await count(RESEARCH, "discovery_calls")).toBe(4);
-      expect(await count(RESEARCH, "lead_notes")).toBeGreaterThan(0);
+  describe("the Research Assistant reads leads' business fields only, never client records", () => {
+    const CONTACT_KEYS = ["email", "mobile", "booking_token", "contact_name"];
+    const CONTACT_VALUES = /maria@example\.com|09171234567|Maria Santos|(ab){32}/;
+    const leadFn = (user: string, lead: string) => attempt(user, `select public.ai_research_lead($1) as lead`, [lead]);
+    const queueFn = (user: string) => attempt(user, `select * from public.ai_research_leads_needed(50)`);
+
+    it("reads no row of leads, discovery calls, lead notes or proposals directly", async () => {
+      expect(await count(OWNER, "leads")).toBeGreaterThan(0);
+      expect(await count(OWNER, "discovery_calls")).toBeGreaterThan(0);
+      expect(await count(OWNER, "lead_notes")).toBeGreaterThan(0);
+      for (const t of ["leads", "discovery_calls", "lead_notes", "proposals"]) {
+        const r = await attempt(RESEARCH, `select count(*)::int as n from public.${t}`);
+        expect(r.error, t).toBeNull();
+        expect(r.rows[0].n, t).toBe(0);
+      }
+    });
+
+    it("its lead function gives business fields only, and nothing for a lead outside its scope", async () => {
+      const r = await leadFn(RESEARCH, leadA);
+      expect(r.error).toBeNull();
+      const l = r.rows[0].lead as Record<string, unknown>;
+      expect(l).toMatchObject({
+        id: leadA, business_name: "Jaro Milk Tea House", taxpayer_type: "individual", services: ["bookkeeping", "tax_compliance"],
+        inquiry: "We sell milk tea in Jaro and need monthly books.", stage: "lead", prospect_brief_needed: true, prospect_brief: null, discovery_script: null,
+      });
+      expect((l.discovery_calls as { status: string }[]).map((c) => c.status)).toEqual(["booked"]);
+      for (const k of CONTACT_KEYS) expect(l, k).not.toHaveProperty(k);
+      for (const c of l.discovery_calls as Record<string, unknown>[]) for (const k of ["notes", "meet_url", "calendar_event_id"]) expect(c, k).not.toHaveProperty(k);
+      expect(JSON.stringify(l)).not.toMatch(CONTACT_VALUES);
+      // A held call shows its time and status, not its notes.
+      const b = (await leadFn(RESEARCH, leadB)).rows[0].lead as { discovery_calls: Record<string, unknown>[] };
+      expect(b.discovery_calls.map((c) => c.status).sort()).toEqual(["booked", "cancelled", "held"]);
+      expect(JSON.stringify(b)).not.toMatch(/Called; wants books|Rescheduling/);
+      expect(JSON.stringify(b)).not.toMatch(CONTACT_VALUES);
+      // A test lead, a lead that became a client, a lost lead, a lead that does not exist: nothing.
+      await book(leadLost);
+      await db.query(`update public.leads set stage = 'lost', lost_reason = 'Chose another firm' where id = $1`, [leadLost]);
+      for (const lead of [leadTest, leadConverted, leadLost, "00000000-0000-0000-0000-0000000000ff"]) {
+        const x = await leadFn(RESEARCH, lead);
+        expect(x.error, lead).toBeNull();
+        expect(x.rows[0].lead, lead).toBeNull();
+      }
+    });
+
+    it("its queue function lists its open queued leads, business fields only", async () => {
+      const r = await queueFn(RESEARCH);
+      expect(r.error).toBeNull();
+      expect(r.rows.map((x) => x.lead_id).sort()).toEqual([leadA, leadB].sort());
+      for (const row of r.rows) for (const k of CONTACT_KEYS) expect(row, k).not.toHaveProperty(k);
+      expect(JSON.stringify(r.rows)).not.toMatch(CONTACT_VALUES);
+      expect(Object.keys(r.rows[0]).sort()).toEqual(["business_name", "call_at", "inquiry", "lead_id", "queued_at", "services", "stage", "taxpayer_type"]);
+    });
+
+    it("both functions refuse people, other AI employees and a switched-off Research Assistant", async () => {
+      for (const user of [OWNER, REVIEWER, PREPARER, CLIENT_USER, STRANGER, ONBOARD, SECRETARY, MARKETER]) {
+        expect((await leadFn(user, leadA)).error, user).toMatch(/Only the switched-on Research Assistant/);
+        expect((await queueFn(user)).error, user).toMatch(/Only the switched-on Research Assistant/);
+      }
+      await setAi(RESEARCH, false);
+      expect((await leadFn(RESEARCH, leadA)).error).toMatch(/Only the switched-on Research Assistant/);
+      expect((await queueFn(RESEARCH)).error).toMatch(/Only the switched-on Research Assistant/);
+      await setAi(RESEARCH, true);
+      // anon cannot call them at all.
+      for (const sql of [`select public.ai_research_lead('${leadA}')`, `select * from public.ai_research_leads_needed()`]) {
+        await db.query("begin");
+        await db.query("set local role anon");
+        const e = await db.query(sql).then(() => null).catch((x: Error) => x.message);
+        await db.query("rollback");
+        expect(e).toMatch(/permission denied/);
+      }
     });
 
     it("reads no client, obligation, book, document, meeting, brief, kick-off agenda or proposal", async () => {
@@ -253,12 +324,8 @@ describe.skipIf(!url)("Prospect Briefs and call scripts: the queue, the Research
       expect(extra).toEqual([]);
     });
 
-    it("switched off, reads no lead; Marketing reads none through these policies", async () => {
-      await setAi(RESEARCH, false);
-      expect(await count(RESEARCH, "leads")).toBe(0);
-      expect(await count(RESEARCH, "discovery_calls")).toBe(0);
-      await setAi(RESEARCH, true);
-      for (const t of ["leads", "discovery_calls", "prospect_briefs", "call_scripts"]) expect(await count(MARKETER, t), t).toBe(0);
+    it("Marketing reads none of it through these policies", async () => {
+      for (const t of ["leads", "discovery_calls", "lead_notes", "prospect_briefs", "call_scripts"]) expect(await count(MARKETER, t), t).toBe(0);
     });
   });
 
@@ -266,11 +333,12 @@ describe.skipIf(!url)("Prospect Briefs and call scripts: the queue, the Research
     it("lists the briefs needed and reads a lead without its contact details", async () => {
       const q = await data("research_assistant", "prospect_briefs_needed");
       expect((q.leads as { lead_id: string }[]).map((l) => l.lead_id).sort()).toEqual([leadA, leadB].sort());
+      expect(JSON.stringify(q)).not.toMatch(/maria@example\.com|09171234567|Maria Santos|contact_name|email|mobile/);
       const l = await data("research_assistant", "read_lead", { lead_id: leadA });
-      expect(l).toMatchObject({ business_name: "Jaro Milk Tea House", contact_name: "Maria Santos", prospect_brief_needed: true, prospect_brief: null, discovery_script: null });
-      expect(JSON.stringify(l)).not.toMatch(/maria@example\.com|09171234567/);
-      expect(await refused(await callAs("research_assistant", "read_lead", { lead_id: leadConverted }))).toMatch(/No lead/);
-      expect(await refused(await callAs("research_assistant", "read_lead", { lead_id: leadTest }))).toMatch(/No lead/);
+      expect(l).toMatchObject({ business_name: "Jaro Milk Tea House", prospect_brief_needed: true, prospect_brief: null, discovery_script: null });
+      for (const k of ["contact_name", "email", "mobile", "booking_token"]) expect(l, k).not.toHaveProperty(k);
+      expect(JSON.stringify(l)).not.toMatch(/maria@example\.com|09171234567|Maria Santos|(ab){32}/);
+      for (const lead of [leadConverted, leadTest, leadLost]) expect(await refused(await callAs("research_assistant", "read_lead", { lead_id: lead }))).toMatch(/No lead/);
     });
 
     it("saves a brief with sources, as assumptions to confirm, and takes the lead off the queue", async () => {

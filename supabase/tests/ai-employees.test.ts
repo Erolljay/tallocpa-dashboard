@@ -55,7 +55,11 @@ const AUDIT_RECORDS = ["audit_cases", "audit_case_events", "audit_risk_explanati
 const MEETING_RECORDS = ["meetings"];
 /** Call scripts (Second Memory steps 5a/5b, migration 20270118000001): read-only, a client's kick-off agenda with the client. */
 const SCRIPT_RECORDS = ["call_scripts"];
-/** Leads, for the switched-on Research Assistant only (Q98, migration 20270118000001): read-only, never a client's records. */
+/**
+ * Lead records. The Research Assistant reads no row of leads, discovery_calls or lead_notes
+ * (migration 20270118000002): leads' business fields only, through two security-definer
+ * functions; it reads its own prospect_briefs. Marketing reads none of them.
+ */
 const RESEARCH_LEAD_RECORDS = ["leads", "discovery_calls", "lead_notes", "prospect_briefs"];
 /** Firm reference, no client data: read by any switched-on AI employee, Marketing included (migrations 20270115000002, 20270116000002, 20270117000004). */
 const FIRM_REFERENCE = ["industries", "benchmark_sets", "benchmark_lines", "industry_benchmark_lines", "audit_rules", "audit_risk_thresholds", "industry_playbook_sections", "industry_playbook_section_versions"];
