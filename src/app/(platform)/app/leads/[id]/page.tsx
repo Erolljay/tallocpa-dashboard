@@ -6,6 +6,7 @@ import { CancelBooking } from "@/components/booking/cancel-booking";
 import { AiDraftsPanel } from "@/components/ai/ai-drafts-panel";
 import { ProposalView, type ProposalData } from "@/components/funnel/proposal-view";
 import { NotesTimeline } from "@/components/leads/notes-timeline";
+import { ProspectBriefCard, ScriptCard } from "@/components/scripts/script-cards";
 import { Badge, Card, Notice, PageHeader, peso, Skeleton } from "@/components/ui";
 import { requireOwnerOrReviewer } from "@/lib/auth";
 import { taxpayerTypeLabel } from "@/lib/clients/labels";
@@ -18,6 +19,8 @@ import { notesTimeline, type NoteRow } from "@/lib/leads/notes";
 import { manilaNowLocal } from "@/lib/leads/time";
 import { channelLabel, leadChannel, type LeadSourceRow } from "@/lib/marketing/links";
 import { proposalSetup } from "@/lib/funnel/proposal-quote";
+import { loadProspectBrief, loadScript } from "@/lib/scripts/load";
+import { questionOutline } from "@/lib/scripts/prefill";
 import { supabaseServer } from "@/lib/supabase/server";
 import { cancelCallAction } from "../actions";
 import { BookingLink, ConvertForm, DiscoveryCallForm, LostForm, ProposalEmailForm, ProposalForm, ReopenForm, ReviewerForm, type ProposalSent } from "../forms";
@@ -62,6 +65,8 @@ async function Lead({ params }: Pick<PageProps<"/app/leads/[id]">, "params">) {
   const stage = lead.stage as LeadStage;
   const { label, tone } = LEAD_STAGES[stage];
   const canWork = isOwner || lead.reviewer_id === me.userId;
+  // Q98: the Research Assistant's Prospect Brief and the discovery call script, from the firm's template.
+  const [brief, script] = await Promise.all([loadProspectBrief(supabase, id), loadScript(supabase, "discovery", id, nameOf)]);
   const latest = (proposals ?? []).find((p) => p.status !== "withdrawn") ?? null;
   const view = (p: Record<string, unknown>): ProposalData => ({ ...(p as unknown as ProposalData), lead: { business_name: lead.business_name, contact_name: lead.contact_name, email: lead.email, services: lead.services, taxpayer_type: lead.taxpayer_type }, brand });
   const nextMonth = `${addDays(`${manilaToday().slice(0, 7)}-28`, 7).slice(0, 7)}-01`;
@@ -184,10 +189,13 @@ async function Lead({ params }: Pick<PageProps<"/app/leads/[id]">, "params">) {
                   />
                 )}
                 {!bookedCall?.scheduled_at && lead.reviewer_id && (stage === "lead" || stage === "prospect") && <BookingLink leadId={id} />}
-                <DiscoveryCallForm leadId={id} defaultAt={manilaNowLocal()} />
+                <DiscoveryCallForm leadId={id} defaultAt={manilaNowLocal()} outline={script ? questionOutline(script.questions) : undefined} />
               </div>
             </Card>
           )}
+
+          <ProspectBriefCard leadId={id} brief={brief} canWork={canWork} />
+          <ScriptCard kind="discovery" subjectId={id} script={script} canWork={canWork && isOpenStage(stage)} />
 
           <Card title="Notes">
             <NotesTimeline entries={timeline} nameOf={nameOf} empty="No notes yet." />

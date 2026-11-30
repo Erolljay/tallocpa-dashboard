@@ -36,6 +36,21 @@ describe("morning email", () => {
     expect(ownerEmail(today, [board[1]], [], "https://os", "owner@x")).toBeNull();
   });
 
+  it("adds the BIR audit-case deadlines overdue or due within 7 days (docs/SECOND-MEMORY.md §12.3)", () => {
+    const at = (days: number) => new Date(Date.parse(`${today}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+    const audit = [
+      { caseId: "a1", clientId: "c1", clientName: "Jaro Hardware", taxableYear: 2025, label: "Reply to the PAN", dueOn: at(3) },
+      { caseId: "a2", clientId: "c2", clientName: "Molo Builders", taxableYear: 2024, label: "Records for the eLA", dueOn: at(-1) },
+      { caseId: "a3", clientId: "c3", clientName: "Later Inc.", taxableYear: 2024, label: "Protest the FAN", dueOn: at(20) },
+    ];
+    const e = ownerEmail(today, [board[1]], [], "https://os", "owner@x", audit);
+    expect(e?.subject).toBe("Deadlines: 0 critical or overdue, 2 BIR audit deadlines");
+    expect(e?.bodyText).toMatch(/Overdue since .* · Molo Builders · Records for the eLA \(TY 2024\)\n  https:\/\/os\/app\/clients\/c2\/audit/);
+    expect(e?.bodyText).toContain("Jaro Hardware · Reply to the PAN (TY 2025)");
+    expect(e?.bodyText.indexOf("Molo Builders")).toBeLessThan(e?.bodyText.indexOf("Jaro Hardware") ?? 0);
+    expect(e?.bodyText).not.toContain("Later Inc.");
+  });
+
   it("gives each preparer and reviewer only their own filings that need attention", () => {
     const emails = staffEmails(today, board, new Map([["u-rhea", "rhea@x"], ["u-marco", "marco@x"], ["u-joy", "joy@x"]]), "https://os");
     const of = (to: string) => emails.find((e) => e.to === to)?.bodyText ?? "";

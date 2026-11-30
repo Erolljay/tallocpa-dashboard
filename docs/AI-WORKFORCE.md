@@ -42,14 +42,16 @@ app on the Qwen API.
 
 ## 3. The AI employees
 
-19 AI employees in 6 departments. Org chart:
+20 AI employees in 6 departments. Org chart:
 <https://claude.ai/artifact/2Nj7saPXTEJe1QAJ1KBgrc> (private to the Owner).
 
 | Department | AI employee | Job | Supervisor | Runs on |
 |---|---|---|---|---|
 | Office of the Managing Partner | Chief of Staff | Morning brief: approvals waiting, clients turning red, staff load, receivables at risk | Owner | Cowork |
 | Office of the Managing Partner | Taskman | The Owner's task assistant: adds, changes and closes staff tasks (for the Owner or staff, linked to a client) and the Owner's calendar events, each shown as a draft in Cowork and written only after the Owner approves there | Owner | Cowork |
-| Client Services | Onboarding Officer | Works the client's Onboarding checklist (§4.1): COR, engagement draft, portal invites, chart of accounts, opening balances draft, kickoff brief | Preparer | Cowork; chat replies in the app |
+| Office of the Managing Partner | Research Assistant | Drafts the Industry Playbooks and BIR Audit Rules cards with citations ("valid as of"); monthly watch for new RMOs, RRs and RMCs. **Reads leads' business information only, never contact details** (Q98; two functions, migration `20270118000002`): when a discovery call is booked, drafts the lead's Prospect Brief from public business information and the discovery call script from the template. Drafts only, no client data (SECOND-MEMORY §13.2) | Owner | Cowork |
+| Client Services | Onboarding Officer | Works the client's Onboarding checklist (§4.1): COR, engagement draft, portal invites, chart of accounts, opening balances draft, the kick-off agenda from the template (Q98) | Preparer | Cowork; chat replies in the app |
+| Client Services | Meeting Secretary | Structures pasted TwinMind summaries and handed-over staff minutes into the standard minutes as drafts on the named client; proposes action items, Client Brief updates and chart-of-accounts rules (rules at Full books only). Flags court-appointed work to the Owner instead of drafting (SECOND-MEMORY §3, §7, §13.2) | Assigned preparer (in the app: the Owner as supervisor; the client's assigned staff or the Owner accept each draft) | Cowork |
 | Client Services | Client Concierge | Answers clients on Telegram and the portal: deadlines, missing documents, 2307s, registration status; opens tickets for the rest | Preparer | App (Qwen) |
 | Tax Compliance & Bookkeeping | Document Clerk | After OCR: document type, period, account title, duplicates, odd amounts, the return note to the client | Preparer | App (Qwen) first pass; Cowork catch-up |
 | Tax Compliance & Bookkeeping | Batch Reviewer | Reviews each sales or purchases register uploaded in bulk (by the client in the portal, or by staff): totals against earlier months, every party's TIN and name against the customer and supplier directory, an account title per row from the client's history; saves one draft per file. Staff choose the titles and post | Preparer | Cowork |
@@ -169,6 +171,7 @@ Read-only at every level. Proposed defaults:
 | Client Concierge | What the client sees in its own portal, for the businesses that contact can access |
 | Collections Clerk | None (reads the firm's receivables, not the client's books) |
 | Registration Runner, BIR Mail Clerk, Payment Proof Clerk | None |
+| Research Assistant | None, and no clients. Reads **leads' business information only, never contact details** (Q98): no row of `leads`, `discovery_calls`, `lead_notes` or `proposals`; two security-definer functions, `public.ai_research_leads_needed` (the queue) and `public.ai_research_lead` (one lead), give the business name, taxpayer type, services, inquiry and its answers, discovery call times and status, for the open, real leads of its brand not yet a client; never the contact's name, email, mobile, booking link or call notes (migration `20270118000002_research_lead_fields.sql`). Its own Prospect Briefs and those leads' discovery call scripts. Never a client, book, return, document, meeting, kick-off agenda or the lead's proposals |
 | All marketing employees | None, and no client-data tools at all |
 
 The books policies (`books_read` and the ledger tables) gain a check on this level for
@@ -206,7 +209,7 @@ it in the app.
 | Everyone | who am I; my work queue; search (uses the global search behind Ctrl/Cmd K); open a client file; add a note; draft a request to a client; open a ticket |
 | Document Clerk | **Built (step 3):** `documents_to_review`, `read_document` (OCR reading, the app's checks, possible duplicates, supplier, account history at Full), `suggest_document_review` (draft: type, period, account, duplicate, return note). Images: later |
 | Batch Reviewer | **Built:** `batches_to_review`, `read_batch` (the app's findings: totals by month against the six months before; each row's TIN and name against the directory; the file's and the usual account title per party; the chart), `suggest_batch_review` (one draft per file: memo, account code and note for the rows that need one). Posting needs the review saved, or the Owner with a reason (migration `20270113000005_batch_review.sql`) |
-| Onboarding Officer | **Built (step 3):** `onboarding_clients`, `onboarding_checklist` (the app's own checklist, COR facts), `staff_for_team` (names, roles, branch, load only), `draft_onboarding_item` (draft: engagement, team, chart of accounts, opening balances that balance, kickoff brief, client request). Sending invites: later, as a person's action |
+| Onboarding Officer | **Built (step 3):** `onboarding_clients`, `onboarding_checklist` (the app's own checklist, COR facts), `staff_for_team` (names, roles, branch, load only), `draft_onboarding_item` (draft: engagement, team, chart of accounts, opening balances that balance, kickoff brief, client request). Sending invites: later, as a person's action. **Kick-off agenda (Q98):** `save_kickoff_agenda` (draft from docs/templates/onboarding-kickoff-agenda.md, for one of its clients; it pre-fills the kick-off minutes) and `call_scripts` (read; also for the Meeting Secretary and the Chief of Staff). Migration `20270118000001_call_scripts_prospect_briefs.sql` |
 | Client Concierge | client status (deadlines, missing documents, open requests); 2307 list; registration status |
 | Pre-Review Assistant | a filing with its prior periods; ledger summary; 2307s against sales; save a draft review memo |
 | BIR Mail Clerk | unmatched BIR emails; propose a match to a filing; attach proof as a draft |
@@ -217,6 +220,8 @@ it in the app.
 | Collections Clerk | receivables aging; a client's payment history; jobs ready to bill; draft a reminder |
 | Chief of Staff | dashboard summary; scores; staff load |
 | Marketing | leads by channel; fee schedule; draft a proposal; website pages and FAQs |
+| Meeting Secretary | **Built (SECOND-MEMORY step 5):** `save_meeting_minutes` (draft minutes on the §7 template; court-flagged text kept without minutes for the Owner), `draft_client_brief` (a Client Brief draft the assigned staff accept), `client_meetings` (read: accepted meetings and its own drafts; also for the Chief of Staff, Onboarding Officer, Pre-Review Assistant, Annual Reviewer and FS Preparer), plus `client_brief`, `list_my_clients`, `get_client` and, at Full books, `coa_rules` / `propose_coa_rule` (source `meeting`). Functions in migration `20270117000001_meetings.sql` |
+| Research Assistant | **Built (SECOND-MEMORY step 7):** `industry_playbooks` (read; any AI employee may be granted it), `audit_rules`, `save_playbook_draft` and `save_audit_rule_draft` (drafts for the Owner; never an approved or on-hold card; migration `20270117000004_industry_playbooks.sql`). **Prospect Brief and discovery call script (Q98):** `prospect_briefs_needed` and `read_lead` (read: leads' business information only, through `ai_research_leads_needed` / `ai_research_lead`; never the contact's name, email or mobile), `save_prospect_brief` (draft: public business information with a source and date per fact; tax profile as assumptions to confirm) and `save_discovery_script` (draft from docs/templates/discovery-call-script.md). `call_script_template` (read, any AI employee: the two templates). Migration `20270118000001_call_scripts_prospect_briefs.sql` |
 
 The in-app (Qwen) employees call **the same tools** through the same registry, so
 nothing is built twice and the same permissions apply.

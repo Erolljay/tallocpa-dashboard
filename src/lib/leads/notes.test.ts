@@ -41,4 +41,15 @@ describe("notes timeline", () => {
     expect(t[3].answers.length).toBeGreaterThan(0);
     expect(notesTimeline([{ ...inquiry, details: { ...inquiry.details, from: "staff" } }])[0].label).toBe("Inquiry taken by staff");
   });
+
+  it("shows an accepted meeting with its title, date and a link to the minutes", () => {
+    const [e] = notesTimeline([
+      { source: "meeting", source_id: "m1", at: "2026-11-20T02:00:00Z", author: "u2", body: "Year-end planning", details: { title: "Quarterly review", held_on: "2026-11-18", href: "/app/clients/c1/meetings/m1" } },
+    ]);
+    expect(e.label).toBe("Meeting · Quarterly review (Nov 18, 2026)");
+    expect(e.link).toEqual({ href: "/app/clients/c1/meetings/m1", label: "Open the minutes" });
+    expect(e.note).toBeNull();
+    const [bad] = notesTimeline([{ source: "meeting", source_id: "m2", at: "2026-11-20T02:00:00Z", author: null, body: null, details: { href: "https://example.com" } }]);
+    expect(bad.link).toBeNull();
+  });
 });

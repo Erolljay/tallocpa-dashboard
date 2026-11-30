@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { Badge, Card, Notice, PageHeader, Skeleton } from "@/components/ui";
 import { BATCH_KINDS, type BatchKind } from "@/lib/batch/register";
 import { reviewBatch, type ReviewData } from "@/lib/batch/review";
+import { COA_RULE_COLUMNS, ruleFromRow } from "@/lib/ledger/coa-rules";
 import { payrollAccess } from "@/lib/payroll/data";
 import { formatAmount } from "@/lib/returns/money";
 import { BatchReviewForm, DiscardBatch, type ReviewRow } from "./review-form";
@@ -31,7 +32,9 @@ async function Review({ params }: Pick<PageProps<"/app/clients/[id]/batch/[batch
   if (error || !data) notFound();
   const d = data as ReviewData;
   if (d.batch.client_id !== id) notFound();
-  const f = reviewBatch(d);
+  // The client's active mapping rules come before its history (docs/SECOND-MEMORY.md §9).
+  const { data: ruleRows } = d.books ? await supabase.from("coa_mapping_rules").select(COA_RULE_COLUMNS).eq("client_id", id).eq("status", "active") : { data: [] };
+  const f = reviewBatch({ ...d, rules: (ruleRows ?? []).map((r) => ruleFromRow(r)) });
 
   const [{ data: drafts }, { data: people }] = await Promise.all([
     supabase
@@ -67,6 +70,7 @@ async function Review({ params }: Pick<PageProps<"/app/clients/[id]/batch/[batch
       flags: r.flags,
       fileAccount: r.file_account,
       usualAccount: r.usual_account,
+      rule: r.rule,
       aiAccountId: s?.account_id ?? null,
       aiNote: s?.note ?? null,
     };

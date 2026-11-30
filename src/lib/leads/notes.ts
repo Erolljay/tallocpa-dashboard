@@ -9,7 +9,7 @@ import { MANUAL_ITEM_LABELS } from "@/lib/onboarding/checklist";
 import { isNoteKind, NOTE_KIND_LABEL, parseAnchor, type NoteAnchor, type NoteKind } from "@/lib/notes/notes";
 import { SERVICE_LABELS } from "../funnel/terms";
 
-export type NoteSource = "inquiry" | "discovery_call" | "onboarding" | "note";
+export type NoteSource = "inquiry" | "discovery_call" | "onboarding" | "note" | "meeting";
 
 export interface NoteRow {
   source: NoteSource;
@@ -32,6 +32,8 @@ export interface NoteEntry {
   body: string | null;
   /** A note written by staff: its kind, pin, last edit and where it is attached. */
   note: { id: string; kind: NoteKind; pinned: boolean; editedAt: string | null; anchor: NoteAnchor | null } | null;
+  /** An accepted meeting: the page with its minutes. */
+  link: { href: string; label: string } | null;
 }
 
 const SOURCE_LABEL: Record<NoteSource, string> = {
@@ -39,8 +41,10 @@ const SOURCE_LABEL: Record<NoteSource, string> = {
   discovery_call: "Discovery call",
   onboarding: "Onboarding",
   note: "Note",
+  meeting: "Meeting",
 };
 
+const fmtDay = (d: string) => new Intl.DateTimeFormat("en-PH", { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${d.slice(0, 10)}T00:00:00Z`));
 const php = new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP" });
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
@@ -81,6 +85,14 @@ export function noteEntry(r: NoteRow): NoteEntry {
   }
   const note = r.source === "note" ? writtenNote(r) : null;
   if (note && note.kind !== "general") label = `Note · ${NOTE_KIND_LABEL[note.kind]}`;
+  let link: NoteEntry["link"] = null;
+  if (r.source === "meeting") {
+    const d = r.details ?? {};
+    const held = typeof d.held_on === "string" ? fmtDay(d.held_on) : null;
+    label = `Meeting · ${typeof d.title === "string" ? d.title : "Minutes"}${held ? ` (${held})` : ""}`;
+    const href = typeof d.href === "string" && d.href.startsWith("/app/") ? d.href : null;
+    if (href) link = { href, label: "Open the minutes" };
+  }
   return {
     key: `${r.source}:${r.source_id}`,
     source: r.source,
@@ -90,6 +102,7 @@ export function noteEntry(r: NoteRow): NoteEntry {
     answers: r.source === "inquiry" && r.details ? inquiryAnswers(r.details) : [],
     body: r.body?.trim() ? r.body.trim() : null,
     note,
+    link,
   };
 }
 

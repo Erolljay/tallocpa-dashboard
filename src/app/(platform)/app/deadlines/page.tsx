@@ -14,6 +14,7 @@ import { currentClientStatuses } from "@/lib/clients/labels";
 import { supabaseServer } from "@/lib/supabase/server";
 import { monthLabel, REMITTANCE_KINDS, remittanceBadge, type RemittanceKind, type RemittanceStatus } from "@/lib/remittances/labels";
 import { addDays } from "@/lib/deadlines/dates";
+import { auditDeadlineLabel, dueText } from "@/lib/audit/case-deadlines";
 import { cx } from "@/utils/cx";
 import { GenerateButton } from "./generate-button";
 import { StepProgress } from "./step-progress";
@@ -50,7 +51,7 @@ async function Deadlines({ searchParams }: Pick<PageProps<"/app/deadlines">, "se
   const mine = one(sp.show) === "mine" || (!owner && one(sp.show) !== "all");
   const supabase = await supabaseServer();
   const today = manilaToday();
-  const [allBoard, gaps, allFlags, allStillOpen, { data: team }, { data: people }, { data: currentRows }] = await Promise.all([
+  const [allBoard, gaps, allFlags, allStillOpen, { data: team }, { data: people }, { data: currentRows }, { data: auditRows }] = await Promise.all([
     loadBoard(supabase, today, mine ? { userId: me.userId } : {}),
     owner ? loadCoverage(supabase, today) : Promise.resolve([]),
     filingsNeedingAmendment(),
@@ -58,7 +59,10 @@ async function Deadlines({ searchParams }: Pick<PageProps<"/app/deadlines">, "se
     supabase.from("staff_assignments").select("client_id, user_id, role"),
     supabase.from("staff_profiles").select("user_id, full_name"),
     supabase.from("clients").select("id").in("status", currentClientStatuses),
+    // BIR audit-case notices still to answer, overdue or due within 30 days (docs/SECOND-MEMORY.md §12.3).
+    supabase.from("audit_deadlines").select("event_id, client_id, client_name, taxable_year, authority_kind, kind, due_on").lte("due_on", addDays(today, 30)).order("due_on"),
   ]);
+  const auditDue = (auditRows ?? []) as { event_id: string; client_id: string; client_name: string; taxable_year: number; authority_kind: string; kind: string; due_on: string }[];
   // Inactive and archived clients are left off this page, as on Home.
   const current = new Set(((currentRows ?? []) as { id: string }[]).map((c) => c.id));
   const board = allBoard.filter((r) => current.has(r.clientId));
@@ -111,6 +115,20 @@ async function Deadlines({ searchParams }: Pick<PageProps<"/app/deadlines">, "se
               <li key={i} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2">
                 <Link href={`/app/clients/${g.clientId}`} className="font-medium text-text-primary hover:underline">{g.clientName}</Link>
                 <span className="text-text-secondary">{g.text}</span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
+      {auditDue.some((a) => !mine || myClients.has(a.client_id)) && (
+        <Card title="BIR audit deadlines" actions={<Link href="/app/audit" className="text-body-regular text-button-ghost-foreground hover:underline">All audit cases</Link>}>
+          <ul className="divide-y divide-separator-border text-body-regular">
+            {auditDue.filter((a) => !mine || myClients.has(a.client_id)).map((a) => (
+              <li key={a.event_id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2">
+                <Link href={`/app/clients/${a.client_id}/audit`} className="font-medium text-text-primary hover:underline">{a.client_name}</Link>
+                <span className="text-text-secondary">{auditDeadlineLabel(a.kind, a.authority_kind)} (TY {a.taxable_year}) · due {showDate(a.due_on)}</span>
+                <Badge tone={a.due_on < today ? "blocked" : "waiting"}>{dueText(a.due_on, today)}</Badge>
               </li>
             ))}
           </ul>

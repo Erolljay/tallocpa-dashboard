@@ -7,7 +7,7 @@ status: "in force — later amendments to these two sections not confirmed"
 supersedes: []
 official_source: "https://lawphil.net/statutes/repacts/ra1997/ra_8424_1997.html (not opened from this session)"
 verified_against: "secondary — web search summaries (Grant Thornton, Manila Times, Supreme Court decisions such as CIR v. PDI and CIR v. Next Mobile) and the drafter's knowledge of the published NIRC text. No BIR PDF of the Tax Code was found; the bir.gov.ph Tax Code pages load through a script-driven CMS this session could not use, and Lawphil was not reachable. Wording to be checked against Lawphil or the BIR NIRC page."
-approval: "DRAFT — awaiting Owner approval"
+approval: "ON HOLD — Owner will add to the wiki later (30 Nov 2026)"
 researched_on: "2026-11-29"
 ---
 # NIRC Sec. 203 and 222 — Periods to assess and collect

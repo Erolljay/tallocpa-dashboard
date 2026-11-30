@@ -15,6 +15,9 @@ import { COMPONENTS, type Conditions, type FeeItem, type ScheduleSettings } from
 import { BIR_LINES } from "@/lib/ledger/bir-lines";
 import { FS_LINES } from "@/lib/ledger/fs-lines";
 import type { AccountDef } from "@/lib/ledger/types";
+import { describeLimit, type ThresholdDirection, type ThresholdUnit } from "@/lib/audit/thresholds";
+import { PLAYBOOK_SECTIONS, SECTION_LABEL, type Citation, type PlaybookSection, type PlaybookStatus } from "@/lib/playbooks/sections";
+import { MINUTES_TEMPLATE } from "@/lib/meetings/minutes";
 import { frontmatter, type FrontmatterValue, pagePath, redactTins, splitFrontmatter, table, wikilink, type WikiPage } from "./markdown";
 
 export const FIRM_WIKI_NOTICE = "Generated from TalloCPA OS — do not edit here; edit in the app.";
@@ -64,6 +67,64 @@ export interface WikiFirmProfile {
   services: { name: string; group: string; summary: string; includes: string[]; forWhom: string; notes?: string[] }[];
 }
 
+/** A BIR Audit Rules card (public.audit_rules), firm reference. */
+export interface WikiAuditRule {
+  key: string;
+  issuance: string;
+  title: string;
+  dateIssued: string;
+  dateLabel: string;
+  effectivity: string;
+  status: string;
+  statusLabel: string;
+  supersedes: string[];
+  officialSource: string;
+  verifiedAgainst: string;
+  verification: "official" | "secondary";
+  approval: "draft" | "approved" | "on_hold";
+  approvedAt: string | null;
+  approvalNote: string | null;
+  summary: string;
+  bodyMd: string;
+  researchedOn: string | null;
+}
+
+/** An audit-risk threshold (public.audit_risk_thresholds), a firm setting. */
+export interface WikiAuditThreshold {
+  key: string;
+  label: string;
+  direction: ThresholdDirection;
+  amber: number | null;
+  red: number | null;
+  amberInclusive: boolean;
+  redInclusive: boolean;
+  unit: ThresholdUnit;
+  ruleKey: string;
+  notes: string;
+}
+
+/** One section of an Industry Playbook (public.industry_playbook_sections), firm reference. */
+export interface WikiPlaybookSection {
+  section: PlaybookSection;
+  status: PlaybookStatus;
+  version: number;
+  bodyMd: string;
+  citations: readonly Citation[];
+  /** The Owner's last approved text; null until a version is approved. */
+  approvedVersion: number | null;
+  approvedBodyMd: string | null;
+  approvedCitations: readonly Citation[] | null;
+  approvedAt: string | null;
+  reviewDue: string | null;
+}
+
+/** An industry's playbook: its sections, in any order (pages follow the plan's order). */
+export interface WikiPlaybook {
+  industry: string;
+  active: boolean;
+  sections: readonly WikiPlaybookSection[];
+}
+
 /** A firm document from the repository, by its repo path (e.g. "docs/ai-desks/taskman/README.md"). */
 export interface WikiDoc {
   repoPath: string;
@@ -88,6 +149,11 @@ export interface FirmWikiInput {
   /** The active fee schedule, or null when none is active. */
   feeSchedule: WikiFeeSchedule | null;
   chartTemplates: readonly WikiChartTemplate[];
+  /** Every card, approved or not; each page shows its approval. */
+  auditRules: readonly WikiAuditRule[];
+  auditThresholds: readonly WikiAuditThreshold[];
+  /** Every industry's playbook; approved text is shown, drafts are marked DRAFT. */
+  playbooks: readonly WikiPlaybook[];
   docs: readonly WikiDoc[];
 }
 
@@ -96,9 +162,7 @@ export const COMING_LATER: readonly string[] = [
   "FS notes library",
   "Tone guide",
   "Chart-of-accounts mapping rules (SECOND-MEMORY §9, build step 6)",
-  "Industry Playbooks (§10, build step 7)",
   "BIR industry benchmarks (§11, build step 8)",
-  "BIR Audit Rules library (§12, build step 9)",
 ];
 
 export const HOME_PATH = "Home.md";
@@ -109,9 +173,13 @@ const P = {
   workforce: pagePath("AI", "AI workforce"),
   deadlines: pagePath("Deadlines", "BIR deadline rules"),
   firm: pagePath("Firm", "Firm profile"),
+  meetingTemplate: pagePath("Firm", "Meeting minutes template"),
   fees: pagePath("Fees", "Fee schedule"),
   charts: pagePath("Chart of accounts", "Chart-of-accounts templates"),
   docs: pagePath("Docs", "Firm documents"),
+  auditRules: pagePath("BIR Audit Rules", "BIR Audit Rules"),
+  auditThresholds: pagePath("BIR Audit Rules", "Audit risk thresholds"),
+  playbooks: pagePath("Industry Playbooks", "Industry Playbooks"),
 } as const;
 
 const KIND_LABEL: Record<string, string> = { regular: "Regular", special: "Special non-working", suspension: "Work suspension", local: "Local" };
@@ -350,7 +418,163 @@ function firmPage(input: FirmWikiInput): WikiPage | null {
   return page(P.firm, { title: "Firm profile", type: "firm-profile", source: "code: src/lib/site (config, content)", tags: ["firm"] }, input.generatedOn, body);
 }
 
-// ── Repository documents ────────────────────────────────────
+// ── Meeting minutes template ────────────────────────────────
+
+/** The template for staff minutes (SECOND-MEMORY §7), as the Add minutes page prints it. */
+function meetingTemplatePage(input: FirmWikiInput): WikiPage {
+  const body = [
+    "# Meeting minutes template",
+    "Staff hand over the minutes of a client meeting on this template: typed, a Word or PDF file, or a photo of handwritten notes. In the app: Client → Meetings → Add minutes. Typed minutes pasted with these headings fill the form's fields.",
+    "```text\n" + MINUTES_TEMPLATE + "\n```",
+    [
+      "- **Client first.** Every meeting belongs to a client that already exists in the app.",
+      "- **Action items:** one per line, as who · what · by when. On acceptance each can become a staff task or a request to the client.",
+      "- **Consent:** where a recording was used, write whether the client consented (Data Privacy Act).",
+      "- **Scope:** liquidation, rehabilitation and receivership stay outside TalloCPA OS. Minutes that mention a court, a receiver, a rehabilitation plan, a liquidator, a creditors' committee, a stay order or FRIA are flagged for the Owner and cannot be accepted until the Owner clears them.",
+      "- Minutes are saved as a draft; the Owner or the staff assigned to the client accept or reject them. Internal: never shown in the client portal.",
+    ].join("\n"),
+  ].join("\n\n");
+  return page(P.meetingTemplate, { title: "Meeting minutes template", type: "template", source: "code: src/lib/meetings/minutes.ts (MINUTES_TEMPLATE)", tags: ["firm", "meetings"] }, input.generatedOn, body);
+}
+
+// ── BIR Audit Rules ─────────────────────────────────────────
+
+const APPROVAL_TEXT = { approved: "Approved", on_hold: "On hold", draft: "Draft" } as const;
+const VERIFIED_TEXT = { official: "Official text", secondary: "Secondary sources" } as const;
+const NEVER_A_TARGET =
+  "Benchmarks and risk checks exist to keep the books correct and the explanations documented. Never change sales, costs or entries to meet a benchmark or avoid a trigger; a gap means asking the client for the reason and the support, and recording it.";
+
+function auditRulePages(input: FirmWikiInput, paths: Paths): { pages: WikiPage[]; index: WikiPage; thresholds: WikiPage } | null {
+  if (input.auditRules.length === 0 && input.auditThresholds.length === 0) return null;
+  const cardPath = new Map(input.auditRules.map((r) => [r.key, paths.claim(pagePath("BIR Audit Rules", r.issuance))]));
+  const cardLink = (key: string) => {
+    const r = input.auditRules.find((x) => x.key === key);
+    return r ? wikilink(cardPath.get(key)!, r.issuance) : key;
+  };
+
+  const pages = input.auditRules.map((r) => {
+    const facts = table(
+      ["Item", "Value"],
+      [
+        ["Issuance", r.issuance],
+        ["Title", r.title],
+        ["Date issued", r.dateIssued],
+        ["Effectivity", r.effectivity],
+        ["Status", r.status],
+        ["Supersedes or amends", r.supersedes.join("; ")],
+        ["Official source", r.officialSource],
+        ["Checked against", r.verifiedAgainst],
+        ["Approval", `${APPROVAL_TEXT[r.approval]}${r.approvalNote ? ` — ${r.approvalNote}` : ""}`],
+        ["Researched on", r.researchedOn],
+      ],
+    );
+    const banner = r.approval === "approved" ? [] : [`> **${APPROVAL_TEXT[r.approval]}: not approved by the Owner.** Do not rely on this card until the Owner approves it.`];
+    const used = input.auditThresholds.filter((t) => t.ruleKey === r.key);
+    return page(
+      cardPath.get(r.key)!,
+      { title: r.issuance, type: "audit-rule", source: "app: audit_rules", tags: ["bir-audit-rules", `approval/${r.approval}`], extra: { key: r.key, approval: r.approval, verified: r.verification, status: r.statusLabel } },
+      input.generatedOn,
+      [
+        ...banner,
+        r.bodyMd.trim(),
+        "## Card details",
+        facts,
+        used.length ? `Audit risk thresholds from this card: ${used.map((t) => t.label).join("; ")}. See ${wikilink(P.auditThresholds, "Audit risk thresholds")}.` : "",
+        `All cards: ${wikilink(P.auditRules, "BIR Audit Rules")}.`,
+      ].filter(Boolean).join("\n\n"),
+    );
+  });
+
+  const index = page(
+    P.auditRules,
+    { title: "BIR Audit Rules", type: "index", source: "app: audit_rules", tags: ["bir-audit-rules"] },
+    input.generatedOn,
+    [
+      "# BIR Audit Rules",
+      "One card per BIR issuance: how the BIR selects, authorizes and assesses. Superseded cards stay, marked, because past years can still be audited. Rely only on cards the Owner approved.",
+      input.auditRules.length
+        ? table(["Issuance", "Date", "Status", "Verified", "Approval", "Summary"], input.auditRules.map((r) => [cardLink(r.key), r.dateLabel, r.statusLabel, VERIFIED_TEXT[r.verification], APPROVAL_TEXT[r.approval], r.summary]))
+        : "No cards yet.",
+      `The firm's lines for the Audit Risk Check: ${wikilink(P.auditThresholds, "Audit risk thresholds")}.`,
+      NEVER_A_TARGET,
+    ].join("\n\n"),
+  );
+
+  const thresholds = page(
+    P.auditThresholds,
+    { title: "Audit risk thresholds", type: "audit-thresholds", source: "app: audit_risk_thresholds", tags: ["bir-audit-rules"] },
+    input.generatedOn,
+    [
+      "# Audit risk thresholds",
+      "The firm's lines for the Audit Risk Check, set by the Owner under Settings → BIR Audit Rules. Red is checked first, then amber; anything else is green. A level marked Off never fires.",
+      input.auditThresholds.length
+        ? table(
+            ["Signal", "Amber", "Red", "Rule", "Notes"],
+            input.auditThresholds.map((t) => [t.label, describeLimit(t.amber, t.amberInclusive, t.direction, t.unit), describeLimit(t.red, t.redInclusive, t.direction, t.unit), cardLink(t.ruleKey), t.notes]),
+          )
+        : "No thresholds set.",
+      NEVER_A_TARGET,
+      `All cards: ${wikilink(P.auditRules, "BIR Audit Rules")}.`,
+    ].join("\n\n"),
+  );
+  return { pages, index, thresholds };
+}
+
+// ── Industry Playbooks ──────────────────────────────────────
+
+const day = (t: string | null) => (t ? t.slice(0, 10) : null);
+const citationTable = (c: readonly Citation[]) =>
+  c.length ? table(["Source", "Link", "Valid as of"], c.map((x) => [x.source, x.url || null, x.valid_as_of])) : "No citations yet.";
+
+/** A playbook section as the wiki shows it: the approved text, or the draft marked DRAFT. */
+function playbookSection(s: WikiPlaybookSection | undefined): string {
+  if (!s) return "Not written yet.";
+  if (s.approvedBodyMd !== null) {
+    return [
+      s.approvedBodyMd.trim(),
+      `**Sources** (approved version ${s.approvedVersion}, ${day(s.approvedAt)}; review by ${s.reviewDue}):`,
+      citationTable(s.approvedCitations ?? []),
+      s.status === "draft" ? `> A newer DRAFT (version ${s.version}) is waiting for the Owner; the approved text above stays in force until then.` : "",
+    ].filter(Boolean).join("\n\n");
+  }
+  return [`> **DRAFT: not approved by the Owner** (version ${s.version}). Do not rely on it until the Owner approves it.`, s.bodyMd.trim(), "**Sources:**", citationTable(s.citations)].join("\n\n");
+}
+
+function playbookPages(input: FirmWikiInput, paths: Paths): { pages: WikiPage[]; index: WikiPage } | null {
+  if (input.playbooks.length === 0) return null;
+  const pathOf = new Map(input.playbooks.map((p) => [p.industry, paths.claim(pagePath("Industry Playbooks", p.industry))]));
+  const approvedCount = (p: WikiPlaybook) => p.sections.filter((s) => s.approvedBodyMd !== null).length;
+  const pages = input.playbooks.map((p) => {
+    const body = [
+      `# ${p.industry} — Industry Playbook`,
+      "How businesses in this industry run, and what to check. Explains reasoning only: figures always come from the books and the app. Every tax point carries its source and a \"valid as of\" date, and is reviewed yearly and after major issuances.",
+      ...PLAYBOOK_SECTIONS.map((key) => `## ${SECTION_LABEL[key]}\n\n${playbookSection(p.sections.find((s) => s.section === key))}`),
+      `All playbooks: ${wikilink(P.playbooks, "Industry Playbooks")}.`,
+    ].join("\n\n");
+    return page(
+      pathOf.get(p.industry)!,
+      { title: `${p.industry} playbook`, type: "industry-playbook", source: "app: industry_playbook_sections", tags: ["industry-playbook"], extra: { industry: p.industry, approved_sections: approvedCount(p), sections: PLAYBOOK_SECTIONS.length } },
+      input.generatedOn,
+      body,
+    );
+  });
+  const index = page(
+    P.playbooks,
+    { title: "Industry Playbooks", type: "index", source: "app: industry_playbook_sections", tags: ["industry-playbook"] },
+    input.generatedOn,
+    [
+      "# Industry Playbooks",
+      "One playbook per industry, drafted with citations and approved by the Owner section by section. Rely only on approved sections; a DRAFT is not yet the firm's view.",
+      table(
+        ["Industry", "Approved sections", "Drafts waiting", "Offered"],
+        input.playbooks.map((p) => [wikilink(pathOf.get(p.industry)!, p.industry), `${approvedCount(p)} of ${PLAYBOOK_SECTIONS.length}`, p.sections.filter((s) => s.status === "draft").length, p.active ? "Yes" : "No"]),
+      ),
+    ].join("\n\n"),
+  );
+  return { pages, index };
+}
+
+// ── Repository documents────────────────────────────────────
 
 /** Resolves a relative link from one repo file to another ("a/b.md" + "../c.md" → "c.md"); null if it leaves the repo. */
 export function resolveRepoLink(fromRepoPath: string, href: string): string | null {
@@ -406,6 +630,8 @@ export function buildFirmWiki(input: FirmWikiInput): WikiPage[] {
   const charts = chartPages(input, paths);
   const firm = firmPage(input);
   const docs = docPages(input, docPath);
+  const audit = auditRulePages(input, paths);
+  const playbooks = playbookPages(input, paths);
 
   const sections: string[] = [
     `## AI employees\n\n- ${wikilink(P.houseRules, "House rules")}\n- ${wikilink(P.marketingRules, "Marketing rules")}\n- ${wikilink(P.workforce, "AI workforce")}`,
@@ -413,7 +639,15 @@ export function buildFirmWiki(input: FirmWikiInput): WikiPage[] {
     `## Fees\n\n${fees ? `- ${wikilink(P.fees, "Fee schedule")}` : "No fee schedule is active yet."}`,
   ];
   if (charts.index) sections.push(`## Chart of accounts\n\n- ${wikilink(P.charts, "Chart-of-accounts templates")}`);
-  if (firm) sections.push(`## The firm\n\n- ${wikilink(P.firm, "Firm profile")}`);
+  sections.push(`## The firm\n\n${firm ? `- ${wikilink(P.firm, "Firm profile")}\n` : ""}- ${wikilink(P.meetingTemplate, "Meeting minutes template")}`);
+  if (audit) {
+    const approved = input.auditRules.filter((r) => r.approval === "approved").length;
+    sections.push(`## BIR Audit Rules\n\n- ${wikilink(P.auditRules, "BIR Audit Rules")} (${approved} of ${input.auditRules.length} cards approved)\n- ${wikilink(P.auditThresholds, "Audit risk thresholds")}`);
+  }
+  if (playbooks) {
+    const all = input.playbooks.flatMap((p) => p.sections);
+    sections.push(`## Industry Playbooks\n\n- ${wikilink(P.playbooks, "Industry Playbooks")} (${all.filter((s) => s.approvedBodyMd !== null).length} of ${input.playbooks.length * PLAYBOOK_SECTIONS.length} sections approved)`);
+  }
   if (docs.index) sections.push(`## Firm documents\n\n- ${wikilink(P.docs, "Firm documents")} (design notes, decisions and desk SOPs)`);
   sections.push(`## Coming later\n\n${COMING_LATER.map((c) => `- ${c}`).join("\n")}`);
 
@@ -429,5 +663,5 @@ export function buildFirmWiki(input: FirmWikiInput): WikiPage[] {
     ].join("\n\n"),
   );
 
-  return [home, ...ai, deadlines.index, ...deadlines.pages, ...(fees ? [fees] : []), ...(charts.index ? [charts.index, ...charts.pages] : []), ...(firm ? [firm] : []), ...(docs.index ? [docs.index, ...docs.pages] : [])];
+  return [home, ...ai, deadlines.index, ...deadlines.pages, ...(fees ? [fees] : []), ...(charts.index ? [charts.index, ...charts.pages] : []), ...(firm ? [firm] : []), meetingTemplatePage(input), ...(audit ? [audit.index, audit.thresholds, ...audit.pages] : []), ...(playbooks ? [playbooks.index, ...playbooks.pages] : []), ...(docs.index ? [docs.index, ...docs.pages] : [])];
 }

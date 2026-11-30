@@ -24,10 +24,29 @@ export interface Email extends EmailContent {
   to: string;
 }
 
-export function ownerEmail(day: string, board: BoardRow[], gaps: Gap[], origin: string, to: string): Email | null {
+/** An audit-case notice still to answer (public.audit_deadlines; docs/SECOND-MEMORY.md §12.3). */
+export interface AuditDeadline {
+  caseId: string;
+  clientId: string;
+  clientName: string;
+  taxableYear: number;
+  label: string;
+  dueOn: string;
+}
+
+/** Days ahead an audit deadline shows in the Owner's morning email. */
+export const AUDIT_EMAIL_DAYS = 7;
+
+function auditLine(a: AuditDeadline, day: string, origin: string): string {
+  return `- ${a.dueOn < day ? "Overdue since" : "Due"} ${shortDay(a.dueOn)} · ${a.clientName} · ${a.label} (TY ${a.taxableYear})\n  ${origin}/app/clients/${a.clientId}/audit`;
+}
+
+export function ownerEmail(day: string, board: BoardRow[], gaps: Gap[], origin: string, to: string, audit: AuditDeadline[] = []): Email | null {
   const urgent = board.filter((r) => r.risk.state === "overdue" || r.risk.state === "critical");
   const atRisk = board.filter((r) => r.risk.state === "at_risk").length;
-  if (urgent.length === 0 && gaps.length === 0) return null;
+  const limit = new Date(Date.parse(`${day}T00:00:00Z`) + AUDIT_EMAIL_DAYS * 86_400_000).toISOString().slice(0, 10);
+  const auditSoon = audit.filter((a) => a.dueOn <= limit).sort((a, b) => a.dueOn.localeCompare(b.dueOn));
+  if (urgent.length === 0 && gaps.length === 0 && auditSoon.length === 0) return null;
   const text = [
     urgent.length ? `Overdue and critical (${urgent.length}):` : "Nothing overdue or critical.",
     ...urgent.map((r) => line(r, origin)),
@@ -35,10 +54,13 @@ export function ownerEmail(day: string, board: BoardRow[], gaps: Gap[], origin: 
     atRisk ? `${atRisk} more at risk: the preparers and reviewers have them in their own email.` : "",
     gaps.length ? `Coverage gaps (${gaps.length}): a filing that is never created never turns red.` : "",
     ...gaps.map((g) => `- ${g.clientName}: ${g.text}`),
+    "",
+    auditSoon.length ? `BIR audit deadlines, overdue or in the next ${AUDIT_EMAIL_DAYS} days (${auditSoon.length}):` : "",
+    ...auditSoon.map((a) => auditLine(a, day, origin)),
   ].filter((l, i, a) => l !== "" || a[i - 1] !== "");
   return {
     to,
-    subject: `Deadlines: ${urgent.length} critical or overdue${gaps.length ? `, ${gaps.length} coverage gap${gaps.length === 1 ? "" : "s"}` : ""}`,
+    subject: `Deadlines: ${urgent.length} critical or overdue${gaps.length ? `, ${gaps.length} coverage gap${gaps.length === 1 ? "" : "s"}` : ""}${auditSoon.length ? `, ${auditSoon.length} BIR audit deadline${auditSoon.length === 1 ? "" : "s"}` : ""}`,
     heading: `Deadlines for ${longDay(day)}`,
     bodyText: text.join("\n").trim(),
     action: { label: "All deadlines", url: `${origin}/app/deadlines?show=all` },

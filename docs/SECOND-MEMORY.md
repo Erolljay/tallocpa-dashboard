@@ -265,8 +265,12 @@ consultancy, IT consultancy, security, manpower, advertising, printing).
   and IND / NON-IND. New or regional sets are added alongside, never overwriting.
 - **Benchmark line** on the client profile (e.g. "Hardware (NON-IND)"), suggested by the
   Onboarding Officer from the COR, confirmed by staff.
-- **Benchmark check** on the client page (internal): the client's GPR, income tax ÷ sales
+- **Benchmark check** on the client page (internal; the Client Brief, step 8): the client's GPR, income tax ÷ sales
   and VAT ÷ sales, computed by the app from books and returns, beside the benchmark.
+  Returns the Owner approved or that are filed come first (annual ITR; all four 2550Q or
+  2551Q of the year), the books otherwise (only for a whole year they cover); a rate the
+  app cannot compute shows why, never an estimate (`src/lib/audit/benchmark-check.ts`,
+  connector tool `benchmark_check` at Summary or Full books access).
 
 ## 12. BIR audit rules
 
@@ -307,9 +311,9 @@ Calculated by the app, never typed by an AI employee; green / amber / red per si
 
 | Signal | From |
 |---|---|
-| Gap vs industry benchmark (GPR, VAT rate): amber 16–30% below, red over 30% below | RMO 5-2012 + benchmark line |
+| Gap vs industry benchmark (GPR, VAT rate): amber above 15% below, red over 30% below (RMO 5-2012 classes) | RMO 5-2012 + benchmark line |
 | Sales per 2307s / third-party data above declared; red at a 30%+ gap (a mandatory case) | RMO 22-2026 (FRD) |
-| Sales or VAT down sharply from the prior year — **firm's threshold, set by the Owner** (the BIR states no number) | RMO 22-2026 |
+| Sales or VAT down from the prior year: amber at 20%, red at 30% (firm's own line, Q95; the BIR states no number) | RMO 22-2026 |
 | Input VAT above 75% of output VAT | RMO 22-2026 |
 | Income tax below 2% of gross sales | RMO 22-2026 |
 | Net loss despite substantial sales | RMO 22-2026 |
@@ -364,7 +368,7 @@ reason and the support, and recording the answer.
 | AI employee | Department | Job | Supervisor |
 |---|---|---|---|
 | **Meeting Secretary** | Client Services | Structures pasted or handed-over minutes into drafts; proposes action items, Client Brief updates and chart-of-accounts rules | Assigned preparer |
-| **Research Assistant** | Office of the Managing Partner | Drafts Industry Playbooks and BIR Audit Rules cards with citations; monthly watch for new RMOs, RRs and RMCs | Owner |
+| **Research Assistant** | Office of the Managing Partner | Drafts Industry Playbooks and BIR Audit Rules cards with citations; monthly watch for new RMOs, RRs and RMCs; reads leads for the Prospect Brief and discovery call script (Q98) | Owner |
 
 Both prepare drafts only.
 
@@ -421,7 +425,8 @@ The Owner approved these nine decisions on 29 Nov 2026. They are recorded in
 
 - **B1** Read and confirm each audit rule in the official BIR texts (§12.1 list).
 - **B2** Type in the RMO 5-2012 Annex B table and verify against the scan (second person).
-  Typed in `docs/bir-benchmarks/` (29 Nov 2026); second-person check pending.
+  Typed in `docs/bir-benchmarks/` (29 Nov 2026); second-person check pending. The Owner
+  corrects lines and marks the set as checked in Settings → BIR benchmarks (step 8).
 - **B3** Confirm whether newer or regional (Revenue Region 11 – Iloilo City) benchmarks
   exist.
 - **B4** Recording-consent wording for the engagement letter.
@@ -442,6 +447,8 @@ The Owner approved these nine decisions on 29 Nov 2026. They are recorded in
 10. **Audit Risk Check** and **audit cases** with computed deadlines (BIR Mail Clerk link).
 11. **Client Wiki generator** — builds client pages from the app.
 12. **MCP wiki tools** (`wiki_search`, `wiki_read`) and draft tools, with permission tests.
+5a. **Prospect Brief + discovery call script** (Q98, built: migration `20270118000001_call_scripts_prospect_briefs.sql`, `src/lib/scripts/`): Research Assistant reads leads; drafts automatically when a discovery call is booked, from docs/templates/discovery-call-script.md.
+5b. **Kick-off agenda** (Q98, built with 5a): the Onboarding Officer's kick-off brief as a full agenda from docs/templates/onboarding-kickoff-agenda.md; scripts pre-fill the meeting minutes.
 13. **Client Wiki download** (vault for the Owner, like the Firm Wiki) and Obsidian setup on the Owner's device; no Sync.
 
 ## 18. Sources (first research, 29 Nov 2026)

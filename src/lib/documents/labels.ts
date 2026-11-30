@@ -11,6 +11,8 @@ export const DOC_TYPES = {
   filed_return: "Filed return",
   payment_proof: "Proof of payment",
   z_reading: "Z-reading (POS)",
+  /** Uploaded meeting minutes: internal, staff only (Meetings tab; migration 20270117000001). */
+  meeting_minutes: "Meeting minutes (internal)",
 } as const;
 export type DocType = keyof typeof DOC_TYPES;
 

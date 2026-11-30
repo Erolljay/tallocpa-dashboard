@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useState, type ReactNode } from "react";
 import { Button, Field, Input, Notice, Select, Textarea } from "@/components/ui";
 import {
   AUDIT_HISTORY,
@@ -100,15 +100,19 @@ export function ClassificationForm({
 }
 
 /** The staff-written sections of the brief. Each save becomes the next version. */
-export function BriefForm({ clientId, version, sections }: { clientId: string; version: number; sections: BriefSections }) {
+export function BriefForm({ clientId, version, sections, coaRules }: { clientId: string; version: number; sections: BriefSections; coaRules?: ReactNode }) {
   const [state, action, pending] = useActionState(saveBriefAction.bind(null, clientId), {} as BriefState);
   return (
     <form action={action} className="flex flex-col gap-5">
       <input type="hidden" name="version" value={version} readOnly />
       {BRIEF_SECTIONS.map((s) => (
-        <Field key={s.key} label={s.title} htmlFor={`brief-${s.key}`} hint={s.hint}>
-          <Textarea id={`brief-${s.key}`} name={s.key} rows={s.key === "decisions" ? 6 : 4} defaultValue={sections[s.key]} />
-        </Field>
+        <div key={s.key} className="flex flex-col gap-2">
+          <Field label={s.title} htmlFor={`brief-${s.key}`} hint={s.hint}>
+            <Textarea id={`brief-${s.key}`} name={s.key} rows={s.key === "decisions" ? 6 : 4} defaultValue={sections[s.key]} />
+          </Field>
+          {/* The client's active chart-of-accounts mapping rules, read-only (managed in the chart of accounts). */}
+          {s.key === "coa_notes" && coaRules}
+        </div>
       ))}
       <p className="text-caption-1-medium text-text-secondary">Plain text or Markdown. Internal: never shown in the client portal.</p>
       {state.error && <Notice tone="blocked">{state.error}</Notice>}

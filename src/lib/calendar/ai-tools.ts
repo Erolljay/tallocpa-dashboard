@@ -22,7 +22,7 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 export const mySchedule = defineTool({
   name: "my_schedule",
   title: "The Owner's schedule",
-  description: `Everything dated for the Owner in TalloCPA OS between two days (Manila; default today only, at most ${SCHEDULE_MAX_DAYS} days), in one list ordered by day and time: client meetings and discovery calls booked with the Owner (with the Meet link), returns of your clients due and not yet filed (one line per due date, counted per form), the Owner's open tasks and requests due, and open registration cases' target dates. Google Calendar events are not included: read those with your Google Calendar connector and leave out the meetings this list already has.`,
+  description: `Everything dated for the Owner in TalloCPA OS between two days (Manila; default today only, at most ${SCHEDULE_MAX_DAYS} days), in one list ordered by day and time: client meetings and discovery calls booked with the Owner (with the Meet link), returns of your clients due and not yet filed (one line per due date, counted per form), BIR audit-case notices of your clients still to answer (kind audit: records for an eLA, PAN reply, FAN or FLD protest and others), the Owner's open tasks and requests due, and open registration cases' target dates. Google Calendar events are not included: read those with your Google Calendar connector and leave out the meetings this list already has.`,
   input: z.object({
     from: z.string().regex(DAY, "Use YYYY-MM-DD.").optional().describe("First day, YYYY-MM-DD (default today)"),
     to: z.string().regex(DAY, "Use YYYY-MM-DD.").optional().describe("Last day, YYYY-MM-DD (default the first day)"),

@@ -1,8 +1,9 @@
 # Onboarding Officer's desk
 
 Works each new client's onboarding checklist and prepares what staff need to finish it:
-the engagement, the team, the chart of accounts and books start, opening balances, a
-kickoff brief and requests to the client. Everything it prepares is a **draft** that staff
+the engagement, the team, the chart of accounts and books start, opening balances, the
+**kick-off agenda** from the firm's template (Q98; docs/templates/onboarding-kickoff-agenda.md)
+and requests to the client. Everything it prepares is a **draft** that staff
 accept or reject on the client's **Onboarding** tab; it changes nothing in TalloCPA OS.
 
 ## Before you start (TalloCPA OS)
@@ -11,7 +12,7 @@ Settings → AI employees → **Onboarding Officer**:
 
 - **On**; Books access **Full** (it drafts opening balances).
 - **Clients:** assign the clients being onboarded (remove them once they are active).
-- Connector → Tools: **Grant all** (who am I, my clients, a client, upcoming returns, trial balance, clients being onboarded, onboarding checklist, staff and their load, draft an onboarding item).
+- Connector → Tools: **Grant all** (who am I, my clients, a client, upcoming returns, trial balance, clients being onboarded, onboarding checklist, staff and their load, draft an onboarding item), plus for the kick-off agenda **call_script_template**, **save_kickoff_agenda**, **call_scripts**, **client_meetings** (the discovery call minutes) and **industry_playbooks**.
 
 ## Set up the desk (Cowork, once)
 
@@ -25,4 +26,5 @@ Settings → AI employees → **Onboarding Officer**:
 ## Check it
 
 - The client's **Onboarding** tab shows *Suggested by the Onboarding Officer* with each draft: **Accept** records your decision (then make the change in the app as usual), **Reject** discards it.
+- The **Kick-off agenda** card on the Onboarding tab shows the agenda (Draft, its questions, the whole text); staff edit it and **Mark ready**. **Use kick-off agenda for the minutes** opens Meetings → Add minutes with its questions pre-filled, answers blank; the meeting is linked to the agenda.
 - Settings → AI employees → Onboarding Officer → **Activity** lists every call.

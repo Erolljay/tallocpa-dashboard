@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useRef, useState } from "react";
 import { Button, Field, Input, Notice, Select, Textarea } from "@/components/ui";
 import { auditIndependenceWarning, bandForSales, JOB_GROUPS, jobField, parseSales, type JobOption } from "@/lib/fees/proposal";
 import { Checkbox } from "@/components/base/checkbox/checkbox";
@@ -55,17 +55,35 @@ export function ReviewerForm({ leadId, current, reviewers }: { leadId: string; c
   );
 }
 
-/** The reviewer records the discovery call: when, and the notes. */
-export function DiscoveryCallForm({ leadId, defaultAt }: { leadId: string; defaultAt: string }) {
+/**
+ * The reviewer records the discovery call: when, and the notes. With a discovery call
+ * script (Q98), the notes can start from its questions, each with a blank answer.
+ */
+export function DiscoveryCallForm({ leadId, defaultAt, outline }: { leadId: string; defaultAt: string; outline?: string }) {
   const [state, action, pending] = useActionState(recordCallAction.bind(null, leadId), {} as LeadState);
+  const notes = useRef<HTMLTextAreaElement>(null);
+  const [started, setStarted] = useState(false);
+  function startFromScript() {
+    const el = notes.current;
+    if (!el || !outline) return;
+    el.value = el.value.trim() ? `${el.value.trimEnd()}\n\n${outline}` : outline;
+    setStarted(true);
+    el.focus();
+  }
   return (
     <form action={action} className="space-y-3">
       <Field label="Held on (Manila time)" htmlFor="d-at">
         <Input id="d-at" name="held_at" type="datetime-local" defaultValue={defaultAt} className="w-64 tabular-nums" />
       </Field>
       <Field label="Notes of the call" htmlFor="d-notes" hint="What the client needs, their records, deadlines at risk, and what was agreed next.">
-        <Textarea id="d-notes" name="notes" rows={6} />
+        <Textarea ref={notes} id="d-notes" name="notes" rows={outline ? 12 : 6} />
       </Field>
+      {outline && (
+        <div className="flex flex-wrap items-center gap-3">
+          <Button variant="secondary" size="sm" onClick={startFromScript} disabled={started}>Follow the script&apos;s questions</Button>
+          <span className="text-caption-1-regular text-text-secondary">{started ? "The questions are in the notes: write each answer after it." : "Puts the discovery script's questions in the notes, answers blank."}</span>
+        </div>
+      )}
       <Button type="submit" disabled={pending}>{pending ? "Saving…" : "Record the call"}</Button>
       <Result state={state} />
     </form>

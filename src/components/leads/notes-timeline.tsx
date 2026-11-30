@@ -1,4 +1,4 @@
-import { RiChat3Line, RiCheckboxCircleLine, RiGlobalLine, RiPhoneLine, RiPushpin2Fill, type RemixiconComponentType } from "@remixicon/react";
+import { RiChat3Line, RiCheckboxCircleLine, RiGlobalLine, RiPhoneLine, RiPushpin2Fill, RiTeamLine, type RemixiconComponentType } from "@remixicon/react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { NoteEntry, NoteSource } from "@/lib/leads/notes";
@@ -9,6 +9,7 @@ const ICON: Record<NoteSource, RemixiconComponentType> = {
   discovery_call: RiPhoneLine,
   onboarding: RiCheckboxCircleLine,
   note: RiChat3Line,
+  meeting: RiTeamLine,
 };
 
 const when = new Intl.DateTimeFormat("en-PH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Manila" });
@@ -50,6 +51,14 @@ export function NotesTimeline({ entries, nameOf, empty, clientId, controls }: {
                 <time dateTime={e.at}>{when.format(new Date(e.at))}</time>
                 {e.author && nameOf.get(e.author) ? ` · ${nameOf.get(e.author)}` : ""}
                 {e.note?.editedAt ? " · edited" : ""}
+                {e.link && (
+                  <>
+                    {" · "}
+                    <Link href={e.link.href} className="rounded-md text-button-ghost-foreground outline-none hover:underline focus-visible:ring-2 focus-visible:ring-border-focus-ring">
+                      {e.link.label}
+                    </Link>
+                  </>
+                )}
                 {clientId && e.note?.anchor && (
                   <>
                     {" · on "}

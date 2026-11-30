@@ -15,6 +15,7 @@ import { resolveParty } from "@/lib/parties/resolve";
 import { partyKey } from "@/lib/parties/tin";
 import { supabaseServer } from "@/lib/supabase/server";
 import { ACCOUNT_TYPES } from "@/lib/ledger/types";
+import { attachAccounts, COA_RULE_COLUMNS, matchRule, ruleFromRow } from "@/lib/ledger/coa-rules";
 import { pendingDocumentTaxCodes } from "@/lib/books/actions";
 import { loadTaxCodes } from "@/lib/books/data";
 import { loadEmployees, loadItems } from "@/lib/payroll/data";
@@ -106,7 +107,7 @@ async function Review({ params }: { params: PageProps<"/app/documents/[id]">["pa
   const resolved = entry ? resolveParty(fields.party_name, fields.party_tin, fields.party_address, entry) : null;
   const issues = checkFields(fields, { today: manilaToday(), duplicateOf, priorYear: doc.prior_year, documentMonth: doc.document_month });
   const client = doc.clients as unknown as { name: string } | null;
-  const booking = await loadBooking(supabase, doc, entry?.id ?? null);
+  const booking = await loadBooking(supabase, doc, entry?.id ?? null, fields);
   const isPdf = doc.mime_type === "application/pdf";
   const maxPage = bundle?.pages ?? MAX_BUNDLE_PAGES;
   // A batch row (B1) has no file until staff attach its image.
@@ -438,18 +439,29 @@ async function loadBooking(
   supabase: Awaited<ReturnType<typeof supabaseServer>>,
   doc: { id: string; client_id: string; doc_type: string; ledger_account_id: string | null; status: string },
   partyId: string | null,
+  fields: OcrFields,
 ): Promise<Booking | null> {
   if (!BOOKED_TYPES.includes(doc.doc_type)) return null;
   const { data: books } = await supabase.from("client_books").select("client_id").eq("client_id", doc.client_id).maybeSingle();
   if (!books) return null;
-  const [{ data: accounts }, { data: def }, { data: entries }, history, preset] = await Promise.all([
+  const [{ data: accounts }, { data: def }, { data: entries }, history, preset, { data: ruleRows }] = await Promise.all([
     supabase.from("ledger_accounts").select("id, code, name, type, active, control").eq("client_id", doc.client_id).order("sort_order").order("code"),
     supabase.rpc("document_account_default", { p_document: doc.id }),
     supabase.from("journal_entries").select("status, created_at").eq("document_id", doc.id).order("created_at", { ascending: false }).limit(1),
     partyId ? supabase.from("client_party_accounts").select("account_id").eq("client_id", doc.client_id).eq("party_id", partyId).limit(1) : Promise.resolve({ data: [] }),
     partyId ? supabase.from("parties").select("preset_account_key").eq("id", partyId).maybeSingle() : Promise.resolve({ data: null }),
+    supabase.from("coa_mapping_rules").select(COA_RULE_COLUMNS).eq("client_id", doc.client_id).eq("status", "active"),
   ]);
-  const accountId = (def as string | null) ?? null;
+  // The client's active mapping rule comes before its history (docs/SECOND-MEMORY.md §9): it
+  // only preselects the account and says why; the reviewer still chooses and posts.
+  const rule = doc.ledger_account_id
+    ? null
+    : matchRule(
+        { party_name: fields.party_name, party_tin: fields.party_tin, atc: fields.atc, doc_type: doc.doc_type },
+        attachAccounts((ruleRows ?? []).map((r) => ruleFromRow(r)), (accounts ?? []).filter((a) => a.active) as { id: string; code: string; name: string }[]),
+      );
+  const ruleAccount = rule && (accounts ?? []).some((a) => a.id === rule.account.id && a.active) ? rule : null;
+  const accountId = ruleAccount?.account.id ?? (def as string | null) ?? null;
   // The Books (rework): suggested tax codes while waiting; the invoice once posted.
   const invoiceKind = doc.doc_type === "sales_invoice" ? "sales" : doc.doc_type === "purchase_receipt" ? "purchase" : null;
   const [codes, taxCodes, { data: posted }] = await Promise.all([
@@ -461,7 +473,9 @@ async function loadBooking(
   ]);
   const source = doc.ledger_account_id
     ? "Chosen for this document."
-    : (history.data ?? []).length
+    : ruleAccount
+      ? `${ruleAccount.label}.`
+      : (history.data ?? []).length
       ? "The account last used for this supplier or customer."
       : (preset.data as { preset_account_key: string | null } | null)?.preset_account_key
         ? "The preset account title for this supplier in the parties directory."

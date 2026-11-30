@@ -18,6 +18,7 @@ import type { Queryable } from "@/lib/mcp/types";
 import { checkFields } from "@/lib/ocr/checks";
 import { LOW_CONFIDENCE, OCR_FIELDS, type OcrConfidence, type OcrFields } from "@/lib/ocr/fields";
 import { parseTin } from "@/lib/parties/tin";
+import { attachAccounts, COA_RULE_COLUMNS, matchRule, ruleFromRow } from "@/lib/ledger/coa-rules";
 
 const CLERK = ["document_clerk"] as const;
 /** Documents still waiting for staff: sent, not yet posted, returned or split. */
@@ -158,7 +159,7 @@ export const readDocument = defineTool({
   name: "read_document",
   title: "Read a document",
   description:
-    "One of your clients' documents: details, what OCR read (with the fields it was unsure of), the app's checks (TIN format, 12% VAT, totals, date), possible duplicates among the same client's documents, the supplier as the parties directory knows it, and, with Full books access, the accounts this client used before for the same supplier and its chart of accounts.",
+    "One of your clients' documents: details, what OCR read (with the fields it was unsure of), the app's checks (TIN format, 12% VAT, totals, date), possible duplicates among the same client's documents, the supplier as the parties directory knows it, and, with Full books access, the client's chart-of-accounts mapping rule that matches (apply it before the history, and give its reason), the accounts this client used before for the same supplier and its chart of accounts.",
   input: z.object({ document_id: docId }),
   employees: CLERK,
   effect: "read",
@@ -238,6 +239,17 @@ export const readDocument = defineTool({
         ).rows
       : null;
 
+    // The client's active chart-of-accounts mapping rule for this document comes before the history (Full books access).
+    const rule = full
+      ? matchRule(
+          { party_name: fields.party_name, party_tin: fields.party_tin, atc: fields.atc, doc_type: d.doc_type },
+          attachAccounts(
+            (await db.query(`select ${COA_RULE_COLUMNS} from public.coa_mapping_rules where client_id = $1 and status = 'active'`, [d.client_id])).rows.map(ruleFromRow),
+            (await db.query<{ id: string; code: string; name: string }>(`select id, code, name from public.ledger_accounts where client_id = $1`, [d.client_id])).rows,
+          ),
+        )
+      : null;
+
     const unsure = d.approved_fields ? [] : lowConfidence(d.confidence);
     return {
       document: {
@@ -266,6 +278,7 @@ export const readDocument = defineTool({
       checks: issues.map((i) => ({ field: i.field, label: fieldLabel(i.field), message: i.message })),
       possible_duplicates: dupes,
       supplier_in_directory: party,
+      mapping_rule: full ? (rule ? { account_code: rule.account.code, account: rule.account.name, rule: rule.label } : "No mapping rule matches this document.") : "Needs Full books access.",
       account_history: history ?? historyNote,
       account_history_matched_by: matchBy === "tin" ? "supplier TIN" : matchBy === "name" ? "supplier name (no TIN read)" : null,
       chart_of_accounts: chart ?? "Needs Full books access.",
