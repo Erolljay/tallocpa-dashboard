@@ -85,6 +85,8 @@ returns table (bucket text, path text)
 language plpgsql security definer set search_path = '' as $$
 declare
   c public.clients;
+  ref record;
+  kept boolean;
 begin
   if not private.is_owner() then raise exception 'Only the Owner deletes a client.'; end if;
   select * into c from public.clients where id = p_client for update;
@@ -101,11 +103,22 @@ begin
     union all
     select 'registration-files'::text, sf.storage_path from public.registration_step_files sf where sf.client_id = c.id;
 
-  begin
-    delete from public.clients where id = c.id;
-  exception when foreign_key_violation then
-    raise exception 'This client has documents, payroll or other records kept on file. Archive the client instead.';
-  end;
+  -- Records kept on file: any table whose foreign key to clients does not cascade
+  -- (documents, payroll, registers, batch uploads, audit cases, ...). Checked up front
+  -- so the Owner gets this message, not a foreign key error.
+  for ref in
+    select con.conrelid::regclass as tbl, att.attname as col
+    from pg_catalog.pg_constraint con
+    join pg_catalog.pg_attribute att on att.attrelid = con.conrelid and att.attnum = con.conkey[1]
+    where con.contype = 'f' and con.confrelid = 'public.clients'::regclass and con.confdeltype in ('r', 'a')
+  loop
+    execute format('select exists (select 1 from %s where %I = $1)', ref.tbl, ref.col) into kept using c.id;
+    if kept then
+      raise exception 'This client has documents, payroll or other records kept on file (%). Archive the client instead.', ref.tbl;
+    end if;
+  end loop;
+
+  delete from public.clients where id = c.id;
 end;
 $$;
 
