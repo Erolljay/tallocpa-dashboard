@@ -15,11 +15,16 @@ export interface EstimatesRaw {
   output_vat: number | string;
   input_vat: number | string;
   pending_documents: number;
+  /** The Owner shows this client its net income (off by default). */
+  net_income_card?: boolean;
+  /** Net income before income tax since `net_income_from`; only when the card is on. */
+  net_income_ytd?: number | string;
+  net_income_from?: string;
   months: { month: string; non_vat_sales: number | string; ewt: number | string; compensation: number | string; ewt_filed: boolean; compensation_filed: boolean }[];
 }
 
 export interface EstimateCard {
-  key: "vat" | "percentage_tax" | "ewt" | "compensation";
+  key: "vat" | "percentage_tax" | "ewt" | "compensation" | "net_income";
   title: string;
   amount: Centavos;
   /** How the figure is made up, in one line. */
@@ -31,6 +36,7 @@ export interface EstimateCard {
 const cents = (v: number | string) => toCentavos(v) ?? 0;
 const monthFmt = new Intl.DateTimeFormat("en-PH", { month: "long", timeZone: "UTC" });
 const monthOf = (d: string) => monthFmt.format(new Date(`${d.slice(0, 10)}T00:00:00Z`));
+const monthYearFmt = new Intl.DateTimeFormat("en-PH", { month: "long", year: "numeric", timeZone: "UTC" });
 
 /** The cards to show, in order. `today` is YYYY-MM-DD (Manila). */
 export function estimateCards(raw: EstimatesRaw, today: string, peso: (c: Centavos) => string): EstimateCard[] {
@@ -82,6 +88,18 @@ export function estimateCards(raw: EstimatesRaw, today: string, peso: (c: Centav
       amount: cents(comp.compensation),
       basis: "Tax withheld from your employees' pay, to remit to the BIR",
       caveat: "Due by the 10th of the next month.",
+    });
+  }
+  // Net income, only when the Owner turned it on for this client. Never a tax figure.
+  if (raw.net_income_card === true && raw.net_income_ytd != null) {
+    const net = cents(raw.net_income_ytd);
+    const since = raw.net_income_from ? ` since ${monthYearFmt.format(new Date(`${raw.net_income_from.slice(0, 10)}T00:00:00Z`))}` : "";
+    cards.push({
+      key: "net_income",
+      title: net >= 0 ? "Net income so far this year" : "Net loss so far this year",
+      amount: Math.abs(net),
+      basis: `Income less costs and expenses${since}`,
+      caveat: "Before income tax and before quarter-end adjustments.",
     });
   }
   return cards;

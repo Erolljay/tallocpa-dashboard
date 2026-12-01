@@ -244,6 +244,17 @@ export async function setCatchUpAction(clientId: string, mode: "set" | "end", _:
   return { ok: true };
 }
 
+/** The Owner shows or hides net income on the client's portal Home (migration 20270122000009). Off by default. */
+export async function setPortalNetIncomeAction(clientId: string, on: boolean): Promise<{ error?: string }> {
+  await requireOwner();
+  const supabase = await supabaseServer();
+  const { error } = await supabase.rpc("set_portal_net_income_card", { p_client: clientId, p_on: on });
+  if (error) return { error: error.message };
+  revalidatePath(`/app/clients/${clientId}`);
+  revalidatePath("/portal");
+  return {};
+}
+
 /**
  * The Owner deletes a client entered by mistake (migration 20270121000001). The database
  * refuses a client with filed returns, books entries or records kept on file: archive

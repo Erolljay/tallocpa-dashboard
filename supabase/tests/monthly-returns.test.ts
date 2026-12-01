@@ -187,6 +187,32 @@ describe.skipIf(!url)("returns: the monthly returns in the quarterly close", () 
       expect(e.months[1]).toMatchObject({ month: "2026-05-01", ewt: 15, ewt_filed: false });
     });
 
+    it("shows net income only when the Owner turned it on, with no tax figure (migration 20270122000009)", async () => {
+      const estimates = async () => (await as(CLIENT_USER, `select public.portal_tax_estimates($1) as e`, [client])).rows[0].e;
+      const off = await estimates();
+      expect(off.net_income_card).toBe(false);
+      expect(off).not.toHaveProperty("net_income_ytd");
+      await expect(as(REVIEWER, `select public.set_portal_net_income_card($1, true)`, [client])).rejects.toThrow(/Only the Owner/);
+      await expect(as(CLIENT_USER, `select public.set_portal_net_income_card($1, true)`, [client])).rejects.toThrow(/Only the Owner/);
+      await as(OWNER, `select public.set_portal_net_income_card($1, true)`, [client]);
+      const on = await estimates();
+      // Income less costs and expenses of the taxable year so far (this month included), income tax left out.
+      const want = (await db.query(
+        `select date_trunc('year', (now() at time zone 'Asia/Manila'))::date::text as year_start,
+                coalesce(sum(l.credit - l.debit), 0)::float as net
+         from public.journal_lines l
+         join public.journal_entries e on e.id = l.entry_id and e.status <> 'suggested' and e.source <> 'closing'
+         join public.ledger_accounts a on a.id = l.account_id and a.type in ('revenue', 'other_income', 'cost', 'expense')
+         where l.client_id = $1
+           and e.entry_date between date_trunc('year', (now() at time zone 'Asia/Manila'))::date
+                                and (date_trunc('month', (now() at time zone 'Asia/Manila')) + interval '1 month - 1 day')::date`, [client])).rows[0];
+      expect(on).toMatchObject({ net_income_card: true, net_income_from: want.year_start, net_income_ytd: want.net });
+      // The entries here are dated 2026, so within that year the figure is not trivially zero.
+      if (want.year_start === "2026-01-01") expect(on.net_income_ytd).not.toBe(0);
+      await as(OWNER, `select public.set_portal_net_income_card($1, false)`, [client]);
+      expect(await estimates()).not.toHaveProperty("net_income_ytd");
+    });
+
     it("reads the books of an open month of the quarterly close, month by month (migration 20270122000006)", async () => {
       const books = (await as(CLIENT_USER, `select public.portal_book_entries($1, '2026-04-01', '2026-04-30') as b`, [client])).rows[0].b;
       expect(books.entries.length).toBeGreaterThan(0);

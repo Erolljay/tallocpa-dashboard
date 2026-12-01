@@ -109,6 +109,11 @@ describe.skipIf(!url)("books: closing a quarter", () => {
     await as(PREPARER, `select public.request_books_quarter_close($1, '2026-04-01')`, [client]);
     expect((await status("2026-04-01")).status).toBe("close_requested");
     await expect(as(PREPARER, `select public.request_books_quarter_close($1, '2026-04-01')`, [client])).rejects.toThrow(/already requested/);
+    // The client's reviewer and the Owner are told; the preparer who asked is not (migration 20270122000009).
+    const told = (await db.query(`select user_id, title, href, client_id from public.notifications where kind = 'quarter_close_requested' order by user_id`)).rows;
+    expect(told).toEqual([OWNER, REVIEWER].map((user_id) => ({
+      user_id, title: "Jaro Hardware: close requested for April to June 2026", href: `/app/clients/${client}/books/quarters`, client_id: client,
+    })));
     await expect(close(PREPARER, "2026-04-01")).rejects.toThrow(/Only the client's reviewer or the Owner closes a quarter/);
   });
 

@@ -9,6 +9,8 @@ import { formatPeso } from "@/lib/returns/money";
  * What the client is about to owe for the quarter it works in (quarterly close, step 4):
  * VAT or percentage tax for the quarter and the month's withholding, from the entries
  * posted so far. Shown as estimates, on a dashed tinted surface, until the quarter is closed.
+ * When the Owner turned it on for the client, the net income of the year so far follows
+ * (before income tax, never a tax figure).
  */
 export async function EstimateCards({ supabase, client, several, today }: {
   supabase: SupabaseClient;
@@ -22,12 +24,14 @@ export async function EstimateCards({ supabase, client, several, today }: {
   const cards = estimateCards(raw, today, formatPeso);
   if (cards.length === 0) return null;
   const pending = Number(raw.pending_documents) || 0;
+  // With only the net income card (the Owner's switch) there is no tax to head the section with.
+  const onlyNetIncome = cards.every((c) => c.key === "net_income");
 
   return (
     <section aria-labelledby={`estimates-${client.id}`} className="space-y-3">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h2 id={`estimates-${client.id}`} className="text-title-3-semibold text-text-primary">
-          {several ? `${client.name}: ` : ""}Taxes so far, {quarterName(raw.quarter_start, raw.quarter_end)}
+          {several ? `${client.name}: ` : ""}{onlyNetIncome ? "Your books so far" : `Taxes so far, ${quarterName(raw.quarter_start, raw.quarter_end)}`}
         </h2>
         <Link href="/portal/reports/statements" className="text-body-medium text-button-ghost-foreground hover:underline">See the statements</Link>
       </div>

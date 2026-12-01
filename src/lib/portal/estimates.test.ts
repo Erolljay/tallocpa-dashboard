@@ -29,4 +29,22 @@ describe("estimateCards", () => {
     expect(cards.find((c) => c.key === "ewt")).toMatchObject({ title: "Withholding tax on purchases, February", amount: 35000 });
     expect(cards.find((c) => c.key === "compensation")).toMatchObject({ title: "Withholding tax on payroll, January", amount: 90000 });
   });
+  it("shows net income only when the Owner turned it on", () => {
+    expect(estimateCards(raw(), "2027-02-14", peso).some((c) => c.key === "net_income")).toBe(false);
+    // Off: a figure sent by mistake is still not shown.
+    expect(estimateCards(raw({ net_income_card: false, net_income_ytd: "500" }), "2027-02-14", peso).some((c) => c.key === "net_income")).toBe(false);
+    const cards = estimateCards(raw({ net_income_card: true, net_income_ytd: "12345.67", net_income_from: "2027-01-01" }), "2027-02-14", peso);
+    expect(cards.at(-1)).toEqual({
+      key: "net_income", title: "Net income so far this year", amount: 1234567,
+      basis: "Income less costs and expenses since January 2027", caveat: "Before income tax and before quarter-end adjustments.",
+    });
+  });
+  it("calls a negative net income a loss, and shows it without any tax card", () => {
+    const cards = estimateCards(raw({ vat: false, net_income_card: true, net_income_ytd: -250, net_income_from: "2026-07-01" }), "2027-02-14", peso);
+    expect(cards).toEqual([expect.objectContaining({ key: "net_income", title: "Net loss so far this year", amount: 25000, basis: "Income less costs and expenses since July 2026" })]);
+  });
+  it("puts no tax amount on the net income card", () => {
+    const card = estimateCards(raw({ net_income_card: true, net_income_ytd: "1000" }), "2027-02-14", peso).at(-1)!;
+    expect(`${card.title} ${card.basis} ${card.caveat}`).not.toMatch(/tax (due|to pay)|P\d/);
+  });
 });
