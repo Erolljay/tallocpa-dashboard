@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { getIdentity } from "@/lib/auth";
+import { getIdentity, requireOwner } from "@/lib/auth";
+import { removeStoredFiles, type StoredFile } from "@/lib/owner-delete";
 import type { SignOffAction } from "@/lib/filings/sign-off";
 import { showMonth } from "@/lib/documents/labels";
 import { datFiles } from "@/lib/esubmission/dat";
@@ -112,6 +113,21 @@ export async function amendFilingAction(filingId: string, _: SignOffState, form:
   if (error) return { error: error.message };
   revalidatePath("/app", "layout");
   redirect(`/app/filings/${data as string}`);
+}
+
+/**
+ * The Owner deletes a return not yet filed, created by mistake (migration
+ * 20270121000001). The filing run does not create that period again.
+ */
+export async function deleteFilingAction(filingId: string, clientId: string, reason: string): Promise<{ error?: string }> {
+  await requireOwner();
+  if (!reason) return { error: "Give the reason for deleting the return." };
+  const supabase = await supabaseServer();
+  const { data, error } = await supabase.rpc("delete_filing", { p_filing: filingId, p_reason: reason });
+  if (error) return { error: error.message };
+  await removeStoredFiles(data as StoredFile[]);
+  revalidatePath("/app", "layout");
+  redirect(`/app/clients/${clientId}/returns`);
 }
 
 /**

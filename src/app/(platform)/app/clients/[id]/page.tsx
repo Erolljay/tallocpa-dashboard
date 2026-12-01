@@ -23,6 +23,8 @@ import { ClientTabs } from "./client-tabs";
 import { DocumentsCard } from "./documents-card";
 import { EmployerCard } from "./employer-card";
 import { NotesCard } from "./notes-card";
+import { DeleteDialog } from "@/components/delete-dialog";
+import { deleteClientAction } from "../actions";
 import { AssignForm, CatchUpForm, ClientUserForm, EngagementForm, IncomeTaxMethodForm, RemoveAssignmentButton, RemoveClientUserButton, StatusButton } from "./forms";
 
 export default function ClientPage(props: PageProps<"/app/clients/[id]">) {
@@ -103,6 +105,14 @@ async function ClientDetail({ params, searchParams }: Pick<PageProps<"/app/clien
             {isOwner && client.status === "active" && <StatusButton clientId={id} to="inactive" label="Mark inactive" />}
             {isOwner && (client.status === "inactive" || client.status === "archived") && <StatusButton clientId={id} to="active" label="Reactivate" />}
             {isOwner && client.status !== "archived" && client.status !== "onboarding" && <StatusButton clientId={id} to="archived" label="Archive" />}
+            {isOwner && (
+              <DeleteDialog
+                action={deleteClientAction.bind(null, id)}
+                title={`Delete ${client.name}?`}
+                description="For a client entered by mistake. The client, its tax setup, team, engagements, registrations and unfiled returns are removed for good. A client with filed returns, books entries or documents cannot be deleted: archive it instead."
+                confirmWord={client.code}
+              />
+            )}
           </div>
         }
       />

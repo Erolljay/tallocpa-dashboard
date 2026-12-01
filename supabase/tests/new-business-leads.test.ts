@@ -1,5 +1,5 @@
 /**
- * New-business leads (migration 20270121000001_new_business_leads.sql): a lead says
+ * New-business leads (migration 20270121000002_new_business_leads.sql): a lead says
  * whether the business is registered yet; the website form or the lead's
  * reviewer marks it; a won new-business lead becomes the client through its
  * registration case (public.convert_lead_new_business), with the monthly
