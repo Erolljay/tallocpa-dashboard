@@ -82,3 +82,25 @@ export const MONTH_GROUP_HINT: Record<MonthGroup, string | null> = {
   closed: "The books of this quarter are closed. We still receive it, and we will tell you how it is recorded.",
   monthly: null,
 };
+
+/**
+ * The month a file with no month chosen is filed in (upload link, Telegram): the month open
+ * for documents, but never a month before the open quarter (its quarter is closed). After
+ * the quarter it stays the open month: that month is held for the next quarter.
+ */
+export function intakeMonth(today: IsoDate, cutoffDay: number, quarter: { start: IsoDate } | null): IsoDate {
+  const month = openMonth(today, cutoffDay);
+  return quarter && month < monthStart(quarter.start) ? monthStart(quarter.start) : month;
+}
+
+/**
+ * The month buttons staff get in Telegram: the open quarter's started months first (newest
+ * first), then the rest of this month and the `count - 1` before it. Without a quarter, the
+ * months as before.
+ */
+export function staffMonthChoices(today: IsoDate, quarter: { start: IsoDate; end: IsoDate } | null, count = 4): IsoDate[] {
+  const recent = monthChoices(today, count);
+  if (!quarter) return recent;
+  const open = quarterChoices(today, quarter, null).months.filter((m) => m >= monthStart(quarter.start) && m <= monthStart(quarter.end));
+  return [...open, ...recent.filter((m) => !open.includes(m))];
+}

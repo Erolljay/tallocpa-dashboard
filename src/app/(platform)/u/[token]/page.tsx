@@ -4,8 +4,10 @@ import { Suspense } from "react";
 import { Lockup } from "@/components/brand/lockup";
 import { Skeleton } from "@/components/ui";
 import { LinkUpload } from "@/components/upload-link/link-upload";
-import { monthChoices } from "@/lib/documents/cutoff";
+import { monthChoices, quarterChoices } from "@/lib/documents/cutoff";
+import { showDate } from "@/lib/filings/labels";
 import { manilaToday } from "@/lib/filings/run";
+import { quarterName } from "@/lib/periods/quarter";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { isLinkToken } from "@/lib/upload-links/shared";
 
@@ -33,7 +35,8 @@ async function Upload({ params }: Pick<PageProps<"/u/[token]">, "params">) {
   const { token } = await params;
   if (!isLinkToken(token)) notFound();
   // The secret key reads past RLS: the token is the permission, checked in the database.
-  const { data } = await supabaseAdmin().rpc("upload_link_client", { p_token: token });
+  const admin = supabaseAdmin();
+  const { data } = await admin.rpc("upload_link_client", { p_token: token });
   const client = ((data ?? []) as { client_id: string; name: string; open_month: string }[])[0];
   if (!client) {
     return (
@@ -44,6 +47,27 @@ async function Upload({ params }: Pick<PageProps<"/u/[token]">, "params">) {
     );
   }
   const openMonth = String(client.open_month).slice(0, 10);
-  const months = monthChoices(manilaToday(), 6);
-  return <LinkUpload token={token} clientName={client.name} openMonth={openMonth} months={months.includes(openMonth) ? months : [openMonth, ...months]} />;
+  const today = manilaToday();
+  // The quarterly close: the client works in one open quarter. It is read through the token too; no row before it applies.
+  const { data: quarters } = await admin.rpc("upload_link_quarter", { p_token: token });
+  const row = ((quarters ?? []) as { quarter_start: string; quarter_end: string; cutoff: string; quarterly_from: string | null }[])[0];
+  if (!row) {
+    const months = monthChoices(today, 6);
+    return <LinkUpload token={token} clientName={client.name} openMonth={openMonth} months={months.includes(openMonth) ? months : [openMonth, ...months]} />;
+  }
+  const quarter = { start: String(row.quarter_start).slice(0, 10), end: String(row.quarter_end).slice(0, 10) };
+  const choices = quarterChoices(today, quarter, row.quarterly_from ? String(row.quarterly_from).slice(0, 10) : null);
+  // A new upload starts on the month open for documents, never on a month whose quarter is closed.
+  const start = openMonth < quarter.start ? quarter.start : openMonth;
+  return (
+    <LinkUpload
+      token={token}
+      clientName={client.name}
+      openMonth={openMonth}
+      months={choices.months}
+      defaultMonth={choices.months.includes(start) ? start : choices.defaultMonth}
+      monthGroups={choices.groups}
+      quarterNote={`You are working on ${quarterName(quarter.start, quarter.end)}. Its documents are due by ${showDate(String(row.cutoff).slice(0, 10))}.`}
+    />
+  );
 }

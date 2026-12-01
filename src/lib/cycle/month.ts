@@ -90,11 +90,20 @@ export function monthTimeline(opts: {
   cutoffDay: number;
   filings: TimelineFiling[];
   holidays: ReadonlySet<IsoDate>;
+  /** Quarterly close: the day the quarter's other documents are due. The first step then names both dates. */
+  quarterCutoff?: IsoDate | null;
 }): TimelineItem[] {
   const items: TimelineItem[] = [
     opts.confirmedOn
       ? { date: opts.confirmedOn, title: "You sent everything", done: true }
-      : { date: opts.cutoff, title: "You confirm the month is complete", detail: "By the cutoff at the latest.", done: false },
+      : opts.quarterCutoff
+        ? {
+            date: opts.cutoff,
+            title: "You send the month's payroll and purchases with withholding tax",
+            detail: `Needed by ${showDate(opts.cutoff)}. Other documents of the quarter are due by ${showDate(opts.quarterCutoff)}.`,
+            done: false,
+          }
+        : { date: opts.cutoff, title: "You confirm the month is complete", detail: "By the cutoff at the latest.", done: false },
     { date: workingDaysBefore(opts.cutoff, -1, opts.holidays), title: "We finish checking your documents", detail: "If something needs fixing we'll ask you under Requests.", done: false },
   ];
   const AFTER_APPROVAL = ["client_approved", "owner_approved", "filed", "paid", "proof_uploaded"];

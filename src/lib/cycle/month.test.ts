@@ -52,6 +52,18 @@ describe("what happens next", () => {
     expect(items.find((i) => i.title.includes("file"))?.done).toBe(false);
   });
 
+  it("names the two dates on the quarterly close, and keeps the monthly step without them", () => {
+    const base = { cutoff: "2027-04-05", confirmedOn: null, cutoffDay: 5, holidays: none, filings: [] };
+    expect(monthTimeline({ ...base, quarterCutoff: "2027-04-10" })[0]).toEqual({
+      date: "2027-04-05",
+      title: "You send the month's payroll and purchases with withholding tax",
+      detail: "Needed by Mon, Apr 5. Other documents of the quarter are due by Sat, Apr 10.",
+      done: false,
+    });
+    expect(monthTimeline({ ...base, quarterCutoff: null })[0]).toMatchObject({ title: "You confirm the month is complete", detail: "By the cutoff at the latest." });
+    expect(monthTimeline({ ...base, confirmedOn: "2027-04-03", quarterCutoff: "2027-04-10" })[0].title).toBe("You sent everything");
+  });
+
   it("names a form it does not know plainly", () => {
     expect(plainForm("9999")).toBe("9999 return");
   });
