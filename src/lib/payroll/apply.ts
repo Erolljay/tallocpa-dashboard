@@ -1,5 +1,5 @@
 import "server-only";
-import { carriedPeriodEnd } from "./periods";
+import { carriedPeriodEnd, lateReason } from "./periods";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { toDecimalString } from "@/lib/returns/money";
 import type { Centavos } from "@/lib/returns/types";
@@ -50,8 +50,10 @@ export async function applyRegister(
   clientId: string,
   month: string,
   rows: RegisterRow[],
-  opts: { addNew: boolean; submissionId?: string; periodEnd?: string | null; /** The month the pay belongs to, when it is loaded late into `month`. */ carriedFrom?: string | null },
+  opts: { addNew: boolean; submissionId?: string; periodEnd?: string | null; /** The month the pay belongs to, when it is loaded late into `month`. */ carriedFrom?: string | null; /** Why it is loaded late; required with `carriedFrom`. */ carriedReason?: string | null },
 ): Promise<{ saved: number } | { error: string; preview?: RegisterPreview }> {
+  const reason = opts.carriedFrom ? lateReason(opts.carriedReason) : null;
+  if (opts.carriedFrom && !reason) return { error: "Say why this payroll is loaded late." };
   const items = await loadItems(supabase, clientId);
   let employees = await loadEmployees(supabase, clientId);
   // A late payroll is checked against its own month (its pay dates are there) and saved into `month`.
@@ -85,7 +87,7 @@ export async function applyRegister(
   }
   if (input.size === 0 && !opts.submissionId) return { saved: 0 };
   const earlier = toEntries(stored.filter((s) => s.payMonth < month), items);
-  const payload = monthPayload(year, Number(month.slice(5, 7)) - 1, employees, items, earlier, input).map((e) => ({ ...e, pay_period_end: runEnd, carried_from: opts.carriedFrom ?? null }));
+  const payload = monthPayload(year, Number(month.slice(5, 7)) - 1, employees, items, earlier, input).map((e) => ({ ...e, pay_period_end: runEnd, carried_from: opts.carriedFrom ?? null, carried_reason: reason }));
   const { error } = await supabase.rpc("save_payroll_month", { p_client: clientId, p_month: month, p_entries: payload, p_submission: opts.submissionId ?? null });
   if (error) return { error: error.message };
   return { saved: input.size };

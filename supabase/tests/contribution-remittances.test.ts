@@ -238,7 +238,7 @@ describe.skipIf(!url)("contribution remittances", () => {
     const line = (cat: string, amount: number) => ({ item_id: items[cat], amount: String(amount) });
     // September's payroll arrived after its 1601-C was filed: it is loaded in October as a run of its own.
     await as(STAFF, `select public.save_payroll_month($1, '2026-10-01', $2::jsonb)`, [beta, JSON.stringify([
-      { employee_id: betaEmp, pay_period_end: "2026-10-10", carried_from: "2026-09-01", lines: [line("basic", 10000), line("sss_ee", 500), line("sss_er", 1000)] },
+      { employee_id: betaEmp, pay_period_end: "2026-10-10", carried_from: "2026-09-01", carried_reason: "Client sent it late", lines: [line("basic", 10000), line("sss_ee", 500), line("sss_er", 1000)] },
     ])]);
     await as(STAFF, `select public.post_payroll($1, '2026-10-01', '2026-10-10')`, [beta]);
     // SSS is remitted for September, not for October where the run sits.
@@ -250,10 +250,42 @@ describe.skipIf(!url)("contribution remittances", () => {
     expect(runs).toEqual([{ carried_from: null, pay_period_end: null }, { carried_from: "2026-09-01", pay_period_end: "2026-10-10" }]);
     // Never across the calendar year, and always as a run of its own.
     await expect(as(STAFF, `select public.save_payroll_month($1, '2027-01-01', $2::jsonb)`, [beta, JSON.stringify([
-      { employee_id: betaEmp, pay_period_end: "2027-01-13", carried_from: "2026-12-01", lines: [line("basic", 1)] },
+      { employee_id: betaEmp, pay_period_end: "2027-01-13", carried_from: "2026-12-01", carried_reason: "Client sent it late", lines: [line("basic", 1)] },
     ])])).rejects.toThrow(/check constraint/);
     await expect(as(STAFF, `select public.save_payroll_month($1, '2026-10-01', $2::jsonb)`, [beta, JSON.stringify([
-      { employee_id: betaEmp, carried_from: "2026-09-01", lines: [line("basic", 1)] },
+      { employee_id: betaEmp, carried_from: "2026-09-01", carried_reason: "Client sent it late", lines: [line("basic", 1)] },
     ])])).rejects.toThrow(/check constraint/);
+  });
+
+  it("asks why a payroll is late, and loads a client's late register in one step (migration 20270122000008)", async () => {
+    const items = Object.fromEntries((await db.query(`select bir_category, id from public.payroll_items where client_id = $1 and active`, [beta])).rows.map((r) => [r.bir_category, r.id]));
+    const late = (extra: Record<string, unknown>) => JSON.stringify([{ employee_id: betaEmp, pay_period_end: "2026-11-09", carried_from: "2026-08-01", lines: [{ item_id: items.basic, amount: "9000" }], ...extra }]);
+    // The reason is kept on the run; a late payroll without one is refused, and so is a reason on a payroll that is not late.
+    expect((await db.query(`select carried_reason from public.payroll_entries where client_id = $1 and carried_from = '2026-09-01'`, [beta])).rows).toEqual([{ carried_reason: "Client sent it late" }]);
+    await expect(as(STAFF, `select public.save_payroll_month($1, '2026-11-01', $2::jsonb)`, [beta, late({})])).rejects.toThrow(/payroll_entries_carried_reason_check/);
+    await expect(as(STAFF, `select public.save_payroll_month($1, '2026-11-01', $2::jsonb)`, [beta, late({ carried_reason: "   " })])).rejects.toThrow(/payroll_entries_carried_reason_check/);
+    await expect(as(STAFF, `select public.save_payroll_month($1, '2026-11-01', $2::jsonb)`, [beta, JSON.stringify([{ employee_id: betaEmp, carried_reason: "x", lines: [{ item_id: items.basic, amount: "1" }] }])])).rejects.toThrow(/payroll_entries_carried_reason_check/);
+
+    // The client sent August's register through the portal after its 1601-C was filed: loading it in
+    // November as a late payroll of August marks that submission posted.
+    const sub = async (month: string) => (await db.query(
+      `insert into public.payroll_submissions (client_id, pay_month, submitted_by, file_name, storage_path, rows) values ($1::uuid, $2::date, $3, 'late.xlsx', $1::text || '/' || $2 || '/' || gen_random_uuid() || '.xlsx', '[]') returning id`,
+      [beta, month, STAFF],
+    )).rows[0].id as string;
+    const august = await sub("2026-08-01");
+    const july = await sub("2026-07-01");
+    // A submission of another month than the one the pay is carried from is not this load's to mark.
+    await expect(as(STAFF, `select public.save_payroll_month($1, '2026-11-01', $2::jsonb, $3)`, [beta, late({ carried_reason: "Client sent it late" }), july])).rejects.toThrow(/Payroll submission not found/);
+    // Nor is one posted into a month it does not belong to without being carried.
+    await expect(as(STAFF, `select public.save_payroll_month($1, '2026-11-01', $2::jsonb, $3)`, [beta, JSON.stringify([{ employee_id: betaEmp, pay_period_end: "2026-11-15", lines: [{ item_id: items.basic, amount: "1" }] }]), august])).rejects.toThrow(/Payroll submission not found/);
+    await as(STAFF, `select public.save_payroll_month($1, '2026-11-01', $2::jsonb, $3)`, [beta, late({ carried_reason: "Client's decision to defer" }), august]);
+    expect((await db.query(`select status, reviewed_by from public.payroll_submissions where id = $1`, [august])).rows[0]).toEqual({ status: "posted", reviewed_by: STAFF });
+    expect((await db.query(`select status from public.payroll_submissions where id = $1`, [july])).rows[0].status).toBe("pending");
+    expect((await db.query(`select pay_month::text, carried_from::text, carried_reason from public.payroll_entries where client_id = $1 and pay_period_end = '2026-11-09'`, [beta])).rows)
+      .toEqual([{ pay_month: "2026-11-01", carried_from: "2026-08-01", carried_reason: "Client's decision to defer" }]);
+    // A register of the month itself is still posted the usual way.
+    const november = await sub("2026-11-01");
+    await as(STAFF, `select public.save_payroll_month($1, '2026-11-01', $2::jsonb, $3)`, [beta, JSON.stringify([{ employee_id: betaEmp, lines: [{ item_id: items.basic, amount: "12000" }] }]), november]);
+    expect((await db.query(`select status from public.payroll_submissions where id = $1`, [november])).rows[0].status).toBe("posted");
   });
 });

@@ -31,7 +31,7 @@ const LOANS = { sss_loan: "SSS loans", hdmf_loan: "Pag-IBIG loans" } as const;
  */
 export async function PayrollRuns({ supabase, clientId, month }: { supabase: Db; clientId: string; month: string }) {
   const [{ data: entries }, { data: postings }, { data: books }] = await Promise.all([
-    supabase.from("payroll_entries").select("pay_period_end, carried_from").eq("client_id", clientId).eq("pay_month", month),
+    supabase.from("payroll_entries").select("pay_period_end, carried_from, carried_reason").eq("client_id", clientId).eq("pay_month", month),
     supabase.from("payroll_postings").select("period_end, entry_id, posted_at, journal_entries(status)").eq("client_id", clientId).eq("pay_month", month),
     supabase.from("client_books").select("client_id").eq("client_id", clientId).maybeSingle(),
   ]);
@@ -39,6 +39,7 @@ export async function PayrollRuns({ supabase, clientId, month }: { supabase: Db;
   if (periods.length === 0) return null;
   // A late payroll carried from an earlier month is a run of its own.
   const carriedOf = new Map((entries ?? []).filter((e) => e.carried_from).map((e) => [String(e.pay_period_end).slice(0, 10), String(e.carried_from).slice(0, 10)]));
+  const reasonOf = new Map((entries ?? []).filter((e) => e.carried_from && e.carried_reason).map((e) => [String(e.pay_period_end).slice(0, 10), String(e.carried_reason)]));
   const runs = await Promise.all(
     periods.map(async (period) => {
       const { data, error } = await supabase.rpc("payroll_run", { p_client: clientId, p_month: month, p_period_end: period || null });
@@ -57,7 +58,10 @@ export async function PayrollRuns({ supabase, clientId, month }: { supabase: Db;
         {runs.map(({ period, run, error, posted }) => (
           <section key={period || "month"} className="space-y-3 rounded-2xl border border-separator-border p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-headline-semibold text-text-primary">{periodLabel(month, period || null, carriedOf.get(period))}</h3>
+              <div>
+                <h3 className="text-headline-semibold text-text-primary">{periodLabel(month, period || null, carriedOf.get(period))}</h3>
+                {reasonOf.get(period) && <p className="text-caption-1-regular text-text-secondary">Reason it is late: {reasonOf.get(period)}</p>}
+              </div>
               {posted ? <Badge tone="done">In the books</Badge> : <Badge tone="waiting">To review</Badge>}
             </div>
             {error || !run ? (

@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { carryChoices } from "@/lib/payroll/periods";
+import { carryChoices, laterMonths } from "@/lib/payroll/periods";
 import { Suspense } from "react";
 import { Card, LinkButton, Notice, PageHeader, Skeleton } from "@/components/ui";
 import { showMonth } from "@/lib/documents/labels";
@@ -40,6 +40,14 @@ async function PayrollMonth({ params }: Pick<PageProps<"/app/clients/[id]/payrol
   // Earlier months of the year whose 1601-C is filed: their late payroll is loaded here as its own run.
   const filedBefore = locked ? [] : await Promise.all(carryChoices(month).slice(0, 3).map(async (m) => ((await monthLocked(supabase, id, m)) ? m : null)));
   const lateMonths = filedBefore.filter((m): m is string => m != null).map((m) => ({ month: m, label: showMonth(m) }));
+  // A register the client sent for this month after its 1601-C was filed goes to the next open month of the year.
+  let carryInto: { month: string; label: string } | null = null;
+  if (locked && submissions.data?.length) {
+    const later = laterMonths(month);
+    const filed = await Promise.all(later.map((x) => monthLocked(supabase, id, x)));
+    const open = later.find((_, i) => !filed[i]);
+    if (open) carryInto = { month: open, label: showMonth(open) };
+  }
   const earlier = toEntries(stored.filter((s) => s.payMonth < month), items);
   const current = new Map(stored.filter((s) => s.payMonth === month).map((s) => [s.employeeId, s]));
   const onGrid = employeesForMonth(employees, month, new Set(current.keys())).sort(byName);
@@ -78,9 +86,11 @@ async function PayrollMonth({ params }: Pick<PageProps<"/app/clients/[id]/payrol
         {(submissions.data ?? []).map((s) => (
           <Card key={s.id} title={`Sent by the client · ${periodLabel(month, s.pay_period_end ? String(s.pay_period_end).slice(0, 10) : null)} · ${when(s.created_at)}${s.late ? " · late" : ""}`}>
             <p className="mb-3 text-body-regular text-text-secondary">
-              {s.file_name} · <a href={`/app/clients/${id}/payroll/export?kind=submission&id=${s.id}`} className="text-button-ghost-foreground underline">download the file</a>. Posting replaces the figures of this pay period for the employees in it (a whole-month register replaces their month); tax adjustments and notes are kept.
+              {s.file_name} · <a href={`/app/clients/${id}/payroll/export?kind=submission&id=${s.id}`} className="text-button-ghost-foreground underline">download the file</a>. {locked
+                ? `The 1601-C for ${showMonth(month)} is filed, so this register cannot be posted here.`
+                : "Posting replaces the figures of this pay period for the employees in it (a whole-month register replaces their month); tax adjustments and notes are kept."}
             </p>
-            <SubmissionReview clientId={id} submissionId={s.id} preview={previewOf(checkRegister(s.rows as RegisterRow[], employees, items, month), employees, items)} />
+            <SubmissionReview clientId={id} submissionId={s.id} late={locked ? { month: showMonth(month), into: carryInto } : undefined} preview={previewOf(checkRegister(s.rows as RegisterRow[], employees, items, month), employees, items)} />
           </Card>
         ))}
 

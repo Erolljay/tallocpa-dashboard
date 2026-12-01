@@ -46,6 +46,26 @@ export function canCarry(month: string, from: string): boolean {
   return /^\d{4}-\d{2}-01$/.test(from) && carryChoices(month).includes(from);
 }
 
+/** The later months of the same calendar year, earliest first: where a late payroll of `month` can be loaded. */
+export function laterMonths(month: string): string[] {
+  const y = month.slice(0, 4);
+  const m = Number(month.slice(5, 7));
+  return Array.from({ length: 12 - m }, (_, i) => `${y}-${String(m + 1 + i).padStart(2, "0")}-01`);
+}
+
+/**
+ * Why a payroll is loaded late (Owner, 1 December 2026). The client was late: it goes to
+ * the next month. The firm's own error is not a reason to carry: the 1601-C is amended.
+ */
+export const LATE_REASONS = ["Client sent it late", "Client's decision to defer"] as const;
+export const LATE_REASON_HINT = "Client late: load it in the next month. Our own error: amend the 1601-C instead.";
+
+/** The reason as typed, tidied; null when blank. */
+export function lateReason(raw: unknown): string | null {
+  const r = String(raw ?? "").trim().replace(/\s+/g, " ").slice(0, 200);
+  return r || null;
+}
+
 /** "March 2027", "March 1–15, 2027" or "March 16–31, 2027"; a carried run is "Late payroll of February 2027". */
 export function periodLabel(month: string, end: string | null, carriedFrom?: string | null): string {
   if (carriedFrom) return `Late payroll of ${monthName(carriedFrom)} ${carriedFrom.slice(0, 4)}`;
