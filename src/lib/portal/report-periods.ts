@@ -156,3 +156,20 @@ export function waitingReturns(holds: StatementHold[]): WaitingReturn[] {
     .sort((a, b) => first(a).localeCompare(first(b)) || a.form.localeCompare(b.form));
 }
 
+
+/**
+ * The months of the open quarter offered as provisional statements (quarterly close,
+ * step 4): each month that has started, is in the books and is not closed yet, newest
+ * first. A month shows as the month to date; the quarter's last month also as the quarter.
+ */
+export function provisionalPeriods(quarter: { start: string; end: string }, today: string, closed: string[], booksStart: string | null): { month: string; kinds: ReportKind[] }[] {
+  const closedSet = new Set(closed.map(ym));
+  const out: { month: string; kinds: ReportKind[] }[] = [];
+  for (let i = 2; i >= 0; i--) {
+    const d = new Date(Date.UTC(Number(quarter.start.slice(0, 4)), Number(quarter.start.slice(5, 7)) - 1 + i, 1)).toISOString().slice(0, 10);
+    if (d.slice(0, 7) > today.slice(0, 7) || closedSet.has(ym(d))) continue;
+    if (booksStart && d.slice(0, 7) < booksStart.slice(0, 7)) continue;
+    out.push({ month: d, kinds: i === 2 ? ["quarterly", "monthly"] : ["monthly"] });
+  }
+  return out;
+}

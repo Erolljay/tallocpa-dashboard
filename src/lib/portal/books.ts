@@ -72,3 +72,7 @@ export function portalBooksReader(supabase: SupabaseClient, clientId: string): B
 /** The statements' trial balance for a report (`kind`) whose months, for a client user, do not wait for the client's approval of their returns. */
 export const loadPortalTrialBalance = (supabase: SupabaseClient, clientId: string, from: string, to: string, kind: ReportKind = "monthly") =>
   loadTrialBalance(supabase, clientId, from, to, "portal_trial_balance", kind);
+
+/** The trial balance as the books stand now, closed or not, for a period in the quarterly close: the portal's provisional statements. */
+export const loadPortalTrialBalanceLive = (supabase: SupabaseClient, clientId: string, from: string, to: string) =>
+  loadTrialBalance(supabase, clientId, from, to, "portal_trial_balance_live");

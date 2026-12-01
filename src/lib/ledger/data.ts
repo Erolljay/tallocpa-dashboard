@@ -118,7 +118,7 @@ export async function loadTrialBalance(
   clientId: string,
   from: string,
   to: string,
-  rpc: "trial_balance" | "portal_trial_balance" = "trial_balance",
+  rpc: "trial_balance" | "portal_trial_balance" | "portal_trial_balance_live" = "trial_balance",
   kind?: "monthly" | "quarterly" | "annual",
 ): Promise<TbRowOut[]> {
   const { data, error } = await supabase.rpc(rpc, { p_client: clientId, p_from: from, p_to: to, ...(rpc === "portal_trial_balance" && kind ? { p_kind: kind } : {}) });

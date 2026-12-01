@@ -21,6 +21,7 @@ const DB_NAME = "monthly_returns_test";
 const OWNER = "00000000-0000-0000-0000-000000001a01";
 const PREPARER = "00000000-0000-0000-0000-000000001a02";
 const REVIEWER = "00000000-0000-0000-0000-000000001a03";
+const CLIENT_USER = "00000000-0000-0000-0000-000000001a04";
 
 describe.skipIf(!url)("returns: the monthly returns in the quarterly close", () => {
   const admin = new Client({ connectionString: url });
@@ -75,7 +76,7 @@ describe.skipIf(!url)("returns: the monthly returns in the quarterly close", () 
     for (const f of readdirSync(path.join(root, "migrations")).sort()) await db.query(read(`migrations/${f}`));
     await db.query(read("tests/grants.sql"));
     await db.query(read("seed.sql"));
-    await db.query(`insert into auth.users (id) values ($1), ($2), ($3)`, [OWNER, PREPARER, REVIEWER]);
+    await db.query(`insert into auth.users (id) values ($1), ($2), ($3), ($4)`, [OWNER, PREPARER, REVIEWER, CLIENT_USER]);
     const brand = (await db.query(`select id from public.brands where code = 'TC'`)).rows[0].id;
     await db.query(
       `insert into public.staff_profiles (user_id, brand_id, full_name, role) values ($1, $4, 'Owner', 'owner'), ($2, $4, 'Preparer', 'staff'), ($3, $4, 'Reviewer', 'reviewer')`,
@@ -83,6 +84,7 @@ describe.skipIf(!url)("returns: the monthly returns in the quarterly close", () 
     );
     client = (await db.query(`insert into public.clients (brand_id, code, name, taxpayer_type) values ($1, 'TC-9941', 'Molo Trading', 'corporation') returning id`, [brand])).rows[0].id;
     await db.query(`insert into public.staff_assignments (client_id, user_id, role) values ($1, $2, 'preparer'), ($1, $3, 'reviewer')`, [client, PREPARER, REVIEWER]);
+    await db.query(`insert into public.client_users (user_id, client_id, full_name) values ($1, $2, 'Owner of Molo Trading')`, [CLIENT_USER, client]);
     // The quarterly close starts in April 2026 here, so the months under test have passed.
     await db.query(`update public.clients set quarterly_from = '2026-04-01' where id = $1`, [client]);
     const returns: [string, string, string, string, string, string][] = [
@@ -163,5 +165,31 @@ describe.skipIf(!url)("returns: the monthly returns in the quarterly close", () 
     await expect(as(REVIEWER, `select public.lock_books_month($1, '2026-04-01')`, [client])).rejects.toThrow(/April 2026 locks with its quarter: close the quarter instead/);
     // January to March 2026 are before the quarterly close: still locked one by one.
     await as(REVIEWER, `select public.lock_books_month($1, '2026-01-01')`, [client]);
+  });
+
+  describe("the client's view of the open quarter (migration 20270122000005)", () => {
+    it("reads provisional statements of a period in the quarterly close, closed or not", async () => {
+      const live = (await as(CLIENT_USER, `select count(*)::int as n from public.portal_trial_balance_live($1, '2026-04-01', '2026-04-30')`, [client])).rows[0].n;
+      expect(live).toBeGreaterThan(0);
+      // The closed-books statements still refuse an open month.
+      await expect(as(CLIENT_USER, `select * from public.portal_trial_balance($1, '2026-04-01', '2026-04-30', 'monthly')`, [client])).rejects.toThrow();
+      // Months before the quarterly close show only once closed.
+      await expect(as(CLIENT_USER, `select * from public.portal_trial_balance_live($1, '2026-02-01', '2026-02-28')`, [client])).rejects.toThrow(/appear once its books are closed/);
+      await expect(as("00000000-0000-0000-0000-00000000dead", `select * from public.portal_trial_balance_live($1, '2026-04-01', '2026-04-30')`, [client])).rejects.toThrow(/Client not found/);
+    });
+
+    it("estimates the quarter's taxes from the entries posted so far", async () => {
+      await invoice({ kind: "sales", party_name: "Walk-in", issue_date: "2026-05-10", lines: [{ account_id: acct.sales, amount: "1000", tax_code_id: code.OVAT12 }] });
+      const e = (await as(CLIENT_USER, `select public.portal_tax_estimates($1) as e`, [client])).rows[0].e;
+      expect(e).toMatchObject({ quarter_start: "2026-04-01", quarter_end: "2026-06-30", vat: true, percentage_tax: false, output_vat: 120, input_vat: 0 });
+      // April: the declared purchase (10.00) and the one added under the amendment (2.00); its 0619-E is filed.
+      expect(e.months[0]).toMatchObject({ month: "2026-04-01", ewt: 12, ewt_filed: true, compensation: 0 });
+      expect(e.months[1]).toMatchObject({ month: "2026-05-01", ewt: 15, ewt_filed: false });
+    });
+
+    it("a monthly return never holds the client's statements", async () => {
+      const holds = (await db.query(`select form from private.portal_statement_holds($1)`, [client])).rows.map((r) => r.form);
+      expect(holds).not.toContain("0619-E");
+    });
   });
 });

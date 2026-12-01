@@ -14,6 +14,7 @@ import { formatPeso, toCentavos } from "@/lib/returns/money";
 import { monthLabel, REMITTANCE_KINDS, type RemittanceKind } from "@/lib/remittances/labels";
 import { cx } from "@/utils/cx";
 import { BooksChart } from "./_home/books-chart";
+import { EstimateCards } from "./_home/estimate-cards";
 import { QuarterCard } from "./_home/quarter-card";
 import { portalContext, type PortalClient } from "./client-context";
 import { MonthComplete, type SentRow, type StandingRow } from "./month-complete";
@@ -168,6 +169,12 @@ async function Home({ searchParams }: Pick<PageProps<"/portal">, "searchParams">
       {clients.map((c) => (
         <Suspense key={`quarter-${c.id}`} fallback={null}>
           <QuarterCard supabase={supabase} client={c} several={several} today={today} canUpload={canAct(c.access)} />
+        </Suspense>
+      ))}
+
+      {clients.map((c) => (
+        <Suspense key={`estimates-${c.id}`} fallback={null}>
+          <EstimateCards supabase={supabase} client={c} several={several} today={today} />
         </Suspense>
       ))}
 
