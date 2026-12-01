@@ -301,6 +301,10 @@ describe.skipIf(!url)("December 2026 rehearsal: one client's month, end to end",
       `insert into public.clients (brand_id, code, name, taxpayer_type, payment_mode, tin, rdo_code, registered_address, status)
        values ($1, 'TC-9951', 'Lapaz Trading Corp', 'corporation', 'firm_remits', '123-456-789-00000', '074', 'Lopez Jaena St, Lapaz, Iloilo City', 'active') returning id`, [brand]))[0].id;
     await db.query(`insert into public.staff_assignments (client_id, user_id, role) values ($1, $2, 'preparer'), ($1, $3, 'reviewer')`, [client, PREPARER, REVIEWER]);
+    // This rehearsal walks the month-by-month close (lock each month, then its returns). The firm now closes
+    // October to December 2026 by the quarter (clients.quarterly_from), so this client is kept on the month locks
+    // here; the quarterly flow is covered by quarter-close.test.ts and monthly-returns.test.ts.
+    await db.query(`update public.clients set quarterly_from = null where id = $1`, [client]);
     await db.query(`insert into public.client_users (user_id, client_id, full_name, is_primary) values ($1, $2, 'Rosa Lapaz', true)`, [CLIENT_USER, client]);
     await db.query(`insert into public.engagements (client_id, service_line, monthly_retainer, start_date) values ($1, 'bookkeeping', 5000, '2026-10-01')`, [client]);
     for (const [form, frequency] of [["2550Q", "quarterly"], ["0619-E", "monthly"], ["1601-EQ", "quarterly"], ["1601-C", "monthly"], ["1702Q", "quarterly"], ["1702-RT", "annual"]]) {

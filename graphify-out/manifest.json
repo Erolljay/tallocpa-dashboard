@@ -1536,9 +1536,9 @@
     "semantic_hash": ""
   },
   "src/lib/ledger/data.ts": {
-    "mtime": 1796109827.537844,
-    "seen": 1796110416.5405872,
-    "ast_hash": "bede2e1100cc4a81287b1fe373609545",
+    "mtime": 1796110912.9312296,
+    "seen": 1796112394.9442134,
+    "ast_hash": "2a71faae348b064a6ba9351968f12669",
     "semantic_hash": ""
   },
   "src/lib/ledger/fs-lines.ts": {
@@ -1656,21 +1656,21 @@
     "semantic_hash": ""
   },
   "src/components/statement/financial-statements-view.tsx": {
-    "mtime": 1796045586.027942,
-    "seen": 1796048143.4966195,
-    "ast_hash": "cf7016aaad71df22b7887fbac0837b7c",
+    "mtime": 1796110912.9318664,
+    "seen": 1796112394.9340508,
+    "ast_hash": "bd7cc5e2ca6ec57b0fb6c00efb68b598",
     "semantic_hash": ""
   },
   "src/lib/ledger/statements.test.ts": {
-    "mtime": 1796045586.0372002,
-    "seen": 1796048143.4969969,
-    "ast_hash": "14352b18b93b924b4f889d92dac6c909",
+    "mtime": 1796110972.34981,
+    "seen": 1796112394.944575,
+    "ast_hash": "c5416134cf2c7cc2b12c5fb0cb837aea",
     "semantic_hash": ""
   },
   "src/lib/ledger/statements.ts": {
-    "mtime": 1796106585.2220397,
-    "seen": 1796106885.718472,
-    "ast_hash": "7846d68d9c8cece813ad9359c7ec1b63",
+    "mtime": 1796110912.9302795,
+    "seen": 1796112394.9445784,
+    "ast_hash": "4307bc78e0c2f35a0cebb403445996b3",
     "semantic_hash": ""
   },
   "supabase/tests/client-reports.test.ts": {
@@ -2718,9 +2718,9 @@
     "semantic_hash": ""
   },
   "supabase/tests/december-rehearsal.test.ts": {
-    "mtime": 1796045586.064097,
-    "seen": 1796048143.4975915,
-    "ast_hash": "3e0635e85f58a7ea3cbc289c9af06a9e",
+    "mtime": 1796111961.977786,
+    "seen": 1796112394.9596808,
+    "ast_hash": "b128f8b4dc703b0741157a954475f61c",
     "semantic_hash": ""
   },
   "supabase/tests/late-dues-payment.test.ts": {
@@ -4578,15 +4578,15 @@
     "semantic_hash": ""
   },
   "src/app/(platform)/portal/reports/books/page.tsx": {
-    "mtime": 1796045586.0216098,
-    "seen": 1796048143.496339,
-    "ast_hash": "da9965ac1b0b02eef1ac418c2e124046",
+    "mtime": 1796111021.564478,
+    "seen": 1796112394.9261546,
+    "ast_hash": "525eb743c12143fb1dfc56852ec3d307",
     "semantic_hash": ""
   },
   "src/app/(platform)/portal/reports/books/print/page.tsx": {
-    "mtime": 1796045586.021715,
-    "seen": 1796048143.4963403,
-    "ast_hash": "c99679a43c16c36f039fdf7a640d30af",
+    "mtime": 1796111021.565011,
+    "seen": 1796112394.9261587,
+    "ast_hash": "027a2cf2a65b37e30d0eb98990db9729",
     "semantic_hash": ""
   },
   "src/app/(platform)/portal/reports/held-note.tsx": {
@@ -4596,9 +4596,9 @@
     "semantic_hash": ""
   },
   "src/app/(platform)/portal/reports/page.tsx": {
-    "mtime": 1796045586.021715,
-    "seen": 1796048143.496344,
-    "ast_hash": "d904ce284f467a628ff807165b6c7bc1",
+    "mtime": 1796111059.287507,
+    "seen": 1796112394.9262643,
+    "ast_hash": "a21f6226178c377c6578af83b01d20aa",
     "semantic_hash": ""
   },
   "src/app/(platform)/portal/reports/param-select.tsx": {
@@ -5220,9 +5220,9 @@
     "semantic_hash": ""
   },
   "supabase/tests/lock-by-return-type.test.ts": {
-    "mtime": 1796045586.064097,
-    "seen": 1796048143.4976351,
-    "ast_hash": "351af1b3e0d10cc3466265a73ddf162a",
+    "mtime": 1796111961.9767745,
+    "seen": 1796112394.9604247,
+    "ast_hash": "3901cb0b80a7a569563d99aad09a1955",
     "semantic_hash": ""
   },
   "docs/brand/tallocpa-bot-avatar.png": {
@@ -7902,9 +7902,9 @@
     "semantic_hash": ""
   },
   "supabase/tests/quarter-helpers.test.ts": {
-    "mtime": 1796106834.425275,
-    "seen": 1796106885.7268612,
-    "ast_hash": "012aa5deabb817667ee01453a645bde3",
+    "mtime": 1796111554.5444942,
+    "seen": 1796112394.961188,
+    "ast_hash": "d1bddb82480c50dce03225612e3eb861",
     "semantic_hash": ""
   },
   "src/app/(platform)/app/clients/[id]/books/quarters/actions.ts": {
@@ -7944,9 +7944,9 @@
     "semantic_hash": ""
   },
   "supabase/tests/monthly-returns.test.ts": {
-    "mtime": 1796109863.9900913,
-    "seen": 1796110416.5505955,
-    "ast_hash": "d625692ce12c6de63a27985bb4a240de",
+    "mtime": 1796111080.8034708,
+    "seen": 1796112394.9605005,
+    "ast_hash": "ea757b0e29a47c72e10e76523fbac5dd",
     "semantic_hash": ""
   },
   "src/app/(platform)/portal/_home/quarter-card.tsx": {

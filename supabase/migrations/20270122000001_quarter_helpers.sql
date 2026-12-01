@@ -1,13 +1,13 @@
 -- Quarterly close, step 0 (Owner, 1 December 2026): quarters of the taxable year, and the
 -- date each client's books start closing by the quarter.
 --
--- From 2027 the books are closed and locked by the quarter of the client's taxable year,
+-- From October 2026 the books are closed and locked by the quarter of the client's taxable year,
 -- not by the month, and the monthly 0619-E and 1601-C no longer wait for a books lock.
 -- This migration only adds what the later steps stand on; nothing behaves differently yet.
 --
 --   clients.quarterly_from   the first day of the first quarter closed the new way: the
 --                            first quarter of the client's taxable year that starts on or
---                            after 1 January 2027. Months before it keep the month lock,
+--                            after 1 October 2026. Months before it keep the month lock,
 --                            and catch-up is untouched.
 --
 -- Quarters follow the client's taxable year (clients.fiscal_year_end_month). The
@@ -47,12 +47,19 @@ language sql stable security definer set search_path = '' as $$
   select private.quarter_start(p_date, c.fiscal_year_end_month) from public.clients c where c.id = p_client
 $$;
 
+/**
+ * The firm starts closing by the quarter with October to December 2026 (Owner, 1 December
+ * 2026): months of that quarter already locked stay locked, and December closes with it.
+ */
+create or replace function private.quarterly_start() returns date
+language sql immutable as $$ select date '2026-10-01' $$;
+
 alter table public.clients add column quarterly_from date
   check (quarterly_from is null or quarterly_from = date_trunc('month', quarterly_from)::date);
 comment on column public.clients.quarterly_from is
   'The first day of the first quarter whose books close by the quarter (migration 20270122000001). Months before it keep the month lock. Null: never.';
 
-update public.clients set quarterly_from = private.first_quarter_on_or_after(date '2027-01-01', fiscal_year_end_month);
+update public.clients set quarterly_from = private.first_quarter_on_or_after(private.quarterly_start(), fiscal_year_end_month);
 
 -- A new client starts on the quarterly close; a changed year end moves the date with it.
 -- Only the Owner changes the date by hand.
@@ -61,7 +68,7 @@ language plpgsql security definer set search_path = '' as $$
 begin
   if tg_op = 'INSERT' then
     if new.quarterly_from is null then
-      new.quarterly_from := private.first_quarter_on_or_after(date '2027-01-01', new.fiscal_year_end_month);
+      new.quarterly_from := private.first_quarter_on_or_after(private.quarterly_start(), new.fiscal_year_end_month);
     end if;
     return new;
   end if;

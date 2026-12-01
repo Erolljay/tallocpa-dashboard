@@ -80,6 +80,9 @@ describe.skipIf(!url)("a filed return locks only the documents it was prepared f
       [OWNER, PREPARER, REVIEWER, brand],
     );
     client = (await db.query(`insert into public.clients (brand_id, code, name, taxpayer_type) values ($1, 'TC-9941', 'Arevalo Bakeshop', 'corporation') returning id`, [brand])).rows[0].id;
+    // This file tests the months locked one by one (before clients.quarterly_from): the client stays on them.
+    // The quarterly close has its own tests (quarter-close.test.ts, monthly-returns.test.ts).
+    await db.query(`update public.clients set quarterly_from = null where id = $1`, [client]);
     await db.query(`insert into public.staff_assignments (client_id, user_id, role) values ($1, $2, 'preparer'), ($1, $3, 'reviewer')`, [client, PREPARER, REVIEWER]);
     await as(PREPARER, `select public.setup_books($1, 'stock_corporation', '2026-01-01', $2)`, [client, JSON.stringify(templatePayload("stock_corporation"))]);
     for (const r of (await db.query(`select id, template_key from public.ledger_accounts where client_id = $1`, [client])).rows) acct[r.template_key] = r.id;

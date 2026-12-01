@@ -78,10 +78,10 @@ describe.skipIf(!url)("quarters of the taxable year", () => {
     }
   });
 
-  it("starts a new client on the first quarter on or after 1 January 2027", async () => {
-    expect((await newClient("TC-Q12", 12)).quarterly_from).toBe("2027-01-01");
-    expect((await newClient("TC-Q06", 6)).quarterly_from).toBe("2027-01-01");
-    expect((await newClient("TC-Q01", 1)).quarterly_from).toBe("2027-02-01");
+  it("starts a new client on the first quarter on or after 1 October 2026", async () => {
+    expect((await newClient("TC-Q12", 12)).quarterly_from).toBe("2026-10-01");
+    expect((await newClient("TC-Q06", 6)).quarterly_from).toBe("2026-10-01");
+    expect((await newClient("TC-Q01", 1)).quarterly_from).toBe("2026-11-01");
   });
 
   it("lets only the Owner change the date, and only to the first day of a quarter", async () => {
@@ -99,6 +99,6 @@ describe.skipIf(!url)("quarters of the taxable year", () => {
   it("moves the date with a changed year end", async () => {
     const c = await newClient("TC-QFY", 12);
     await as(OWNER, `update public.clients set fiscal_year_end_month = 1 where id = $1`, [c.id]);
-    expect((await db.query(`select quarterly_from::text from public.clients where id = $1`, [c.id])).rows[0].quarterly_from).toBe("2027-02-01");
+    expect((await db.query(`select quarterly_from::text from public.clients where id = $1`, [c.id])).rows[0].quarterly_from).toBe("2026-11-01");
   });
 });
