@@ -126,6 +126,12 @@ Built in step 1 (migration `20270107000001_ai_employees.sql`, tests in
   or every client of the brand with "every client"); and those clients' books at
   Full access (§6). Marketing (`client_data = false`) can be given no client and no
   books.
+- **Quarterly close (1 Dec 2026; DECISIONS Q102 to Q104).** `books_quarter_closes` and
+  `quarter_close_checks` are read with the client's records (migration
+  `20270122000002_quarter_close.sql`); `filing_items` with the Books at Full access
+  (migration `20270122000003_monthly_returns_without_lock.sql`). Read-only: closing a
+  quarter, ticking the checklist and carrying a late item stay with people, and no AI
+  employee gets new write access.
 - **The test** checks that an AI employee, switched on with Full access, is refused on
   every sign-off path, can change or delete no row in any table, and reads no more
   than a signed-in stranger apart from the grants above.
@@ -313,7 +319,7 @@ rounding tolerance:
 **The Annual Reviewer (AI)**, for each open difference:
 
 - traces the likely cause: timing or cutoff, a document booked in the next open month
-  (Q72), a 2307 received after the quarter, a misclassified account, a wrong rate, an
+  (Q72) or carried to a later month or quarter (Q105 to Q107), a 2307 received after the quarter, a misclassified account, a wrong rate, an
   amendment not yet filed;
 - recommends one of: no action, explain in writing, adjust the books, or amend the
   return (only the Owner approves an amendment, Q71);

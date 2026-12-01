@@ -88,7 +88,7 @@ async function Statements({ searchParams }: Pick<PageProps<"/portal/reports/stat
         {provisional && quarter ? (
           <Notice tone="waiting">
             The books of {quarterName(quarter.start, quarter.end)} are still open, so these figures are provisional: they change as we record your documents, and quarter-end adjustments are not in them yet.
-            {(pending ?? 0) > 0 ? ` ${pending} document${pending === 1 ? " is" : "s are"} still being processed.` : ""} They become final for the quarter once we close it.
+            {(pending ?? 0) > 0 ? ` ${pending} document${pending === 1 ? " is" : "s are"} still being processed.` : ""} They stop changing once we close the quarter; the final statements are the year-end ones.
           </Notice>
         ) : (
           <p className="text-caption-1-regular text-text-tertiary">
