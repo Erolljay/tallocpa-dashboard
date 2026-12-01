@@ -33,6 +33,7 @@ type Row = LeadSourceRow & {
   quote: { monthlyRetainer?: number } | null;
   stage: LeadStage;
   test: boolean;
+  new_business: boolean;
   reviewer_id: string | null;
   lost_reason: string | null;
   created_at: string;
@@ -51,7 +52,7 @@ async function Leads({ searchParams }: Pick<PageProps<"/app/leads">, "searchPara
     supabase.from("brands").select("funnel_open").eq("id", me.staff.brandId).single(),
     supabase
       .from("leads")
-      .select("id, business_name, contact_name, services, quote, stage, test, reviewer_id, lost_reason, created_at, stage_changed_at, source, utm_source, utm_campaign, referrer, marketing_links(label, platform, campaign, code)")
+      .select("id, business_name, contact_name, services, quote, stage, test, new_business, reviewer_id, lost_reason, created_at, stage_changed_at, source, utm_source, utm_campaign, referrer, marketing_links(label, platform, campaign, code)")
       .order("stage_changed_at", { ascending: false })
       .limit(300),
     supabase.from("staff_profiles").select("user_id, full_name"),
@@ -116,6 +117,7 @@ async function Leads({ searchParams }: Pick<PageProps<"/app/leads">, "searchPara
                           <td className="py-2 pe-3">
                             <Link href={`/app/leads/${l.id}`} className="text-body-medium text-text-primary hover:underline">{l.business_name}</Link>
                             <span className="text-text-tertiary"> · {l.contact_name}</span>
+                            {l.new_business && <span className="ms-2 inline-flex"><Badge tone="progress">New business</Badge></span>}
                             {l.test && <span className="ms-2 inline-flex"><Badge tone="neutral">Test</Badge></span>}
                             {l.stage === "lost" && l.lost_reason && <p className="text-caption-1-regular text-text-secondary">{l.lost_reason}</p>}
                           </td>
@@ -158,6 +160,7 @@ async function Leads({ searchParams }: Pick<PageProps<"/app/leads">, "searchPara
                           {l.reviewer_id ? nameOf.get(l.reviewer_id) ?? "—" : "No reviewer"}
                         </span>
                         {l.quote?.monthlyRetainer != null && <span className="text-caption-1-regular tabular-nums text-text-tertiary">· {peso.format(l.quote.monthlyRetainer)}/mo</span>}
+                        {l.new_business && <Badge tone="progress">New business</Badge>}
                         {l.test && <Badge tone="neutral">Test</Badge>}
                       </span>
                     </Link>

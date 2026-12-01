@@ -21,7 +21,9 @@ export async function requestQuoteAction(_: StartState, form: FormData): Promise
     mobile: text("mobile", 40),
     taxpayer_type: text("taxpayer_type", 20),
     message: text("message", 2000),
-    services: form.getAll("services").map(String).filter((s) => SERVICES.includes(s)),
+    services: servicesOf(form),
+    // Not registered yet: the lead becomes the client through its registration (public.submit_lead adds Business Registration).
+    new_business: form.get("new_business") === "1",
   };
   if (!lead.business_name || !lead.contact_name) return { error: "Enter the business name and your name." };
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(lead.email)) return { error: "Enter a valid email address, so we can send the proposal." };
@@ -49,10 +51,16 @@ export async function requestQuoteAction(_: StartState, form: FormData): Promise
  */
 export async function previewQuoteAction(form: FormData): Promise<PreviewState> {
   if (!(await funnelOpen())) return { error: "Quote requests are not open yet." };
-  const services = form.getAll("services").map(String).filter((s) => SERVICES.includes(s));
-  if (services.length === 0) return { error: "Choose at least one service." };
+  if (servicesOf(form).length === 0) return { error: "Choose at least one service." };
   const { view } = await instantQuote(quoteFields(form));
   return { quote: view };
+}
+
+/** The services ticked; a business not registered yet also asks for Business Registration. */
+function servicesOf(form: FormData): string[] {
+  const services = form.getAll("services").map(String).filter((s) => SERVICES.includes(s));
+  if (form.get("new_business") === "1" && !services.includes("business_registration")) services.push("business_registration");
+  return services;
 }
 
 /** The same fields as the Owner's quote preview (src/lib/fees/params.ts). Every client is
