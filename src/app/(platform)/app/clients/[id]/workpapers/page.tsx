@@ -10,7 +10,8 @@ import { manilaToday } from "@/lib/filings/run";
 import { totals } from "@/lib/register/parts";
 import { formatAmount } from "@/lib/returns/money";
 import { supabaseServer } from "@/lib/supabase/server";
-import { loadPeriodFile } from "@/lib/workpapers/load";
+import { booksHref } from "@/lib/books/ui";
+import { invoiceTotals, loadPeriodFile, type ReconRow } from "@/lib/workpapers/load";
 import { blockingTies, TIES_FOR_FORM, type TieOut, type TieStatus } from "@/lib/workpapers/tieouts";
 import { cx } from "@/utils/cx";
 import { refsToSign, SIGNED_REFS, type SignedRef, type Signoff } from "@/lib/workpapers/review";
@@ -44,9 +45,9 @@ function shiftMonth(month: string, n: number) {
  * The period file (W1; Owner's decision 6): one client and month, with the
  * audit-style index — 0 the lead (the returns of the period), 0-2 the tie-outs,
  * 10 sales, 20 purchases and expenses, 30 payroll, B-2 the 2307s received,
- * BB-2 withholding on payments. The registers themselves live on the Register
- * and Payroll pages; this file sums them, ties them to the books and keeps the
- * explanations.
+ * BB-2 withholding on payments. 10, 20 and BB-2 sum the Books' invoices (what was
+ * recorded; the binder lists them); the tie-outs set the approved documents beside
+ * the ledger, with the explanations.
  */
 async function Workpapers({ params, searchParams }: Pick<PageProps<"/app/clients/[id]/workpapers">, "params" | "searchParams">) {
   const { id } = await params;
@@ -73,14 +74,12 @@ async function Workpapers({ params, searchParams }: Pick<PageProps<"/app/clients
     loadPeriodFile(supabase, id, first),
     supabase.from("filing_instances").select("id, form, period_label, period_start, period_end, due_date, status").eq("client_id", id).lte("period_start", first).gte("period_end", first).order("due_date"),
   ]);
-  const sales = file.lines.filter((l) => l.kind === "sale");
-  const purchases = file.lines.filter((l) => l.kind === "purchase");
+  // 10, 20 and BB-2 sum what was recorded (the Books); B-2 counts the 2307s received (documents).
+  const s = invoiceTotals(file.invoices.filter((i) => i.kind === "sales"));
+  const p = invoiceTotals(file.invoices.filter((i) => i.kind === "purchase"));
   const received = file.quarterToDate.filter((l) => l.kind === "cwt_received");
-  const s = totals(sales);
-  const p = totals(purchases);
   const open = file.ties.filter((t) => t.status === "open");
   const href = (m: string) => `/app/clients/${id}/workpapers?month=${m}`;
-  const register = `/app/clients/${id}/register?month=${month}`;
 
   const openNotes = file.notes.filter((n) => !n.clearedAt);
   const needed = new Set(refsToSign(file.activity));
@@ -89,11 +88,11 @@ async function Workpapers({ params, searchParams }: Pick<PageProps<"/app/clients
     { ref: "ADJ", title: "Adjustments (journal entries marked as adjustments)", detail: file.adjustments.length ? `${file.adjustments.length} · ${file.adjustments.filter((a) => !a.tickedAt && !a.reversed).length} to tick` : "None this month", href: "#adjustments", tone: file.adjustments.some((a) => !a.tickedAt && !a.reversed) ? "blocked" : file.adjustments.length ? "done" : undefined },
     { ref: "0-1", title: "Review notes", detail: openNotes.length ? `${openNotes.length} open` : file.notes.length ? "All cleared" : "None raised", href: "#notes", tone: openNotes.length ? "blocked" : "done" },
     { ref: "0-2", title: "Tie-outs T-1 to T-10", detail: open.length ? `${open.length} to explain` : "Nothing to explain", href: "#tieouts", tone: open.length ? "blocked" : "done" },
-    { ref: "10", title: "Revenue · sales register", detail: `${s.count} line${s.count === 1 ? "" : "s"} · net receipts ${amt(s.net)}`, href: register },
-    { ref: "20", title: "Cost of sales and expenses · purchases register", detail: `${p.count} line${p.count === 1 ? "" : "s"} · net paid ${amt(p.net)}`, href: register },
+    { ref: "10", title: "Revenue · Sales Invoices", detail: `${s.count} invoice${s.count === 1 ? "" : "s"} · sales ${amt(s.subtotal)} · net of tax withheld ${amt(s.net)}`, href: booksHref(id, "sales-invoices", month) },
+    { ref: "20", title: "Cost of sales and expenses · Purchase Invoices", detail: `${p.count} invoice${p.count === 1 ? "" : "s"} · purchases ${amt(p.subtotal)} · net of tax withheld ${amt(p.net)}`, href: booksHref(id, "purchase-invoices", month) },
     { ref: "30", title: "Payroll register", detail: file.payroll ? `Gross ${amt(file.payroll.gross)} · tax withheld ${amt(file.payroll.taxWithheld)}` : "No payroll this month", href: `/app/clients/${id}/payroll` },
-    { ref: "B-2", title: "Creditable withholding tax (2307s received)", detail: `Quarter to date: ${received.length} certificate${received.length === 1 ? "" : "s"} · ${amt(totals(received).withholding)}`, href: register },
-    { ref: "BB-2", title: "Withholding on payments", detail: `EWT on purchases ${amt(p.withholding)}`, href: register },
+    { ref: "B-2", title: "Creditable withholding tax (2307s received)", detail: `Quarter to date: ${received.length} certificate${received.length === 1 ? "" : "s"} · ${amt(totals(received).withholding)}` },
+    { ref: "BB-2", title: "Withholding on payments", detail: `EWT on Purchase Invoices ${amt(p.withheld)}` },
     {
       ref: "E", title: "Property and equipment · fixed asset register and depreciation",
       detail: file.assets ? `Additions ${amt(file.assets.additions)} · depreciation ${amt(file.assets.depreciation)}${file.assets.waiting ? ` · ${file.assets.waiting} waiting for setup` : ""}` : "No account titles yet",
@@ -230,9 +229,10 @@ async function Workpapers({ params, searchParams }: Pick<PageProps<"/app/clients
           </Card>
         </section>
 
+        {file.reconciliation && <DocumentsVsBooks rows={file.reconciliation} clientId={id} month={month} />}
+
         <div className="flex flex-wrap gap-2">
           <LinkButton href={`/app/clients/${id}`} variant="secondary">Back to the client</LinkButton>
-          <LinkButton href={register} variant="secondary">Register</LinkButton>
           <LinkButton href={`/app/clients/${id}/books`} variant="secondary">Books</LinkButton>
           <LinkButton href={`/app/clients/${id}/workpapers/binder?month=${month}`} variant="secondary">Binder (print or PDF)</LinkButton>
         </div>
@@ -272,4 +272,56 @@ function SignStatus({ s, needed }: { s: Signoff | undefined; needed: boolean }) 
   if (s?.reviewedAt) return <Badge tone="done">Reviewed</Badge>;
   if (s?.preparedAt) return <Badge tone="waiting">Prepared</Badge>;
   return needed ? <Badge tone="blocked">To sign</Badge> : <Badge>Not needed this month</Badge>;
+}
+
+const RECON_LABEL: Record<ReconRow["status"], { label: string; tone: "blocked" | "neutral" }> = {
+  difference: { label: "Differs", tone: "blocked" },
+  not_in_books: { label: "Not in the Books", tone: "blocked" },
+  no_document: { label: "No source document", tone: "neutral" },
+};
+
+/**
+ * Documents vs the Books (migration 20270120000003): approved documents whose invoice
+ * disagrees with them or is missing block the month's lock; invoices entered with no
+ * document are listed for the reviewer.
+ */
+function DocumentsVsBooks({ rows, clientId, month }: { rows: ReconRow[]; clientId: string; month: string }) {
+  const blocking = rows.filter((r) => r.status !== "no_document").length;
+  return (
+    <section id="documents-vs-books">
+      <Card title="Documents vs Books" actions={<Badge tone={blocking ? "blocked" : "done"}>{blocking ? `${blocking} to fix before the lock` : "Agree"}</Badge>}>
+        <p className="mb-3 text-caption-1-regular text-text-tertiary">
+          Each approved sale or purchase against its invoice in the Books: total, VAT, withholding and date. Fix a difference by opening the source document and approving it again; the Books follow.
+        </p>
+        {rows.length === 0 ? (
+          <p className="text-body-regular text-text-secondary">Every approved document of the month is in the Books with the same figures, and nothing was entered without a document.</p>
+        ) : (
+          <ul className="divide-y divide-separator-border">
+            {rows.map((r) => {
+              const l = RECON_LABEL[r.status];
+              const href = r.documentId ? `/app/documents/${r.documentId}` : r.invoiceId ? booksHref(clientId, r.kind === "sale" ? "sales-invoices" : "purchase-invoices", month, {}, `/${r.invoiceId}`) : null;
+              return (
+                <li key={`${r.status}-${r.documentId ?? r.invoiceId}`} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
+                  <div className="min-w-0">
+                    <p className="text-body-medium text-text-primary">{r.kind === "sale" ? "Sale" : "Purchase"}{r.reference ? ` · ${r.reference}` : ""}{r.partyName ? ` · ${r.partyName}` : ""}</p>
+                    <p className="text-caption-1-regular text-text-secondary tabular-nums">
+                      {r.status === "difference"
+                        ? `Document ${amt(r.doc.total)} (VAT ${amt(r.doc.vat)}, withheld ${amt(r.doc.withholding)}, ${r.docDate ?? "no date"}) · Books ${amt(r.books.total)} (VAT ${amt(r.books.vat)}, withheld ${amt(r.books.withholding)}, ${r.booksDate ?? "no date"})`
+                        : r.status === "not_in_books"
+                          ? `Document ${amt(r.doc.total)} · approved, but no invoice in the Books`
+                          : `Books ${amt(r.books.total)} · ${r.booksDate ?? ""}`}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Badge tone={l.tone}>{l.label}</Badge>
+                    {href && <LinkButton href={href} variant="secondary" size="sm">{r.documentId ? "Open source document" : "Open invoice"}</LinkButton>}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </Card>
+    </section>
+  );
 }

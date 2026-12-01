@@ -14,6 +14,9 @@ import { lookupParties } from "@/lib/parties/lookup";
 import { resolveParty } from "@/lib/parties/resolve";
 import { partyKey } from "@/lib/parties/tin";
 import { supabaseServer } from "@/lib/supabase/server";
+import { BOOKS_STATUS, figurePairs, type BooksStatusRow } from "@/lib/documents/books-status";
+import { formatAmount } from "@/lib/returns/money";
+import { cx } from "@/utils/cx";
 import { ACCOUNT_TYPES } from "@/lib/ledger/types";
 import { attachAccounts, COA_RULE_COLUMNS, matchRule, ruleFromRow } from "@/lib/ledger/coa-rules";
 import { pendingDocumentTaxCodes } from "@/lib/books/actions";
@@ -107,7 +110,12 @@ async function Review({ params }: { params: PageProps<"/app/documents/[id]">["pa
   const resolved = entry ? resolveParty(fields.party_name, fields.party_tin, fields.party_address, entry) : null;
   const issues = checkFields(fields, { today: manilaToday(), duplicateOf, priorYear: doc.prior_year, documentMonth: doc.document_month });
   const client = doc.clients as unknown as { name: string } | null;
-  const booking = await loadBooking(supabase, doc, entry?.id ?? null, fields);
+  const [booking, inBooks] = await Promise.all([
+    loadBooking(supabase, doc, entry?.id ?? null, fields),
+    posted && BOOKED_TYPES.includes(doc.doc_type)
+      ? supabase.rpc("document_books_status", { p_documents: [doc.id] }).then(({ data }) => ((data ?? []) as BooksStatusRow[])[0] ?? null)
+      : Promise.resolve(null),
+  ]);
   const isPdf = doc.mime_type === "application/pdf";
   const maxPage = bundle?.pages ?? MAX_BUNDLE_PAGES;
   // A batch row (B1) has no file until staff attach its image.
@@ -207,6 +215,7 @@ async function Review({ params }: { params: PageProps<"/app/documents/[id]">["pa
           {ext?.approved_at && !lock && (
             <Notice tone="done">Approved. {posted && canAct ? "You can still correct these figures until the return for this month is filed." : "These are the approved figures."}</Notice>
           )}
+          {inBooks && <DocumentVsBooks status={inBooks} clientId={doc.client_id} received={doc.created_at} approved={ext?.approved_at ?? null} via={via} />}
           {canAct && ["received", "under_review"].includes(doc.status) && (
             <AiDraftsPanel subject={{ table: "documents", id: doc.id }} path={`/app/documents/${doc.id}`} title="Suggested by the Document Clerk" />
           )}
@@ -495,4 +504,86 @@ async function loadBooking(
     taxCodes,
     inBooks: posted ? `/app/clients/${doc.client_id}/books/${posted.kind === "sales" ? "sales-invoices" : "purchase-invoices"}/${posted.id}` : null,
   };
+}
+
+/**
+ * An approved document beside the Books (document_books_status, migration
+ * 20270120000004): each figure on both sides, what it became, and how it got there.
+ * The Books' entries change only from here: approve it again, or take it back.
+ */
+function DocumentVsBooks({ status: st, clientId, received, approved, via }: { status: BooksStatusRow; clientId: string; received: string; approved: string | null; via: string }) {
+  const s = BOOKS_STATUS[st.status];
+  const pairs = figurePairs(st);
+  const fmt = (v: number | string | null) => (v == null ? "—" : typeof v === "string" ? v : formatAmount(v));
+  const invoiceHref = st.invoice_id ? `/app/clients/${clientId}/books/${st.invoice_kind === "sales" ? "sales-invoices" : "purchase-invoices"}/${st.invoice_id}` : null;
+  const settlementHref = st.settlement_id ? `/app/clients/${clientId}/books/${st.settlement_kind === "receipt" ? "receipts" : "payments"}/${st.settlement_id}` : null;
+  const when = (iso: string) => new Intl.DateTimeFormat("en-PH", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: "Asia/Manila" }).format(new Date(iso));
+  return (
+    <Card title="Document vs Books" actions={<Badge tone={s.tone}>{s.label}</Badge>}>
+      <div className="space-y-4">
+        {st.status === "differs" && (
+          <Notice tone="blocked">The Books do not carry this document&apos;s figures, so its month cannot be locked. Correct the figures below if they were read wrong, then approve it again: the Books are rebuilt from the document.</Notice>
+        )}
+        {st.status === "not_in_books" && <Notice>Approved but not in the Books, so its month cannot be locked. Approve it again below to post it.</Notice>}
+        {st.status === "before_books" && <p className="text-body-regular text-text-secondary">Dated before the client&apos;s books start: it is not posted, and returns read it from the document.</p>}
+        {st.status === "not_matched" && <p className="text-body-regular text-text-secondary">Not matched to a Sales Invoice yet: match it below so the invoice&apos;s CWT is supported.</p>}
+        {pairs.length > 0 && (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[24rem] text-body-regular">
+              <thead className="text-start text-caption-1-medium text-text-tertiary">
+                <tr>
+                  <th scope="col" className="pb-1.5 text-start">Figure</th>
+                  <th scope="col" className="pb-1.5 text-end">Document</th>
+                  <th scope="col" className="pb-1.5 text-end">Books</th>
+                  <th scope="col" className="pb-1.5 ps-3 text-start"><span className="sr-only">Check</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {pairs.map((p) => (
+                  <tr key={p.label} className={cx("border-t border-separator-border", !p.agrees && "bg-status-rose-background/40")}>
+                    <th scope="row" className="py-1.5 text-start font-normal text-text-secondary">{p.label}</th>
+                    <td className="py-1.5 text-end tabular-nums text-text-primary">{fmt(p.doc)}</td>
+                    <td className="py-1.5 text-end tabular-nums text-text-primary">{fmt(p.books)}</td>
+                    <td className={cx("py-1.5 ps-3 text-caption-1-medium", p.agrees ? "text-status-lime-text" : "text-status-rose-text")}>{p.agrees ? "Agrees" : "Differs"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {(invoiceHref || settlementHref) && (
+          <div>
+            <h3 className="mb-1 text-body-medium text-text-primary">Posted to the Books</h3>
+            <ul className="space-y-0.5 text-body-regular">
+              {invoiceHref && (
+                <li>
+                  <Link href={invoiceHref} className="text-button-ghost-foreground hover:underline">
+                    {st.status === "matched" ? "The Sales Invoice it supports" : st.invoice_kind === "sales" ? "Sales Invoice" : "Purchase Invoice"}
+                  </Link>
+                </li>
+              )}
+              {settlementHref && (
+                <li>
+                  <Link href={settlementHref} className="text-button-ghost-foreground hover:underline">{st.settlement_kind === "receipt" ? "Receipt" : "Payment"}</Link>
+                </li>
+              )}
+            </ul>
+            {st.status !== "matched" && <p className="mt-1 text-caption-1-regular text-text-tertiary">These entries change only from this document: in the Books they link back here and cannot be voided.</p>}
+          </div>
+        )}
+        <div>
+          <h3 className="mb-1 text-body-medium text-text-primary">History</h3>
+          <ol className="space-y-1 text-body-regular">
+            <li className="grid grid-cols-[9rem_minmax(0,1fr)] gap-3"><span className="text-caption-1-regular text-text-tertiary tabular-nums">{when(received)}</span><span className="text-text-secondary">Received {via}</span></li>
+            {approved && (
+              <li className="grid grid-cols-[9rem_minmax(0,1fr)] gap-3">
+                <span className="text-caption-1-regular text-text-tertiary tabular-nums">{when(approved)}</span>
+                <span className="text-text-secondary">Approved{invoiceHref && st.status !== "matched" ? " and posted to the Books" : ""} (last approval)</span>
+              </li>
+            )}
+          </ol>
+        </div>
+      </div>
+    </Card>
+  );
 }

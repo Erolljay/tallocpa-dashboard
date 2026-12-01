@@ -158,6 +158,34 @@ async function registerLines(db: Queryable, clientId: string, from: string, to: 
   return rows.map(toRegisterLine);
 }
 
+/**
+ * Sales Invoices recorded in the Books from p_from to p_to (non-void): what was recorded,
+ * not what the documents say (migration 20270120000003). An invoice entered in the Books
+ * counts; a voided one does not.
+ */
+async function booksSales(db: Queryable, clientId: string, from: string, to: string) {
+  const { rows } = await db.query<{ party_name: string; party_tin: string | null; subtotal: string; withholding: string; supported: boolean }>(
+    `select party_name, party_tin, subtotal::text, withholding::text, cwt_document_id is not null as supported
+     from public.book_invoices
+     where client_id = $1 and kind = 'sales' and voided_at is null and issue_date between $2::date and $3::date
+     limit 20000`,
+    [clientId, from, to],
+  );
+  return rows.map((r) => ({ partyName: r.party_name, partyTin: r.party_tin, subtotal: c(r.subtotal), withholding: c(r.withholding), supported: r.supported }));
+}
+
+/** The client's books start ("YYYY-MM-DD"), or null when it keeps no Books in the app. */
+async function booksStart(db: Queryable, clientId: string): Promise<string | null> {
+  const { rows } = await db.query<{ books_start: string }>(`select books_start::text from public.client_books where client_id = $1`, [clientId]);
+  return rows[0]?.books_start ?? null;
+}
+
+const later = (a: string, b: string | null) => (b && b > a ? b : a);
+const monthEndOf = (month: string) => {
+  const [y, m] = month.split("-").map(Number);
+  return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+};
+
 /** The tie-outs this form needs, month by month, as the app's workpapers compute them. */
 async function formTieOuts(db: Queryable, f: FilingRow) {
   const needed = (TIES_FOR_FORM[f.form] ?? []) as TieId[];
@@ -251,11 +279,25 @@ export const preReviewReturn = defineTool({
     if (full) {
       tieouts = await formTieOuts(db, f);
 
-      // Customers who withheld CWT this quarter without a 2307 yet (income tax forms only).
+      // Customers who withheld CWT this quarter without a 2307 yet (income tax forms only):
+      // from the books start, CWT on Sales Invoices in the Books and whether a 2307 supports
+      // it; before it, the register's sales and 2307s received.
       const lastMonth = `${f.period_end.slice(0, 7)}-01`;
+      const start = await booksStart(db, f.client_id);
+      const beforeBooks = (l: { date: string | null; month: string }) => !start || (l.date ?? l.month) < start;
       if ((TIES_FOR_FORM[f.form] ?? []).includes("T-3")) {
-        const q = await registerLines(db, f.client_id, quarterStart(lastMonth), lastMonth);
+        const q = (await registerLines(db, f.client_id, quarterStart(lastMonth), lastMonth)).filter(beforeBooks);
         const by = new Map<string, { customer: string; tin: string | null; cwt_on_sales: Centavos; received: Centavos }>();
+        if (start) {
+          for (const i of await booksSales(db, f.client_id, later(quarterStart(lastMonth), start), monthEndOf(lastMonth))) {
+            if (i.withholding <= 0) continue;
+            const k = i.partyTin ?? i.partyName;
+            const row = by.get(k) ?? { customer: i.partyName, tin: i.partyTin, cwt_on_sales: 0, received: 0 };
+            row.cwt_on_sales += i.withholding;
+            if (i.supported) row.received += i.withholding;
+            by.set(k, row);
+          }
+        }
         for (const l of q) {
           if (!(l.kind === "sale" && l.withholding > 0) && l.kind !== "cwt_received") continue;
           const k = l.partyTin ?? l.partyName ?? "?";
@@ -271,15 +313,20 @@ export const preReviewReturn = defineTool({
         cwt = "Not an income tax return.";
       }
 
-      // The ₱3,000,000 VAT threshold, on the sales register's last twelve months.
+      // The ₱3,000,000 VAT threshold on the last twelve months' sales: the Books from the books
+      // start (subtotal: before VAT and before the SC/PWD discount, as the register's gross
+      // sales), the register before it.
       const { rows: vat } = await db.query<{ registered: boolean }>(
         `select exists (select 1 from public.obligations o where o.client_id = $1 and o.form in ('2550M', '2550Q')
                           and o.start_date <= $3::date and (o.end_date is null or o.end_date >= $2::date)) as registered`,
         [f.client_id, f.period_start, f.period_end],
       );
-      const sales = (await registerLines(db, f.client_id, twelveMonthsFrom(lastMonth), lastMonth)).filter((l) => l.kind === "sale").reduce((s, l) => s + grossSales(l), 0);
+      const from12 = twelveMonthsFrom(lastMonth);
+      const registerSales = (await registerLines(db, f.client_id, from12, lastMonth)).filter((l) => l.kind === "sale" && beforeBooks(l)).reduce((s, l) => s + grossSales(l), 0);
+      const bookSales = start && start <= monthEndOf(lastMonth) ? (await booksSales(db, f.client_id, later(from12, start), monthEndOf(lastMonth))).reduce((s, i) => s + i.subtotal, 0) : 0;
+      const sales = registerSales + bookSales;
       const t = vatThresholdStatus(sales, Boolean(vat[0]?.registered));
-      threshold = { ...t, threshold: pesos(t.threshold), sales_last_12_months: pesos(sales), from: twelveMonthsFrom(lastMonth), to: lastMonth, basis: "Sales register (approved documents) only." };
+      threshold = { ...t, threshold: pesos(t.threshold), sales_last_12_months: pesos(sales), from: twelveMonthsFrom(lastMonth), to: lastMonth, basis: start ? `Sales Invoices in the Books from ${start}${start > from12 ? "; approved documents before it" : ""}.` : "Approved documents (no Books in the app)." };
 
       // The books for the period, by account type (debits positive).
       const { rows: tb } = await db.query<{ type: string; debit: string; credit: string }>(

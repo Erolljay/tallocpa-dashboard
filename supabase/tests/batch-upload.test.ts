@@ -75,7 +75,7 @@ describe.skipIf(!url)("batch upload posts a checked register whole", () => {
     fields: { date, number, party_kind: "non_individual", party_name: "Bacolod Feeds Corp", party_tin: "123-456-789", vatable: "120000.00", vat: "14400.00", total: "134400.00", atc: "WC158", withholding: "1200.00", payment_terms: "cash", ...extra },
   });
 
-  it("posts every row as an approved document without an image, a register line and, from the books start, a posted entry", async () => {
+  it("posts every row as an approved document without an image, a register line and, from the books start, a Sales Invoice", async () => {
     const sales = await accountId("sales");
     const id = (await post("sales", [
       { ...sale(3, "SI 0412", "2027-01-05"), account_id: sales },
@@ -92,9 +92,17 @@ describe.skipIf(!url)("batch upload posts a checked register whole", () => {
       { reference: "SI 0300", source: "batch", month: "2026-12-01", net: "133200.00", acct: true },
       { reference: "SI 0412", source: "batch", month: "2027-01-01", net: "133200.00", acct: true },
     ]);
-    // Only the row from the books start is in the ledger, and it is posted.
-    const entries = (await db.query(`select j.status, j.entry_date::text from public.journal_entries j join public.documents d on d.id = j.document_id where d.batch_id = $1`, [id])).rows;
+    // Only the row from the books start is in the Books: a Sales Invoice and, being a cash
+    // sale, its Receipt to Cash (the template's blank cash account), as an approved photo posts.
+    const invoices = (await db.query(`select i.reference, i.issue_date::text, i.total, i.withholding from public.book_invoices i join public.documents d on d.id = i.document_id where d.batch_id = $1 and i.voided_at is null`, [id])).rows;
+    expect(invoices).toEqual([{ reference: "SI 0412", issue_date: "2027-01-05", total: "134400.00", withholding: "1200.00" }]);
+    const receipts = (await db.query(`select s.kind, s.amount, a.template_key from public.book_settlements s join public.documents d on d.id = s.document_id join public.ledger_accounts a on a.id = s.cash_account_id where d.batch_id = $1`, [id])).rows;
+    expect(receipts).toEqual([{ kind: "receipt", amount: "133200.00", template_key: "cash_on_hand" }]);
+    const entries = (await db.query(`select distinct j.status, j.entry_date::text from public.journal_entries j join public.documents d on d.id = j.document_id where d.batch_id = $1`, [id])).rows;
     expect(entries).toEqual([{ status: "posted", entry_date: "2027-01-05" }]);
+    // The reconciliation finds the row in the Books with its figures.
+    const doc = (await db.query(`select id from public.documents where batch_id = $1 and batch_row = 3`, [id])).rows[0].id;
+    expect((await as(STAFF, `select status from public.document_books_status($1)`, [[doc]])).rows).toEqual([{ status: "agrees" }]);
     const b = (await db.query(`select row_count, booked_count, total, first_date::text, last_date::text from public.batch_uploads where id = $1`, [id])).rows[0];
     expect(b).toEqual({ row_count: 2, booked_count: 1, total: "268800.00", first_date: "2026-12-20", last_date: "2027-01-05" });
     // The customer joined the parties directory.

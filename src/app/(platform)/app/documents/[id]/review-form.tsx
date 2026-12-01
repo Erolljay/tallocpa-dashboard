@@ -188,7 +188,7 @@ export function ReviewForm(props: { documentId: string; docType: string; mode: "
         )}
         {props.canAct && (
           <div className="flex flex-wrap items-center gap-3">
-            <Button type="submit" disabled={pending}>{props.mode === "edit" ? (pending ? "Saving…" : "Save changes") : pending ? "Approving…" : "Approve figures"}</Button>
+            <Button type="submit" disabled={pending}>{props.mode === "edit" ? (pending ? "Approving again…" : "Approve again") : pending ? "Approving…" : "Approve figures"}</Button>
             {state.error && <Notice tone="blocked">{state.error}</Notice>}
           </div>
         )}
@@ -341,7 +341,7 @@ function BookingFields({ booking, canAct, mode, terms: initialTerms, cashAccount
         {booking.inBooks ? (
           <>
             In the Books: <Link href={booking.inBooks} className="hover:underline">{kind === "sales" ? "Sales Invoice" : "Purchase Invoice"}</Link>
-            {mode === "edit" ? ". Saving changes voids it and posts it again with the corrected figures." : "."}
+            {mode === "edit" ? ". Approving again voids it and posts it again from these figures." : "."}
           </>
         ) : booking.entry ? (
           ENTRY_STATUS[booking.entry.status]

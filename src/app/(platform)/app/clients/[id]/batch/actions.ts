@@ -67,13 +67,33 @@ export async function postBatchAction(clientId: string, kind: BatchKind, _: Batc
   return { ok: `Saved ${n} row${n === 1 ? "" : "s"} for review. The Batch Reviewer checks the file; then post it from its review page.`, batchId: data as string };
 }
 
-/** Post a reviewed file with the account titles (and directory names) staff chose (public.post_staged_batch). */
-export async function postStagedBatchAction(clientId: string, batchId: string, choices: { row: number; account_id: string | null; party_name?: string | null }[], override: string | null): Promise<{ error?: string; ok?: string }> {
+/** Rows a call posts: a part stays well inside the API's time limit (migration 20270120000007). */
+const BATCH_PART = 100;
+
+/**
+ * Post the next part of a reviewed file with the account titles (and directory names) staff
+ * chose (public.post_staged_batch). Returns the rows still to post: the form calls again
+ * until none are left. A part that fails posts nothing of that part; earlier parts stay posted.
+ */
+export async function postStagedBatchAction(
+  clientId: string,
+  batchId: string,
+  choices: { row: number; account_id: string | null; party_name?: string | null }[],
+  override: string | null,
+): Promise<{ error?: string; left?: number }> {
   const { supabase } = await payrollAccess(clientId);
-  const { error } = await supabase.rpc("post_staged_batch", { p_batch: batchId, p_choices: choices.filter((c) => c.account_id || c.party_name), p_override: override });
-  if (error) return { error: `Nothing was posted. ${error.message}` };
-  revalidatePath(`/app/clients/${clientId}`, "layout");
-  return { ok: "Posted to the register and the books." };
+  const { data, error } = await supabase.rpc("post_staged_batch", { p_batch: batchId, p_choices: choices.filter((c) => c.account_id || c.party_name), p_override: override, p_limit: BATCH_PART });
+  if (error) {
+    revalidatePath(`/app/clients/${clientId}`, "layout");
+    revalidatePath("/app/documents");
+    return { error: error.message };
+  }
+  const left = Number(data ?? 0);
+  if (left === 0) {
+    revalidatePath(`/app/clients/${clientId}`, "layout");
+    revalidatePath("/app/documents");
+  }
+  return { left };
 }
 
 /** Set a waiting file aside, with the reason (public.discard_batch). */

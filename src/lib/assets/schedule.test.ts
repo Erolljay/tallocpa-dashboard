@@ -35,6 +35,8 @@ describe("straight-line depreciation", () => {
     expect(t.book).toBe(141665 * 2);
     expect(t.waiting.map((a) => a.number)).toEqual([4]);
     expect(monthTotals([asset()], "2027-03-01").additions).toBe(8500000);
+    // A capital purchase from the Books counts the same; an opening asset never does.
+    expect(monthTotals([asset({ source: "books", documentId: null, invoiceId: "inv" })], "2027-03-01").additions).toBe(8500000);
   });
 
   it("sums a range of months, books and tax", () => {

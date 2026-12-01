@@ -112,8 +112,6 @@ async function ClientDetail({ params, searchParams }: Pick<PageProps<"/app/clien
         <LinkButton href={`/app/clients/${id}/onboarding`} variant="secondary" size="sm">Onboarding</LinkButton>
         {canWork && (
           <>
-            <LinkButton href={`/app/clients/${id}/register`} variant="secondary" size="sm">Register</LinkButton>
-            <LinkButton href={`/app/clients/${id}/batch`} variant="secondary" size="sm">Batch upload</LinkButton>
             <LinkButton href={`/app/clients/${id}/workpapers`} variant="secondary" size="sm">Workpapers</LinkButton>
             <LinkButton href={`/app/clients/${id}/payroll`} variant="secondary" size="sm">Payroll</LinkButton>
             <LinkButton href={`/app/clients/${id}/fixed-assets`} variant="secondary" size="sm">Fixed assets</LinkButton>

@@ -97,7 +97,8 @@ describe.skipIf(!url)("attaching an image to a batch row", () => {
 
   it("puts the file under the row's folder and records it, leaving figures, register line and entry as they were", async () => {
     const before = await snapshot(batchDoc);
-    expect(before.entries).toHaveLength(1);
+    // A cash sale: its Sales Invoice and its Receipt.
+    expect(before.entries).toHaveLength(2);
     const p = (await begin(batchDoc)).rows[0].path as string;
     expect(p).toBe(`${client}/${batchDoc}/SI_0412_photo.jpg`);
     // Nothing changes until the file is there.

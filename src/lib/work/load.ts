@@ -90,6 +90,15 @@ export async function loadMyWork(db: SupabaseClient, me: { userId: string; role:
     const [c, p] = k.split("|");
     push(c, p, "preparer", `Review ${plural(n, "document")}`, `/app/documents?client=${c}`);
   }
+  // Excel files (batch upload) waiting for review, or part posted: each one is work for the preparer.
+  const { data: files } = await db.from("batch_uploads").select("id, client_id, kind, row_count, first_date, created_at, status").in("client_id", ids).in("status", ["waiting_review", "posting"]).limit(500);
+  for (const f of (files ?? []) as { id: string; client_id: string; kind: string; row_count: number; first_date: string | null; created_at: string; status: string }[]) {
+    push(
+      f.client_id, ym(f.first_date ?? f.created_at), "preparer",
+      `${f.status === "posting" ? "Finish posting" : "Review"} an Excel file of ${f.kind} (${plural(f.row_count, "row")})`,
+      `/app/clients/${f.client_id}/batch/${f.id}`,
+    );
+  }
   for (const [k, n] of count(suggested as { client_id: string; entry_date: string }[] | null, (e) => `${e.client_id}|${ym(e.entry_date)}`)) {
     const [c, p] = k.split("|");
     push(c, p, "preparer", `Confirm ${plural(n, "suggested entry", "suggested entries")}`, `/app/clients/${c}/books/tools`);

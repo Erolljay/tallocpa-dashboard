@@ -2,7 +2,6 @@ import Link from "next/link";
 import { Badge, Card, LinkButton, Notice } from "@/components/ui";
 import { showMonth } from "@/lib/documents/labels";
 import { BOOKS_GO_LIVE } from "@/lib/ledger/types";
-import { grossSales } from "@/lib/register/parts";
 import { formatAmount, toCentavos } from "@/lib/returns/money";
 import type { supabaseServer } from "@/lib/supabase/server";
 import { loadPeriodFile } from "@/lib/workpapers/load";
@@ -47,7 +46,8 @@ export async function ApprovalMemo(props: {
         adjustments: file.adjustments.map((a) => ({ label: a.memo, amount: a.amount, ticked: Boolean(a.tickedAt), reversed: a.reversed })),
         notes: file.notes.map((n) => ({ cleared: Boolean(n.clearedAt) })),
         signoffs: file.signoffs,
-        sales: file.lines.filter((l) => l.kind === "sale").reduce((s, l) => s + grossSales(l), 0),
+        // What was recorded, as the return reads it: Sales Invoices before VAT and the SC/PWD discount.
+        sales: file.invoices.filter((i) => i.kind === "sales").reduce((s, i) => s + i.subtotal, 0),
       });
     }
   }
@@ -75,7 +75,7 @@ export async function ApprovalMemo(props: {
             <dt className="text-caption-1-regular text-text-tertiary">{memo.previous ? `Previous (${memo.previous.periodLabel})` : "Previous period"}</dt>
             <dd className="tabular-nums text-text-primary">{memo.previous ? amt(memo.previous.taxDue) : "None in the OS"}{memo.changePct != null && <span className="text-text-tertiary"> · {memo.changePct > 0 ? "+" : ""}{memo.changePct}%</span>}</dd>
           </div>
-          <div><dt className="text-caption-1-regular text-text-tertiary">Sales in the register</dt><dd className="tabular-nums text-text-primary">{memo.sales ? amt(memo.sales) : "—"}</dd></div>
+          <div><dt className="text-caption-1-regular text-text-tertiary">Sales in the Books</dt><dd className="tabular-nums text-text-primary">{memo.sales ? amt(memo.sales) : "—"}</dd></div>
           <div><dt className="text-caption-1-regular text-text-tertiary">Tax due on sales</dt><dd className="tabular-nums text-text-primary">{memo.rateOnSales == null ? "—" : `${memo.rateOnSales}%`}</dd></div>
           <div><dt className="text-caption-1-regular text-text-tertiary">Prepared by</dt><dd className="text-text-primary">{memo.preparedBy ?? "—"}</dd></div>
           <div><dt className="text-caption-1-regular text-text-tertiary">Reviewed by</dt><dd className="text-text-primary">{memo.reviewedBy ?? "—"}</dd></div>

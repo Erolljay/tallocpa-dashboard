@@ -44,6 +44,7 @@ export function BatchReviewForm({
   reviewed,
   isOwner,
   aiName,
+  alreadyPosted = 0,
 }: {
   clientId: string;
   batchId: string;
@@ -53,6 +54,8 @@ export function BatchReviewForm({
   reviewed: boolean;
   isOwner: boolean;
   aiName: string | null;
+  /** Rows already posted by an earlier, interrupted posting. */
+  alreadyPosted?: number;
 }) {
   // Each row starts on the AI's suggestion, else the file's account title.
   const [account, setAccount] = useState<Record<number, string>>(() => Object.fromEntries(rows.map((r) => [r.row, r.aiAccountId ?? r.fileAccount?.id ?? ""])));
@@ -61,6 +64,7 @@ export function BatchReviewForm({
   const [showAll, setShowAll] = useState(false);
   const [override, setOverride] = useState("");
   const [result, setResult] = useState<{ error?: string; ok?: string }>({});
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [posting, startPosting] = useTransition();
   const byId = useMemo(() => new Map(chart.map((a) => [a.id, a])), [chart]);
   const shown = showAll ? rows : rows.filter(needsLook);
@@ -75,7 +79,20 @@ export function BatchReviewForm({
         account_id: account[r.row] && account[r.row] !== r.fileAccount?.id ? account[r.row] : null,
         party_name: useDirectory[r.row] && r.directoryName ? r.directoryName : null,
       }));
-      setResult(await postStagedBatchAction(clientId, batchId, choices, reviewed ? null : override || null));
+      // Part by part, so a large file stays inside the time limit; each part is its own transaction.
+      setResult({});
+      let left = rows.length - alreadyPosted;
+      setProgress({ done: alreadyPosted, total: rows.length });
+      while (left > 0) {
+        const r = await postStagedBatchAction(clientId, batchId, choices, reviewed ? null : override || null);
+        if (r.error) {
+          setResult({ error: `${r.error} The rows before it are posted; correct this one and post the rest.` });
+          return;
+        }
+        left = r.left ?? 0;
+        setProgress({ done: rows.length - left, total: rows.length });
+      }
+      setResult({ ok: `Posted all ${rows.length} rows to the Books.` });
     });
 
   const label = (id: string | null | undefined) => {
@@ -182,8 +199,17 @@ export function BatchReviewForm({
               </Field>
             )}
             <Button onClick={post} disabled={posting || missing > 0 || (!reviewed && (!isOwner || !override.trim()))}>
-              {posting ? "Posting…" : `Post ${rows.length} row${rows.length === 1 ? "" : "s"} to the books`}
+              {posting ? "Posting…" : alreadyPosted > 0 ? `Post the other ${rows.length - alreadyPosted} rows to the Books` : `Post ${rows.length} row${rows.length === 1 ? "" : "s"} to the Books`}
             </Button>
+            {progress && (
+              <div className="space-y-1" role="status" aria-live="polite">
+                <div className="h-2 w-full max-w-md overflow-hidden rounded-full bg-background-tertiary-default">
+                  <div className="h-full rounded-full bg-accent-600 transition-[width] duration-300" style={{ width: `${Math.round((progress.done / Math.max(progress.total, 1)) * 100)}%` }} />
+                </div>
+                <p className="text-caption-1-regular text-text-secondary tabular-nums">Posted {progress.done} of {progress.total}</p>
+              </div>
+            )}
+            {alreadyPosted > 0 && !progress && <Notice tone="waiting">{alreadyPosted} of {rows.length} rows are already posted. Post the rest.</Notice>}
             {!reviewed && !isOwner && <Notice tone="waiting">Posting opens once the Batch Reviewer has reviewed this file.</Notice>}
           </div>
         )}

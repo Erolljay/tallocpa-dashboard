@@ -104,7 +104,7 @@ async function PortalBatch({ searchParams }: Pick<PageProps<"/portal/upload/batc
                   </p>
                   {f.status === "discarded" && f.discard_reason && <p className="text-caption-1-regular text-text-error-primary">Not recorded: {f.discard_reason}</p>}
                 </div>
-                {f.status === "posted" ? <Badge tone="done">In your books</Badge> : f.status === "waiting_review" ? <Badge tone="waiting">Being checked</Badge> : <Badge tone="blocked">Not recorded</Badge>}
+                {f.status === "posted" ? <Badge tone="done">In your books</Badge> : f.status === "waiting_review" ? <Badge tone="waiting">Being checked</Badge> : f.status === "posting" ? <Badge tone="waiting">Being recorded</Badge> : <Badge tone="blocked">Not recorded</Badge>}
               </li>
             ))}
           </ul>

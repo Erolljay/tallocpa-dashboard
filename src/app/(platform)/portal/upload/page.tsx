@@ -4,7 +4,7 @@ import { RiArrowRightSLine, RiFileList3Line, RiGroupLine, RiShoppingBag3Line, Ri
 import { DocumentUpload } from "@/components/document-upload";
 import { TelegramLinkButton, TelegramUnlinkButton } from "@/components/telegram/telegram-link";
 import { NothingToSubmitButton } from "@/components/cycle-forms";
-import { Badge, Card, Notice, Skeleton } from "@/components/ui";
+import { AnchorButton, Badge, Card, LinkButton, Notice, Skeleton } from "@/components/ui";
 import { monthChoices, nextCutoff } from "@/lib/documents/cutoff";
 import { showMonth, STREAMS, type DocType, type Stream } from "@/lib/documents/labels";
 import { showDate } from "@/lib/filings/labels";
@@ -124,12 +124,6 @@ async function Upload({ searchParams }: Pick<PageProps<"/portal/upload">, "searc
         <p className="mb-4 text-body-regular text-text-secondary">
           {STREAM_INFO[stream].hint}.{" "}
           {stream === "payroll" ? "Send it as you have it; we copy it into our template for you." : "Take a clear photo of each one, flat and in good light, or choose PDFs."}
-          {(stream === "sales" || stream === "purchases") && (
-            <>
-              {" "}Many in a month?{" "}
-              <Link href={`/portal/upload/batch?kind=${stream}`} className="text-button-ghost-foreground hover:underline">Send them as one Excel register</Link>.
-            </>
-          )}
         </p>
         <DocumentUpload
           key={stream}
@@ -139,6 +133,10 @@ async function Upload({ searchParams }: Pick<PageProps<"/portal/upload">, "searc
           defaultMonth={main.month}
         />
       </Card>
+
+      {(stream === "sales" || stream === "purchases") && (
+        <ExcelUpload stream={stream} clients={clients.map((x) => ({ id: x.id, name: x.name }))} supabase={supabase} />
+      )}
 
       {telegram.length > 0 && (
         <Card title="Send by Telegram">
@@ -199,5 +197,40 @@ async function Upload({ searchParams }: Pick<PageProps<"/portal/upload">, "searc
         </div>
       </Card>
     </div>
+  );
+}
+
+/**
+ * Many transactions in a month (a busy business whose staff keep the records): one Excel
+ * file of up to 500 rows instead of a photo of each invoice. The file is checked, reviewed by
+ * Tallo, and recorded in the client's books.
+ */
+async function ExcelUpload({ stream, clients, supabase }: { stream: "sales" | "purchases"; clients: { id: string; name: string }[]; supabase: Awaited<ReturnType<typeof portalContext>>["supabase"] }) {
+  const { data: files } = await supabase
+    .from("batch_uploads")
+    .select("id, status")
+    .in("client_id", clients.map((c) => c.id))
+    .eq("kind", stream)
+    .in("status", ["waiting_review", "posting"]);
+  const checking = (files ?? []).length;
+  const what = stream === "sales" ? "sales" : "purchases and expenses";
+  return (
+    <Card title="Upload an Excel file">
+      <p className="mb-4 text-body-regular text-text-secondary">
+        Many {what} in a month? Fill in our template, one row per invoice, up to 500 rows a file, and send it instead of photos.
+        More than 500? Send one file per half-month.
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <LinkButton href={`/portal/upload/batch?kind=${stream}`}>Upload an Excel file</LinkButton>
+        {clients.length === 1 && (
+          <AnchorButton href={`/portal/upload/batch/template?client=${clients[0].id}&kind=${stream}`} variant="secondary">Download the template</AnchorButton>
+        )}
+      </div>
+      {checking > 0 && (
+        <p className="mt-3 text-caption-1-regular text-text-secondary">
+          {checking} file{checking === 1 ? " is" : "s are"} being checked. <Link href={`/portal/upload/batch?kind=${stream}`} className="text-button-ghost-foreground hover:underline">See your files</Link>
+        </p>
+      )}
+    </Card>
   );
 }

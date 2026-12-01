@@ -38,8 +38,8 @@ async function Batch({ params, searchParams }: Pick<PageProps<"/app/clients/[id]
     supabase.from("staff_profiles").select("user_id, full_name"),
   ]);
   const nameOf = new Map((staff ?? []).map((s) => [s.user_id, s.full_name as string]));
-  const waiting = (batches ?? []).filter((b) => b.status === "waiting_review");
-  const done = (batches ?? []).filter((b) => b.status !== "waiting_review");
+  const waiting = (batches ?? []).filter((b) => b.status === "waiting_review" || b.status === "posting");
+  const done = (batches ?? []).filter((b) => b.status !== "waiting_review" && b.status !== "posting");
   const tab = (k: BatchKind) => (
     <Link
       key={k}
@@ -57,9 +57,8 @@ async function Batch({ params, searchParams }: Pick<PageProps<"/app/clients/[id]
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Batch upload"
-        description={<><Link href={`/app/clients/${id}`} className="text-button-ghost-foreground hover:underline">{client.name}</Link> · sales or purchases in the register layout, for onboarding and backlogs.</>}
-        actions={<LinkButton href={`/app/clients/${id}/register`} variant="secondary">Register</LinkButton>}
+        title="Excel upload"
+        description={<><Link href={`/app/documents?client=${id}&tab=${kind}`} className="text-button-ghost-foreground hover:underline">{client.name} · Inbox</Link> · sales or purchases as one Excel file (up to 500 rows), for busy months and backlogs.</>}
       />
       {!books && <Notice tone="blocked">Set up the client&apos;s chart of accounts first (Books page): every row needs an account title from it.</Notice>}
       <nav className="flex flex-wrap gap-2" aria-label="Register">{(["sales", "purchases"] as const).map(tab)}</nav>

@@ -73,6 +73,7 @@ export async function InvoiceList({ kind, params, searchParams }: Props & { kind
             muted: Boolean(r.voided_at),
             editHref: r.voided_at || r.document_id || r.legacy ? null : booksHref(c.id, k.module, c.month, {}, `/${r.id}/edit`),
             viewHref: booksHref(c.id, k.module, c.month, {}, `/${r.id}`),
+            sourceHref: r.document_id ? `/app/documents/${r.document_id}` : null,
             cells: [
               <span key="d" className="whitespace-nowrap tabular-nums">{fmtDate(r.issue_date)}</span>,
               r.reference ?? "",
@@ -123,7 +124,7 @@ export async function InvoiceView({ kind, params, searchParams }: { kind: Kind; 
       <div className="flex flex-wrap items-center gap-2">
         <LinkButton href={booksHref(c.id, k.module, c.month)} variant="ghost" size="sm">Back to {k.title}</LinkButton>
         {editable && <LinkButton href={booksHref(c.id, k.module, c.month, {}, `/${inv.id}/edit`)} variant="secondary" size="sm">Edit</LinkButton>}
-        {inv.document_id && <LinkButton href={`/app/documents/${inv.document_id}`} variant="secondary" size="sm">Document in the Inbox</LinkButton>}
+        {inv.document_id && <LinkButton href={`/app/documents/${inv.document_id}`} variant="secondary" size="sm">Open source document</LinkButton>}
         {!inv.voided_at && cents(inv.balance_due) > 0 && (
           <LinkButton href={booksHref(c.id, kind === "sales" ? "receipts" : "payments", c.month, { party: partyKeyOf(inv), invoice: inv.id }, "/new")} variant="secondary" size="sm">
             {kind === "sales" ? "New Receipt" : "New Payment"}
@@ -138,9 +139,14 @@ export async function InvoiceView({ kind, params, searchParams }: { kind: Kind; 
           {inv.description && (<><dt className="text-text-tertiary">Description</dt><dd className="text-text-primary">{inv.description}</dd></>)}
         </dl>
         {inv.voided_at && <Notice tone="blocked">Void: {inv.void_reason}. Its entry was reversed.</Notice>}
-        {inv.document_id && !inv.voided_at && <p className="text-caption-1-regular text-text-tertiary">Posted from an approved document: correct its figures in the Inbox.</p>}
-        {inv.legacy && !inv.voided_at && <p className="text-caption-1-regular text-text-tertiary">Came across from the register: void it and enter it again to change it.</p>}
-        {!inv.voided_at && <VoidForm clientId={c.id} target={{ invoiceId: inv.id, kind }} />}
+        {inv.document_id && !inv.voided_at && (
+          <Notice tone="waiting">
+            Posted from an approved document. To correct or void it, open the source document in the Inbox and approve it again or take it back; the Books follow.{" "}
+            <Link href={`/app/documents/${inv.document_id}`} className="text-button-ghost-foreground hover:underline">Open source document</Link>
+          </Notice>
+        )}
+        {inv.legacy && !inv.document_id && !inv.voided_at && <p className="text-caption-1-regular text-text-tertiary">Came across from the register: void it and enter it again to change it.</p>}
+        {!inv.voided_at && !inv.document_id && <VoidForm clientId={c.id} target={{ invoiceId: inv.id, kind }} />}
       </TransactionJournal>
     </BooksFrame>
   );

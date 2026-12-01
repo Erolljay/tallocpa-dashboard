@@ -8,7 +8,7 @@ import { manilaToday } from "@/lib/filings/run";
 import { grossSales, totals, type RegisterLine } from "@/lib/register/parts";
 import { formatAmount } from "@/lib/returns/money";
 import { supabaseServer } from "@/lib/supabase/server";
-import { loadPeriodFile, type PeriodFile } from "@/lib/workpapers/load";
+import { invoiceTotals, loadPeriodFile, type BookInvoiceLine, type PeriodFile } from "@/lib/workpapers/load";
 import { SIGNED_REFS, type SignedRef } from "@/lib/workpapers/review";
 import { monthsOf } from "@/lib/workpapers/tieouts";
 
@@ -78,8 +78,9 @@ async function Binder({ params, searchParams }: Pick<PageProps<"/app/clients/[id
 }
 
 function MonthSection({ file: f, signers, nameOf }: { file: PeriodFile; signers: { ref: string; prepared_by: string | null; reviewed_by: string | null }[]; nameOf: Map<string, string> }) {
-  const sales = f.lines.filter((l) => l.kind === "sale");
-  const purchases = f.lines.filter((l) => l.kind === "purchase");
+  // 10 and 20 list what was recorded (the Books' invoices); B-2 / BB-2 list the 2307s (documents).
+  const sales = f.invoices.filter((i) => i.kind === "sales");
+  const purchases = f.invoices.filter((i) => i.kind === "purchase");
   const certs = f.lines.filter((l) => l.kind === "cwt_received" || l.kind === "ewt_issued");
   const who = (u: string | null) => (u ? nameOf.get(u) ?? "—" : "—");
   return (
@@ -132,8 +133,8 @@ function MonthSection({ file: f, signers, nameOf }: { file: PeriodFile; signers:
         </Card>
       )}
 
-      {sales.length > 0 && <RegisterTable title="10 · Sales register" lines={sales} kind="sale" />}
-      {purchases.length > 0 && <RegisterTable title="20 · Purchases and expenses register" lines={purchases} kind="purchase" />}
+      {sales.length > 0 && <InvoiceTable title="10 · Sales Invoices" invoices={sales} kind="sales" />}
+      {purchases.length > 0 && <InvoiceTable title="20 · Purchase Invoices" invoices={purchases} kind="purchase" />}
       {certs.length > 0 && <RegisterTable title="B-2 / BB-2 · 2307s" lines={certs} kind="cert" />}
 
       {(f.payroll || f.assets) && (
@@ -188,6 +189,45 @@ function RegisterTable({ title, lines, kind }: { title: string; lines: RegisterL
               </tr>
             </tfoot>
           )}
+        </table>
+      </div>
+    </Card>
+  );
+}
+
+/** The month's Sales or Purchase Invoices in the Books (what was recorded), with totals. */
+function InvoiceTable({ title, invoices, kind }: { title: string; invoices: BookInvoiceLine[]; kind: "sales" | "purchase" }) {
+  const t = invoiceTotals(invoices);
+  const head = ["Date", "Reference", kind === "sales" ? "Customer" : "Supplier", kind === "sales" ? "Sales" : "Purchases", "VAT", "Total", "Withheld", kind === "sales" ? "Net receipt" : "Net paid"];
+  return (
+    <Card title={`${title} (${invoices.length})`} className="print:border-0 print:shadow-none">
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-max text-caption-1-regular">
+          <thead className="text-text-tertiary"><tr>{head.map((h, i) => <th key={h} className={i >= 3 ? "pb-1 pe-2 text-end" : "pb-1 pe-2 text-start"}>{h}</th>)}</tr></thead>
+          <tbody>
+            {invoices.map((i) => (
+              <tr key={i.id} className="border-t border-separator-border">
+                <td className="py-0.5 pe-2 tabular-nums">{i.date}</td>
+                <td className="py-0.5 pe-2">{i.reference ?? "—"}</td>
+                <td className="py-0.5 pe-2">{i.partyName}</td>
+                <td className="py-0.5 pe-2 text-end tabular-nums">{amt(i.subtotal)}</td>
+                <td className="py-0.5 pe-2 text-end tabular-nums">{amt(i.vat)}</td>
+                <td className="py-0.5 pe-2 text-end tabular-nums">{amt(i.total)}</td>
+                <td className="py-0.5 pe-2 text-end tabular-nums">{amt(i.withheld)}</td>
+                <td className="py-0.5 text-end tabular-nums">{amt(i.net)}</td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot className="font-medium">
+            <tr className="border-t border-separator-border">
+              <td className="py-1" colSpan={3}>Total</td>
+              <td className="py-1 pe-2 text-end tabular-nums">{amt(t.subtotal)}</td>
+              <td className="py-1 pe-2 text-end tabular-nums">{amt(t.vat)}</td>
+              <td className="py-1 pe-2 text-end tabular-nums">{amt(t.total)}</td>
+              <td className="py-1 pe-2 text-end tabular-nums">{amt(t.withheld)}</td>
+              <td className="py-1 text-end tabular-nums">{amt(t.net)}</td>
+            </tr>
+          </tfoot>
         </table>
       </div>
     </Card>

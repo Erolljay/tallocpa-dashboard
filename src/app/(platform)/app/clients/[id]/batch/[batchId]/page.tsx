@@ -52,7 +52,9 @@ async function Review({ params }: Pick<PageProps<"/app/clients/[id]/batch/[batch
   const aiName = draft ? ((Array.isArray(draft.ai_employees) ? draft.ai_employees[0] : draft.ai_employees)?.name ?? "The Batch Reviewer") : null;
   const ai = new Map((draft?.payload.rows ?? []).map((r) => [r.row, r]));
   const status = d.batch.status;
-  const waiting = status === "waiting_review";
+  // A file part posted (status "posting") is finished from here too.
+  const waiting = status === "waiting_review" || status === "posting";
+  const alreadyPosted = status === "posting" ? ((await supabase.from("documents").select("id", { count: "exact", head: true }).eq("batch_id", batchId)).count ?? 0) : 0;
   const isOwner = me.staff.role === "owner";
 
   const chart = (d.chart ?? []).filter((a) => !a.control && (d.batch.kind === "sales" ? ["revenue", "other_income"].includes(a.type) : ["cost", "expense", "asset"].includes(a.type)));
@@ -82,11 +84,11 @@ async function Review({ params }: Pick<PageProps<"/app/clients/[id]/batch/[batch
         title={d.batch.file_name}
         description={
           <>
-            <Link href={`/app/clients/${id}/batch`} className="text-button-ghost-foreground hover:underline">{client.name}</Link> · {BATCH_KINDS[d.batch.kind as BatchKind]} · {d.batch.row_count} rows ·{" "}
+            <Link href={`/app/documents?client=${id}&tab=${d.batch.kind}`} className="text-button-ghost-foreground hover:underline">{client.name}</Link> · {BATCH_KINDS[d.batch.kind as BatchKind]} · {d.batch.row_count} rows ·{" "}
             {d.batch.source === "portal" ? "uploaded by the client" : "uploaded by staff"} on {String(d.batch.created_at).slice(0, 10)}
           </>
         }
-        actions={waiting ? <Badge tone="waiting">Waiting for review</Badge> : status === "posted" ? <Badge tone="done">Posted</Badge> : <Badge tone="neutral">Set aside</Badge>}
+        actions={status === "posting" ? <Badge tone="waiting">Part posted</Badge> : waiting ? <Badge tone="waiting">Waiting for review</Badge> : status === "posted" ? <Badge tone="done">Posted</Badge> : <Badge tone="neutral">Set aside</Badge>}
       />
       {status === "posted" && people?.override_reason && <Notice tone="waiting">Posted by the Owner without the AI review: {people.override_reason}</Notice>}
       {status === "discarded" && <Notice tone="blocked">Set aside: {people?.discard_reason}</Notice>}
@@ -148,8 +150,8 @@ async function Review({ params }: Pick<PageProps<"/app/clients/[id]/batch/[batch
         )}
       </Card>
 
-      <BatchReviewForm clientId={id} batchId={batchId} rows={rows} chart={chart.map((a) => ({ id: a.id, code: a.code, name: a.name }))} editable={waiting && d.books} reviewed={Boolean(draft)} isOwner={isOwner} aiName={aiName} />
-      {waiting && <DiscardBatch clientId={id} batchId={batchId} />}
+      <BatchReviewForm clientId={id} batchId={batchId} rows={rows} chart={chart.map((a) => ({ id: a.id, code: a.code, name: a.name }))} editable={waiting && d.books} reviewed={Boolean(draft)} isOwner={isOwner} aiName={aiName} alreadyPosted={alreadyPosted} />
+      {status === "waiting_review" && <DiscardBatch clientId={id} batchId={batchId} />}
     </div>
   );
 }
