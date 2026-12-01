@@ -16,3 +16,27 @@ describe("document cutoff", () => {
     expect(monthChoices("2027-01-15", 3)).toEqual(["2027-01-01", "2026-12-01", "2026-11-01"]);
   });
 });
+
+describe("quarterChoices", () => {
+  const q1 = { start: "2027-01-01", end: "2027-03-31" };
+  it("offers the months of the open quarter that have started, newest first", async () => {
+    const { quarterChoices } = await import("./cutoff");
+    const c = quarterChoices("2027-02-14", q1, "2027-01-01");
+    expect(c.months.slice(0, 2)).toEqual(["2027-02-01", "2027-01-01"]);
+    expect(c.defaultMonth).toBe("2027-02-01");
+    expect(c.groups["2026-12-01"]).toBe("monthly");
+  });
+  it("holds the months after the quarter until it is closed", async () => {
+    const { quarterChoices } = await import("./cutoff");
+    const c = quarterChoices("2027-04-20", q1, "2027-01-01");
+    expect(c.months.slice(0, 4)).toEqual(["2027-03-01", "2027-02-01", "2027-01-01", "2027-04-01"]);
+    expect(c.groups["2027-04-01"]).toBe("held");
+    expect(c.defaultMonth).toBe("2027-03-01");
+  });
+  it("marks the quarter before as closed once it is in the quarterly close", async () => {
+    const { quarterChoices } = await import("./cutoff");
+    const c = quarterChoices("2027-05-03", { start: "2027-04-01", end: "2027-06-30" }, "2027-01-01");
+    expect(c.groups["2027-03-01"]).toBe("closed");
+    expect(c.months).toEqual(["2027-05-01", "2027-04-01", "2027-03-01", "2027-02-01", "2027-01-01"]);
+  });
+});

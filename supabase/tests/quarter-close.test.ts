@@ -145,4 +145,16 @@ describe.skipIf(!url)("books: closing a quarter", () => {
     expect(later).toEqual([{ quarter_start: "2026-10-01", close_target: "2027-01-15", late: false }]);
     expect((await as(REVIEWER, `select late from public.quarters_to_close('2027-01-16')`)).rows[0].late).toBe(true);
   });
+
+  it("gives the client the quarter after the last one closed to work in", async () => {
+    // April to June and July to September 2026 are closed: the client works in October to December.
+    const q = (await as(REVIEWER, `select quarter_start::text, quarter_end::text, cutoff::text, close_target::text from public.client_open_quarter($1)`, [client])).rows;
+    expect(q).toEqual([{ quarter_start: "2026-10-01", quarter_end: "2026-12-31", cutoff: "2027-01-10", close_target: "2027-01-15" }]);
+    // Reopening a month of a closed quarter does not send the client back to it.
+    await as(OWNER, `select public.request_books_unlock($1, '2026-08-01', 'Late receipt')`, [client]);
+    expect((await as(REVIEWER, `select quarter_start::text from public.client_open_quarter($1)`, [client])).rows[0].quarter_start).toBe("2026-10-01");
+    // Before the quarterly close applies, there is no quarter: the portal stays monthly.
+    await db.query(`update public.clients set quarterly_from = '2099-01-01' where id = $1`, [client]);
+    expect((await as(REVIEWER, `select * from public.client_open_quarter($1)`, [client])).rows).toEqual([]);
+  });
 });

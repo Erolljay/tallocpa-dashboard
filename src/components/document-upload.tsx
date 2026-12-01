@@ -1,5 +1,6 @@
 "use client";
 
+import { MONTH_GROUP_HINT, MONTH_GROUP_NOTE, type MonthGroup } from "@/lib/documents/cutoff";
 import { createClient } from "@supabase/supabase-js";
 import { RiCheckboxCircleLine, RiErrorWarningLine, RiFileUploadLine, RiLoader4Line, RiScan2Line } from "@remixicon/react";
 import { useRouter } from "next/navigation";
@@ -26,6 +27,8 @@ export function DocumentUpload(props: {
   docTypes: DocType[];
   months: string[];
   defaultMonth: string;
+  /** Quarterly close: why a month is outside the open quarter (shown beside it, with a note when chosen). */
+  monthGroups?: Record<string, MonthGroup>;
   /** Attach to a filing (filed return / proof of payment). */
   filingId?: string;
   compact?: boolean;
@@ -134,8 +137,14 @@ export function DocumentUpload(props: {
         {props.months.length > 1 && (
           <Field label="For the month of" htmlFor="up_month">
             <Select id="up_month" value={month} onChange={(e) => setMonth(e.target.value)}>
-              {props.months.map((m) => <option key={m} value={m}>{showMonth(m)}</option>)}
+              {props.months.map((m) => {
+                const note = props.monthGroups ? MONTH_GROUP_NOTE[props.monthGroups[m] ?? "open"] : null;
+                return <option key={m} value={m}>{showMonth(m)}{note ? ` (${note})` : ""}</option>;
+              })}
             </Select>
+            {props.monthGroups && MONTH_GROUP_HINT[props.monthGroups[month] ?? "open"] && (
+              <p role="status" className="mt-1 text-caption-1-regular text-text-tertiary">{MONTH_GROUP_HINT[props.monthGroups[month] ?? "open"]}</p>
+            )}
           </Field>
         )}
       </div>

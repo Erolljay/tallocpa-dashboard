@@ -78,6 +78,13 @@ export function quarterLabel(q: Quarter): string {
   return `Q${q.n} · ${short(q.start)}–${short(q.end)} ${q.end.slice(0, 4)}`;
 }
 
+const long = (d: string) => new Intl.DateTimeFormat("en-PH", { month: "long", timeZone: "UTC" }).format(new Date(`${d.slice(0, 10)}T00:00:00Z`));
+
+/** "January to March 2027", from the quarter's first and last day. */
+export function quarterName(start: string, end: string): string {
+  return `${long(start)} to ${long(end)} ${end.slice(0, 4)}`;
+}
+
 /** The day the client's documents of a quarter are due, and the day the firm aims to close it. */
 export const QUARTER_CUTOFF_DAY = 10;
 export const QUARTER_CLOSE_DAY = 15;
