@@ -20,6 +20,8 @@ import { DOC_TYPES, type DocType } from "@/lib/documents/labels";
 import { SignOffActions, type PaymentCheck } from "../sign-off-actions";
 import { CatchUpConfirmForms, CatchUpRecordForm } from "../catch-up-forms";
 import { AmendFilingForm } from "../amend-form";
+import { DeleteDialog } from "@/components/delete-dialog";
+import { deleteFilingAction } from "../actions";
 import { AiDraftsPanel } from "@/components/ai/ai-drafts-panel";
 import { BirMailForFiling } from "@/components/bir-mail/panels";
 import { NotesPanel } from "@/components/notes/notes-panel";
@@ -185,6 +187,14 @@ async function Filing({ params }: { params: PageProps<"/app/filings/[id]">["para
             {amendment && <Badge tone="blocked">Needs amended return</Badge>}
             {status === "filed" && esub !== "not_required" && esub !== "validated" && <Badge tone="waiting">Validation report missing</Badge>}
             <Badge tone={filingStatusTone[status]}>{filingStatusLabel[status]}</Badge>
+            {me.staff.role === "owner" && !["filed", "paid", "proof_uploaded"].includes(f.status as string) && (
+              <DeleteDialog
+                action={deleteFilingAction.bind(null, f.id as string, client.id)}
+                title={`Delete ${f.form} · ${f.period_label}?`}
+                description="For a return created by mistake, such as a form the client does not file. The return, its worksheet and its files are removed, and the filing run will not create this period again. A filed return cannot be deleted."
+                askReason
+              />
+            )}
           </div>
         }
       />

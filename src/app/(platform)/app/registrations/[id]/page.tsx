@@ -11,6 +11,8 @@ import { cx } from "@/utils/cx";
 import { CancelForm, CompleteButton, StepBadge, StepForm, type StepRow } from "../forms";
 import { StepFileList, StepFileUpload, type StepFile } from "../step-files";
 import { RunnerDrafts } from "../runner-drafts";
+import { DeleteDialog } from "@/components/delete-dialog";
+import { deleteRegistrationAction } from "../actions";
 import { daysTone, manilaDate } from "@/lib/registration/slip";
 import { NewRequestForm } from "../../requests/new-request-form";
 import { statusFor, type Direction, type RequestStatus } from "@/lib/requests/labels";
@@ -96,6 +98,13 @@ async function Registration({ params, searchParams }: Pick<PageProps<"/app/regis
           <div className="flex items-center gap-3">
             <Badge tone={statusTone}>{statusLabel}</Badge>
             <LinkButton href={`/app/clients/${client.id}`} variant="secondary">Client</LinkButton>
+            {isOwner && k.status !== "completed" && (
+              <DeleteDialog
+                action={deleteRegistrationAction.bind(null, k.id as string)}
+                title="Delete this registration?"
+                description="For a registration opened by mistake. Its steps, files and links to client requests are removed for good. A completed registration stays on file."
+              />
+            )}
           </div>
         }
       />

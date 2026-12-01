@@ -23,6 +23,7 @@ import {
 } from "@/lib/registration/steps";
 import type { TaxpayerType } from "@/lib/clients/obligations";
 import { supabaseServer } from "@/lib/supabase/server";
+import { removeStoredFiles, type StoredFile } from "@/lib/owner-delete";
 
 export type FormState = { error?: string; fieldErrors?: Record<string, string>; ok?: boolean; message?: string };
 
@@ -108,6 +109,18 @@ export async function cancelRegistrationAction(caseId: string, _: FormState, for
   revalidatePath(`/app/registrations/${caseId}`);
   revalidatePath("/app/registrations");
   return { ok: true };
+}
+
+/** The Owner deletes an open or cancelled case opened by mistake (migration 20270121000001). */
+export async function deleteRegistrationAction(caseId: string): Promise<FormState> {
+  await requireOwner();
+  const supabase = await supabaseServer();
+  const { data, error } = await supabase.rpc("delete_registration_case", { p_case: caseId });
+  if (error) return { error: error.message };
+  await removeStoredFiles(data as StoredFile[]);
+  revalidatePath("/app", "layout");
+  revalidatePath("/portal/registration");
+  redirect("/app/registrations");
 }
 
 export type ClientCaseKind = Exclude<CaseKind, "new_business">;

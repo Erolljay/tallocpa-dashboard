@@ -32,15 +32,20 @@ const RULE_COLUMNS = "id, form, frequency, period_filter, due, channel, efps_gro
  * so their sign-off progress is safe. Needs the service-role client.
  */
 export async function runFilingGeneration(admin: SupabaseClient, today = manilaToday(), past?: { clientId: string; periodsFrom: string }) {
-  const [allObligations, clients, rules, holidays] = await Promise.all([
+  const [allObligations, clients, rules, holidays, dismissals] = await Promise.all([
     all<ObligationRow>(admin, "obligations", "id, client_id, form, frequency, start_date, end_date"),
     all<ClientRow>(admin, "clients", "id, status, fiscal_year_end_month, filing_channel, efps_group, rdo_code"),
     all<RuleRow>(admin, "deadline_rules", RULE_COLUMNS),
     all<{ date: string; kind: string; rdo_codes: string[] | null }>(admin, "holidays", "date, kind, rdo_codes"),
+    // Returns the Owner deleted (migration 20270121000001): never created again.
+    all<{ obligation_id: string; period_end: string }>(admin, "filing_dismissals", "obligation_id, period_end"),
   ]);
   // Past returns: one client's obligations only, from the period the Owner chose.
   const obligations = past ? allObligations.filter((o) => o.client_id === past.clientId) : allObligations;
-  const { rows, missing } = buildFilingRows({ obligations, clients, rules, ...splitHolidays(holidays), today, periodsFrom: past?.periodsFrom });
+  const built = buildFilingRows({ obligations, clients, rules, ...splitHolidays(holidays), today, periodsFrom: past?.periodsFrom });
+  const dismissed = new Set(dismissals.map((d) => `${d.obligation_id}|${String(d.period_end).slice(0, 10)}`));
+  const rows = built.rows.filter((r) => !dismissed.has(`${r.obligation_id}|${r.period_end}`));
+  const missing = built.missing;
 
   let created = 0;
   for (let i = 0; i < rows.length; i += 500) {

@@ -185,7 +185,7 @@ export function ClientForm(props: Props) {
               <Field label="Reviewer" htmlFor="reviewer_id" hint="Checks the work before it goes to you." error={e.reviewer_id}>
                 <Select id="reviewer_id" name="reviewer_id" defaultValue="">
                   <option value="">Assign later</option>
-                  <StaffOptions staff={props.staff.filter((s) => s.role === "reviewer")} branches={props.branches} branch={branch} />
+                  <StaffOptions staff={props.staff.filter((s) => s.role === "reviewer" || s.role === "owner")} branches={props.branches} branch={branch} />
                 </Select>
               </Field>
             </div>
@@ -233,11 +233,17 @@ export function ClientForm(props: Props) {
 
 /** Staff for a picker, grouped by branch with the client's branch first (Q68). One branch: a plain list. */
 export function StaffOptions({ staff, branches, branch }: { staff: { user_id: string; full_name: string; role: string; branch_id: string | null }[]; branches: Branch[]; branch: string | null }) {
+  // The Owner can take a client too, listed first (Owner, 1 December 2026).
+  const owners = staff.filter((s) => s.role === "owner");
   const people = staff.filter((s) => s.role !== "owner");
-  if (branches.length <= 1) return people.map((s) => <option key={s.user_id} value={s.user_id}>{s.full_name}</option>);
-  return groupByBranch(people, branches, branch).map((g) => (
+  const ownerOptions = owners.map((s) => <option key={s.user_id} value={s.user_id}>{s.full_name} (Owner)</option>);
+  if (branches.length <= 1) return [...ownerOptions, ...people.map((s) => <option key={s.user_id} value={s.user_id}>{s.full_name}</option>)];
+  return [
+    ...(ownerOptions.length ? [<optgroup key="owner" label="Owner">{ownerOptions}</optgroup>] : []),
+    ...groupByBranch(people, branches, branch).map((g) => (
     <optgroup key={g.branch?.id ?? "none"} label={g.branch ? `${g.branch.name}${g.branch.id === branch ? " (client's branch)" : ""}` : "No branch"}>
       {g.people.map((s) => <option key={s.user_id} value={s.user_id}>{s.full_name}</option>)}
     </optgroup>
-  ));
+    )),
+  ];
 }
