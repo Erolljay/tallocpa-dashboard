@@ -6,6 +6,7 @@ import { requireOwner, requireOwnerOrReviewer } from "@/lib/auth";
 import { cancelReason } from "@/lib/calendar/cancel";
 import { isContactAccess } from "@/lib/contacts/access";
 import { contactLogin, linkContact } from "@/lib/contacts/grant";
+import { formToObject } from "@/lib/clients/schema";
 import { cancelDiscoveryCall } from "@/lib/calendar/cancel-server";
 import { emailConfigured, sendBrandedEmail } from "@/lib/cycle/email";
 import { addDays } from "@/lib/deadlines/dates";
@@ -16,9 +17,12 @@ import { loadEmailBrand, requestOrigin, siteOrigin } from "@/lib/email/brand";
 import { NOTE_MAX, proposalDate, proposalEmail } from "@/lib/funnel/proposal-email";
 import { proposalStart } from "@/lib/funnel/proposal-quote";
 import { mobile as mobileSchema } from "@/lib/people/schema";
+import { leadRegistrationSchema } from "@/lib/registration/schema";
+import { stepsFor, stepsPayload } from "@/lib/registration/steps";
+import type { TaxpayerType } from "@/lib/clients/obligations";
 import { supabaseServer } from "@/lib/supabase/server";
 
-export type LeadState = { ok?: string; error?: string; link?: string };
+export type LeadState = { ok?: string; error?: string; link?: string; fieldErrors?: Record<string, string> };
 
 const refresh = (id?: string) => {
   revalidatePath("/app/leads");
@@ -186,12 +190,36 @@ export async function reopenLeadAction(leadId: string): Promise<LeadState> {
   return { ok: "Reopened." };
 }
 
-/** Funnel step 5: the client, in Onboarding, with its own preparer and reviewer. */
+/** The Owner or the lead's reviewer marks the lead a new business (not registered yet), or not. */
+export async function setNewBusinessAction(leadId: string, newBusiness: boolean): Promise<LeadState> {
+  await requireOwnerOrReviewer();
+  const supabase = await supabaseServer();
+  const { error } = await supabase.rpc("set_lead_new_business", { p_lead: leadId, p_new: newBusiness });
+  if (error) return { error: error.message };
+  refresh(leadId);
+  return { ok: newBusiness ? "Marked a new business: the client is made through its registration." : "Marked an existing business." };
+}
+
+/**
+ * Funnel step 5: the client, in Onboarding, with its own preparer and reviewer. A new
+ * business (not registered yet) is made through its registration case instead
+ * (public.convert_lead_new_business), and the Owner lands on the case.
+ */
 export async function convertLeadAction(leadId: string, _: LeadState, form: FormData): Promise<LeadState> {
   await requireOwner();
   const start = text(form, "start");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(start)) return { error: "Choose the date the services start." };
   const supabase = await supabaseServer();
+  const { data: kind } = await supabase.from("leads").select("new_business, taxpayer_type").eq("id", leadId).maybeSingle();
+  if (!kind) return { error: "Lead not found." };
+
+  // A new business: the registration's details are checked before anything is made.
+  const registration = kind.new_business ? leadRegistrationSchema.safeParse(formToObject(form)) : null;
+  if (registration && !registration.success) {
+    const fieldErrors: Record<string, string> = {};
+    for (const i of registration.error.issues) fieldErrors[String(i.path[0] ?? "form")] ??= i.message;
+    return { error: "Check the registration details.", fieldErrors };
+  }
 
   // Portal access for the lead's contact person: their login is found or made first, so
   // a problem with it stops here, before the client is created.
@@ -215,11 +243,30 @@ export async function convertLeadAction(leadId: string, _: LeadState, form: Form
     };
   }
 
-  const { data, error } = await supabase.rpc("convert_lead", {
-    p_lead: leadId, p_start: start, p_preparer: uuidOrNull(text(form, "preparer")), p_reviewer: uuidOrNull(text(form, "reviewer")),
-  });
-  if (error) return { error: error.message };
-  const clientId = data as string;
+  const preparer = uuidOrNull(text(form, "preparer"));
+  const reviewer = uuidOrNull(text(form, "reviewer"));
+  let clientId: string;
+  let caseId: string | null = null;
+  if (registration?.success) {
+    const v = registration.data;
+    const { data, error } = await supabase.rpc("convert_lead_new_business", {
+      p_lead: leadId,
+      p_start: start,
+      p_preparer: preparer,
+      p_reviewer: reviewer,
+      p_client: { branch_id: v.branch_id, registered_address: v.registered_address ?? "", fiscal_year_end_month: v.fiscal_year_end_month },
+      p_case: { lgu_served: v.lgu_served, employer: v.employer, lgu: v.lgu ?? "", start_date: manilaToday(), target_date: v.target_date ?? "", notes: v.notes ?? "" },
+      p_steps: stepsPayload(stepsFor(kind.taxpayer_type as TaxpayerType, { lguServed: v.lgu_served, employer: v.employer })),
+    });
+    if (error) return { error: error.message };
+    const made = data as { client_id: string; case_id: string };
+    clientId = made.client_id;
+    caseId = made.case_id;
+  } else {
+    const { data, error } = await supabase.rpc("convert_lead", { p_lead: leadId, p_start: start, p_preparer: preparer, p_reviewer: reviewer });
+    if (error) return { error: error.message };
+    clientId = data as string;
+  }
   let portalError = "";
   if (contact && isContactAccess(access)) {
     const linked = await linkContact(supabase, contact.userId, { full_name: contact.fullName, mobile: contact.mobile, position: contact.position, access, client_id: clientId });
@@ -228,6 +275,12 @@ export async function convertLeadAction(leadId: string, _: LeadState, form: Form
     revalidatePath(`/app/contacts/${contact.userId}`);
   }
   refresh(leadId);
+  if (caseId) {
+    revalidatePath("/app/registrations");
+    revalidatePath("/app/clients");
+    // A portal problem is shown on the onboarding tab; otherwise the registration's checklist is the next work.
+    if (!portalError) redirect(`/app/registrations/${caseId}`);
+  }
   redirect(`/app/clients/${clientId}/onboarding${portalError ? `?portal_error=${encodeURIComponent(portalError)}` : ""}`);
 }
 

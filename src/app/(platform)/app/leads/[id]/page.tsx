@@ -23,7 +23,9 @@ import { loadProspectBrief, loadScript } from "@/lib/scripts/load";
 import { questionOutline } from "@/lib/scripts/prefill";
 import { supabaseServer } from "@/lib/supabase/server";
 import { cancelCallAction } from "../actions";
-import { BookingLink, ConvertForm, DiscoveryCallForm, LostForm, ProposalEmailForm, ProposalForm, ReopenForm, ReviewerForm, type ProposalSent } from "../forms";
+import type { Branch } from "@/lib/branches";
+import type { TaxpayerType } from "@/lib/clients/obligations";
+import { BookingLink, ConvertForm, DiscoveryCallForm, LostForm, NewBusinessSwitch, ProposalEmailForm, ProposalForm, ReopenForm, ReviewerForm, type ProposalSent } from "../forms";
 
 export default function LeadPage(props: PageProps<"/app/leads/[id]">) {
   return (
@@ -45,13 +47,15 @@ async function Lead({ params }: Pick<PageProps<"/app/leads/[id]">, "params">) {
   const supabase = await supabaseServer();
   const { data: lead } = await supabase.from("leads").select("*, brands(display_name, legal_name, tin), marketing_links(label, platform, campaign, code)").eq("id", id).maybeSingle();
   if (!lead) notFound();
-  const [{ data: proposals }, { data: notes }, { data: staffRows }, { data: booked }, { data: knownRows }] = await Promise.all([
+  const [{ data: proposals }, { data: notes }, { data: staffRows }, { data: booked }, { data: knownRows }, { data: branchRows }] = await Promise.all([
     supabase.from("proposals").select("*").eq("lead_id", id).order("created_at", { ascending: false }),
     supabase.from("lead_notes").select("source, source_id, at, author, body, details").eq("lead_id", id),
     supabase.from("staff_profiles").select("user_id, full_name, role, active").order("full_name"),
     supabase.from("discovery_calls").select("id, scheduled_at, meet_url, booked_via").eq("lead_id", id).is("held_at", null).is("cancelled_at", null).maybeSingle(),
     // Is the lead's email already a portal contact (an existing client's owner, say)?
     supabase.rpc("contact_by_email", { p_email: lead.email }),
+    // A new business's registration names the branch that handles it.
+    supabase.from("branches").select("id, code, name, address, active").order("name"),
   ]);
   const known = (knownRows ?? []) as { user_id: string; full_name: string; client_id: string; client_name: string }[];
   const existingContact = known.length ? { userId: known[0].user_id, fullName: known[0].full_name, businesses: known.map((k) => k.client_name) } : null;
@@ -65,6 +69,7 @@ async function Lead({ params }: Pick<PageProps<"/app/leads/[id]">, "params">) {
   const stage = lead.stage as LeadStage;
   const { label, tone } = LEAD_STAGES[stage];
   const canWork = isOwner || lead.reviewer_id === me.userId;
+  const newBusiness = Boolean(lead.new_business);
   // Q98: the Research Assistant's Prospect Brief and the discovery call script, from the firm's template.
   const [brief, script] = await Promise.all([loadProspectBrief(supabase, id), loadScript(supabase, "discovery", id, nameOf)]);
   const latest = (proposals ?? []).find((p) => p.status !== "withdrawn") ?? null;
@@ -111,6 +116,11 @@ async function Lead({ params }: Pick<PageProps<"/app/leads/[id]">, "params">) {
                 </>
               )}
               <dt className="text-text-tertiary">Type</dt><dd>{taxpayerTypeLabel[lead.taxpayer_type] ?? lead.taxpayer_type}</dd>
+              <dt className="text-text-tertiary">Business</dt>
+              <dd className="space-y-2">
+                {newBusiness ? <Badge tone="progress">New business, not registered yet</Badge> : <span>Already registered</span>}
+                {canWork && isOpenStage(stage) && <NewBusinessSwitch leadId={id} newBusiness={newBusiness} />}
+              </dd>
               <dt className="text-text-tertiary">Services</dt><dd>{(lead.services as string[]).map((s) => SERVICE_LABELS[s] ?? s).join(", ") || "—"}</dd>
               {lead.quote && <><dt className="text-text-tertiary">Website quote</dt><dd className="tabular-nums">{peso.format((lead.quote as { monthlyRetainer: number }).monthlyRetainer)} / month</dd></>}
               {stage === "lost" && <><dt className="text-text-tertiary">Lost</dt><dd>{lead.lost_reason}</dd></>}
@@ -150,8 +160,23 @@ async function Lead({ params }: Pick<PageProps<"/app/leads/[id]">, "params">) {
             <Card title="Make the client">
               {isOwner ? (
                 <div className="space-y-3">
-                  <p className="text-body-regular text-text-secondary">Creates the client in Onboarding with the engagement and the retainer, and its own preparer and reviewer. The accepted proposal becomes its proposal and signed contract on the Onboarding tab.</p>
-                  <ConvertForm leadId={id} defaultStart={nextMonth} staff={active} reviewers={reviewers} leadReviewer={lead.reviewer_id} contact={{ name: lead.contact_name, email: lead.email, existing: existingContact }} />
+                  <p className="text-body-regular text-text-secondary">
+                    {newBusiness
+                      ? "A new business: creates the client in Onboarding (no TIN yet) and opens its registration case with the checklist, beside the monthly engagement and retainer from the proposal and its own preparer and reviewer. Enter the COR on the client when the BIR issues it; completing the case makes the client active."
+                      : "Creates the client in Onboarding with the engagement and the retainer, and its own preparer and reviewer."}{" "}
+                    The accepted proposal becomes its proposal and signed contract on the Onboarding tab.
+                  </p>
+                  <ConvertForm
+                    leadId={id}
+                    defaultStart={nextMonth}
+                    staff={active}
+                    reviewers={reviewers}
+                    leadReviewer={lead.reviewer_id}
+                    contact={{ name: lead.contact_name, email: lead.email, existing: existingContact }}
+                    newBusiness={newBusiness}
+                    taxpayerType={lead.taxpayer_type as TaxpayerType}
+                    branches={(branchRows ?? []) as Branch[]}
+                  />
                 </div>
               ) : (
                 <p className="text-body-regular text-text-secondary">Won. The Owner makes the client and picks its preparer and reviewer.</p>
@@ -216,7 +241,7 @@ async function Lead({ params }: Pick<PageProps<"/app/leads/[id]">, "params">) {
           )}
           {canWork && (stage === "lead" || stage === "prospect") && (
             <Card title={latest ? "Prepare a new proposal" : "Prepare a proposal"}>
-              <ProposalForm leadId={id} defaultTerms={defaultTerms(brand.legal_name, lead.services as string[])} setup={await proposalSetup(supabase, me.staff.brandId, lead.profile, lead.services as string[])} />
+              <ProposalForm key={String(newBusiness)} leadId={id} newBusiness={newBusiness} defaultTerms={defaultTerms(brand.legal_name, lead.services as string[])} setup={await proposalSetup(supabase, me.staff.brandId, lead.profile, lead.services as string[])} />
             </Card>
           )}
           {latest && <ProposalView p={view(latest)} />}

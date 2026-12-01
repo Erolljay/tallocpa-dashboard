@@ -92,6 +92,7 @@ export function StartForm({ prefill }: { prefill?: StartPrefill } = {}) {
             <Input id="s-behind" name="behind" type="number" min={0} max={120} defaultValue={0} className="tabular-nums" />
           </Field>
           <div className="flex flex-col justify-end gap-2 text-body-regular sm:col-span-2">
+            <label className="flex items-center gap-2"><input type="checkbox" name="new_business" value="1" className={checkbox} /> Not registered yet: we need the business registered (DTI or SEC, City Hall, BIR)</label>
             <label className="flex items-center gap-2"><input type="checkbox" name="vat" value="1" defaultChecked={prefill?.vat === true} className={checkbox} /> VAT-registered</label>
             <label className="flex items-center gap-2"><input type="checkbox" name="contributions" value="1" className={checkbox} /> We remit SSS, PhilHealth, Pag-IBIG</label>
           </div>

@@ -31,6 +31,18 @@ export const newRegistrationSchema = z.object({
   preparer_id: optional(z.uuid("Choose a preparer.")),
 }).superRefine(iloiloPermits(true));
 
+/** A won new-business lead's registration (the name and kind of business come from the lead). */
+export const leadRegistrationSchema = z.object({
+  registered_address: optional(z.string().trim().max(300)),
+  lgu: optional(z.string().trim().max(120)),
+  fiscal_year_end_month: z.coerce.number().int().min(1).max(12),
+  branch_id: z.uuid("Choose the branch."),
+  lgu_served: checkbox,
+  employer: checkbox,
+  target_date: optional(z.iso.date("Enter a valid date.")),
+  notes: optional(z.string().trim().max(1000)),
+}).superRefine(iloiloPermits(true));
+
 /** One step's progress. */
 export const stepUpdateSchema = z
   .object({

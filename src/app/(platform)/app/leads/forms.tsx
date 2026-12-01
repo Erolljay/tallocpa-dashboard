@@ -7,6 +7,10 @@ import { Checkbox } from "@/components/base/checkbox/checkbox";
 import { ACCESS_LABEL, CONTACT_ACCESS } from "@/lib/contacts/access";
 import { parsePrice } from "@/lib/fees/schedule";
 import { auditNote } from "@/lib/fees/template";
+import type { Branch } from "@/lib/branches";
+import { months } from "@/lib/clients/labels";
+import type { TaxpayerType } from "@/lib/clients/obligations";
+import { AGENCIES, isIloiloCity, stepsFor } from "@/lib/registration/steps";
 import {
   assignReviewerAction,
   bookingLinkAction,
@@ -17,6 +21,7 @@ import {
   reopenLeadAction,
   sendProposalAction,
   setFunnelOpenAction,
+  setNewBusinessAction,
   type LeadState,
 } from "./actions";
 
@@ -151,11 +156,14 @@ function JobRow({ o, sales, ticked, onTick }: { o: JobOption; sales: number | nu
   );
 }
 
-export function ProposalForm({ leadId, defaultTerms, setup }: { leadId: string; defaultTerms: string; setup: ProposalSetup | { error: string } }) {
+export function ProposalForm({ leadId, defaultTerms, setup, newBusiness = false }: { leadId: string; defaultTerms: string; setup: ProposalSetup | { error: string }; newBusiness?: boolean }) {
   const [state, action, pending] = useActionState(sendProposalAction.bind(null, leadId), {} as LeadState);
   const [copied, setCopied] = useState(false);
   const [salesRaw, setSalesRaw] = useState("");
-  const [ticked, setTicked] = useState<Set<string>>(() => new Set());
+  // A new business starts with its registration job ticked (the fee schedule's "New business registration" for its kind).
+  const [ticked, setTicked] = useState<Set<string>>(() =>
+    new Set(newBusiness && !("error" in setup) ? setup.jobs.filter((o) => o.code.startsWith("I.registration_")).map((o) => o.code) : []),
+  );
   const url = state.link && typeof window !== "undefined" ? `${window.location.origin}${state.link}` : state.link;
   const parsedSales = parseSales(salesRaw);
   const sales = "value" in parsedSales ? parsedSales.value : null;
@@ -314,13 +322,45 @@ export interface LeadContact {
   existing: { fullName: string; businesses: string[] } | null;
 }
 
-export function ConvertForm({ leadId, defaultStart, staff, reviewers, leadReviewer, contact }: { leadId: string; defaultStart: string; staff: Person[]; reviewers: Person[]; leadReviewer: string | null; contact: LeadContact }) {
+/** The lead's business: new (not registered yet, made through its registration) or existing. */
+export function NewBusinessSwitch({ leadId, newBusiness }: { leadId: string; newBusiness: boolean }) {
+  const [state, action, pending] = useActionState(async () => setNewBusinessAction(leadId, !newBusiness), {} as LeadState);
+  return (
+    <form action={action} className="space-y-2">
+      <Button type="submit" size="sm" variant="secondary" disabled={pending}>
+        {pending ? "Saving…" : newBusiness ? "It is already registered" : "Mark as a new business"}
+      </Button>
+      {state.error && <Notice tone="blocked">{state.error}</Notice>}
+    </form>
+  );
+}
+
+export function ConvertForm({
+  leadId, defaultStart, staff, reviewers, leadReviewer, contact, newBusiness, taxpayerType, branches,
+}: {
+  leadId: string;
+  defaultStart: string;
+  staff: Person[];
+  reviewers: Person[];
+  leadReviewer: string | null;
+  contact: LeadContact;
+  newBusiness: boolean;
+  taxpayerType: TaxpayerType;
+  branches: Branch[];
+}) {
   const [state, action, pending] = useActionState(convertLeadAction.bind(null, leadId), {} as LeadState);
   const [portal, setPortal] = useState(true);
   return (
     <form action={action} className="space-y-3">
+      {newBusiness && <RegistrationFields taxpayerType={taxpayerType} branches={branches} errors={state.fieldErrors ?? {}} />}
       <div className="flex flex-wrap items-end gap-3">
-        <Field label="Services start" htmlFor="c-start"><Input id="c-start" name="start" type="date" defaultValue={defaultStart} /></Field>
+        <Field
+          label={newBusiness ? "Monthly services start" : "Services start"}
+          htmlFor="c-start"
+          hint={newBusiness ? "The proposal's retainer. Usually the month the business starts operating." : undefined}
+        >
+          <Input id="c-start" name="start" type="date" defaultValue={defaultStart} />
+        </Field>
         <Field label="Client's preparer" htmlFor="c-prep">
           <Select id="c-prep" name="preparer" defaultValue="" className="w-56">
             <option value="">Assign later</option>
@@ -344,6 +384,7 @@ export function ConvertForm({ leadId, defaultStart, staff, reviewers, leadReview
           {contact.existing
             ? `Already a portal contact for ${contact.existing.businesses.join(", ")}: the new business is added to the same login and shows in their business switcher.`
             : "A login is made for this email; they sign in with Google or an emailed link. The lead's mobile number is kept on the contact."}
+          {newBusiness && " They follow the registration in the portal's Registration tab."}
         </p>
         {portal && (
           <div className="flex flex-wrap items-end gap-3">
@@ -358,9 +399,75 @@ export function ConvertForm({ leadId, defaultStart, staff, reviewers, leadReview
           </div>
         )}
       </fieldset>
-      <Button type="submit" disabled={pending}>{pending ? "Creating…" : "Make the client (Onboarding)"}</Button>
+      <Button type="submit" disabled={pending}>
+        {pending ? "Creating…" : newBusiness ? "Make the client and open the registration" : "Make the client (Onboarding)"}
+      </Button>
       {state.error && <Notice tone="blocked">{state.error}</Notice>}
     </form>
+  );
+}
+
+/** A new business's registration, as on Registrations → New registration; the name and kind come from the lead. */
+function RegistrationFields({ taxpayerType, branches, errors: e }: { taxpayerType: TaxpayerType; branches: Branch[]; errors: Record<string, string> }) {
+  const open = branches.filter((b) => b.active);
+  const [branch, setBranch] = useState(open.length === 1 ? open[0].id : "");
+  const [city, setCity] = useState("Iloilo City");
+  const [lguServed, setLguServed] = useState(true);
+  const [employer, setEmployer] = useState(false);
+  const steps = stepsFor(taxpayerType, { lguServed, employer }).filter((s) => s.status !== "not_applicable");
+  return (
+    <fieldset className="space-y-4 rounded-2xl border border-border-button-default p-3">
+      <legend className="px-1 text-body-medium text-text-primary">Registration</legend>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="sm:col-span-2">
+          <Field label="Business address" htmlFor="c-address" error={e.registered_address}>
+            <Input id="c-address" name="registered_address" maxLength={300} />
+          </Field>
+        </div>
+        <Field label="City / municipality" htmlFor="c-lgu" error={e.lgu} hint="Where the mayor's permit is applied for.">
+          <Input id="c-lgu" name="lgu" value={city} onChange={(ev) => { setCity(ev.target.value); setLguServed(isIloiloCity(ev.target.value)); }} />
+        </Field>
+        <Field label="Branch" htmlFor="c-branch" error={e.branch_id}>
+          <Select id="c-branch" name="branch_id" value={branch} onChange={(ev) => setBranch(ev.target.value)} required>
+            {!branch && <option value="" disabled>Choose…</option>}
+            {open.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+          </Select>
+        </Field>
+        <Field label="Taxable year ends" htmlFor="c-fy" error={e.fiscal_year_end_month}>
+          <Select id="c-fy" name="fiscal_year_end_month" defaultValue="12" disabled={taxpayerType === "individual"}>
+            {months.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
+          </Select>
+          {taxpayerType === "individual" && <input type="hidden" name="fiscal_year_end_month" value="12" />}
+        </Field>
+        <Field label="Target date" htmlFor="c-target" error={e.target_date} hint="When the client wants to start operating.">
+          <Input id="c-target" name="target_date" type="date" />
+        </Field>
+      </div>
+      <div className="space-y-2">
+        <Checkbox name="lgu_served" value="on" isSelected={lguServed} onChange={setLguServed}>
+          Barangay clearance and mayor&rsquo;s permit (Iloilo City Hall)
+        </Checkbox>
+        <p className="ps-6 text-caption-1-regular text-text-secondary">Iloilo City clients only. Untick when the client gets these themselves.</p>
+        <Checkbox name="employer" value="on" isSelected={employer} onChange={setEmployer}>
+          The business will have employees
+        </Checkbox>
+        <p className="ps-6 text-caption-1-regular text-text-secondary">Adds employer registration with SSS, PhilHealth and Pag-IBIG.</p>
+      </div>
+      <Field label="Notes (optional)" htmlFor="c-reg-notes" error={e.notes}>
+        <Textarea id="c-reg-notes" name="notes" rows={2} maxLength={1000} />
+      </Field>
+      <details className="text-body-regular">
+        <summary className="cursor-pointer text-text-secondary outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring">The checklist: {steps.length} steps</summary>
+        <ol className="mt-2 space-y-1.5 ps-1">
+          {steps.map((s) => (
+            <li key={s.code}>
+              <span className="text-caption-1-semibold text-text-tertiary">{AGENCIES[s.agency]}</span>
+              <span className="block text-text-primary">{s.label}</span>
+            </li>
+          ))}
+        </ol>
+      </details>
+    </fieldset>
   );
 }
 
