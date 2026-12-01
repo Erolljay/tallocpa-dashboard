@@ -32,8 +32,8 @@ export function MoveBar({ clientId, selected, approved = false, fyeMonth = 12 }:
   const [unlockState, unlock, unlocking] = useActionState((s: MoveState, f: FormData) => requestUnlockToDeferAction(clientId, lockedMonths, lockedLabels, s, f), {} as MoveState);
   const blocked = lockedMonths.length + requestedMonths.length > 0;
   const state = moving || backing || unlocking ? {} : { ...unlockState, ...backState, ...moveState };
-  const targets = [...new Set(selected.map((s) => moveTarget(s.month, to)))].sort();
-  const crossing = selected.filter((s) => crossesYear(s.month, moveTarget(s.month, to), fyeMonth)).length;
+  const targets = [...new Set(selected.map((s) => moveTarget(s.month, to, fyeMonth)))].sort();
+  const crossing = selected.filter((s) => crossesYear(s.month, moveTarget(s.month, to, fyeMonth), fyeMonth)).length;
   const busy = moving || backing || unlocking;
 
   if (ids.length === 0 && !state.ok && !state.error) return null;

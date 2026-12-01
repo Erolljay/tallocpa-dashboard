@@ -1,3 +1,5 @@
+import { addMonths, nextQuarter } from "@/lib/periods/quarter";
+
 /** Moving a sale or purchase to a later period (defer_document). Months are "YYYY-MM-01". */
 export const MOVE_TARGETS = {
   next_month: "Next month",
@@ -5,16 +7,12 @@ export const MOVE_TARGETS = {
 } as const;
 export type MoveTarget = keyof typeof MOVE_TARGETS;
 
-const ym = (y: number, m: number) => {
-  const d = new Date(Date.UTC(y, m - 1, 1));
-  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-01`;
-};
-
-/** The month a document of `month` moves to: the next month, or the first month of the next calendar quarter. */
-export function moveTarget(month: string, to: MoveTarget): string {
-  const y = Number(month.slice(0, 4));
-  const m = Number(month.slice(5, 7));
-  return to === "next_month" ? ym(y, m + 1) : ym(y, Math.floor((m - 1) / 3) * 3 + 4);
+/**
+ * The month a document of `month` moves to: the next month, or the first month of the next
+ * quarter of the client's taxable year (ending in `fyeMonth`, 12 = calendar year).
+ */
+export function moveTarget(month: string, to: MoveTarget, fyeMonth = 12): string {
+  return to === "next_month" ? addMonths(month, 1) : nextQuarter(month, fyeMonth).start;
 }
 
 /** Whether the move leaves the taxable year (fiscal year ending in `fyeMonth`, 12 = calendar year). */

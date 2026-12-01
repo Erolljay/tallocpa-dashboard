@@ -23,6 +23,7 @@
  * stored as it was released.
  */
 import { FS_LINES, isFsLine, type FsLineKey, type Section } from "./fs-lines";
+import { taxableYearStart } from "@/lib/periods/quarter";
 import { defaultCashFlow, type CashFlowClass } from "./cash-flow";
 import type { Centavos } from "./types";
 
@@ -87,16 +88,10 @@ export interface FinancialStatements {
 
 // ── Periods ────────────────────────────────────────────────
 
+export { taxableYearStart };
+
 const iso = (y: number, m: number, d: number) => new Date(Date.UTC(y, m - 1, d)).toISOString().slice(0, 10);
 const monthEndOf = (y: number, m: number) => iso(y, m + 1, 0);
-
-/** First day of the taxable year that contains `date`, for a year ending in month `fyeMonth`. */
-export function taxableYearStart(date: string, fyeMonth: number): string {
-  const y = Number(date.slice(0, 4));
-  const m = Number(date.slice(5, 7));
-  const startMonth = (fyeMonth % 12) + 1;
-  return m >= startMonth ? iso(y, startMonth, 1) : iso(y - 1, startMonth, 1);
-}
 
 /**
  * The dates a report covers, from its kind and its last month ("YYYY-MM").
