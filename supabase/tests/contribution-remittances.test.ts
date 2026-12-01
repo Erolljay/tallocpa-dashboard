@@ -231,4 +231,29 @@ describe.skipIf(!url)("contribution remittances", () => {
     await as(STAFF, `select public.set_employer_number($1, 'philhealth', '01-000000012-3', '2026-09-01')`, [alpha]);
     expect((await db.query(`select due_date::text from public.contribution_remittances where client_id = $1 and kind = 'philhealth'`, [alpha])).rows[0].due_date).toBe("2026-12-15");
   });
+
+  it("keeps a late payroll's contributions with the month the pay belongs to (migration 20270122000007)", async () => {
+    await as(OWNER, `select public.set_handles_contributions($1, true)`, [beta]);
+    const items = Object.fromEntries((await db.query(`select bir_category, id from public.payroll_items where client_id = $1 and active`, [beta])).rows.map((r) => [r.bir_category, r.id]));
+    const line = (cat: string, amount: number) => ({ item_id: items[cat], amount: String(amount) });
+    // September's payroll arrived after its 1601-C was filed: it is loaded in October as a run of its own.
+    await as(STAFF, `select public.save_payroll_month($1, '2026-10-01', $2::jsonb)`, [beta, JSON.stringify([
+      { employee_id: betaEmp, pay_period_end: "2026-10-10", carried_from: "2026-09-01", lines: [line("basic", 10000), line("sss_ee", 500), line("sss_er", 1000)] },
+    ])]);
+    await as(STAFF, `select public.post_payroll($1, '2026-10-01', '2026-10-10')`, [beta]);
+    // SSS is remitted for September, not for October where the run sits.
+    expect(await remittance(beta, "sss", "2026-09-01")).toMatchObject({ ee_share: "500.00", er_share: "1000.00", employees: 1 });
+    expect(await remittance(beta, "sss", "2026-10-01")).toBeUndefined();
+    // Saving October's own payroll for the employee leaves the carried run in place.
+    await as(STAFF, `select public.save_payroll_month($1, '2026-10-01', $2::jsonb)`, [beta, JSON.stringify([{ employee_id: betaEmp, lines: [line("basic", 12000)] }])]);
+    const runs = (await db.query(`select carried_from::text, pay_period_end::text from public.payroll_entries where client_id = $1 and pay_month = '2026-10-01' order by pay_period_end nulls first`, [beta])).rows;
+    expect(runs).toEqual([{ carried_from: null, pay_period_end: null }, { carried_from: "2026-09-01", pay_period_end: "2026-10-10" }]);
+    // Never across the calendar year, and always as a run of its own.
+    await expect(as(STAFF, `select public.save_payroll_month($1, '2027-01-01', $2::jsonb)`, [beta, JSON.stringify([
+      { employee_id: betaEmp, pay_period_end: "2027-01-13", carried_from: "2026-12-01", lines: [line("basic", 1)] },
+    ])])).rejects.toThrow(/check constraint/);
+    await expect(as(STAFF, `select public.save_payroll_month($1, '2026-10-01', $2::jsonb)`, [beta, JSON.stringify([
+      { employee_id: betaEmp, carried_from: "2026-09-01", lines: [line("basic", 1)] },
+    ])])).rejects.toThrow(/check constraint/);
+  });
 });

@@ -22,9 +22,34 @@ export function periodEnd(month: string, p: string | null | undefined): string |
   return null;
 }
 
-/** "March 2027", "March 1–15, 2027" or "March 16–31, 2027". */
-export function periodLabel(month: string, end: string | null): string {
-  const name = new Intl.DateTimeFormat("en-PH", { month: "long", timeZone: "UTC" }).format(new Date(`${month.slice(0, 7)}-01T00:00:00Z`));
+const monthName = (month: string) => new Intl.DateTimeFormat("en-PH", { month: "long", timeZone: "UTC" }).format(new Date(`${month.slice(0, 7)}-01T00:00:00Z`));
+
+/**
+ * A late payroll carried into `month` from an earlier month of the same year (its own
+ * 1601-C was already filed): the run's pay_period_end. Each origin month has its own day
+ * inside `month` (the 2nd for January … the 12th for November), clear of the whole-month
+ * run (keyed by the 1st), the 15th and the month end.
+ */
+export function carriedPeriodEnd(month: string, from: string): string {
+  return `${month.slice(0, 7)}-${String(Number(from.slice(5, 7)) + 1).padStart(2, "0")}`;
+}
+
+/** The earlier months of the same calendar year a late payroll can be carried from into `month`, latest first. */
+export function carryChoices(month: string): string[] {
+  const y = month.slice(0, 4);
+  const m = Number(month.slice(5, 7));
+  return Array.from({ length: m - 1 }, (_, i) => `${y}-${String(m - 1 - i).padStart(2, "0")}-01`);
+}
+
+/** Whether `from` is a month a late payroll can be carried from into `month`. */
+export function canCarry(month: string, from: string): boolean {
+  return /^\d{4}-\d{2}-01$/.test(from) && carryChoices(month).includes(from);
+}
+
+/** "March 2027", "March 1–15, 2027" or "March 16–31, 2027"; a carried run is "Late payroll of February 2027". */
+export function periodLabel(month: string, end: string | null, carriedFrom?: string | null): string {
+  if (carriedFrom) return `Late payroll of ${monthName(carriedFrom)} ${carriedFrom.slice(0, 4)}`;
+  const name = monthName(month);
   const year = month.slice(0, 4);
   if (!end) return `${name} ${year}`;
   const d = Number(end.slice(8, 10));

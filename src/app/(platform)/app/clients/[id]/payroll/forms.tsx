@@ -304,8 +304,9 @@ function PreviewTable({ preview }: { preview: RegisterPreview }) {
   );
 }
 
-export function RegisterUpload({ clientId, month }: { clientId: string; month: string }) {
+export function RegisterUpload({ clientId, month, lateMonths = [] }: { clientId: string; month: string; /** Earlier months whose 1601-C is filed: a late payroll of one is loaded here. */ lateMonths?: { month: string; label: string }[] }) {
   const [file, setFile] = useState<File | null>(null);
+  const [late, setLate] = useState("");
   const [preview, previewAction, previewing] = useActionState(previewRegisterAction.bind(null, clientId, month), {} as RegisterState);
   const [saved, saveAction, saving] = useActionState(saveRegisterAction.bind(null, clientId, month), {} as RegisterState);
   const shown = saved.preview ?? preview.preview;
@@ -316,8 +317,21 @@ export function RegisterUpload({ clientId, month }: { clientId: string; month: s
         <Field label="Filled-in register (.xlsx)" htmlFor="register_file">
           <Input id="register_file" name="file" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required onChange={(x) => setFile(x.target.files?.[0] ?? null)} className="py-1.5" />
         </Field>
+        {lateMonths.length > 0 && (
+          <Field label="This register is for" htmlFor="register_for">
+            <Select id="register_for" name="carried_from" value={late} onChange={(x) => setLate(x.target.value)} className="w-auto">
+              <option value="">This month</option>
+              {lateMonths.map((l) => <option key={l.month} value={l.month}>Late payroll of {l.label}</option>)}
+            </Select>
+          </Field>
+        )}
         <Button type="submit" variant="secondary" disabled={previewing || !file || tooBig}>{previewing ? "Reading…" : "Preview"}</Button>
       </form>
+      {late && (
+        <Notice tone="waiting">
+          The 1601-C of that month is filed, so this payroll is loaded here as its own run: this month&rsquo;s 1601-C declares it and the Books carry it in this month. SSS, PhilHealth and Pag-IBIG stay with the month the pay belongs to.
+        </Notice>
+      )}
       {tooBig && <Notice tone="blocked">The file is over 1 MB. Delete unused rows and sheets, or ask the Owner to raise the upload limit.</Notice>}
       {preview.error && <Notice tone="blocked">{preview.error}</Notice>}
       {shown && <PreviewTable preview={shown} />}
@@ -325,6 +339,7 @@ export function RegisterUpload({ clientId, month }: { clientId: string; month: s
         <form
           action={(fd) => {
             fd.set("file", file);
+            if (late) fd.set("carried_from", late);
             return saveAction(fd);
           }}
           className="flex flex-wrap items-center gap-4"
@@ -334,12 +349,14 @@ export function RegisterUpload({ clientId, month }: { clientId: string; month: s
               <input type="checkbox" name="add_new" className="size-4" /> Add them as new employees ({preview.preview.newEmployees}); complete their details afterwards
             </label>
           )}
+          {!late && (
             <label className="flex items-center gap-2 text-body-regular text-text-primary" htmlFor="register_period">
-            Pay period
-            <Select id="register_period" name="pay_period" defaultValue="month" className="w-auto">
-              {Object.entries(PAY_PERIODS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-            </Select>
-          </label>
+              Pay period
+              <Select id="register_period" name="pay_period" defaultValue="month" className="w-auto">
+                {Object.entries(PAY_PERIODS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+              </Select>
+            </label>
+          )}
           <Button type="submit" disabled={saving}>{saving ? "Saving…" : "Save into the month"}</Button>
         </form>
       )}

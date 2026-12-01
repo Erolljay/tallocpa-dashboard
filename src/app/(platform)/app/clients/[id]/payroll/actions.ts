@@ -3,11 +3,11 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { applyRegister, previewOf, type RegisterPreview } from "@/lib/payroll/apply";
-import { loadEmployees, loadItems, loadStored, payrollAccess } from "@/lib/payroll/data";
+import { loadEmployees, loadItems, loadStored, monthLocked, payrollAccess } from "@/lib/payroll/data";
 import { checkEmployeeImport, readEmployeeFile, type CheckedEmployees } from "@/lib/payroll/employees-xlsx";
 import { CATEGORIES, type BirCategory, type ItemKind } from "@/lib/payroll/items";
 import { checkRegister, type RegisterRow } from "@/lib/payroll/register";
-import { periodEnd } from "@/lib/payroll/periods";
+import { canCarry, periodEnd } from "@/lib/payroll/periods";
 import { readRegister } from "@/lib/payroll/register-xlsx";
 import { categoryToDb, monthPayload, sameMonth, toEntries, type MonthInput } from "@/lib/payroll/rows";
 import { employeeSchema, payrollSettingsSchema, priorEmployerSchema } from "@/lib/payroll/schema";
@@ -102,9 +102,24 @@ export async function previewRegisterAction(clientId: string, month: string, _: 
   const [items, employees] = await Promise.all([loadItems(supabase, clientId), loadEmployees(supabase, clientId)]);
   const read = await readRegister(await f.file.arrayBuffer(), items);
   if ("error" in read) return { error: read.error };
-  const preview = previewOf(checkRegister(read.rows, employees, items, month), employees, items);
+  const late = await lateMonth(supabase, clientId, month, form);
+  if (late && typeof late === "object") return late;
+  const preview = previewOf(checkRegister(read.rows, employees, items, late ?? month), employees, items);
   if (preview.rowCount === 0) return { error: "The register has no amounts for this month." };
   return { preview };
+}
+
+/**
+ * The earlier month a late payroll belongs to (form field carried_from), or null for the
+ * month itself. Only a month of the same year whose 1601-C is filed: an open month takes
+ * its own payroll.
+ */
+async function lateMonth(supabase: Parameters<typeof monthLocked>[0], clientId: string, month: string, form: FormData): Promise<string | null | { error: string }> {
+  const from = String(form.get("carried_from") ?? "");
+  if (!from) return null;
+  if (!canCarry(month, from)) return { error: "A late payroll is carried only from an earlier month of the same year." };
+  if (!(await monthLocked(supabase, clientId, from))) return { error: "The 1601-C of that month is not filed yet: load this payroll in its own month." };
+  return from;
 }
 
 /** Staff upload, step 2: read the file again and save it into the month. */
@@ -115,7 +130,9 @@ export async function saveRegisterAction(clientId: string, month: string, _: Reg
   if ("error" in f) return { error: f.error };
   const read = await readRegister(await f.file.arrayBuffer(), await loadItems(supabase, clientId));
   if ("error" in read) return { error: read.error };
-  const r = await applyRegister(supabase, clientId, month, read.rows, { addNew: form.get("add_new") === "on", periodEnd: periodEnd(month, String(form.get("pay_period") ?? "month")) });
+  const late = await lateMonth(supabase, clientId, month, form);
+  if (late && typeof late === "object") return late;
+  const r = await applyRegister(supabase, clientId, month, read.rows, { addNew: form.get("add_new") === "on", periodEnd: periodEnd(month, String(form.get("pay_period") ?? "month")), carriedFrom: late });
   if ("error" in r) return { error: r.error, preview: r.preview };
   revalidatePath(`/app/clients/${clientId}/payroll`, "layout");
   return { ok: r.saved ? `Saved the register: ${r.saved} employee${r.saved === 1 ? "" : "s"} changed.` : "Saved: nothing had changed." };

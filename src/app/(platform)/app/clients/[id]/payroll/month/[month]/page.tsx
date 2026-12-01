@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { carryChoices } from "@/lib/payroll/periods";
 import { Suspense } from "react";
 import { Card, LinkButton, Notice, PageHeader, Skeleton } from "@/components/ui";
 import { showMonth } from "@/lib/documents/labels";
@@ -36,6 +37,9 @@ async function PayrollMonth({ params }: Pick<PageProps<"/app/clients/[id]/payrol
     supabase.from("payroll_submissions").select("id, file_name, rows, late, created_at, pay_period_end").eq("client_id", id).eq("pay_month", month).eq("status", "pending").order("created_at"),
     loadPriorEmployers(supabase, id, year),
   ]);
+  // Earlier months of the year whose 1601-C is filed: their late payroll is loaded here as its own run.
+  const filedBefore = locked ? [] : await Promise.all(carryChoices(month).slice(0, 3).map(async (m) => ((await monthLocked(supabase, id, m)) ? m : null)));
+  const lateMonths = filedBefore.filter((m): m is string => m != null).map((m) => ({ month: m, label: showMonth(m) }));
   const earlier = toEntries(stored.filter((s) => s.payMonth < month), items);
   const current = new Map(stored.filter((s) => s.payMonth === month).map((s) => [s.employeeId, s]));
   const onGrid = employeesForMonth(employees, month, new Set(current.keys())).sort(byName);
@@ -65,7 +69,11 @@ async function PayrollMonth({ params }: Pick<PageProps<"/app/clients/[id]/payrol
         }
       />
       <div className="space-y-6">
-        {locked && <Notice tone="done">The 1601-C for {showMonth(month)} is filed: this month&rsquo;s payroll is locked.</Notice>}
+        {locked && (
+          <Notice tone="done">
+            The 1601-C for {showMonth(month)} is filed: this month&rsquo;s payroll is locked. A payroll that arrives late for it is loaded in a later month of the same year as &ldquo;Late payroll of {showMonth(month)}&rdquo;, or the 1601-C is amended.
+          </Notice>
+        )}
 
         {(submissions.data ?? []).map((s) => (
           <Card key={s.id} title={`Sent by the client · ${periodLabel(month, s.pay_period_end ? String(s.pay_period_end).slice(0, 10) : null)} · ${when(s.created_at)}${s.late ? " · late" : ""}`}>
@@ -82,7 +90,7 @@ async function PayrollMonth({ params }: Pick<PageProps<"/app/clients/[id]/payrol
               Download the register, fill in one row per employee per payday (one column for each of the {activeItems} active payslip items), then upload it here.
               Rows are matched by Employee No.; several rows for one employee in the month are added together. Columns are matched by header. You see a preview before anything is saved.
             </p>
-            <RegisterUpload clientId={id} month={month} />
+            <RegisterUpload clientId={id} month={month} lateMonths={lateMonths} />
           </Card>
         )}
 
