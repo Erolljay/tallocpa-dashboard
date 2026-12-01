@@ -346,7 +346,7 @@ export function RegisterUpload({ clientId, month, lateMonths = [] }: { clientId:
       </form>
       {late && (
         <Notice tone="waiting">
-          The 1601-C of that month is filed, so this payroll is loaded here as its own run: this month&rsquo;s 1601-C declares it and the Books carry it in this month. SSS, PhilHealth and Pag-IBIG stay with the month the pay belongs to.
+          The 1601-C of that month is filed, so this payroll is loaded here as its own run: this month&rsquo;s 1601-C declares it and the Books carry it in this month. SSS, PhilHealth and Pag-IBIG stay with the month the pay belongs to. Uploading again for the same month replaces the late payroll already loaded here, so put everything late for that month in one register.
         </Notice>
       )}
       {tooBig && <Notice tone="blocked">The file is over 1 MB. Delete unused rows and sheets, or ask the Owner to raise the upload limit.</Notice>}
