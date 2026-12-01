@@ -6,6 +6,7 @@ import { requireOwner, requireStaff } from "@/lib/auth";
 import { obligationChanges, obligationsForTaxTypes, TaxTypeError } from "@/lib/clients/obligations";
 import { assignmentSchema, editClientSchema, engagementSchema, formToObject, newClientSchema } from "@/lib/clients/schema";
 import { taxableYearStart } from "@/lib/ledger/books";
+import { removeStoredFiles, type StoredFile } from "@/lib/owner-delete";
 import { templatePayload } from "@/lib/ledger/coa";
 import { chartStart, TEMPLATE_FOR_TAXPAYER } from "@/lib/ledger/types";
 import { supabaseServer } from "@/lib/supabase/server";
@@ -241,4 +242,19 @@ export async function setCatchUpAction(clientId: string, mode: "set" | "end", _:
   revalidatePath("/app/deadlines");
   revalidatePath("/app");
   return { ok: true };
+}
+
+/**
+ * The Owner deletes a client entered by mistake (migration 20270121000001). The database
+ * refuses a client with filed returns, books entries or records kept on file: archive
+ * those instead.
+ */
+export async function deleteClientAction(clientId: string): Promise<{ error?: string }> {
+  await requireOwner();
+  const supabase = await supabaseServer();
+  const { data, error } = await supabase.rpc("delete_client", { p_client: clientId });
+  if (error) return { error: error.message };
+  await removeStoredFiles(data as StoredFile[]);
+  revalidatePath("/app", "layout");
+  redirect("/app/clients");
 }
