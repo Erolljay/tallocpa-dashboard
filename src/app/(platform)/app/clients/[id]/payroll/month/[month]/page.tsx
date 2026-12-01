@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { Card, LinkButton, Notice, PageHeader, Skeleton } from "@/components/ui";
 import { showMonth } from "@/lib/documents/labels";
 import { previewOf } from "@/lib/payroll/apply";
-import { employeesForMonth, loadEmployees, loadItems, loadPriorEmployers, loadStored, monthLocked, payrollAccess } from "@/lib/payroll/data";
+import { employeesForMonth, loadEmployees, loadItems, loadPriorEmployers, loadOwnMonth, loadStored, monthLocked, payrollAccess } from "@/lib/payroll/data";
 import { checkRegister, type RegisterRow } from "@/lib/payroll/register";
 import { toEntries } from "@/lib/payroll/rows";
 import { byName } from "@/lib/payroll/year";
@@ -49,7 +49,8 @@ async function PayrollMonth({ params }: Pick<PageProps<"/app/clients/[id]/payrol
     if (open) carryInto = { month: open, label: showMonth(open) };
   }
   const earlier = toEntries(stored.filter((s) => s.payMonth < month), items);
-  const current = new Map(stored.filter((s) => s.payMonth === month).map((s) => [s.employeeId, s]));
+  // The grid is the month's own payroll; a late payroll carried in is a run of its own, shown under the runs.
+  const current = new Map((await loadOwnMonth(supabase, id, month)).map((s) => [s.employeeId, s]));
   const onGrid = employeesForMonth(employees, month, new Set(current.keys())).sort(byName);
   const rows: GridRow[] = onGrid.map((e) => {
     const cur = current.get(e.id);

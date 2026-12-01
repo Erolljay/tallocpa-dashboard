@@ -80,6 +80,17 @@ export async function loadStored(supabase: SupabaseClient, clientId: string, fro
   return storedMonthsFromRows((data ?? []) as unknown as Record<string, unknown>[]);
 }
 
+/**
+ * The month's own payroll, per employee: what the month's grid and register show and save.
+ * A late payroll carried in from an earlier month is a run of its own (payroll_entries.carried_from)
+ * and is left out, so saving the month never merges it into the month's entry.
+ */
+export async function loadOwnMonth(supabase: SupabaseClient, clientId: string, month: string): Promise<StoredMonth[]> {
+  const { data, error } = await supabase.from("payroll_entries").select(ENTRY_COLUMNS).eq("client_id", clientId).eq("pay_month", month).is("carried_from", null);
+  if (error) throw new Error(`Could not load payroll: ${error.message}`);
+  return storedMonthsFromRows((data ?? []) as unknown as Record<string, unknown>[]);
+}
+
 /** Category totals per employee-month from `from` to `to`. */
 export async function loadEntries(supabase: SupabaseClient, clientId: string, items: PayrollItem[], from: string, to: string): Promise<PayrollEntry[]> {
   return toEntries(await loadStored(supabase, clientId, from, to), items);

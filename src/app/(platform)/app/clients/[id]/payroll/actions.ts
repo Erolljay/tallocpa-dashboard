@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { applyRegister, previewOf, type RegisterPreview } from "@/lib/payroll/apply";
-import { loadEmployees, loadItems, loadStored, monthLocked, payrollAccess } from "@/lib/payroll/data";
+import { loadEmployees, loadItems, loadOwnMonth, loadStored, monthLocked, payrollAccess } from "@/lib/payroll/data";
 import { checkEmployeeImport, readEmployeeFile, type CheckedEmployees } from "@/lib/payroll/employees-xlsx";
 import { CATEGORIES, type BirCategory, type ItemKind } from "@/lib/payroll/items";
 import { checkRegister, type RegisterRow } from "@/lib/payroll/register";
@@ -76,7 +76,7 @@ export async function saveMonthAction(clientId: string, month: string, _: FormSt
 
   const year = Number(month.slice(0, 4));
   const stored = await loadStored(supabase, clientId, `${year}-01-01`, month);
-  const current = new Map(stored.filter((s) => s.payMonth === month).map((s) => [s.employeeId, s]));
+  const current = new Map((await loadOwnMonth(supabase, clientId, month)).map((s) => [s.employeeId, s]));
   for (const [id, v] of input) if (sameMonth(current.get(id), v)) input.delete(id);
   if (input.size === 0) return { ok: "No changes." };
   const payload = monthPayload(year, Number(month.slice(5, 7)) - 1, employees, items, toEntries(stored.filter((s) => s.payMonth < month), items), input);

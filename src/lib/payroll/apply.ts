@@ -3,7 +3,7 @@ import { carriedPeriodEnd, lateReason } from "./periods";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { toDecimalString } from "@/lib/returns/money";
 import type { Centavos } from "@/lib/returns/types";
-import { loadEmployees, loadItems, loadStored } from "./data";
+import { loadEmployees, loadItems, loadOwnMonth, loadStored } from "./data";
 import type { PayrollItem } from "./items";
 import { checkRegister, type CheckedRegister, type RegisterIssue, type RegisterRow } from "./register";
 import { monthPayload, sameMonth, toEntries, type MonthInput } from "./rows";
@@ -73,7 +73,7 @@ export async function applyRegister(
   }
   const year = Number(month.slice(0, 4));
   const stored = await loadStored(supabase, clientId, `${year}-01-01`, month);
-  const current = new Map(stored.filter((s) => s.payMonth === month).map((s) => [s.employeeId, s]));
+  const current = new Map((await loadOwnMonth(supabase, clientId, month)).map((s) => [s.employeeId, s]));
   const input = new Map<string, MonthInput>();
   for (const [id, lines] of checked.entries) {
     // A run for part of the month (the 15th, the 30th) stands beside the month's other runs.
