@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { waitingByClient, type ClientWaiting, type WaitingItem } from "@/lib/documents/inbox-groups";
 import { Suspense } from "react";
 import { RiArrowDownLine, RiArrowUpLine, RiCheckLine } from "@remixicon/react";
 import { Badge, Card, LinkButton, PageHeader, peso, Skeleton } from "@/components/ui";
@@ -103,7 +104,7 @@ async function Documents({ searchParams }: Pick<PageProps<"/app/documents">, "se
   // Clients this person works on: every current client for the Owner, assigned ones for
   // staff. Inactive and archived clients are left out, as on Home and Filings.
   const [{ data: clientRows }, { data: assignments }] = await Promise.all([
-    supabase.from("clients").select("id, name").in("status", currentClientStatuses).order("name"),
+    supabase.from("clients").select("id, name, fiscal_year_end_month").in("status", currentClientStatuses).order("name"),
     owner ? Promise.resolve({ data: null }) : supabase.from("staff_assignments").select("client_id").eq("user_id", me.userId),
   ]);
   const mine = new Set((assignments ?? []).map((a) => a.client_id));
@@ -168,6 +169,13 @@ async function Documents({ searchParams }: Pick<PageProps<"/app/documents">, "se
   if (tab === "payroll" && view === "waiting") for (const r of submissions) pendingCounts.set(r.client_id, (pendingCounts.get(r.client_id) ?? 0) + 1);
   if (view === "waiting") for (const f of filesInTab) pendingCounts.set(f.client_id, (pendingCounts.get(f.client_id) ?? 0) + 1);
 
+  // The client list: what waits by quarter of each client's taxable year, and what the monthly returns need.
+  const fyeOfClient = new Map(clients.map((c) => [c.id, Number(c.fiscal_year_end_month ?? 12) || 12]));
+  const waitingItems: WaitingItem[] = waitingRows.map((r) => ({ clientId: r.client_id, month: r.document_month, docType: r.doc_type, withholding: r.extractions?.fields?.withholding ?? null }));
+  if (tab === "payroll") for (const sub of submissions) waitingItems.push({ clientId: sub.client_id, month: sub.pay_month, docType: "payroll" });
+  for (const f of filesInTab) if (f.first_date) waitingItems.push({ clientId: f.client_id, month: `${f.first_date.slice(0, 7)}-01`, docType: f.kind === "sales" ? "sales_invoice" : "purchase_file" });
+  const waitingOf = waitingByClient(waitingItems, (id) => fyeOfClient.get(id) ?? 12);
+
   const link = (over: Record<string, string>) => {
     const p = new URLSearchParams();
     const base: Record<string, string> = { client: clientId, tab, view, period: range?.key ?? "", from: one(sp.from), to: one(sp.to), sort: sort === "name" ? "" : sort, show: "", page: "" };
@@ -224,7 +232,7 @@ async function Documents({ searchParams }: Pick<PageProps<"/app/documents">, "se
       </form>
 
       {!client ? (
-        <ClientList clients={clients} view={view} sort={sort} link={link} counts={pendingCounts} complete={await confirmedMonths(supabase, clients.map((c) => c.id))} />
+        <ClientList clients={clients} view={view} sort={sort} link={link} counts={pendingCounts} waiting={waitingOf} complete={await confirmedMonths(supabase, clients.map((c) => c.id))} />
       ) : view === "approved" ? (
         <Suspense fallback={<Skeleton rows={6} />}>
           <ApprovedTable
@@ -285,7 +293,7 @@ async function confirmedMonths(supabase: Awaited<ReturnType<typeof supabaseServe
 }
 
 /** The client list from the sketch: name, then the count waiting (or a check when none). */
-function ClientList({ clients, view, sort, link, counts, complete }: { clients: { id: string; name: string }[]; view: View; sort: Sort; link: (o: Record<string, string>) => string; counts: Map<string, number>; complete: Map<string, string[]> }) {
+function ClientList({ clients, view, sort, link, counts, waiting: byClient, complete }: { clients: { id: string; name: string }[]; view: View; sort: Sort; link: (o: Record<string, string>) => string; counts: Map<string, number>; waiting: Map<string, ClientWaiting>; complete: Map<string, string[]> }) {
   const n = (id: string) => counts.get(id) ?? 0;
   const sorted = [...clients].sort((a, b) => {
     if (sort === "count" || sort === "-count") {
@@ -296,11 +304,17 @@ function ClientList({ clients, view, sort, link, counts, complete }: { clients: 
   });
   const waiting = view === "waiting";
   const countLabel = waiting ? "Waiting" : "Approved";
+  // Waiting approval: clients with something waiting first, on their own; the rest listed apart below.
+  const pending = waiting ? sorted.filter((c) => n(c.id) > 0) : sorted;
+  const clear = waiting ? sorted.filter((c) => n(c.id) === 0) : [];
 
   return (
-    <Card>
+    <div className="space-y-6">
+    <Card title={waiting ? `With documents waiting (${pending.length})` : undefined}>
       {clients.length === 0 ? (
         <p className="text-body-regular text-text-secondary">No clients assigned to you.</p>
+      ) : waiting && pending.length === 0 ? (
+        <p className="text-body-regular text-text-secondary">Nothing is waiting for approval in this tab.</p>
       ) : (
         <table className="w-full text-body-regular">
           <thead className="text-start text-body-medium text-text-tertiary">
@@ -318,8 +332,9 @@ function ClientList({ clients, view, sort, link, counts, complete }: { clients: 
             </tr>
           </thead>
           <tbody>
-            {sorted.map((c) => {
+            {pending.map((c) => {
               const count = n(c.id);
+              const w = byClient.get(c.id);
               return (
                 <tr key={c.id} className="border-t border-separator-border transition-colors duration-150 hover:bg-background-secondary-hover">
                   <td className="py-2.5 pe-4">
@@ -327,6 +342,12 @@ function ClientList({ clients, view, sort, link, counts, complete }: { clients: 
                     {(complete.get(c.id) ?? []).map((m) => (
                       <span key={m} className="ms-2 inline-block align-middle"><Badge tone="done">Sent everything for {m}</Badge></span>
                     ))}
+                    {waiting && w && (
+                      <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-caption-1-regular text-text-tertiary">
+                        {w.quarters.map((q) => <span key={q.start}>{q.label}: {q.count}</span>)}
+                        {w.urgent > 0 && <Badge tone="blocked">{w.urgent} for the monthly return</Badge>}
+                      </span>
+                    )}
                   </td>
                   <td className="py-2.5 text-end tabular-nums">
                     {waiting && count === 0 ? (
@@ -345,6 +366,22 @@ function ClientList({ clients, view, sort, link, counts, complete }: { clients: 
         </table>
       )}
     </Card>
+    {clear.length > 0 && (
+      <Card title={`Nothing waiting (${clear.length})`}>
+        <ul className="grid gap-x-6 gap-y-2 sm:grid-cols-2 lg:grid-cols-3">
+          {clear.map((c) => (
+            <li key={c.id} className="flex items-center gap-2 text-body-regular">
+              <RiCheckLine aria-hidden className="size-4 shrink-0 text-status-lime-text" />
+              <Link href={link({ client: c.id })} className="min-w-0 truncate text-text-secondary hover:text-text-primary hover:underline">{c.name}</Link>
+              {(complete.get(c.id) ?? []).map((m) => (
+                <span key={m} className="shrink-0"><Badge tone="done">Sent everything for {m}</Badge></span>
+              ))}
+            </li>
+          ))}
+        </ul>
+      </Card>
+    )}
+    </div>
   );
 }
 
