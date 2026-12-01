@@ -1,11 +1,12 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState, useTransition } from "react";
+import { Switch } from "@/components/base/switch/switch";
 import { Button, Field, Input, Notice, Select } from "@/components/ui";
 import type { Branch } from "@/lib/branches";
 import { ACCESS_LABEL, CONTACT_ACCESS } from "@/lib/contacts/access";
 import { StaffOptions } from "../client-form";
-import { addEngagementAction, assignStaffAction, removeAssignmentAction, setCatchUpAction, setClientStatusAction, setIncomeTaxMethodAction, type ClientStatusTarget, type FormState } from "../actions";
+import { addEngagementAction, assignStaffAction, removeAssignmentAction, setCatchUpAction, setClientStatusAction, setIncomeTaxMethodAction, setPortalNetIncomeAction, type ClientStatusTarget, type FormState } from "../actions";
 import { addClientUserAction, removeClientUserAction, type FormState as StaffFormState } from "../../staff/actions";
 
 export function EngagementForm({ clientId, serviceLines }: { clientId: string; serviceLines: { code: string; name: string }[] }) {
@@ -148,6 +149,20 @@ export function RemoveClientUserButton({ clientId, userId }: { clientId: string;
 }
 
 /** The Owner puts the client in catch-up through a month, moves that month, or ends catch-up. */
+/** The Owner's switch: the client sees its net income so far this year on the portal Home. Off by default. */
+export function PortalNetIncomeSwitch({ clientId, on }: { clientId: string; on: boolean }) {
+  const [error, setError] = useState<string>();
+  const [pending, start] = useTransition();
+  return (
+    <div className="flex flex-col items-start gap-2">
+      <Switch isSelected={on} isDisabled={pending} onChange={(next) => start(async () => setError((await setPortalNetIncomeAction(clientId, next)).error))}>
+        Show net income on the client&rsquo;s portal
+      </Switch>
+      {error && <Notice tone="blocked">{error}</Notice>}
+    </div>
+  );
+}
+
 export function CatchUpForm({ clientId, through }: { clientId: string; through: string | null }) {
   const [state, set, setting] = useActionState(setCatchUpAction.bind(null, clientId, "set"), {} as FormState);
   const [endState, end, ending] = useActionState(setCatchUpAction.bind(null, clientId, "end"), {} as FormState);

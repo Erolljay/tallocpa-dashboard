@@ -1,37 +1,37 @@
 # Graph Report - tallocpa-dashboard  (2026-12-01)
 
 ## Corpus Check
-- 1453 files · ~1,285,490 words
+- 1486 files · ~1,328,566 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 13 file(s) not represented in the graph (top: (none) 5, .woff2 3, .mdc 1)
 
 ## Summary
-- 9073 nodes · 30821 edges · 281 communities (262 shown, 19 thin omitted)
-- Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 265 edges (avg confidence: 0.85)
+- 9273 nodes · 31518 edges · 311 communities (279 shown, 32 thin omitted)
+- Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 264 edges (avg confidence: 0.85)
 - Token cost: 240,974 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `54cca091`
+- Built from commit: `0404253a`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
-- LinkButton
+- form-2307.ts
 - deadlines.ts
 - migrate.yml
-- react
-- returns/types.ts
+- module-pages.tsx
+- classify.ts
 - client-wiki.ts
-- showDate
+- vat.ts
 - TypeScript Config
 - CI Workflow
 - Free components
 - Deadline Engine Docs
-- call-scripts.test.ts
+- call-scripts/page.tsx
 - Sign-in & Setup Docs
-- cx
+- portal/page.tsx
 - Sign-off, Ledger & Payments
-- invoice-pages.tsx
+- index.ts
 - Brand, Fees & Service Lines
 - Portal, OCR & Scores
 - statements.ts
@@ -48,180 +48,180 @@
 - cwt-tracker.ts
 - scores/page.tsx
 - playbook/page.tsx
-- client-load.ts
-- money.ts
+- Centavos
+- returns/types.ts
 - gemini.ts
-- quote/page.tsx
-- credentials.ts
-- payroll/payroll.test.ts
+- onboarding/ai-tools.ts
+- handler.ts
+- bir-mail/[id]/page.tsx
 - [id]/audit/page.tsx
 - safeguards-load.ts
-- portal/layout.tsx
-- year.ts
+- booksContext
+- @remixicon/react
 - webhook.ts
-- app/requests/page.tsx
+- Skeleton
 - validate-coverage-ledger.cjs
-- minutes.ts
-- fees/[id]/page.tsx
+- meetings/forms.tsx
+- payroll/register.ts
 - modal.tsx
-- vitest
-- oauth/rules.ts
+- pg
+- authorize/page.tsx
 - risk-check.ts
-- bir-mail/[id]/page.tsx
-- public.ts
+- leads/actions.ts
+- cycle/page.tsx
 - validate-findings.cjs
-- proposal-view.tsx
+- steps.ts
 - Apple Design
-- template.ts
-- vat.ts
+- leads/[id]/page.tsx
+- generate.ts
 - collections/ai-tools.ts
 - marketing/ai-tools.ts
-- payroll/payroll.test.ts
+- pre-review-tools.ts
 - blocks.tsx
 - Rules
 - Animation Performance
-- steps.ts
+- people/schema.ts
 - stat-cards.tsx
-- payment-forms.tsx
-- portal/reports/statements/page.tsx
-- ai-employees/[key]/page.tsx
-- qap.ts
+- cx.ts
+- protocol.ts
+- cx
+- tin.ts
 - how-we-work/page.tsx
-- combobox.tsx
-- app/documents/page.tsx
+- cx.ts
+- money.ts
 - Pro components
-- Card
-- settlement-pages.tsx
+- client-load.ts
+- proposal-view.tsx
 - portal/reports/page.tsx
-- notes-panel.tsx
+- leads/notes.ts
 - marketing/page.tsx
 - document-scanner.tsx
-- intake-picker.tsx
-- LinkButton
-- portal/page.tsx
-- arap.ts
+- dropdown.tsx
+- payroll/data.ts
+- documents/[id]/page.tsx
+- tax-codes.ts
 - Recipes
-- leads/[id]/page.tsx
-- BoardUI page patterns
+- fixed-assets/page.tsx
+- BoardUI theming reference
 - Pro templates
-- ingest.ts
+- showDate
 - ledger/books.ts
-- marketing/attribution.ts
-- [userId]/page.tsx
-- env.ts
+- [id]/review-form.tsx
+- work/load.ts
+- gemini.ts
 - boardui
-- ocr/fields.ts
-- index.ts
-- addDays
-- filings/[id]/page.tsx
-- Button
+- quarters/actions.ts
+- deadlines/actions.ts
+- marketing/attribution.ts
+- ref_node_path
+- Notice
 - year-end/page.tsx
 - Opening balances: checklist for any cut-off
-- calendar/page.tsx
-- module-pages.tsx
+- onboarding/forms.tsx
+- documents/actions.ts
 - link-button.tsx
 - zod
-- registrations/[id]/page.tsx
+- formatAmount
 - apply-migrations.sh
-- app/page.tsx
-- [clientId]/page.tsx
-- payroll/data.ts
-- esubmission/gmail.ts
-- brief/page.tsx
+- Badge
+- requireOwner
+- payroll/payroll.test.ts
+- lib/books/actions.ts
+- benchmark-check.ts
 - batch/register.ts
 - Staff and Owner UX review (Phase 1)
-- [month]/page.tsx
+- post-button.tsx
 - Collections Clerk's desk
-- filings/actions.ts
+- client-load.ts
 - read.test.ts
-- coa-rules.ts
+- filings/[id]/page.tsx
 - payment-proof/poll.ts
-- ui.ts
+- payroll/forms.tsx
 - dependencies
-- deadlines/page.tsx
-- leads/actions.ts
-- benchmark-check.ts
+- status.ts
+- calendar/staff.ts
+- site-document.tsx
 - Research
 - tasks/page.tsx
 - pre-review-assistant/README.md
 - wiki/ai-tools.ts
 - TalloCPA OS — Second Memory (design note)
-- meetings/forms.tsx
-- benchmarks/actions.ts
-- layout.ts
-- book/actions.ts
+- batch/review.ts
+- registrations/[id]/page.tsx
+- ref_node_fs
+- calendar/page.tsx
 - chief-of-staff/README.md
 - supabaseAdmin
-- portal-app.tsx
+- quote/page.tsx
 - taskman/README.md
-- workpapers/page.tsx
-- cycle/page.tsx
+- documents/labels.ts
+- statement.ts
 - document-clerk/README.md
-- remittances/[id]/page.tsx
-- getIdentity
-- devDependencies
-- ledger/data.ts
-- risk-check.ts
-- case-deadlines.ts
-- ledger/data.ts
-- lib/books/actions.ts
+- supabaseServer
+- app/layout.tsx
+- package.json
+- books/forms.tsx
+- authority-templates.ts
+- settings/actions.ts
+- payment-proof/poll.ts
+- quarters/actions.ts
 - validate-findings.test.cjs
 - Rework: one flow from lead to year-end
 - validate-coverage-ledger.test.cjs
-- benchmarks/page.tsx
+- z-reading/fields.ts
 - portal-billing.test.ts
 - lock-bar.tsx
-- templates.ts
+- runner.ts
 - opengraph-image.tsx
-- @remixicon/react
-- documents/[id]/page.tsx
+- transactions-actions.ts
+- addDays
 - Security Audit
 - getIdentity
 - form-2316.tsx
-- opening.ts
-- sign-off.ts
-- calendar/page.tsx
-- binder/page.tsx
-- portal/layout.tsx
+- opening-checklist.tsx
+- upload/page.tsx
+- [clientId]/page.tsx
 - payroll/types.ts
-- Payment Proof Clerk's desk
-- opening.ts
-- board.ts
-- scripts
 - theme-toggle.tsx
+- ledger/data.ts
+- Payment Proof Clerk's desk
+- binder/page.tsx
+- sign-in-form.tsx
+- scripts
+- @remixicon/react
 - rates.ts
-- [employeeId]/page.tsx
+- book/actions.ts
 - ATTACK-CLASSES.md
-- cards.ts
-- catch-up-actions.ts
-- handler.ts
-- bulk-actions.ts
-- call-scripts/page.tsx
+- runner-drafts.tsx
+- mapping-rules.tsx
+- ai-load.ts
+- calendar/page.tsx
+- audit-rules.test.ts
 - profile.ts
-- settings/actions.ts
+- idle-watcher.tsx
 - bir-mail-clerk/README.md
 - registration-runner/README.md
-- approved-review.tsx
+- onboarding/page.tsx
 - Onboard a client
 - ai-employees.test.ts
-- new-business-leads.test.ts
-- zip.test.ts
-- approval-memo.tsx
+- app/documents/page.tsx
+- command-search.tsx
+- workpapers/load.ts
 - batch-reviewer/README.md
 - Client-Side and Browser Hunting
 - templates/README.md
-- quote.ts
+- template.ts
 - Desktop, Mobile, and Local IPC Hunting
 - firm-wiki.ts
 - meeting-secretary/README.md
 - ticked-allocation.test.ts
-- task-form.tsx
+- meetings/ai-tools.ts
 - Memory Safety, Binary, and Kernel Hunting
 - preflightJsonText
 - tests/client-wiki.test.ts
 - ai-desks/README.md
 - Onboarding kick-off agenda — Tallo CPA
-- supabaseServer
+- clients/[id]/page.tsx
 - AI, LLM, and Agent Hunting
 - Cloud and Deployment Hunting
 - Vulnerability Hunting
@@ -230,36 +230,36 @@
 - HTTP-Protocol and Authentication Hunting
 - Data Isolation and Lifecycle Hunting
 - Supply Chain and Release Hunting
-- proof-actions.ts
+- clients/actions.ts
 - Validation, Structured Output, Verification, and Reporting
-- workpapers/load.ts
-- calendar/schedule.ts
-- meetings/ai-tools.ts
-- payroll/forms.tsx
-- work/load.ts
-- pending-review.tsx
-- Discovery call script — Tallo CPA
-- [batchId]/review-form.tsx
-- formatAmount
-- tools/page.tsx
-- social-button.tsx
-- portal-app.tsx
-- meetings.test.ts
-- cancel-server.ts
-- fixed-assets/page.tsx
-- wiki/load.ts
-- public.ts
-- transactions-actions.ts
-- month-complete.tsx
-- bundle.ts
 - vitest
+- calendar/schedule.ts
+- Building UIs with BoardUI
+- payroll/forms.tsx
+- generate-qap-fixture.mjs
+- periods/quarter.ts
+- Discovery call script — Tallo CPA
+- db.test.ts
+- ledger.test.ts
+- templates.ts
+- react
+- quote.ts
+- meetings.test.ts
+- proof-upload.tsx
+- wiki/client-wiki.test.ts
+- wiki/load.ts
+- board.ts
+- parts.ts
+- tests/proposal-email.test.ts
+- opening.ts
+- split-bundled-pdfs.test.ts
 - app/settings/page.tsx
-- mailboxes/page.tsx
-- returns/load.ts
+- zip.test.ts
+- toCentavos
 - acting-approver.test.ts
 - BIR benchmark rates (RMO 5-2012, Annex "B")
-- confirmation.ts
-- filed-returns.ts
+- copy-opencv.mjs
+- workpapers/page.tsx
 - NIRC Sec. 203 and 222 — Periods to assess and collect
 - RMC No. 14-2026 — Clarifications on the 2026 audit rules
 - RMO No. 1-2026 — Single-Instance Audit Framework
@@ -269,34 +269,64 @@
 - portal-sw.js
 - returns/books.test.ts
 - RR No. 12-99 (as amended) — Due process before an assessment
-- lock.ts
-- read/match.ts
-- package.json
-- client-brief.test.ts
-- deadlines/dates.ts
+- contact-access.test.ts
+- payroll-read.tsx
+- cwt-2307-tracker.test.ts
+- funnel.test.ts
+- morning.ts
 - bir-audit-rules/README.md
-- workpapers/load.ts
-- catch-up-forms.tsx
-- review-queue.ts
-- benchmarks/page.tsx
-- BoardUI page patterns
-- books/periods.ts
+- [id]/review-form.tsx
+- lead-attribution.test.ts
+- filings/actions.ts
+- inactive-client-portal.test.ts
+- [batchId]/page.tsx
+- leads-pipeline.test.ts
 - new-business-leads.test.ts
-- eslint.config.mjs
-- client
-- parts.ts
+- notifications.test.ts
+- month-complete.tsx
+- returns-sign-off.test.ts
+- fixed-assets.test.ts
+- workpapers.test.ts
+- social-button.tsx
+- returns/books.test.ts
+- script-cards.tsx
+- filed-returns.ts
+- messages.ts
+- scripts/load.ts
+- contribution-remittances.test.ts
+- seed.ts
+- client-brief.test.ts
+- portal-nav.tsx
+- industries/forms.tsx
+- scripts/actions.ts
+- form.tsx
+- registration/ai-tools.ts
+- docs.ts
+- thresholds.ts
+- workpapers/review.ts
+- books-2307.test.ts
+- telegram-uploads.test.ts
+- decision.tsx
+- all-rows.ts
+- connected-mailboxes.test.ts
+- fast-client-access.test.ts
+- lock-by-return-type.test.ts
+- register-books.test.ts
+- returns-books.test.ts
+- batch-review.test.ts
+- payroll-books.test.ts
 
 ## God Nodes (most connected - your core abstractions)
-1. `supabaseServer()` - 558 edges
-2. `Button()` - 346 edges
-3. `Notice()` - 344 edges
-4. `react` - 340 edges
-5. `cx` - 322 edges
-6. `next` - 316 edges
-7. `Skeleton()` - 302 edges
-8. `vitest` - 284 edges
-9. `Card()` - 258 edges
-10. `Badge()` - 247 edges
+1. `supabaseServer()` - 561 edges
+2. `Notice()` - 347 edges
+3. `Button()` - 346 edges
+4. `react` - 342 edges
+5. `cx` - 325 edges
+6. `next` - 320 edges
+7. `Skeleton()` - 304 edges
+8. `vitest` - 294 edges
+9. `Card()` - 262 edges
+10. `Badge()` - 257 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `Design rules` --references--> `cx()`  [INFERRED]
@@ -318,35 +348,35 @@
 - **Return lifecycle: intake to filed return** — docs_spec_ocr_intake_review_queue, docs_spec_bookkeeping, docs_spec_tax_computation_returns, docs_spec_sign_off_chain, docs_spec_period_lock [EXTRACTED 1.00]
 - **Deadline generation flow** — docs_spec_deadline_rules_as_data, docs_spec_holiday_rollforward, docs_spec_calendar_year_withholding, docs_spec_filing_instance_generation, readme_bir_deadline_engine, docs_setup_generate_filings_cron [INFERRED 0.85]
 
-## Communities (281 total, 19 thin omitted)
+## Communities (311 total, 32 thin omitted)
 
-### Community 0 - "LinkButton"
-Cohesion: 0.12
-Nodes (38): Certificates(), Staff2307Page(), load2307Staff(), print2307Href(), Portal2307(), Portal2307Page(), one(), portal2307() (+30 more)
+### Community 0 - "form-2307.ts"
+Cohesion: 0.09
+Nodes (44): react-dom@19.3.0, react-dom, PortalPrint2307Page(), Print(), one(), portal2307(), portal2307Href(), SearchParams (+36 more)
 
 ### Community 1 - "deadlines.ts"
-Cohesion: 0.08
-Nodes (48): recordMeetingAction(), refreshClient(), SecState, setSecProfileAction(), SecCard(), SecProfileValues, parseIso(), AfsSchedule (+40 more)
+Cohesion: 0.12
+Nodes (36): SecCard(), AfsSchedule, AUTO_OPEN_DAYS, buildSecDeadlineRows(), computeAfs(), computeGis(), describeMeetingRule(), GIS_DAYS (+28 more)
 
 ### Community 2 - "migrate.yml"
 Cohesion: 0.07
 Nodes (26): concurrency, cancel-in-progress, group, default, description, type, SUPABASE_DB_URL, dry_run (+18 more)
 
-### Community 3 - "react"
-Cohesion: 0.07
-Nodes (47): react, BankAccountsRoute(), InvoiceEdit(), NewEntry(), NewEntryPage(), PaymentsNewPage(), PaymentsListPage(), PaymentsEditPage() (+39 more)
+### Community 3 - "module-pages.tsx"
+Cohesion: 0.06
+Nodes (71): fmtDate(), SearchParams, BooksFrame(), BooksList(), Column, ListRow, RowLink(), EmployeesRoute() (+63 more)
 
-### Community 4 - "returns/types.ts"
-Cohesion: 0.09
-Nodes (40): tinDashed(), AlphaCols, alphaCols(), Alphalist, AlphalistAgent, alphalistCsv(), alphalistDat(), AlphalistRow (+32 more)
+### Community 4 - "classify.ts"
+Cohesion: 0.13
+Nodes (22): readBirMail, addDays(), BIR_MAIL_KINDS, iso(), MONTHS, NOTICE_LABELS, NOTICE_PATTERNS, NUMBER_WORDS (+14 more)
 
 ### Community 5 - "client-wiki.ts"
 Cohesion: 0.07
 Nodes (79): auditCasesPage(), auditRiskPage(), benchmarkCheckText(), block(), booksMonths(), booksPage(), briefPage(), buildClientWiki() (+71 more)
 
-### Community 6 - "showDate"
-Cohesion: 0.07
-Nodes (46): Detail(), maskNumber(), StatementPage(), metadata, Shared(), SharedStatementPage(), Detail(), PortalStatementDetail() (+38 more)
+### Community 6 - "vat.ts"
+Cohesion: 0.14
+Nodes (39): tin9(), tinDashed(), atcInfo(), atcKind(), normalizeAtc(), buildSawt(), incomePayment(), invoiceLabel() (+31 more)
 
 ### Community 7 - "TypeScript Config"
 Cohesion: 0.11
@@ -364,25 +394,25 @@ Nodes (79): Accordion, Agent Chat, Agent runtime, Agent Thinking, Announcement, 
 Cohesion: 0.21
 Nodes (11): /api/cron/generate-filings (02:00 Manila), Server-Only Keys (SUPABASE_SECRET_KEY, CRON_SECRET), Withholding Returns Follow Calendar Year (calendar_year flag), Onboarding a Client Workflow, Nightly Filing Instance Generation (120 days ahead, 60 back), Filing Obligations & Deadline Engine, Weekend/Holiday Roll to Next Working Day, BIR Deadline Engine (src/lib/deadlines) (+3 more)
 
-### Community 11 - "call-scripts.test.ts"
-Cohesion: 0.11
-Nodes (16): EMPTY_MINUTES, LIMITS, MeetingInitial, ANSWER, answerLines(), prefillMinutes(), sectionName(), DISCOVERY_TEMPLATE_MD (+8 more)
+### Community 11 - "call-scripts/page.tsx"
+Cohesion: 0.18
+Nodes (18): CallScriptTemplatesPage(), TemplateCard(), Templates(), BlockView(), InlineView(), Items(), MarkdownView(), renderInline() (+10 more)
 
 ### Community 12 - "Sign-in & Setup Docs"
 Cohesion: 0.20
 Nodes (9): First Owner Bootstrap (staff_profiles insert), Google OAuth Sign-In, Magic Link Email with 6-digit Code, Resend Custom SMTP, Setup Guide, Vercel Deployment (app.tallocpa.com), ocr-provider Interface (Gemini paid tier), Technology Stack (+1 more)
 
-### Community 13 - "cx"
-Cohesion: 0.04
-Nodes (67): tab(), NotificationFilterTabs(), NotificationRowData, CounterColor, CounterProps, styles, StatusDot(), StatusDotColor (+59 more)
+### Community 13 - "portal/page.tsx"
+Cohesion: 0.07
+Nodes (51): PortalClient, BooksChart(), compact, longMonth(), short(), shortMonth(), EstimateCards(), ICON (+43 more)
 
 ### Community 14 - "Sign-off, Ledger & Payments"
 Cohesion: 0.25
 Nodes (8): Amendment Workflow, Bookkeeping (Phase 1B double-entry ledger), Collections & Statement of Account, Payment Check at Owner Approval, Period Lock, Roles: Owner, Acting Approver, Reviewer, Staff, Client User, Sign-Off Chain, Tax Computation & Returns
 
-### Community 15 - "invoice-pages.tsx"
-Cohesion: 0.08
-Nodes (35): INVOICE_KINDS, InvoiceList(), InvoiceView(), Kind, Props, STATUS_TONE, PurchaseInvoicesViewPage(), PurchaseInvoicesListPage() (+27 more)
+### Community 15 - "index.ts"
+Cohesion: 0.03
+Nodes (33): acct(), ADVANCES_FROM, ASSETS, build(), CONTRA, COST, EQUITY, EXPENSES (+25 more)
 
 ### Community 16 - "Brand, Fees & Service Lines"
 Cohesion: 0.29
@@ -393,8 +423,8 @@ Cohesion: 0.38
 Nodes (7): Client Compliance Score (green/yellow/red), Client Portal, Dashboards & Scores, Assigning an Uploaded Document to a Period, Monthly Cycle & Cutoff, OCR Intake & Review Queue, Prior-Year Exceptions Queue
 
 ### Community 18 - "statements.ts"
-Cohesion: 0.07
-Nodes (50): PortalReport(), Report(), when(), FinancialStatementsView(), StatementTable(), PrintButton(), CASH_FLOW_CLASSES, CashFlowClass (+42 more)
+Cohesion: 0.10
+Nodes (40): CashFlowClass, add(), buildStatements(), accountsOf(), balanceOf(), blank(), groupKeys(), noteFor() (+32 more)
 
 ### Community 19 - "Data Model & Security Docs"
 Cohesion: 0.33
@@ -402,7 +432,7 @@ Nodes (4): Supabase Project Setup (Singapore), Data Model (first draft), Notific
 
 ### Community 20 - "income.ts"
 Cohesion: 0.10
-Nodes (61): BIR_LINES, balanceSheet(), compute1701(), compute1702RT(), deductionSchedule(), empty(), inputs1701(), inputs1702RT() (+53 more)
+Nodes (68): annualAttachments(), balanceSheet(), compute1701(), compute1702RT(), deductionSchedule(), empty(), inputs1701(), inputs1702RT() (+60 more)
 
 ### Community 21 - "Moxie Migration & Phasing"
 Cohesion: 0.40
@@ -425,136 +455,136 @@ Cohesion: 0.11
 Nodes (19): 10. Data model (first draft), 11. Build order, 12. Open items, 1. The idea in one paragraph, 2. Principles, 3. The AI employees, 4.1 The in-app model is swappable, 4. Where they run and what they cost (+11 more)
 
 ### Community 40 - "cwt-tracker.ts"
-Cohesion: 0.07
-Nodes (52): amount(), CwtMatch(), dateFmt, InvoiceList(), showDate(), Rematch2307Button(), CwtLooseDocuments(), CwtTrackerGroups() (+44 more)
+Cohesion: 0.10
+Nodes (45): amount(), CwtMatch(), dateFmt, InvoiceList(), showDate(), PortalCwt2307Page(), Tracker(), CwtLooseDocuments() (+37 more)
 
 ### Community 41 - "scores/page.tsx"
-Cohesion: 0.08
-Nodes (43): OcrRate, OwnerSections(), Queue, QueueCell(), waited(), ClientRow, order, PartCell() (+35 more)
+Cohesion: 0.09
+Nodes (39): OcrRate, OwnerSections(), Queue, QueueCell(), waited(), ClientRow, order, PartCell() (+31 more)
 
 ### Community 42 - "playbook/page.tsx"
 Cohesion: 0.14
 Nodes (31): approvePlaybookSectionAction(), PlaybookState, refresh(), returnPlaybookSectionAction(), savePlaybookSectionAction(), CitationDiff(), Citations(), DiffView() (+23 more)
 
-### Community 43 - "client-load.ts"
-Cohesion: 0.10
-Nodes (22): BIR_MAIL_KIND, BOOK_STATUS, BOOK_TYPE, BOOKS_YEARS, booksTotals(), caseDetails(), loadClientWikiClients(), monthEnd() (+14 more)
+### Community 43 - "Centavos"
+Cohesion: 0.12
+Nodes (20): BirLineKey, OpeningItem, OpeningLine, OpeningTemplateInput, AlphalistRow, AnnualSummary, Position, BookIncome (+12 more)
 
-### Community 44 - "money.ts"
-Cohesion: 0.08
-Nodes (55): branch4(), branchOfTin(), ParsedTin, payeeKeyOf(), tin9(), tinDigits(), tinHasBranch(), agentBackground() (+47 more)
+### Community 44 - "returns/types.ts"
+Cohesion: 0.06
+Nodes (58): branchOfTin(), payeeKeyOf(), tinDigits(), tinHasBranch(), PAYROLL_FORMS, agentBackground(), agentErrors(), atcSchedule() (+50 more)
 
 ### Community 45 - "gemini.ts"
+Cohesion: 0.09
+Nodes (37): GET(), maxDuration, batchKey(), chunkBySize(), collectBatches(), matchReplies(), readNow(), replyProvider() (+29 more)
+
+### Community 46 - "onboarding/ai-tools.ts"
 Cohesion: 0.06
-Nodes (41): GET(), maxDuration, batchKey(), chunkBySize(), collectBatches(), matchReplies(), readNow(), replyProvider() (+33 more)
+Nodes (34): DRAFT_KIND_LABELS, DraftLine, NewDraft, saveDraft(), AiOnboardingFacts, cents(), checklistOf(), DRAFT_KINDS (+26 more)
 
-### Community 46 - "quote/page.tsx"
-Cohesion: 0.18
-Nodes (17): COMPLEXITY_LABEL, Lines(), Preview(), QuotePreviewPage(), QuoteView(), TAXPAYER_LABEL, Total(), complexity() (+9 more)
-
-### Community 47 - "credentials.ts"
+### Community 47 - "handler.ts"
 Cohesion: 0.03
-Nodes (80): maxDuration, POST(), addWorkforceAction(), AiState, assignClientAction(), createAiLogin(), createKeyAction(), disconnectAppAction() (+72 more)
+Nodes (82): RFC-9728, createKeyAction(), expiryFrom(), hashKey(), isKeyShaped(), KEY_PREFIX, keyHint(), KeyLifetime (+74 more)
 
-### Community 48 - "payroll/payroll.test.ts"
-Cohesion: 0.08
-Nodes (42): RFC-4180, exceljs, monthlyTable(), sortItems(), employee(), entry(), fixtureContext(), ITEMS (+34 more)
+### Community 48 - "bir-mail/[id]/page.tsx"
+Cohesion: 0.11
+Nodes (35): acceptBirMailMatchAction(), attachBirConfirmationAction(), BirMailState, checkBirMailboxAction(), dismissBirMailAction(), linkBirMailAction(), uuid, BirMailMessagePage() (+27 more)
 
 ### Community 49 - "[id]/audit/page.tsx"
-Cohesion: 0.17
-Nodes (20): addAuditEventAction(), AuditCaseState, date(), done(), dueContext(), dueFor(), openAuditCaseAction(), setAuditCaseStatusAction() (+12 more)
+Cohesion: 0.08
+Nodes (43): Audit(), AuditPage(), Deadline, fmtDate(), Sort, SORTS, addAuditEventAction(), AuditCaseState (+35 more)
 
 ### Community 50 - "safeguards-load.ts"
-Cohesion: 0.08
-Nodes (38): ClientValues, TaxType, CoverageClient, coverageGaps(), Gap, GapKind, board, MARCO (+30 more)
+Cohesion: 0.12
+Nodes (29): board, MARCO, none, RHEA, row(), steps, documentCutoff(), DONE_FROM_STATUS (+21 more)
 
-### Community 51 - "portal/layout.tsx"
-Cohesion: 0.19
-Nodes (15): BusinessBar(), ClosingNotice(), metadata, Nav(), PortalLayout(), viewport, PortalNav(), activeTab() (+7 more)
+### Community 51 - "booksContext"
+Cohesion: 0.17
+Nodes (22): booksContext(), BooksContext, booksViewFor(), one(), Certificates(), Staff2307Page(), Print(), Print2307Page() (+14 more)
 
-### Community 52 - "year.ts"
-Cohesion: 0.08
-Nodes (47): GridRow, MonthGrid(), toInput(), buildAlphalist(), Certificates2316, form2316(), Form2316Data, Form2316Employer (+39 more)
+### Community 52 - "@remixicon/react"
+Cohesion: 0.07
+Nodes (56): @remixicon/react, Row, Detail(), PortalStatementDetail(), Book(), PortalBookPage(), when, accessFor() (+48 more)
 
 ### Community 53 - "webhook.ts"
-Cohesion: 0.06
-Nodes (68): maxDuration, POST(), Item, LinkUpload(), send(), upload(), remember(), remembered() (+60 more)
+Cohesion: 0.09
+Nodes (46): maxDuration, POST(), TelegramApi, telegramApi(), ALLOWED, BUTTON_LABELS, checked(), Choice (+38 more)
 
-### Community 54 - "app/requests/page.tsx"
-Cohesion: 0.06
-Nodes (72): @remixicon/react, ClientTab, ClientTabs(), UNDER, StatusButton(), ClientMeetings(), ClientMeetingsPage(), fmtDate() (+64 more)
+### Community 54 - "Skeleton"
+Cohesion: 0.05
+Nodes (82): ClientMeetings(), ClientList(), ClientsPage(), Row, SORTS, STATUS_GROUPS, RemoveBusinessButton(), Contacts() (+74 more)
 
 ### Community 55 - "validate-coverage-ledger.cjs"
 Cohesion: 0.12
 Nodes (41): ATTEMPT_FIELDS, ATTEMPT_STATUSES, canonicalCoverageId(), collectUnitErrors(), createErrorList(), encodeCanonicalRef(), escapeUnsafeDiagnosticCharacters(), fs (+33 more)
 
-### Community 56 - "minutes.ts"
-Cohesion: 0.11
-Nodes (30): fillFromTemplate(), RereadButton(), SourceText(), fmtDate(), fmtStamp(), Meeting(), MeetingPage(), MeetingRow (+22 more)
+### Community 56 - "meetings/forms.tsx"
+Cohesion: 0.06
+Nodes (69): acceptMeetingAction(), addMeetingAction(), ALLOWED, clearCourtFlagAction(), finishMeetingUpload(), meetingFields(), MeetingState, path() (+61 more)
 
-### Community 57 - "fees/[id]/page.tsx"
-Cohesion: 0.12
-Nodes (39): activateAction(), createFromTemplateAction(), deleteDraftAction(), FeeFormState, newDraftSchema, refresh(), savePricesAction(), saveSettingsAction() (+31 more)
+### Community 57 - "payroll/register.ts"
+Cohesion: 0.23
+Nodes (14): Payroll(), PayrollPage(), CheckedRegister, checkRegister(), fmt(), NewEmployeeRow, norm(), normalizeTin() (+6 more)
 
 ### Community 58 - "modal.tsx"
-Cohesion: 0.09
-Nodes (44): DecideUnlock(), LockControl(), LockMonth(), Message(), RequestLock(), UnlockDialog(), SheetPreview(), Button() (+36 more)
+Cohesion: 0.10
+Nodes (42): decideUnlockAction(), lockMonthAction(), LockState, refresh(), requestLockAction(), requestUnlockAction(), run(), text() (+34 more)
 
-### Community 59 - "vitest"
-Cohesion: 0.01
-Nodes (89): pg, vitest, outDir, pkgDir, require, { version }, dir, poolConfig() (+81 more)
-
-### Community 60 - "oauth/rules.ts"
+### Community 59 - "pg"
 Cohesion: 0.06
-Nodes (60): RFC-7636, RFC-8414, copy(), allowAction(), check(), Checked, ConsentState, denyAction() (+52 more)
+Nodes (10): pg, poolConfig(), root, root, root, root, root, root (+2 more)
+
+### Community 60 - "authorize/page.tsx"
+Cohesion: 0.05
+Nodes (63): RFC-7636, RFC-8414, maxDuration, POST(), copy(), allowAction(), check(), Checked (+55 more)
 
 ### Community 61 - "risk-check.ts"
 Cohesion: 0.10
-Nodes (40): AuditReadinessPanel(), ExplanationRow, fmtStamp(), BenchmarkMetrics, computeBenchmarkCheck(), Figure, taxableYear(), AuditRiskFigures (+32 more)
+Nodes (40): BriefState, AcceptExplanationButton(), ExplanationForm(), Result(), AuditReadinessPanel(), ExplanationRow, fmtStamp(), BenchmarkMetrics (+32 more)
 
-### Community 62 - "bir-mail/[id]/page.tsx"
-Cohesion: 0.08
-Nodes (42): acceptBirMailMatchAction(), attachBirConfirmationAction(), BirMailState, checkBirMailboxAction(), dismissBirMailAction(), linkBirMailAction(), uuid, BirMailMessagePage() (+34 more)
+### Community 62 - "leads/actions.ts"
+Cohesion: 0.10
+Nodes (45): PLACES, assignReviewerAction(), bookingLinkAction(), cancelCallAction(), convertLeadAction(), emailProposalAction(), LeadState, markLostAction() (+37 more)
 
-### Community 63 - "public.ts"
-Cohesion: 0.13
-Nodes (23): ProposalSetup, JobOption, jobOptions(), conditionsSchema, FEE_ITEM_COLUMNS, FEE_SCHEDULE_COLUMNS, FeeItemRow, FeeScheduleRow (+15 more)
+### Community 63 - "cycle/page.tsx"
+Cohesion: 0.23
+Nodes (12): Cycle(), CyclePage(), CycleWithClient, DocRow, CycleRow, EXCEPTION_DECISIONS, ExceptionDecision, parseMonth() (+4 more)
 
 ### Community 64 - "validate-findings.cjs"
-Cohesion: 0.11
-Nodes (37): canonicalKey(), append(), encode(), codePointLength(), collect(), collectDataLimitErrors(), collectFindingSemanticErrors(), collectSchemaErrors() (+29 more)
+Cohesion: 0.10
+Nodes (36): canonicalKey(), append(), encode(), codePointLength(), collect(), collectDataLimitErrors(), collectFindingSemanticErrors(), check() (+28 more)
 
-### Community 65 - "proposal-view.tsx"
-Cohesion: 0.29
-Nodes (11): jobName(), lineName(), longDate(), money(), php, ProposalView(), Rows(), Section() (+3 more)
+### Community 65 - "steps.ts"
+Cohesion: 0.05
+Nodes (75): ClientCaseKind, completeRegistrationAction(), dtiRegisteredOn(), FormState, openClientCaseAction(), openYearRenewalsAction(), PROOF_TYPES, caseNote (+67 more)
 
 ### Community 66 - "Apple Design"
 Cohesion: 0.09
 Nodes (21): 10. Gesture design details (the "feel" checklist), 11. Frame-level smoothness, 12. Materials & depth — translucency conveys hierarchy, 13. Multimodal feedback — motion + sound + haptics, 14. Reduced motion & accessibility, 15. Typography — optical sizing, tracking, leading, 16. Design foundations — the eight principles, 17. Process (+13 more)
 
-### Community 67 - "template.ts"
-Cohesion: 0.14
-Nodes (20): globalSearch(), SearchHit, SearchKind, CommandSearch(), Icon, isMac(), KINDS, noop() (+12 more)
+### Community 67 - "leads/[id]/page.tsx"
+Cohesion: 0.07
+Nodes (43): BookingLink(), DiscoveryCallForm(), LostForm(), NewBusinessSwitch(), ProposalSent, ReopenForm(), Result(), ReviewerForm() (+35 more)
 
-### Community 68 - "vat.ts"
-Cohesion: 0.13
-Nodes (43): annualAttachments(), incomeAttachments(), Periods, periods(), buildSawt(), incomePayment(), invoiceLabel(), sawtAnnualAttachments() (+35 more)
+### Community 68 - "generate.ts"
+Cohesion: 0.11
+Nodes (29): Rule, TimelineFiling, TimelineItem, IsoDate, DueRule, EfpsGroup, FilingChannel, FilingInstance (+21 more)
 
 ### Community 69 - "collections/ai-tools.ts"
 Cohesion: 0.09
-Nodes (28): Due, byStatement(), cents(), CLERK, clientPaymentHistory, collectionsSummary, draftPaymentReminder, History (+20 more)
+Nodes (26): Due, byStatement(), cents(), CLERK, collectionsSummary, draftPaymentReminder, History, jobsReadyToBill (+18 more)
 
 ### Community 70 - "marketing/ai-tools.ts"
-Cohesion: 0.08
-Nodes (26): day, draftFollowUp, draftProposal, feeSchedule, firmProfile, FOLLOW_UP_KIND, lead, leadId (+18 more)
+Cohesion: 0.09
+Nodes (25): day, draftFollowUp, draftProposal, feeSchedule, firmProfile, FOLLOW_UP_KIND, lead, leadId (+17 more)
 
-### Community 71 - "payroll/payroll.test.ts"
-Cohesion: 0.11
-Nodes (22): compareLines(), LineChange, NEAR_SHARE, NOTABLE_AMOUNT, NOTABLE_PCT, pesos(), quarterStart(), ThresholdStatus (+14 more)
+### Community 71 - "pre-review-tools.ts"
+Cohesion: 0.10
+Nodes (25): compareLines(), LineChange, NEAR_SHARE, NOTABLE_AMOUNT, NOTABLE_PCT, pesos(), quarterStart(), ThresholdStatus (+17 more)
 
 ### Community 72 - "blocks.tsx"
-Cohesion: 0.05
-Nodes (97): metadata, Proposal(), ProposalPage(), metadata, QuotesClosed(), Start(), StartPage(), robots() (+89 more)
+Cohesion: 0.06
+Nodes (89): robots(), AboutPage(), HOW, metadata, BirCalendarPage(), metadata, BRING, ContactList() (+81 more)
 
 ### Community 73 - "Rules"
 Cohesion: 0.09
@@ -564,145 +594,145 @@ Nodes (20): caveman, Example output, How to invoke, See also, What it does, 1. A
 Cohesion: 0.11
 Nodes (17): Animation Performance, Hard Rules, Initial Response, Operating Posture, Phase 1: Find what animates, Phase 2: Diagnose, Phase 3: Report, React: Don't Animate Through State (+9 more)
 
-### Community 75 - "steps.ts"
-Cohesion: 0.04
-Nodes (103): ClientForm(), frequencyLabel, Props, StaffOptions(), ClientCaseKind, deleteRegistrationAction(), dtiRegisteredOn(), fieldErrors() (+95 more)
+### Community 75 - "people/schema.ts"
+Cohesion: 0.12
+Nodes (28): addContactBusinessAction(), ContactFormState, createContactAction(), errorsOf(), refresh(), removeContactBusinessAction(), saveContactDetailsAction(), updateContactAccessAction() (+20 more)
 
 ### Community 76 - "stat-cards.tsx"
 Cohesion: 0.05
 Nodes (49): DashboardStat, icons, DEFAULT_FOOTER_STATS, DEFAULT_STATS, DELTA_STYLES, DeltaPill(), FooterStatCard(), IconComponent (+41 more)
 
-### Community 77 - "payment-forms.tsx"
-Cohesion: 0.20
-Nodes (21): accountSchema, addPaymentAccountAction(), movePaymentAccountAction(), PaymentSettingsState, QR_TYPES, refresh(), replaceQrAction(), setAccountActiveAction() (+13 more)
+### Community 77 - "cx.ts"
+Cohesion: 0.05
+Nodes (43): computeMode(), dismiss(), emit(), getServerSnapshot(), getSnapshot(), install(), InstallPromptEvent, listeners (+35 more)
 
-### Community 78 - "portal/reports/statements/page.tsx"
+### Community 78 - "protocol.ts"
 Cohesion: 0.14
 Nodes (18): ERR, fail(), handleBody(), handleMessage(), Id, isRequest(), LATEST_VERSION, McpServer (+10 more)
 
-### Community 79 - "ai-employees/[key]/page.tsx"
-Cohesion: 0.21
-Nodes (19): AddWorkforceButton(), AssignForm(), ConnectorAddress(), CreateKeyForm(), DisconnectButton(), EnabledSwitch(), GrantToolsButton(), RemoveToolButton() (+11 more)
+### Community 79 - "cx"
+Cohesion: 0.07
+Nodes (39): switchBusinessAction(), BusinessSwitcher(), ALL_BUSINESSES, PORTAL_BUSINESS_COOKIE, NotificationFilterTabs(), StatusDot(), StatusDotColor, StatusDotProps (+31 more)
 
-### Community 80 - "qap.ts"
+### Community 80 - "tin.ts"
 Cohesion: 0.08
-Nodes (45): VerifyButton(), fmtDate(), PartyDetail(), PartyPage(), REREAD_APPROVED, withDirectory(), datAddress(), datNameCols() (+37 more)
+Nodes (48): fieldErrors(), mergePartyAction(), PartyFormState, savePartyAction(), fmtDate(), PartyDetail(), PartyPage(), withDirectory() (+40 more)
 
 ### Community 81 - "how-we-work/page.tsx"
+Cohesion: 0.15
+Nodes (31): HowWeWorkPage(), metadata, Pair(), Split(), step(), StepText(), TimelineFigure(), Chip() (+23 more)
+
+### Community 82 - "cx.ts"
+Cohesion: 0.04
+Nodes (81): react-aria-components, CHIP_COLORS, ChipColor, ChipProps, ChipVariant, styles, CounterColor, CounterProps (+73 more)
+
+### Community 83 - "money.ts"
 Cohesion: 0.11
-Nodes (37): metadata, Upload(), UploadLinkPage(), HowWeWorkPage(), metadata, Pair(), Split(), step() (+29 more)
-
-### Community 82 - "combobox.tsx"
-Cohesion: 0.05
-Nodes (77): react-aria-components, switchBusinessAction(), BusinessSwitcher(), ChipColor, animateTag(), ComboBoxItemProps, ComboBoxProps, ComboBoxSectionProps (+69 more)
-
-### Community 83 - "app/documents/page.tsx"
-Cohesion: 0.08
-Nodes (39): ClientSelect(), ApprovedTable(), BOOKED_TYPES, bundleLabels(), ClientPending(), monthFlags(), Show, SHOWS (+31 more)
+Nodes (31): branch4(), AlphaCols, alphaCols(), Alphalist, AlphalistAgent, alphalistCsv(), alphalistDat(), branch4() (+23 more)
 
 ### Community 84 - "Pro components"
 Cohesion: 0.06
 Nodes (31): Activity Rings Card, Agent Avatar, Agent Creator, Agent Limits Card, Agent Progress, Area Chart Card, Bar List Card, Calendar (+23 more)
 
-### Community 85 - "Card"
-Cohesion: 0.04
-Nodes (103): Audit(), AuditPage(), Deadline, fmtDate(), Sort, SORTS, AuditRiskBadge(), DocumentsCard() (+95 more)
+### Community 85 - "client-load.ts"
+Cohesion: 0.10
+Nodes (21): ActionItem, BIR_MAIL_KIND, BOOK_STATUS, BOOK_TYPE, BOOKS_YEARS, booksTotals(), caseDetails(), monthEnd() (+13 more)
 
-### Community 86 - "settlement-pages.tsx"
-Cohesion: 0.08
-Nodes (37): blankLine(), InvoiceForm(), InvoiceFormValue, PaymentsViewPage(), ReceiptsViewPage(), fmt(), OpenInvoice, SettlementForm() (+29 more)
+### Community 86 - "proposal-view.tsx"
+Cohesion: 0.17
+Nodes (17): metadata, Proposal(), ProposalPage(), jobName(), lineName(), longDate(), money(), php (+9 more)
 
 ### Community 87 - "portal/reports/page.tsx"
-Cohesion: 0.12
-Nodes (50): portalContext, Books(), PortalBooks(), PortalCwt2307Page(), Tracker(), basePeriod(), HeldNote(), holdsWhat() (+42 more)
+Cohesion: 0.11
+Nodes (55): Books(), PortalBooks(), BookPrint(), PortalBookPrint(), basePeriod(), HeldNote(), holdsWhat(), BooksSection() (+47 more)
 
-### Community 88 - "notes-panel.tsx"
-Cohesion: 0.07
-Nodes (53): NotesCard(), ICON, NotesTimeline(), when, AddNoteForm(), NoteControls(), NoteFields(), COLUMN (+45 more)
+### Community 88 - "leads/notes.ts"
+Cohesion: 0.11
+Nodes (39): NotesCard(), ICON, NotesTimeline(), when, AddNoteForm(), NoteControls(), fmtDay(), inquiryAnswers() (+31 more)
 
 ### Community 89 - "marketing/page.tsx"
-Cohesion: 0.04
-Nodes (69): MarketingState, ArchiveButton(), CopyLink(), CreateLinkForm(), N(), pct(), php, ReportLine (+61 more)
+Cohesion: 0.14
+Nodes (18): MarketingState, ArchiveButton(), CopyLink(), CreateLinkForm(), N(), pct(), php, ReportLine (+10 more)
 
 ### Community 90 - "document-scanner.tsx"
 Cohesion: 0.18
 Nodes (20): Adjuster(), DocumentScanner(), capture(), saveScan(), Stage, CV, detectDocument(), loadCv() (+12 more)
 
-### Community 91 - "intake-picker.tsx"
-Cohesion: 0.13
-Nodes (24): SelectItem(), AttributionKeeper(), noop(), readAttribution(), useAttribution(), IntakePicker(), EwtKind, ATTRIBUTION_KEY (+16 more)
+### Community 91 - "dropdown.tsx"
+Cohesion: 0.06
+Nodes (51): Dropdown(), DropdownContext, DropdownContextValue, DropdownGroupProps, DropdownItemProps, DropdownPopoverProps, DropdownProps, DropdownVariant (+43 more)
 
-### Community 92 - "LinkButton"
-Cohesion: 0.17
-Nodes (22): booksContext(), one(), Print(), Print2307Page(), PrintAll(), PrintAll2316Page(), Certificates(), Form2316Page() (+14 more)
+### Community 92 - "payroll/data.ts"
+Cohesion: 0.08
+Nodes (51): EmployeeDetail(), EmployeePage(), NewEmployee(), NewEmployeePage(), Certificates2316, certificatesFromRaw(), form2316(), Form2316Employer (+43 more)
 
-### Community 93 - "portal/page.tsx"
+### Community 93 - "documents/[id]/page.tsx"
 Cohesion: 0.09
-Nodes (41): BooksChart(), compact, longMonth(), short(), shortMonth(), BooksCards(), cents(), Home() (+33 more)
+Nodes (41): addBundleInvoiceAction(), deleteBundleInvoiceAction(), pageOf(), setBundlePageAction(), AddBundleInvoice(), BundlePage(), ReadBundleAgain(), RemoveBundleInvoice() (+33 more)
 
-### Community 94 - "arap.ts"
-Cohesion: 0.16
-Nodes (17): accountLabel(), AGING, aging(), agingBucket(), AgingRow, CashAccount, CheckedUpdate, OpenItem (+9 more)
+### Community 94 - "tax-codes.ts"
+Cohesion: 0.18
+Nodes (15): SettingsPage(), SettingsRoute(), appliesTo(), canGoOn(), formsFor(), InvoiceKind, placeOf(), RETURN_LINES (+7 more)
 
 ### Community 95 - "Recipes"
 Cohesion: 0.15
 Nodes (13): BoardUI motion reference, Charts and data, Checklist before shipping motion, Duration scale, Hover and press, Modals, Popovers, dropdowns, selects (the soft blur-in), Principles (+5 more)
 
-### Community 96 - "leads/[id]/page.tsx"
-Cohesion: 0.08
-Nodes (42): PriceRow, proposal(), bandForSales(), buildProposalQuote(), JOB_GROUPS, JobBand, jobField, JobGroup (+34 more)
+### Community 96 - "fixed-assets/page.tsx"
+Cohesion: 0.13
+Nodes (27): addOpeningAssetAction(), AssetState, refresh(), runDepreciationAction(), setupAssetAction(), Message(), OpeningAssetForm(), RunDepreciationButton() (+19 more)
 
-### Community 97 - "BoardUI page patterns"
-Cohesion: 0.18
-Nodes (7): BoardUI component catalog, Architecture, BoardUI theming reference, Dark mode, Rebranding, Semantic color families, Type scale
+### Community 97 - "BoardUI theming reference"
+Cohesion: 0.11
+Nodes (14): BoardUI component catalog, AI chat page, Auth page, BoardUI page patterns, Dashboard page, Settings, Table page, When a template fits, use it (+6 more)
 
 ### Community 98 - "Pro templates"
 Cohesion: 0.18
 Nodes (11): AI Chat Template, AI Image Generation Template, AI Profile Template, Finance Dashboard Template, Home Dashboard Template, HR Management Template, Marketing Dashboard Template, Medical Report Template (+3 more)
 
-### Community 99 - "ingest.ts"
-Cohesion: 0.07
-Nodes (50): RFC-822, GET(), GET(), addDays(), BIR_MAIL_KINDS, classifyBirMail(), findTins(), isBirSender() (+42 more)
+### Community 99 - "showDate"
+Cohesion: 0.06
+Nodes (72): ClientReturnsPage(), FilingRow, Returns(), DashboardStats(), FilingListRow, FilingTable(), AmendmentCard(), BooksStillOpen() (+64 more)
 
 ### Community 100 - "ledger/books.ts"
 Cohesion: 0.07
-Nodes (49): BookPrint(), BookPrintPage(), PrintButton(), BookPrint(), PortalBookPrint(), LooseLeafHead, LooseLeafPages(), Pad() (+41 more)
+Nodes (48): exceljs, BookPrint(), BookPrintPage(), PrintButton(), LooseLeafHead, LooseLeafPages(), Pad(), BOOK_ABBR (+40 more)
 
-### Community 101 - "marketing/attribution.ts"
-Cohesion: 0.12
-Nodes (37): GET(), Link, pageAttribution(), previewQuoteAction(), PreviewState, quoteFields(), requestQuoteAction(), SERVICES (+29 more)
+### Community 101 - "[id]/review-form.tsx"
+Cohesion: 0.09
+Nodes (36): ApproveItem, approveSelectedAction(), BOOKED, BulkState, INVOICED, key(), approveDocumentAction(), Booking (+28 more)
 
-### Community 102 - "[userId]/page.tsx"
-Cohesion: 0.15
-Nodes (19): digestMessage(), DigestRow, longDay(), peso, time(), AUDIT_EMAIL_DAYS, AuditDeadline, auditLine() (+11 more)
+### Community 102 - "work/load.ts"
+Cohesion: 0.16
+Nodes (15): lastMonth(), loadMyWork(), wp(), MyWork, plural(), ym(), byUrgency(), filingItem() (+7 more)
 
-### Community 103 - "env.ts"
-Cohesion: 0.11
-Nodes (44): disconnectCalendarAction(), GET(), GET(), disconnectMailboxAction(), uuid, GET(), GET(), accountProblem() (+36 more)
+### Community 103 - "gemini.ts"
+Cohesion: 0.07
+Nodes (29): runMeetingRead(), SCHEMA, parseTranscript(), input, BACKOFF, base64(), BATCH_STATES, BatchItem (+21 more)
 
 ### Community 104 - "boardui"
 Cohesion: 0.40
 Nodes (4): DO_NOT_TRACK, NODE_USE_ENV_PROXY, npx, boardui
 
-### Community 105 - "ocr/fields.ts"
-Cohesion: 0.08
-Nodes (31): checkFields(), Issue, num(), msgs(), ok, dateFarFromMonth(), iso(), month() (+23 more)
+### Community 105 - "quarters/actions.ts"
+Cohesion: 0.40
+Nodes (9): closeQuarterAction(), refresh(), requestQuarterCloseAction(), run(), setQuarterCheckAction(), text(), closeBooksQuarter(), requestBooksQuarterClose() (+1 more)
 
-### Community 106 - "index.ts"
-Cohesion: 0.02
-Nodes (76): addEngagementAction(), assignStaffAction(), ClientStatusTarget, createClientAction(), fieldErrors(), FormState, removeAssignmentAction(), setCatchUpAction() (+68 more)
+### Community 106 - "deadlines/actions.ts"
+Cohesion: 0.43
+Nodes (6): generateFilingsNow(), generatePastFilingsAction(), GenerateState, GenerateButton(), runFilingGeneration(), splitHolidays()
 
-### Community 107 - "addDays"
-Cohesion: 0.07
-Nodes (55): Rule, TimelineItem, addDays(), compareIso(), IsoDate, lastDayOfMonth(), DeadlineRule, DueRule (+47 more)
+### Community 107 - "marketing/attribution.ts"
+Cohesion: 0.10
+Nodes (41): GET(), Link, acceptProposalAction(), AcceptState, pageAttribution(), previewQuoteAction(), PreviewState, quoteFields() (+33 more)
 
-### Community 108 - "filings/[id]/page.tsx"
-Cohesion: 0.08
-Nodes (36): FilingRow, FilingListRow, deleteFilingAction(), bookKind, BookRow, bookStatus, Event, eventText (+28 more)
+### Community 108 - "ref_node_path"
+Cohesion: 0.06
+Nodes (10): ctx, input, root, root, root, MONTHS, root, root (+2 more)
 
-### Community 109 - "Button"
-Cohesion: 0.04
-Nodes (156): AddEventForm(), CaseStatusForm(), Computed, DueHint(), EventDoneForm(), OpenCaseForm(), Result(), TAXES (+148 more)
+### Community 109 - "Notice"
+Cohesion: 0.05
+Nodes (132): setupMissingChartsAction(), AddEventForm(), CaseStatusForm(), DueHint(), EventDoneForm(), OpenCaseForm(), Result(), TAXES (+124 more)
 
 ### Community 110 - "year-end/page.tsx"
 Cohesion: 0.12
@@ -712,329 +742,329 @@ Nodes (28): FormState, setYearEndCheckAction(), TickForm(), ANNUAL_FORMS, BADGE,
 Cohesion: 0.40
 Nodes (4): Choosing the cut-off, Opening balances: checklist for any cut-off, The checklist, What the app does with a mid-year cut-off
 
-### Community 112 - "calendar/page.tsx"
-Cohesion: 0.19
-Nodes (19): addClientFile(), KINDS, OnboardingState, refresh(), removeClientFileAction(), SalesChannelsInput, saveSalesChannelsAction(), startClientFileUpload() (+11 more)
+### Community 112 - "onboarding/forms.tsx"
+Cohesion: 0.21
+Nodes (16): addClientFile(), KINDS, OnboardingState, refresh(), removeClientFileAction(), SalesChannelsInput, saveSalesChannelsAction(), startClientFileUpload() (+8 more)
 
-### Community 113 - "module-pages.tsx"
-Cohesion: 0.10
-Nodes (29): fmtDate(), SearchParams, BooksList(), Column, ListRow, RowLink(), CustomersRoute(), EmployeesRoute() (+21 more)
+### Community 113 - "documents/actions.ts"
+Cohesion: 0.08
+Nodes (39): AttachBatchImage(), attach(), DocumentUpload(), send(), upload(), Item, typeFromName(), Item (+31 more)
 
 ### Community 114 - "link-button.tsx"
 Cohesion: 0.09
 Nodes (27): apply(), cookieSaysCollapsed(), isCollapsed(), SidebarToggle(), subscribe(), IconButton(), IconButtonProps, IconButtonSize (+19 more)
 
 ### Community 115 - "zod"
-Cohesion: 0.02
-Nodes (132): zod, DRAFT_KIND_LABELS, DraftLine, NewDraft, saveDraft(), benchmarkCheck, BenchmarkFigures, auditCases (+124 more)
-
-### Community 116 - "registrations/[id]/page.tsx"
 Cohesion: 0.04
-Nodes (97): addStepFile(), removeStepFile(), startStepFileUpload(), CancelForm(), CompleteButton(), StepBadge(), StepForm(), StepRow (+89 more)
+Nodes (88): zod, CAUTION, BenchmarkFigures, saveAuditRuleDraft, ThresholdRow, batchesToReview, batchId, loadReview() (+80 more)
 
-### Community 118 - "app/page.tsx"
-Cohesion: 0.12
-Nodes (33): DashboardStats(), FilingTable(), ActingNotice(), AmendmentNotice(), DashboardPage(), OwnerBirMail(), OwnerView(), SafeguardsNotice() (+25 more)
-
-### Community 119 - "[clientId]/page.tsx"
+### Community 116 - "formatAmount"
 Cohesion: 0.06
-Nodes (72): deleteClientAction(), addChargeAction(), applyCreditAction(), approveLateSurchargeAction(), clearRemittedAction(), date, depositSchema, markRemittedAction() (+64 more)
+Nodes (65): fmtMonth(), blankLine(), InvoiceForm(), InvoiceFormValue, MonthSelect(), BooksSummaryPage(), Summary(), SummaryCard() (+57 more)
 
-### Community 120 - "payroll/data.ts"
+### Community 118 - "Badge"
+Cohesion: 0.09
+Nodes (63): EmployerCard(), RemittancesDue(), GET(), ListRow, ORDER, Remittance(), RemittancePage(), STEPS (+55 more)
+
+### Community 119 - "requireOwner"
+Cohesion: 0.07
+Nodes (57): deleteClientAction(), addChargeAction(), applyCreditAction(), approveLateSurchargeAction(), clearRemittedAction(), date, depositSchema, markRemittedAction() (+49 more)
+
+### Community 120 - "payroll/payroll.test.ts"
+Cohesion: 0.09
+Nodes (40): buildAlphalist(), annualSummary(), annualTax(), computeEmployeeYear(), dateForYear(), differsFromSuggestion(), employeeContributions(), enteredNet() (+32 more)
+
+### Community 121 - "lib/books/actions.ts"
 Cohesion: 0.13
-Nodes (28): EmployeeDetail(), EmployeePage(), certificatesFromRaw(), loadEntries(), loadPriorEmployers(), payAccountsOf(), PayrollClient, PayrollSettings (+20 more)
+Nodes (15): AmendmentFlag, BooksMonthRow, CodeSource, Db, DocumentPortion, DocumentPosting, InvoiceInput, InvoiceLineInput (+7 more)
 
-### Community 121 - "esubmission/gmail.ts"
-Cohesion: 0.12
-Nodes (31): RFC-2047, RFC-2822, RetryBookEntry(), send(), addReturnFile(), checkEsubmissionReplyAction(), markEsubmissionSentAction(), recordEsubmissionErrorsAction() (+23 more)
-
-### Community 122 - "brief/page.tsx"
-Cohesion: 0.15
-Nodes (30): IndustryOption, BenchmarkSet, briefDraft(), BriefSectionsView(), ClientBrief(), ClientBriefPage(), fmtDate(), fmtStamp() (+22 more)
+### Community 122 - "benchmark-check.ts"
+Cohesion: 0.10
+Nodes (30): ANNUAL, BenchmarkCheck, BenchmarkInput, benchmarkInputFromFigures(), BenchmarkRates, Centavos, cents(), computeBenchmarkCheck() (+22 more)
 
 ### Community 123 - "batch/register.ts"
 Cohesion: 0.06
-Nodes (61): BatchPreview, BatchState, discardBatchAction(), postBatchAction(), previewBatchAction(), readAndCheck(), BatchReviewPage(), monthLabel() (+53 more)
+Nodes (58): BatchPreview, BatchState, postBatchAction(), previewBatchAction(), readAndCheck(), Batch(), tab(), BatchPage() (+50 more)
 
 ### Community 124 - "Staff and Owner UX review (Phase 1)"
 Cohesion: 0.18
 Nodes (10): Build order, Capital expenditure and depreciation, Data flow: one register, Deadline safeguards, Findings, Owner's decisions (25 November 2026), Recommendations, Sidebar (+2 more)
 
-### Community 125 - "[month]/page.tsx"
-Cohesion: 0.11
-Nodes (28): file(), GET(), safe(), PayrollMonth(), PayrollMonthPage(), when(), postPayrollAction(), PostState (+20 more)
+### Community 125 - "post-button.tsx"
+Cohesion: 0.70
+Nodes (3): postPayrollAction(), PostState, PostPayrollButton()
 
 ### Community 126 - "Collections Clerk's desk"
 Cohesion: 0.14
 Nodes (11): Collections run, Rules, Steps, Where to deposit, How you work, Your job, Before you start (TalloCPA OS), Check it (+3 more)
 
-### Community 127 - "filings/actions.ts"
-Cohesion: 0.31
-Nodes (12): advanceFilingAction(), amendFilingAction(), amount, reviewHolding(), stepData(), text(), tieOutsBlocking(), workpapersFrom() (+4 more)
+### Community 127 - "client-load.ts"
+Cohesion: 0.12
+Nodes (37): loadMappingRules(), BriefCoaRules(), ClassificationForm(), IndustryOption, BenchmarkSet, briefDraft(), BriefSectionsView(), ClientBrief() (+29 more)
 
 ### Community 128 - "read.test.ts"
-Cohesion: 0.04
-Nodes (91): applyColumnsAction(), done(), payrollDocument(), PayrollReadState, readPayrollAction(), saveColumnMap(), savePayrollReadAction(), KIND_LABEL (+83 more)
+Cohesion: 0.05
+Nodes (74): RFC-4180, BirCategory, PayrollItem, amountOf(), applyColumns(), CATEGORY_ALIASES, columnsOf(), FIELD_ALIASES (+66 more)
 
-### Community 129 - "coa-rules.ts"
-Cohesion: 0.11
-Nodes (31): fmtDate(), loadMappingRules(), MappingRuleRow, MappingRules(), RuleSummary(), shownStatus(), STATUS, Supabase (+23 more)
+### Community 129 - "filings/[id]/page.tsx"
+Cohesion: 0.05
+Nodes (64): SignOffState, AmendFilingForm(), CatchUpState, CatchUpConfirmForms(), CatchUpRecorded, CatchUpRecordForm(), amt(), ApprovalMemo() (+56 more)
 
 ### Community 130 - "payment-proof/poll.ts"
-Cohesion: 0.08
-Nodes (45): MailPart, getAttachment(), cents(), readPaymentMail, scoreFiling(), UNIONBANK_FROM, UNIONBANK_HTML, UNIONBANK_RECEIVED (+37 more)
-
-### Community 131 - "ui.ts"
 Cohesion: 0.10
-Nodes (44): BooksContext, booksViewFor(), fmtMonth(), BooksFrame(), ReportsIndex(), MonthSelect(), BooksSummaryPage(), Summary() (+36 more)
+Nodes (33): cents(), readPaymentMail, scoreFiling(), UNIONBANK_FROM, UNIONBANK_HTML, UNIONBANK_RECEIVED, UNIONBANK_SUBJECT, formatTin() (+25 more)
+
+### Community 131 - "payroll/forms.tsx"
+Cohesion: 0.10
+Nodes (33): EmployeeImportState, FormState, RegisterState, release2316Action(), GridRow, KIND_TITLE, MonthGrid(), amountInput() (+25 more)
 
 ### Community 132 - "dependencies"
+Cohesion: 0.10
+Nodes (20): dependencies, exceljs@4.4.0, @internationalized/date@^3.12.4, motion@^12.43.0, next@16.4.6, pg@^8.23.1, react@19.3.0, react-aria-components@^1.22.1 (+12 more)
+
+### Community 133 - "status.ts"
+Cohesion: 0.39
+Nodes (7): daysBetween(), InvoiceForStatus, InvoiceStatus, invoiceStatus(), InvoiceStatusKind, invoiceTotals(), plural()
+
+### Community 134 - "calendar/staff.ts"
 Cohesion: 0.11
-Nodes (18): dependencies, exceljs@4.4.0, @internationalized/date@^3.12.4, next@16.4.6, pg@^8.23.1, react@19.3.0, react-aria-components@^1.22.1, react-dom@19.3.0 (+10 more)
+Nodes (40): GET(), GET(), checkMailboxesNowAction(), disconnectMailboxAction(), MailboxState, setMailboxPurposesAction(), uuid, GET() (+32 more)
 
-### Community 133 - "deadlines/page.tsx"
-Cohesion: 0.15
-Nodes (19): SettingsPage(), SettingsRoute(), loadTaxCodes(), appliesTo(), canGoOn(), formsFor(), InvoiceKind, placeOf() (+11 more)
-
-### Community 134 - "leads/actions.ts"
-Cohesion: 0.12
-Nodes (32): assignReviewerAction(), bookingLinkAction(), cancelCallAction(), convertLeadAction(), emailProposalAction(), LeadState, markLostAction(), recordCallAction() (+24 more)
-
-### Community 135 - "benchmark-check.ts"
+### Community 135 - "site-document.tsx"
 Cohesion: 0.11
-Nodes (30): BenchmarkCheckPanel(), ANNUAL, BenchmarkCheck, BenchmarkInput, benchmarkInputFromFigures(), BenchmarkRates, Centavos, cents() (+22 more)
+Nodes (15): GlobalNotFound(), metadata, inter, metadata, montserrat, metadata, SiteLayout(), SiteNotFound() (+7 more)
 
 ### Community 136 - "Research"
 Cohesion: 0.11
 Nodes (15): How you work, Your job, Prospect Brief and discovery call script, Rules, Steps, Before you start (TalloCPA OS), Check it, Research Assistant's desk (+7 more)
 
 ### Community 137 - "tasks/page.tsx"
-Cohesion: 0.12
-Nodes (33): RequestDetail(), RequestPage(), TaskDetail(), TaskPage(), registrationSteps(), STEP_STATUS, TaskRow, Tasks() (+25 more)
+Cohesion: 0.09
+Nodes (49): TaskDetail(), TaskPage(), registrationSteps(), STEP_STATUS, TaskRow, Tasks(), TasksPage(), View (+41 more)
 
 ### Community 138 - "pre-review-assistant/README.md"
 Cohesion: 0.17
 Nodes (9): Pre-review, Rules, Steps, How you work, Your job, Before you start (TalloCPA OS), Check it, Pre-Review Assistant's desk (+1 more)
 
 ### Community 139 - "wiki/ai-tools.ts"
-Cohesion: 0.09
-Nodes (34): CLIENT_WIKI_EMPLOYEES, clientInput, clientReader(), clientWikiIndex, clientWikiRead, clientWikiSearch, CROSS_CLIENT_SEARCH, CROSS_CLIENT_TYPES (+26 more)
+Cohesion: 0.08
+Nodes (37): 17. Build order, CLIENT_WIKI_EMPLOYEES, clientInput, clientReader(), clientWikiIndex, clientWikiRead, clientWikiSearch, CROSS_CLIENT_SEARCH (+29 more)
 
 ### Community 140 - "TalloCPA OS — Second Memory (design note)"
 Cohesion: 0.06
 Nodes (31): 10.1 Industry on the client profile, 10.2 Playbooks, 10. Industry and Industry Playbooks, 11.1 The first set, 11.2 Limits, written into every benchmark page, 11.3 In the app, 11. BIR industry benchmarks, 12.1 BIR Audit Rules library (Firm Wiki) (+23 more)
 
-### Community 141 - "meetings/forms.tsx"
-Cohesion: 0.17
-Nodes (23): acceptMeetingAction(), addMeetingAction(), ALLOWED, clearCourtFlagAction(), finishMeetingUpload(), meetingFields(), MeetingState, path() (+15 more)
+### Community 141 - "batch/review.ts"
+Cohesion: 0.05
+Nodes (49): AccountStatus, BatchFindings, cents(), LEGAL, money(), monthLabel(), MonthTotal, nameKey() (+41 more)
 
-### Community 142 - "benchmarks/actions.ts"
-Cohesion: 0.26
-Nodes (8): BenchmarkState, correctBenchmarkLineAction(), refresh(), verifyBenchmarkSetAction(), LineCorrection, parseLineCorrection(), rateField(), ok
+### Community 142 - "registrations/[id]/page.tsx"
+Cohesion: 0.14
+Nodes (29): addStepFile(), removeStepFile(), startStepFileUpload(), StepBadge(), caseStatus, CertificateDetails, certificateLabel(), fmt() (+21 more)
 
-### Community 143 - "layout.ts"
-Cohesion: 0.21
-Nodes (10): dir, readme, templates, afterButton(), AUTH_EMAIL_BRAND, authEmailTemplates(), AuthTemplate, escape() (+2 more)
+### Community 143 - "ref_node_fs"
+Cohesion: 0.05
+Nodes (19): dir, readme, templates, afterButton(), AUTH_EMAIL_BRAND, authEmailTemplates(), AuthTemplate, escape() (+11 more)
 
-### Community 144 - "book/actions.ts"
-Cohesion: 0.12
-Nodes (34): bookDiscoveryCallAction(), Booking(), BookingPage(), metadata, when, bookClientMeetingAction(), cancelMyMeetingAction(), Book() (+26 more)
+### Community 144 - "calendar/page.tsx"
+Cohesion: 0.08
+Nodes (46): bookDiscoveryCallAction(), Booking(), BookingPage(), metadata, when, bookClientMeetingAction(), BookingState, slotsFor() (+38 more)
 
 ### Community 145 - "chief-of-staff/README.md"
 Cohesion: 0.12
 Nodes (12): Format, Morning brief, Rules, Steps, How you work, When the Owner asks something else, Your job, Before you start (TalloCPA OS) (+4 more)
 
 ### Community 146 - "supabaseAdmin"
-Cohesion: 0.08
-Nodes (56): server-only, @supabase/supabase-js, GET(), GET(), GET(), GET(), generateFilingsNow(), generatePastFilingsAction() (+48 more)
+Cohesion: 0.07
+Nodes (59): server-only, @supabase/supabase-js, GET(), GET(), GET(), digestMessage(), DigestRow, longDay() (+51 more)
 
-### Community 147 - "portal-app.tsx"
-Cohesion: 0.12
-Nodes (18): AUDIT_FIRM_FALLBACK, AUDIT_ITEMS, AUDIT_TAXPAYERS, BILLED, BOOKKEEPING_LABEL, DOCUMENT_BANDS, EMPLOYEE_BANDS, employeeItems() (+10 more)
+### Community 147 - "quote/page.tsx"
+Cohesion: 0.06
+Nodes (73): activateAction(), createFromTemplateAction(), deleteDraftAction(), FeeFormState, newDraftSchema, refresh(), savePricesAction(), saveSettingsAction() (+65 more)
 
 ### Community 148 - "taskman/README.md"
 Cohesion: 0.20
 Nodes (7): Before you start (TalloCPA OS), Check it, Set up the desk (Cowork, once), Taskman's desk (the Owner's task assistant), Rules, Steps, Taskman
 
-### Community 149 - "workpapers/page.tsx"
-Cohesion: 0.14
-Nodes (26): ExplainState, explainTieAction(), noteAction(), raiseNoteAction(), SIGNED, signWorkpaperAction(), tickAdjustmentAction(), ExplainForm() (+18 more)
+### Community 149 - "documents/labels.ts"
+Cohesion: 0.11
+Nodes (27): DocReviewActions(), Doc, DocumentsCard(), when(), ExceptionRow, Row, Doc, Documents() (+19 more)
 
-### Community 150 - "cycle/page.tsx"
-Cohesion: 0.20
-Nodes (14): Cycle(), CyclePage(), CycleWithClient, DocRow, NothingToSubmitButton(), nothingToSubmitAction(), CycleRow, EXCEPTION_DECISIONS (+6 more)
+### Community 150 - "statement.ts"
+Cohesion: 0.09
+Nodes (39): statementLinkAction(), Detail(), maskNumber(), StatementPage(), metadata, Shared(), SharedStatementPage(), Billing() (+31 more)
 
 ### Community 151 - "document-clerk/README.md"
 Cohesion: 0.17
 Nodes (9): How you work, Your job, Before you start (TalloCPA OS), Check it, Document Clerk's desk, Set up the desk (Cowork, once), Review queue, Rules (+1 more)
 
-### Community 152 - "remittances/[id]/page.tsx"
+### Community 152 - "supabaseServer"
+Cohesion: 0.04
+Nodes (85): nextConfig, next, addRuleAction(), decideRuleAction(), refresh(), acceptBriefDraftAction(), acceptExplanationAction(), rejectBriefDraftAction() (+77 more)
+
+### Community 153 - "app/layout.tsx"
+Cohesion: 0.11
+Nodes (26): AppLayout(), nav, ownerNav, OwnerNavLinks(), roleLabel, UserMenu(), items, Links() (+18 more)
+
+### Community 154 - "package.json"
 Cohesion: 0.10
-Nodes (60): GET(), ListRow, ORDER, Remittance(), RemittancePage(), STEPS, Remittances(), RemittancesPage() (+52 more)
+Nodes (27): eslintConfig, devDependencies, eslint@^9, eslint-config-next@16.4.6, tailwindcss@4.3.3, @tailwindcss/turbopack@4.3.3, tsx@^4.23.15, @types/node@^20 (+19 more)
 
-### Community 153 - "getIdentity"
-Cohesion: 0.09
-Nodes (33): AppLayout(), nav, ownerNav, OwnerNavLinks(), roleLabel, UserMenu(), items, Links() (+25 more)
+### Community 155 - "books/forms.tsx"
+Cohesion: 0.08
+Nodes (64): Accounts(), AccountsPage(), GROUPS, ArapState, changeBooksStartAction(), checkArapFile(), checkOpeningFile(), closeYearAction() (+56 more)
 
-### Community 154 - "devDependencies"
-Cohesion: 0.12
-Nodes (16): devDependencies, tailwindcss@4.3.3, @tailwindcss/turbopack@4.3.3, @types/node@^20, @types/pg@^8.23.1, @types/react@^19, @types/react-dom@^19, typescript@^5 (+8 more)
-
-### Community 155 - "ledger/data.ts"
-Cohesion: 0.16
-Nodes (41): ArapState, changeBooksStartAction(), checkArapFile(), checkOpeningFile(), closeYearAction(), confirmAllAction(), confirmEntryAction(), decideAmendmentAction() (+33 more)
-
-### Community 156 - "risk-check.ts"
-Cohesion: 0.15
-Nodes (17): auditRules, CAUTION, classify(), describeLimit(), num(), reaches(), RiskLevel, benchmarkGap (+9 more)
-
-### Community 157 - "case-deadlines.ts"
-Cohesion: 0.17
-Nodes (14): applyNonWorkingDayPolicy(), AUTHORITY_LABEL, computeEventDue(), DUE_RULES, DueResult, DueRule, dueSummary(), holidaysFor() (+6 more)
-
-### Community 158 - "ledger/data.ts"
-Cohesion: 0.12
-Nodes (25): dayBefore(), GET(), safe(), fromWorkbookData(), buildBookWorkbook(), accountFromRow(), Amendment, AmendmentStatus (+17 more)
-
-### Community 159 - "lib/books/actions.ts"
+### Community 156 - "authority-templates.ts"
 Cohesion: 0.13
-Nodes (27): decideUnlockAction(), lockMonthAction(), LockState, refresh(), requestLockAction(), requestUnlockAction(), run(), text() (+19 more)
+Nodes (22): AUTHORITY_DOCUMENTS, AuthorityDocument, authorityDocumentFor(), authorityRequirement(), BLANK, buildAuthority(), FilledAuthority, FilledField (+14 more)
+
+### Community 157 - "settings/actions.ts"
+Cohesion: 0.12
+Nodes (27): addHolidayAction(), addHolidayYearAction(), fieldErrors(), refreshAfterChange(), removeHolidayAction(), RuleRow, SettingsState, updateRuleAction() (+19 more)
+
+### Community 158 - "payment-proof/poll.ts"
+Cohesion: 0.06
+Nodes (63): RFC-2047, RFC-2822, RFC-822, GET(), GET(), GET(), classifyBirMail(), findTins() (+55 more)
+
+### Community 159 - "quarters/actions.ts"
+Cohesion: 0.12
+Nodes (25): QuarterState, CheckButtons(), Message(), QuarterControl(), BooksQuartersPage(), day(), dayFmt, one() (+17 more)
 
 ### Community 160 - "validate-findings.test.cjs"
 Cohesion: 0.13
-Nodes (17): LIMITS, assert, confirmed(), errorsFor(), evidence(), fs, needsValidation(), os (+9 more)
+Nodes (18): collectSchemaErrors(), assert, confirmed(), errorsFor(), evidence(), fs, needsValidation(), os (+10 more)
 
 ### Community 161 - "Rework: one flow from lead to year-end"
 Cohesion: 0.13
 Nodes (14): After the rework (Owner, 26 November 2026), Books (Manager.io style, staff only), Build plan, Collections and the portal, Decisions (Owner, 25 November 2026), Firm, leads, calendar, year-end, Intake and Inbox, Navigation (+6 more)
 
 ### Community 162 - "validate-coverage-ledger.test.cjs"
-Cohesion: 0.10
-Nodes (15): LIMITS, archivedAttempt(), assert, fs, localCheck(), os, path, sourceCheck() (+7 more)
+Cohesion: 0.12
+Nodes (13): LIMITS, archivedAttempt(), assert, fs, localCheck(), os, path, sourceCheck() (+5 more)
 
-### Community 163 - "benchmarks/page.tsx"
-Cohesion: 0.13
-Nodes (19): runMeetingRead(), SCHEMA, parseTranscript(), normalizeAmount(), base64(), GeminiError, geminiJson(), call() (+11 more)
+### Community 163 - "z-reading/fields.ts"
+Cohesion: 0.12
+Nodes (22): checkFields(), Issue, num(), msgs(), ok, dateFarFromMonth(), iso(), month() (+14 more)
 
 ### Community 164 - "portal-billing.test.ts"
 Cohesion: 0.33
 Nodes (3): as(), root, signIn()
 
 ### Community 165 - "lock-bar.tsx"
-Cohesion: 0.17
-Nodes (21): BooksLockBar(), ICON, LockBarFor(), MonthLock(), loadLockContext(), LockContext, BooksMonthsPage(), Months() (+13 more)
-
-### Community 166 - "templates.ts"
 Cohesion: 0.11
-Nodes (41): isKind(), markBriefReviewedAction(), markScriptReadyAction(), pageOf(), refresh(), save(), saveScriptAction(), ScriptState (+33 more)
+Nodes (28): BooksLockBar(), ICON, LockBarFor(), MonthLock(), loadLockContext(), LockContext, BooksMonthsPage(), Months() (+20 more)
+
+### Community 166 - "runner.ts"
+Cohesion: 0.10
+Nodes (31): StepRow, Row, EngagementRow, CaseRow, TaxpayerType, ExistingClient, CaseDetail, CaseListRow (+23 more)
 
 ### Community 167 - "opengraph-image.tsx"
 Cohesion: 0.40
 Nodes (5): alt, contentType, Image(), montserrat(), size
 
-### Community 168 - "@remixicon/react"
-Cohesion: 0.05
-Nodes (83): GET(), Content(), NotificationsPage(), Content(), PortalNotificationSettingsPage(), emit(), listeners, markReadLocally() (+75 more)
+### Community 168 - "transactions-actions.ts"
+Cohesion: 0.28
+Nodes (16): books(), checkInvoice(), checkSettlement(), invoiceModule(), revalidate(), saveInvoiceAction(), saveSettlementAction(), settlementModule() (+8 more)
 
-### Community 169 - "documents/[id]/page.tsx"
-Cohesion: 0.05
-Nodes (76): Doc, ExceptionRow, approveDocumentAction(), addBundleInvoiceAction(), deleteBundleInvoiceAction(), pageOf(), setBundlePageAction(), AddBundleInvoice() (+68 more)
+### Community 169 - "addDays"
+Cohesion: 0.17
+Nodes (24): applyNonWorkingDayPolicy(), addDays(), compareIso(), isWeekend(), lastDayOfMonth(), parseIso(), toIso(), fiscalYearOf() (+16 more)
 
 ### Community 170 - "Security Audit"
 Cohesion: 0.11
 Nodes (18): Anti-patterns, Core principles, Cost budget, Coverage and prior runs, Full audit planning, Full audit setup, Full audit workflow, Operating modes (+10 more)
 
 ### Community 171 - "getIdentity"
-Cohesion: 0.10
-Nodes (41): Row, PortalRequest(), RequestDetail(), PortalRequests(), Requests(), Row, when(), TicketForm() (+33 more)
+Cohesion: 0.14
+Nodes (31): amount, confirmCatchUpAction(), recordCatchUpAction(), refresh(), text(), RequestDetail(), RequestPage(), CloseRequestButton() (+23 more)
 
 ### Community 172 - "form-2316.tsx"
-Cohesion: 0.18
-Nodes (19): BoardUI Pro, Building UIs with BoardUI, Choosing components, Design rules, Going deeper, Known gotchas, The workflow, amount() (+11 more)
-
-### Community 173 - "opening.ts"
-Cohesion: 0.12
-Nodes (25): Access, OpeningChecklist(), STATUS, loadAssets(), Row, Asset, Cutoff, cutoffOf() (+17 more)
-
-### Community 174 - "sign-off.ts"
 Cohesion: 0.24
-Nodes (11): SignOffState, checkTone, checkWord, needsNote(), noteLabel(), noteRequired(), PaymentCheck, PaymentCheckView() (+3 more)
+Nodes (15): amount(), BoxCells(), cx(), DateBoxes(), Form2316(), Form2316Set(), Item(), mmddyyyy() (+7 more)
 
-### Community 175 - "calendar/page.tsx"
-Cohesion: 0.17
-Nodes (23): cancelMeetingAction(), FormState, DisconnectButton(), addDays(), dayLabel(), ERRORS, TeamCalendar(), TeamCalendarPage() (+15 more)
+### Community 173 - "opening-checklist.tsx"
+Cohesion: 0.15
+Nodes (20): ChangeBooksStartForm(), Access, OpeningChecklist(), STATUS, Cutoff, cutoffOf(), PNL_TYPES, TbRowOut (+12 more)
 
-### Community 176 - "binder/page.tsx"
-Cohesion: 0.26
-Nodes (12): amt(), Binder(), BinderPage(), InvoiceTable(), MonthSection(), one(), RegisterTable(), TIE_STATUS (+4 more)
+### Community 174 - "upload/page.tsx"
+Cohesion: 0.20
+Nodes (23): shift(), ExcelUpload(), one(), ORDER, PortalUpload(), STREAM_INFO, Upload(), metadata (+15 more)
 
-### Community 177 - "portal/layout.tsx"
-Cohesion: 0.19
-Nodes (19): POST(), ACTIVITY, IdleWatcher(), readCookie(), writeCookie(), formatIdleCookie(), IDLE_COOKIE, IDLE_COOKIE_MAX_AGE (+11 more)
+### Community 175 - "[clientId]/page.tsx"
+Cohesion: 0.10
+Nodes (47): ClientCollectionsPage(), Deposit, Detail(), maskNumber(), AddChargeForm(), ApplyCreditButton(), CHARGE_SUGGESTIONS, LateSurchargeActions() (+39 more)
 
-### Community 178 - "payroll/types.ts"
+### Community 176 - "payroll/types.ts"
 Cohesion: 0.11
 Nodes (22): cellText(), CheckedEmployees, checkEmployeeImport(), code(), EMPLOYEE_IMPORT_COLUMNS, EMPLOYEE_SHEET, EmployeeImportRow, readEmployeeFile() (+14 more)
+
+### Community 177 - "theme-toggle.tsx"
+Cohesion: 0.12
+Nodes (24): applyTheme(), applyThemeWithTransition(), createBlurCircleMask(), currentTheme(), elementCenter(), installThemeTransitionStyle(), normalizedOrigin(), storedTheme() (+16 more)
+
+### Community 178 - "ledger/data.ts"
+Cohesion: 0.06
+Nodes (56): dayBefore(), GET(), safe(), AmendmentDecision(), ArapDecision(), ConfirmAllButton(), ConfirmButton(), RelockForm() (+48 more)
 
 ### Community 179 - "Payment Proof Clerk's desk"
 Cohesion: 0.13
 Nodes (12): Payment proofs, Rules, Steps, How you work, Your job, 1. The payment mailbox (once; docs/SETUP.md → *Payment confirmations mailbox*), 2. TalloCPA OS: Settings → AI employees → **Payment Proof Clerk**, Before you start (+4 more)
 
-### Community 180 - "opening.ts"
-Cohesion: 0.15
-Nodes (18): CheckedOpening, checkOpening(), fmt(), ItemRow, OpeningItem, OpeningLine, sheetOf(), TbRow (+10 more)
+### Community 180 - "binder/page.tsx"
+Cohesion: 0.33
+Nodes (9): amt(), Binder(), BinderPage(), InvoiceTable(), MonthSection(), one(), RegisterTable(), TIE_STATUS (+1 more)
 
-### Community 181 - "board.ts"
-Cohesion: 0.10
-Nodes (28): StepProgress(), CauseTag, causeTag(), DUE_GROUP_LABELS, DueGroup, FILED, FIVE_STEPS, fiveSteps() (+20 more)
+### Community 181 - "sign-in-form.tsx"
+Cohesion: 0.20
+Nodes (14): code, email, sendSignInEmail(), SignInState, signInWithGoogle(), verifySignInCode(), errors, Form() (+6 more)
 
 ### Community 182 - "scripts"
 Cohesion: 0.18
 Nodes (11): scripts, build, db:seed:generate, dev, email:auth-templates, lint, postinstall, start (+3 more)
 
-### Community 183 - "theme-toggle.tsx"
-Cohesion: 0.12
-Nodes (24): applyTheme(), applyThemeWithTransition(), createBlurCircleMask(), currentTheme(), elementCenter(), installThemeTransitionStyle(), normalizedOrigin(), storedTheme() (+16 more)
+### Community 183 - "@remixicon/react"
+Cohesion: 0.05
+Nodes (81): GET(), Bell(), emit(), listeners, markReadLocally(), notifyNotificationsChanged(), onChanged(), onFocus() (+73 more)
 
 ### Community 184 - "rates.ts"
-Cohesion: 0.25
-Nodes (17): roundHalfAway(), AmountRate, CorporateRate, corporateRates(), IncomeTaxTable, mcitRate(), percentageTaxNonbankRate(), percentageTaxRate() (+9 more)
+Cohesion: 0.14
+Nodes (25): cents(), EstimateCard, estimateCards(), EstimatesRaw, monthFmt, monthOf(), monthYearFmt, month() (+17 more)
 
-### Community 185 - "[employeeId]/page.tsx"
-Cohesion: 0.11
-Nodes (16): GlobalNotFound(), metadata, inter, metadata, montserrat, metadata, SiteLayout(), SiteNotFound() (+8 more)
+### Community 185 - "book/actions.ts"
+Cohesion: 0.23
+Nodes (15): cancelMeetingAction(), cancelMyMeetingAction(), CancelState, calendarNote(), CalendarOutcome, cancelledMessage(), cancelReason(), leadCancellationEmail() (+7 more)
 
 ### Community 186 - "ATTACK-CLASSES.md"
 Cohesion: 0.14
 Nodes (7): Attack Classes, Attack classes — choose and split based on Phase 1, Architecture summary and companion selection, Deterministic coverage ledger, Phase 1: Map the source and plan coverage, Prior-run input, Reconnaissance
 
-### Community 187 - "cards.ts"
-Cohesion: 0.13
-Nodes (18): arr(), dir, q(), rows, values, approvalOf(), CardFile, cardKey() (+10 more)
+### Community 187 - "runner-drafts.tsx"
+Cohesion: 0.14
+Nodes (19): DraftRow, PaymentProofSuggestions(), when, DraftRow, RunnerDrafts(), when, SendRunnerRequestsButtons(), AiDraftsPanel() (+11 more)
 
-### Community 188 - "catch-up-actions.ts"
-Cohesion: 0.10
-Nodes (28): loadBooking(), AccountStatus, BatchFindings, cents(), LEGAL, money(), monthLabel(), MonthTotal (+20 more)
+### Community 188 - "mapping-rules.tsx"
+Cohesion: 0.25
+Nodes (12): fmtDate(), MappingRuleRow, MappingRules(), RuleSummary(), shownStatus(), STATUS, Supabase, accountText() (+4 more)
 
-### Community 189 - "handler.ts"
-Cohesion: 0.03
-Nodes (76): RFC-2606, RFC-9728, SettingsValues, Ai, Row, BOOKS_LEVELS, BooksLevel, Department (+68 more)
+### Community 189 - "ai-load.ts"
+Cohesion: 0.04
+Nodes (34): auditRules, Borrowed, Queryable, aiLoadOptions(), aiWikiClients(), asSupabase(), loadAiClientWiki(), loadAiFirmWiki() (+26 more)
 
-### Community 190 - "bulk-actions.ts"
-Cohesion: 0.15
-Nodes (18): ApproveItem, approveSelectedAction(), BOOKED, BulkState, INVOICED, key(), DocumentCodes, slpCategoryFromCodes() (+10 more)
+### Community 190 - "calendar/page.tsx"
+Cohesion: 0.19
+Nodes (21): disconnectCalendarAction(), FormState, DisconnectButton(), addDays(), dayLabel(), ERRORS, TeamCalendar(), TeamCalendarPage() (+13 more)
 
-### Community 191 - "call-scripts/page.tsx"
-Cohesion: 0.20
-Nodes (17): CallScriptTemplatesPage(), TemplateCard(), Templates(), BlockView(), InlineView(), Items(), MarkdownView(), renderInline() (+9 more)
+### Community 191 - "audit-rules.test.ts"
+Cohesion: 0.14
+Nodes (22): arr(), dir, q(), rows, values, CardRow, Approval, approvalOf() (+14 more)
 
 ### Community 192 - "profile.ts"
 Cohesion: 0.06
-Nodes (51): BrandSettingsState, finishBrandUpload(), refresh(), saveBrandSectionAction(), SAVED, startBrandUpload(), BrandFileUpload(), upload() (+43 more)
+Nodes (60): BrandSettingsState, finishBrandUpload(), refresh(), saveBrandSectionAction(), SAVED, startBrandUpload(), BrandFileUpload(), upload() (+52 more)
 
-### Community 193 - "settings/actions.ts"
-Cohesion: 0.12
-Nodes (25): addHolidayAction(), addHolidayYearAction(), fieldErrors(), refreshAfterChange(), removeHolidayAction(), RuleRow, SettingsState, updateRuleAction() (+17 more)
+### Community 193 - "idle-watcher.tsx"
+Cohesion: 0.19
+Nodes (19): POST(), ACTIVITY, IdleWatcher(), readCookie(), writeCookie(), formatIdleCookie(), IDLE_COOKIE, IDLE_COOKIE_MAX_AGE (+11 more)
 
 ### Community 194 - "bir-mail-clerk/README.md"
 Cohesion: 0.17
@@ -1044,9 +1074,9 @@ Nodes (9): BIR mail, Rules, Steps, How you work, Your job, Before you start (Tal
 Cohesion: 0.17
 Nodes (9): How you work, Your job, Before you start (TalloCPA OS), Check it, Registration Runner's desk, Set up the desk (Cowork, once), Registration check, Rules (+1 more)
 
-### Community 196 - "approved-review.tsx"
+### Community 196 - "onboarding/page.tsx"
 Cohesion: 0.14
-Nodes (12): ApprovedReview(), ApprovedRow, Counts, Filter, BOOKS_STATUS, BooksStatus, BooksStatusRow, booksSummary() (+4 more)
+Nodes (18): RemoveFileButton(), TickForm(), fmtDate(), Onboarding(), OnboardingPage(), ItemState, MANUAL_ITEM_LABELS, MANUAL_ITEMS (+10 more)
 
 ### Community 197 - "Onboard a client"
 Cohesion: 0.14
@@ -1056,17 +1086,17 @@ Nodes (11): Kick-off agenda, Onboard a client, Rules, Steps, How you work, Never
 Cohesion: 0.11
 Nodes (14): AUDIT_RECORDS, BOOKS, BRIEF_RECORDS, CLIENT_RECORDS, DOCUMENT_RECORDS, FIRM_REFERENCE, MEETING_RECORDS, NOTES (+6 more)
 
-### Community 199 - "new-business-leads.test.ts"
-Cohesion: 0.29
-Nodes (5): api, ctx, fn, rows, src
+### Community 199 - "app/documents/page.tsx"
+Cohesion: 0.06
+Nodes (45): ApprovedReview(), ApprovedRow, Counts, Filter, ClientSelect(), ApprovedTable(), BOOKED_TYPES, bundleLabels() (+37 more)
 
-### Community 200 - "zip.test.ts"
-Cohesion: 0.07
-Nodes (34): 17. Build order, auth, load, session, RPC, TABLES, BOOKS_WITHHELD, buildClientWikiIndex() (+26 more)
+### Community 200 - "command-search.tsx"
+Cohesion: 0.14
+Nodes (20): globalSearch(), SearchHit, SearchKind, CommandSearch(), Icon, isMac(), KINDS, noop() (+12 more)
 
-### Community 201 - "approval-memo.tsx"
-Cohesion: 0.15
-Nodes (16): ReviewNote, approvalMemo(), Memo, MemoInput, MemoMonth, ALWAYS, MonthActivity, REFS_FOR_FORM (+8 more)
+### Community 201 - "workpapers/load.ts"
+Cohesion: 0.14
+Nodes (23): RegisterLine, Adjustment, PeriodFile, ReviewNote, approvalMemo(), Memo, MemoInput, MemoMonth (+15 more)
 
 ### Community 202 - "batch-reviewer/README.md"
 Cohesion: 0.17
@@ -1076,17 +1106,17 @@ Nodes (9): Batch review, Rules, Steps, How you work, Your job, Batch Reviewer's 
 Cohesion: 0.18
 Nodes (10): Client-Side and Browser Hunting, Core discipline (include in every agent prompt for this domain), Cross-origin messaging and network attack classes (subagent_type: `general`), Cross-site information leak classes (subagent_type: `general`), DOM and object-state attack classes (subagent_type: `general`), Service-worker and browser-storage attack classes (subagent_type: `general`), UI-redress and navigation attack classes (subagent_type: `general`), Universal moves (apply across the above) (+2 more)
 
-### Community 206 - "quote.ts"
-Cohesion: 0.08
-Nodes (36): ProposalData, corp, items, EstimatedProfile, estimateProfile(), gapFor(), GapRow, has() (+28 more)
+### Community 206 - "template.ts"
+Cohesion: 0.10
+Nodes (21): AUDIT_FIRM_FALLBACK, AUDIT_ITEMS, AUDIT_LABEL, AUDIT_TAXPAYERS, BILLED, billedWhen(), BOOKKEEPING_LABEL, DOCUMENT_BANDS (+13 more)
 
 ### Community 207 - "Desktop, Mobile, and Local IPC Hunting"
 Cohesion: 0.18
 Nodes (10): Application-state and device-lifecycle attack classes (subagent_type: `general`), Core discipline (include in every agent prompt for this domain), Deep-link, callback, and navigation attack classes (subagent_type: `general`), Desktop, Mobile, and Local IPC Hunting, Local IPC and exported-component attack classes (subagent_type: `general`), Privileged-helper and local-file attack classes (subagent_type: `general`), Universal moves (apply across the above), Validation rules (apply before reporting ANY finding here) (+2 more)
 
 ### Community 208 - "firm-wiki.ts"
-Cohesion: 0.12
-Nodes (36): ThresholdEditorProps, ThresholdDirection, ThresholdUnit, AccountDef, aiPages(), appliesTo(), APPROVAL_TEXT, auditRulePages() (+28 more)
+Cohesion: 0.07
+Nodes (58): describeLimit(), COA_TEMPLATES, AccountDef, PlaybookIndustryRow, SectionFields, toWikiPlaybooks(), Plan, checkVault() (+50 more)
 
 ### Community 209 - "meeting-secretary/README.md"
 Cohesion: 0.12
@@ -1096,9 +1126,9 @@ Nodes (13): Catch-up of past meetings, For each client, Order, Rules, Minutes, R
 Cohesion: 0.32
 Nodes (4): root, signIn(), submit(), verify()
 
-### Community 211 - "task-form.tsx"
-Cohesion: 0.21
-Nodes (19): ClientOption, pesos, StaffOption, TaskDefaults, TaskWorkflow(), askClientAction(), createTaskAction(), fieldErrors() (+11 more)
+### Community 211 - "meetings/ai-tools.ts"
+Cohesion: 0.12
+Nodes (16): BriefKey, actionItemInput, briefSections, clientMeetings, draftClientBrief, isoDate, MEETING_READERS, MEETING_SECRETARY (+8 more)
 
 ### Community 212 - "Memory Safety, Binary, and Kernel Hunting"
 Cohesion: 0.18
@@ -1109,8 +1139,8 @@ Cohesion: 0.40
 Nodes (11): JsonStructureError, preflightJsonText(), beginContainer(), beginString(), beginValue(), closeContainer(), countValue(), currentContainer() (+3 more)
 
 ### Community 214 - "tests/client-wiki.test.ts"
-Cohesion: 0.24
-Nodes (6): CLIENT_WIKI_FUNCTIONS, CLIENT_WIKI_TABLES, CLIENT_WIKI_VIA_PARENT, INTERNAL, root, STAFF_WIDE
+Cohesion: 0.16
+Nodes (8): RPC, TABLES, CLIENT_WIKI_FUNCTIONS, CLIENT_WIKI_TABLES, CLIENT_WIKI_VIA_PARENT, INTERNAL, root, STAFF_WIDE
 
 ### Community 215 - "ai-desks/README.md"
 Cohesion: 0.17
@@ -1120,9 +1150,9 @@ Nodes (9): 1. TalloCPA OS (once), 2. Claude Code (once per computer), 3. Add you
 Cohesion: 0.14
 Nodes (13): 10. Recap and next steps (2 minutes), 1. Welcome and team (5 minutes), 2. Engagement confirmed (5 minutes), 3. Registration details (5 minutes), 4. Compliance calendar (10 minutes), 5. Books and chart of accounts (10 minutes), 6. Documents to send (10 minutes), 7. Open issues (5 minutes) (+5 more)
 
-### Community 217 - "supabaseServer"
-Cohesion: 0.03
-Nodes (92): nextConfig, next, updateClientAction(), addRuleAction(), decideRuleAction(), refresh(), RuleState, acceptBriefDraftAction() (+84 more)
+### Community 217 - "clients/[id]/page.tsx"
+Cohesion: 0.10
+Nodes (37): removeAssignmentAction(), setCatchUpAction(), setClientStatusAction(), setIncomeTaxMethodAction(), setPortalNetIncomeAction(), AuditRiskBadge(), PortalNetIncomeSwitch(), RemoveAssignmentButton() (+29 more)
 
 ### Community 218 - "AI, LLM, and Agent Hunting"
 Cohesion: 0.20
@@ -1156,109 +1186,101 @@ Nodes (9): Core discipline (include in every agent prompt for this domain), Data
 Cohesion: 0.22
 Nodes (8): CI and automation attack classes (subagent_type: `general`), Core discipline (include in every agent prompt for this domain), Dependency and build-input attack classes (subagent_type: `general`), Release and update attack classes (subagent_type: `general`), Supply Chain and Release Hunting, Universal moves (apply across the above), Validation rules (apply before reporting ANY finding here), When to use this file
 
-### Community 226 - "proof-actions.ts"
-Cohesion: 0.21
-Nodes (15): METHODS, ProofUpload(), send(), amount, date, ProofState, refresh(), rejectProofAction() (+7 more)
+### Community 226 - "clients/actions.ts"
+Cohesion: 0.07
+Nodes (44): addEngagementAction(), assignStaffAction(), ClientStatusTarget, createClientAction(), fieldErrors(), FormState, updateClientAction(), ClientForm() (+36 more)
 
 ### Community 227 - "Validation, Structured Output, Verification, and Reporting"
 Cohesion: 0.22
 Nodes (9): Candidate-verifier prompt, `FINDINGS-DETAIL.md`, `NEEDS-VALIDATION.md`, Phase 3: Independently validate every candidate, Phase 4: Write and validate `findings.json`, Phase 5: Verify the final records with fresh eyes, Phase 6: Produce target-neutral reports from final records, `REPORT.md` (+1 more)
 
-### Community 228 - "workpapers/load.ts"
-Cohesion: 0.14
-Nodes (15): RegisterLine, PeriodFile, AssetTotals, LedgerTotals, PayrollTotals, purchases(), sales(), base (+7 more)
+### Community 228 - "vitest"
+Cohesion: 0.06
+Nodes (11): vitest, LineCorrection, parseLineCorrection(), rateField(), ok, root, root, root (+3 more)
 
 ### Community 229 - "calendar/schedule.ts"
-Cohesion: 0.20
-Nodes (11): mySchedule, asDate(), isoDay(), KIND_ORDER, manilaDay, manilaTime, SCHEDULE_MAX_DAYS, ScheduleItem (+3 more)
+Cohesion: 0.21
+Nodes (10): asDate(), isoDay(), KIND_ORDER, manilaDay, manilaTime, SCHEDULE_MAX_DAYS, ScheduleItem, scheduleItems() (+2 more)
 
-### Community 230 - "meetings/ai-tools.ts"
-Cohesion: 0.11
-Nodes (17): BriefKey, actionItemInput, briefSections, clientMeetings, draftClientBrief, isoDate, MEETING_READERS, MEETING_SECRETARY (+9 more)
+### Community 230 - "Building UIs with BoardUI"
+Cohesion: 0.29
+Nodes (7): BoardUI Pro, Building UIs with BoardUI, Choosing components, Design rules, Going deeper, Known gotchas, The workflow
 
 ### Community 231 - "payroll/forms.tsx"
+Cohesion: 0.09
+Nodes (59): discardBatchAction(), carrySubmissionAction(), checkEmployeeFile(), deleteItemAction(), deletePriorEmployerAction(), fieldErrors(), fileOf(), friendly() (+51 more)
+
+### Community 232 - "generate-qap-fixture.mjs"
+Cohesion: 0.29
+Nodes (5): api, ctx, fn, rows, src
+
+### Community 233 - "periods/quarter.ts"
 Cohesion: 0.08
-Nodes (58): checkEmployeeFile(), deleteItemAction(), deletePriorEmployerAction(), EmployeeImportState, fieldErrors(), fileOf(), FormState, friendly() (+50 more)
-
-### Community 232 - "work/load.ts"
-Cohesion: 0.16
-Nodes (15): lastMonth(), loadMyWork(), wp(), MyWork, plural(), ym(), byUrgency(), filingItem() (+7 more)
-
-### Community 233 - "pending-review.tsx"
-Cohesion: 0.33
-Nodes (12): moveSelectedAction(), MoveState, plural(), requestUnlockToDeferAction(), unapproveSelectedAction(), MoveBar(), MoveItem, crossesYear() (+4 more)
+Nodes (44): moveSelectedAction(), MoveState, plural(), requestUnlockToDeferAction(), unapproveSelectedAction(), MoveBar(), MoveItem, crossesYear() (+36 more)
 
 ### Community 234 - "Discovery call script — Tallo CPA"
 Cohesion: 0.15
 Nodes (12): 1. Opening (2 minutes), 2. The business (10 minutes), 3. Registration (5 minutes), 4. Current compliance (8 minutes), 5. Records and systems (5 minutes), 6. Industry questions — [industry], 7. What you need from us (5 minutes), 8. How we work (3 minutes) (+4 more)
 
-### Community 235 - "[batchId]/review-form.tsx"
-Cohesion: 0.29
-Nodes (8): postStagedBatchAction(), BatchReviewForm(), post(), needsLook(), PARTY, ReviewRow, AccountRef, PartyStatus
+### Community 236 - "ledger.test.ts"
+Cohesion: 0.33
+Nodes (3): asCommit(), failsAtCommit(), root
 
-### Community 236 - "formatAmount"
-Cohesion: 0.19
-Nodes (17): Batch(), BatchPage(), one(), toCentavos(), Accreditation(), amount(), AmountRow(), DateCells() (+9 more)
+### Community 237 - "templates.ts"
+Cohesion: 0.20
+Nodes (15): scriptParts(), ANSWER, DISCOVERY_TEMPLATE_MD, KICKOFF_TEMPLATE_MD, DISCOVERY_TEMPLATE, KICKOFF_TEMPLATE, placeholders(), plainText() (+7 more)
 
-### Community 237 - "tools/page.tsx"
-Cohesion: 0.19
-Nodes (19): AmendmentDecision(), ArapDecision(), BookPicker(), ConfirmAllButton(), ConfirmButton(), PermitForm(), RelockForm(), RepostRegisterButton() (+11 more)
+### Community 238 - "react"
+Cohesion: 0.07
+Nodes (47): react, BankAccountsRoute(), CustomersRoute(), JournalEntryRoute(), NewEntry(), NewEntryPage(), KINDS, PartyList() (+39 more)
 
-### Community 238 - "social-button.tsx"
-Cohesion: 0.09
-Nodes (27): sendSignInEmail(), SignInState, verifySignInCode(), errors, Form(), LoginPage(), notices, SignInForm() (+19 more)
-
-### Community 239 - "portal-app.tsx"
-Cohesion: 0.15
-Nodes (17): computeMode(), dismiss(), emit(), getServerSnapshot(), getSnapshot(), install(), InstallPromptEvent, listeners (+9 more)
+### Community 239 - "quote.ts"
+Cohesion: 0.06
+Nodes (67): corp, items, EstimatedProfile, estimateProfile(), gapFor(), GapRow, has(), items (+59 more)
 
 ### Community 240 - "meetings.test.ts"
 Cohesion: 0.18
-Nodes (9): FLAGGED, NOT_FLAGGED, COURT_FLAG_BANNER, SCOPE_TERMS, scopeReason(), ScopeTerm, scopeTerms(), Minutes (+1 more)
+Nodes (9): FLAGGED, NOT_FLAGGED, SCOPE_TERMS, scopeReason(), ScopeTerm, scopeTerms(), meetingInScope(), Minutes (+1 more)
 
-### Community 241 - "cancel-server.ts"
-Cohesion: 0.31
-Nodes (10): calendarNote(), CalendarOutcome, cancelledMessage(), leadCancellationEmail(), MAX_CANCEL_REASON, cancelClientMeeting(), cancelDiscoveryCall(), CancelResult (+2 more)
+### Community 241 - "proof-upload.tsx"
+Cohesion: 0.21
+Nodes (15): METHODS, ProofUpload(), send(), amount, date, ProofState, refresh(), rejectProofAction() (+7 more)
 
-### Community 242 - "fixed-assets/page.tsx"
-Cohesion: 0.14
-Nodes (26): addOpeningAssetAction(), AssetState, refresh(), runDepreciationAction(), setupAssetAction(), Message(), OpeningAssetForm(), RunDepreciationButton() (+18 more)
+### Community 242 - "wiki/client-wiki.test.ts"
+Cohesion: 0.12
+Nodes (16): auth, load, session, BOOKS_WITHHELD, buildClientWikiPage(), CLIENT_WIKI_HOME, CLIENT_WIKI_NOTICE, CLIENTS_INDEX_PATH (+8 more)
 
 ### Community 243 - "wiki/load.ts"
-Cohesion: 0.09
-Nodes (29): CardRow, Approval, Verification, AUDIT_RULE_COLUMNS, AuditRuleRow, toWikiAuditRule(), THRESHOLD_COLUMNS, PlaybookIndustryRow (+21 more)
+Cohesion: 0.06
+Nodes (70): RFC-2606, addWorkforceAction(), AiState, assignClientAction(), createAiLogin(), disconnectAppAction(), fieldErrors(), grantToolsAction() (+62 more)
 
-### Community 244 - "public.ts"
+### Community 244 - "board.ts"
+Cohesion: 0.21
+Nodes (13): StepProgress(), StepWho, CauseTag, DUE_GROUP_LABELS, DueGroup, FILED, FIVE_STEPS, fiveSteps() (+5 more)
+
+### Community 245 - "parts.ts"
+Cohesion: 0.10
+Nodes (25): ACCOUNTS, birLabel(), bookkeepingPart(), c(), cr(), dr(), EntryLine, grossSales() (+17 more)
+
+### Community 246 - "tests/proposal-email.test.ts"
+Cohesion: 0.29
+Nodes (4): HASH, LEAD, root, Row
+
+### Community 247 - "opening.ts"
 Cohesion: 0.18
-Nodes (13): acceptProposalAction(), AcceptState, QuerySource, instantView(), brandSchedule(), contentHash(), FUNNEL_BRAND, instantQuote() (+5 more)
+Nodes (14): CheckedOpening, checkOpening(), fmt(), ItemRow, sheetOf(), TbRow, accounts, buildOpeningTemplate() (+6 more)
 
-### Community 245 - "transactions-actions.ts"
-Cohesion: 0.28
-Nodes (15): books(), checkInvoice(), checkSettlement(), invoiceModule(), revalidate(), saveInvoiceAction(), saveSettlementAction(), settlementModule() (+7 more)
-
-### Community 246 - "month-complete.tsx"
-Cohesion: 0.18
-Nodes (14): MonthComplete(), SentRow, StandingRow, TimelineRow, CloseCycleButton(), Message(), closeCycleAction(), confirmMonthAction() (+6 more)
-
-### Community 247 - "bundle.ts"
-Cohesion: 0.17
-Nodes (13): MAX_BUNDLE_PAGES, ocrManySchema, OcrPart, page, parseMany(), pdfPageCount(), planRead(), ReadPlan (+5 more)
-
-### Community 248 - "vitest"
-Cohesion: 0.12
-Nodes (27): addContactBusinessAction(), ContactFormState, createContactAction(), errorsOf(), refresh(), removeContactBusinessAction(), saveContactDetailsAction(), updateContactAccessAction() (+19 more)
+### Community 248 - "split-bundled-pdfs.test.ts"
+Cohesion: 0.29
+Nodes (3): bundle(), Part, root
 
 ### Community 249 - "app/settings/page.tsx"
-Cohesion: 0.27
-Nodes (12): RemoveHolidayButton(), appliesTo(), DeadlineSettings(), fmtDate(), kindLabel, periodNote(), describeDue(), describePeriods() (+4 more)
+Cohesion: 0.17
+Nodes (23): appliesTo(), DeadlineSettings(), fmtDate(), kindLabel, PaymentSettings(), periodNote(), SettingsPage(), AddPaymentAccountForm() (+15 more)
 
-### Community 250 - "mailboxes/page.tsx"
-Cohesion: 0.24
-Nodes (13): checkMailboxesNowAction(), MailboxState, setMailboxPurposesAction(), CheckMailboxesButton(), DisconnectMailboxButton(), MailboxPurposesForm(), Result(), ERRORS (+5 more)
-
-### Community 251 - "returns/load.ts"
+### Community 251 - "toCentavos"
 Cohesion: 0.04
-Nodes (81): BirGroup, BirLine, BirLineKey, isBirLine(), FinancialStatements, ATC_MASTER, AtcInfo, lookupAtc() (+73 more)
+Nodes (89): Lines(), lineStyle, Problems(), sameFigures(), Schedule(), when(), Worksheet(), WorksheetPage() (+81 more)
 
 ### Community 252 - "acting-approver.test.ts"
 Cohesion: 0.29
@@ -1268,13 +1290,13 @@ Nodes (3): as(), root, signIn()
 Cohesion: 0.22
 Nodes (8): BIR benchmark rates (RMO 5-2012, Annex "B"), Columns, Files, House rule, Limits, Owner's note (29 Nov 2026), Rows for the firm's first industries, What it is
 
-### Community 254 - "confirmation.ts"
-Cohesion: 0.25
-Nodes (13): readBirMail, confirmationLines(), field(), FilingConfirmation, formatTin(), lastDay(), monthEnd(), MONTHS (+5 more)
+### Community 254 - "copy-opencv.mjs"
+Cohesion: 0.33
+Nodes (4): outDir, pkgDir, require, { version }
 
-### Community 255 - "filed-returns.ts"
-Cohesion: 0.21
-Nodes (11): TAX_TYPE_GROUPS, FiledFileRow, FiledReturn, FiledReturnRow, filedYears(), groupFiledReturns(), LegacyFileRow, returnYear() (+3 more)
+### Community 255 - "workpapers/page.tsx"
+Cohesion: 0.12
+Nodes (29): ExplainState, explainTieAction(), noteAction(), raiseNoteAction(), SIGNED, signWorkpaperAction(), tickAdjustmentAction(), ExplainForm() (+21 more)
 
 ### Community 256 - "NIRC Sec. 203 and 222 — Periods to assess and collect"
 Cohesion: 0.29
@@ -1302,91 +1324,167 @@ Nodes (6): Deadlines and periods, In one paragraph, Key provisions, Open questio
 
 ### Community 263 - "returns/books.test.ts"
 Cohesion: 0.18
-Nodes (9): client, row(), form1701, form1702RT, form1701Q, form1702Q, form2551Q, form2550Q (+1 more)
+Nodes (18): year, individual, individual, amounts(), cert2307(), ctxFor(), doc(), DocInput (+10 more)
 
 ### Community 264 - "RR No. 12-99 (as amended) — Due process before an assessment"
 Cohesion: 0.33
 Nodes (6): Deadlines and periods, In one paragraph, Key provisions and the chain of amendments, Open questions for the Owner, RR No. 12-99 (as amended) — Due process before an assessment, What it means for our clients
 
-### Community 265 - "lock.ts"
-Cohesion: 0.23
-Nodes (10): amount(), INCOME_TAX, LockFiling, lockFormsFor(), lockingFiling(), lockKind(), PAYROLL, PURCHASES (+2 more)
+### Community 266 - "payroll-read.tsx"
+Cohesion: 0.07
+Nodes (47): file(), GET(), safe(), applyColumnsAction(), done(), payrollDocument(), PayrollReadState, readPayrollAction() (+39 more)
 
-### Community 266 - "read/match.ts"
-Cohesion: 0.26
-Nodes (11): matchesOf(), digits(), editDistance(), EmployeeMatch, keyNo(), matchEmployee(), MatchStatus, nameScore() (+3 more)
+### Community 267 - "cwt-2307-tracker.test.ts"
+Cohesion: 0.38
+Nodes (5): TrackerData, approve(), as(), root, send2307()
 
-### Community 267 - "package.json"
-Cohesion: 0.18
-Nodes (10): motion@^12.43.0, @supabase/ssr@^0.12.7, tsx@^4.23.15, name, packageManager, private, version, motion (+2 more)
+### Community 268 - "funnel.test.ts"
+Cohesion: 0.33
+Nodes (3): HASH, LEAD, root
 
-### Community 268 - "client-brief.test.ts"
-Cohesion: 0.18
-Nodes (4): clientBrief, CLIENT_TABLES, REFERENCE_TABLES, root
+### Community 269 - "morning.ts"
+Cohesion: 0.20
+Nodes (15): Gap, AUDIT_EMAIL_DAYS, AuditDeadline, auditLine(), line(), longDay(), NEEDS, ownerEmail() (+7 more)
 
-### Community 269 - "deadlines/dates.ts"
-Cohesion: 0.51
-Nodes (7): shift(), addMonths(), toIso(), ymd(), monthChoices(), nextCutoff(), openMonth()
+### Community 271 - "[id]/review-form.tsx"
+Cohesion: 0.09
+Nodes (27): DirectoryParty, ENTRY_STATUS, fmtDay(), fmtMonthOf(), ONLY_FOR, typeLabel, CODE_SOURCE_LABELS, PORTION_LABELS (+19 more)
 
-### Community 271 - "workpapers/load.ts"
-Cohesion: 0.31
-Nodes (9): buildYear(), month1601C(), alphalistOf(), Adjustment, c(), loadPeriodFile(), monthEnd(), quarterStart() (+1 more)
-
-### Community 272 - "catch-up-forms.tsx"
-Cohesion: 0.42
-Nodes (7): amount, CatchUpState, confirmCatchUpAction(), recordCatchUpAction(), refresh(), text(), CatchUpRecorded
-
-### Community 273 - "review-queue.ts"
-Cohesion: 0.31
-Nodes (5): Row, QueueFiling, QueueViewer, ReviewQueue, reviewQueue()
-
-### Community 274 - "benchmarks/page.tsx"
-Cohesion: 0.36
-Nodes (8): LineFigures, Benchmarks(), BenchmarksPage(), fmtDate(), fmtStamp(), LineRow, SetRow, rateText()
-
-### Community 275 - "BoardUI page patterns"
+### Community 272 - "lead-attribution.test.ts"
 Cohesion: 0.29
-Nodes (7): AI chat page, Auth page, BoardUI page patterns, Dashboard page, Settings, Table page, When a template fits, use it
+Nodes (4): LEAD, LinkRow, ReportRow, root
 
-### Community 276 - "books/periods.ts"
-Cohesion: 0.52
-Nodes (5): BOOKS_MONTH_STATUS_LABELS, isLocked(), monthsInPeriod(), onlyBooksReady(), periodLocked()
+### Community 273 - "filings/actions.ts"
+Cohesion: 0.18
+Nodes (19): advanceFilingAction(), amendFilingAction(), amount, reviewHolding(), stepData(), text(), tieOutsBlocking(), workpapersFrom() (+11 more)
+
+### Community 275 - "[batchId]/page.tsx"
+Cohesion: 0.24
+Nodes (12): postStagedBatchAction(), BatchReviewPage(), monthLabel(), Review(), BatchReviewForm(), post(), DiscardBatch(), needsLook() (+4 more)
+
+### Community 276 - "leads-pipeline.test.ts"
+Cohesion: 0.33
+Nodes (3): HASH, LEAD, root
 
 ### Community 277 - "new-business-leads.test.ts"
 Cohesion: 0.33
 Nodes (5): as(), HASH, LEAD, root, win()
 
-### Community 278 - "eslint.config.mjs"
+### Community 279 - "month-complete.tsx"
+Cohesion: 0.22
+Nodes (13): MonthComplete(), SentRow, StandingRow, TimelineRow, CloseCycleButton(), Message(), NothingToSubmitButton(), closeCycleAction() (+5 more)
+
+### Community 280 - "returns-sign-off.test.ts"
+Cohesion: 0.40
+Nodes (3): as(), attach(), root
+
+### Community 281 - "fixed-assets.test.ts"
+Cohesion: 0.50
+Nodes (3): as(), purchase(), root
+
+### Community 282 - "workpapers.test.ts"
+Cohesion: 0.05
+Nodes (22): as(), client(), root, approved(), as(), root, approved(), as() (+14 more)
+
+### Community 283 - "social-button.tsx"
+Cohesion: 0.20
+Nodes (12): DARK_INVERTED_BRANDS, SocialBrand, SocialBrandConfig, SocialButtonAppearance, SocialButtonBaseProps, SocialButtonLinkProps, SocialButtonProps, SocialButtonSize (+4 more)
+
+### Community 284 - "returns/books.test.ts"
+Cohesion: 0.16
+Nodes (10): client, form1701, form1702RT, BUSINESS_TAX_FORMS, form1701Q, form1702Q, form2551Q, form2550Q (+2 more)
+
+### Community 285 - "script-cards.tsx"
 Cohesion: 0.33
-Nodes (5): eslintConfig, eslint@^9, eslint-config-next@16.4.6, eslint, eslint-config-next
+Nodes (12): Disclosure(), fmtDate(), ProspectBriefCard(), ScriptCard(), EditScriptForm(), MarkBriefReviewedButton(), MarkReadyButton(), Result() (+4 more)
 
-### Community 282 - "client"
-Cohesion: 0.04
-Nodes (28): as(), client(), root, approved(), as(), root, approved(), as() (+20 more)
+### Community 286 - "filed-returns.ts"
+Cohesion: 0.23
+Nodes (10): FiledFileRow, FiledReturn, FiledReturnRow, filedYears(), groupFiledReturns(), LegacyFileRow, returnYear(), TaxTypeGroup (+2 more)
 
-### Community 291 - "parts.ts"
-Cohesion: 0.14
-Nodes (20): ACCOUNTS, birLabel(), bookkeepingPart(), c(), cr(), dr(), EntryLine, isBalanced() (+12 more)
+### Community 287 - "messages.ts"
+Cohesion: 0.29
+Nodes (10): cycleMessage(), CycleQuarter, cycleQuarter(), dayFmt, NoticeKind, payrollMessage(), quarterlyMessage(), showDay() (+2 more)
+
+### Community 288 - "scripts/load.ts"
+Cohesion: 0.23
+Nodes (11): callScripts, AI_AUTHOR, BriefSource, CallScript, ProspectBrief, Supabase, toScript(), questionsFromRow() (+3 more)
+
+### Community 289 - "contribution-remittances.test.ts"
+Cohesion: 0.40
+Nodes (3): as(), postRun(), root
+
+### Community 290 - "seed.ts"
+Cohesion: 0.25
+Nodes (8): DeadlineRule, seedDeadlineRules, SeedHoliday, seedHolidays, seedHolidays2026, seedHolidays2027, buildSeedSql(), q()
+
+### Community 291 - "client-brief.test.ts"
+Cohesion: 0.18
+Nodes (4): clientBrief, CLIENT_TABLES, REFERENCE_TABLES, root
+
+### Community 292 - "portal-nav.tsx"
+Cohesion: 0.38
+Nodes (7): activeTab(), GRID_COLS, mainTabs, registrationTab, requestsTab, Tab, under()
+
+### Community 293 - "industries/forms.tsx"
+Cohesion: 0.39
+Nodes (6): addIndustryAction(), IndustryState, refresh(), updateIndustryAction(), INDUSTRY_NAME_MAX, industryName()
+
+### Community 294 - "scripts/actions.ts"
+Cohesion: 0.44
+Nodes (8): isKind(), markScriptReadyAction(), pageOf(), refresh(), save(), saveScriptAction(), ScriptState, startScriptAction()
+
+### Community 295 - "form.tsx"
+Cohesion: 0.43
+Nodes (7): php, QuoteDetails(), StartForm(), back(), seeFee(), top(), Thanks()
+
+### Community 296 - "registration/ai-tools.ts"
+Cohesion: 0.07
+Nodes (24): auditCases, auditRiskCheck, upcomingFilings, caseId, draftAuthorityDocument, draftBirRegistrationForm, draftClientRequests, openedOn() (+16 more)
+
+### Community 297 - "docs.ts"
+Cohesion: 0.40
+Nodes (5): FIRM_DOC_FILES, FIRM_DOC_FOLDERS, markdownIn(), readFirmDocs(), WikiDoc
+
+### Community 298 - "thresholds.ts"
+Cohesion: 0.13
+Nodes (20): ThresholdEditorProps, RiskRow, classify(), num(), reaches(), RiskLevel, benchmarkGap, incomeTax (+12 more)
+
+### Community 299 - "workpapers/review.ts"
+Cohesion: 0.53
+Nodes (4): ALWAYS, refsToSign(), reviewGaps(), quiet
+
+### Community 300 - "books-2307.test.ts"
+Cohesion: 0.33
+Nodes (3): Data, root, Row
+
+### Community 302 - "decision.tsx"
+Cohesion: 0.70
+Nodes (3): decideMissing2307Action(), DecisionState, Decision()
+
+### Community 307 - "register-books.test.ts"
+Cohesion: 0.50
+Nodes (3): approved(), as(), root
 
 ## Knowledge Gaps
-- **31 isolated node(s):** `RFC-822`, `DO_NOT_TRACK`, `NODE_USE_ENV_PROXY`, `npx`, `RFC-2047` (+26 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 2742 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **19 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **31 isolated node(s):** `DO_NOT_TRACK`, `NODE_USE_ENV_PROXY`, `npx`, `RFC-4180`, `RFC-2047` (+26 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 2801 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **32 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `vitest` connect `vitest` to `LinkButton`, `deadlines.ts`, `showDate`, `call-scripts.test.ts`, `invoice-pages.tsx`, `statements.ts`, `cwt-tracker.ts`, `scores/page.tsx`, `playbook/page.tsx`, `money.ts`, `gemini.ts`, `quote/page.tsx`, `credentials.ts`, `payroll/payroll.test.ts`, `safeguards-load.ts`, `portal/layout.tsx`, `year.ts`, `webhook.ts`, `app/requests/page.tsx`, `minutes.ts`, `fees/[id]/page.tsx`, `oauth/rules.ts`, `risk-check.ts`, `public.ts`, `collections/ai-tools.ts`, `marketing/ai-tools.ts`, `payroll/payroll.test.ts`, `blocks.tsx`, `steps.ts`, `portal/reports/statements/page.tsx`, `qap.ts`, `app/documents/page.tsx`, `portal/reports/page.tsx`, `notes-panel.tsx`, `marketing/page.tsx`, `document-scanner.tsx`, `intake-picker.tsx`, `portal/page.tsx`, `arap.ts`, `leads/[id]/page.tsx`, `ingest.ts`, `ledger/books.ts`, `marketing/attribution.ts`, `[userId]/page.tsx`, `env.ts`, `ocr/fields.ts`, `index.ts`, `addDays`, `year-end/page.tsx`, `zod`, `registrations/[id]/page.tsx`, `app/page.tsx`, `[clientId]/page.tsx`, `payroll/data.ts`, `esubmission/gmail.ts`, `brief/page.tsx`, `batch/register.ts`, `[month]/page.tsx`, `read.test.ts`, `payment-proof/poll.ts`, `ui.ts`, `deadlines/page.tsx`, `leads/actions.ts`, `benchmark-check.ts`, `tasks/page.tsx`, `wiki/ai-tools.ts`, `benchmarks/actions.ts`, `book/actions.ts`, `supabaseAdmin`, `cycle/page.tsx`, `remittances/[id]/page.tsx`, `devDependencies`, `risk-check.ts`, `case-deadlines.ts`, `validate-coverage-ledger.test.cjs`, `benchmarks/page.tsx`, `portal-billing.test.ts`, `lock-bar.tsx`, `@remixicon/react`, `opening.ts`, `calendar/page.tsx`, `portal/layout.tsx`, `opening.ts`, `board.ts`, `rates.ts`, `cards.ts`, `catch-up-actions.ts`, `handler.ts`, `bulk-actions.ts`, `call-scripts/page.tsx`, `profile.ts`, `settings/actions.ts`, `approved-review.tsx`, `ai-employees.test.ts`, `zip.test.ts`, `approval-memo.tsx`, `quote.ts`, `ticked-allocation.test.ts`, `tests/client-wiki.test.ts`, `supabaseServer`, `workpapers/load.ts`, `calendar/schedule.ts`, `meetings/ai-tools.ts`, `work/load.ts`, `pending-review.tsx`, `meetings.test.ts`, `cancel-server.ts`, `fixed-assets/page.tsx`, `wiki/load.ts`, `public.ts`, `bundle.ts`, `vitest`, `app/settings/page.tsx`, `returns/load.ts`, `acting-approver.test.ts`, `confirmation.ts`, `filed-returns.ts`, `returns/books.test.ts`, `lock.ts`, `package.json`, `client-brief.test.ts`, `deadlines/dates.ts`, `review-queue.ts`, `books/periods.ts`, `new-business-leads.test.ts`, `client`, `parts.ts`?**
-  _High betweenness centrality (0.168) - this node is a cross-community bridge._
-- **What connects `RFC-822`, `DO_NOT_TRACK`, `NODE_USE_ENV_PROXY` to the rest of the system?**
+- **Why does `vitest` connect `vitest` to `form-2307.ts`, `deadlines.ts`, `classify.ts`, `call-scripts/page.tsx`, `portal/page.tsx`, `index.ts`, `statements.ts`, `cwt-tracker.ts`, `scores/page.tsx`, `playbook/page.tsx`, `returns/types.ts`, `gemini.ts`, `onboarding/ai-tools.ts`, `handler.ts`, `[id]/audit/page.tsx`, `safeguards-load.ts`, `@remixicon/react`, `webhook.ts`, `Skeleton`, `meetings/forms.tsx`, `pg`, `authorize/page.tsx`, `risk-check.ts`, `leads/actions.ts`, `cycle/page.tsx`, `steps.ts`, `leads/[id]/page.tsx`, `generate.ts`, `collections/ai-tools.ts`, `marketing/ai-tools.ts`, `pre-review-tools.ts`, `blocks.tsx`, `people/schema.ts`, `protocol.ts`, `tin.ts`, `money.ts`, `portal/reports/page.tsx`, `leads/notes.ts`, `document-scanner.tsx`, `dropdown.tsx`, `payroll/data.ts`, `documents/[id]/page.tsx`, `tax-codes.ts`, `fixed-assets/page.tsx`, `showDate`, `ledger/books.ts`, `[id]/review-form.tsx`, `work/load.ts`, `gemini.ts`, `marketing/attribution.ts`, `ref_node_path`, `year-end/page.tsx`, `documents/actions.ts`, `zod`, `formatAmount`, `Badge`, `payroll/payroll.test.ts`, `benchmark-check.ts`, `batch/register.ts`, `client-load.ts`, `read.test.ts`, `filings/[id]/page.tsx`, `payment-proof/poll.ts`, `status.ts`, `calendar/staff.ts`, `tasks/page.tsx`, `wiki/ai-tools.ts`, `batch/review.ts`, `registrations/[id]/page.tsx`, `ref_node_fs`, `calendar/page.tsx`, `supabaseAdmin`, `quote/page.tsx`, `statement.ts`, `supabaseServer`, `package.json`, `books/forms.tsx`, `authority-templates.ts`, `settings/actions.ts`, `payment-proof/poll.ts`, `quarters/actions.ts`, `z-reading/fields.ts`, `portal-billing.test.ts`, `lock-bar.tsx`, `runner.ts`, `addDays`, `opening-checklist.tsx`, `upload/page.tsx`, `[clientId]/page.tsx`, `ledger/data.ts`, `@remixicon/react`, `rates.ts`, `book/actions.ts`, `ai-load.ts`, `calendar/page.tsx`, `audit-rules.test.ts`, `profile.ts`, `idle-watcher.tsx`, `onboarding/page.tsx`, `ai-employees.test.ts`, `app/documents/page.tsx`, `workpapers/load.ts`, `template.ts`, `firm-wiki.ts`, `ticked-allocation.test.ts`, `meetings/ai-tools.ts`, `tests/client-wiki.test.ts`, `clients/actions.ts`, `calendar/schedule.ts`, `payroll/forms.tsx`, `periods/quarter.ts`, `db.test.ts`, `ledger.test.ts`, `templates.ts`, `quote.ts`, `meetings.test.ts`, `wiki/client-wiki.test.ts`, `wiki/load.ts`, `board.ts`, `parts.ts`, `tests/proposal-email.test.ts`, `opening.ts`, `split-bundled-pdfs.test.ts`, `app/settings/page.tsx`, `zip.test.ts`, `toCentavos`, `acting-approver.test.ts`, `returns/books.test.ts`, `contact-access.test.ts`, `cwt-2307-tracker.test.ts`, `funnel.test.ts`, `[id]/review-form.tsx`, `lead-attribution.test.ts`, `inactive-client-portal.test.ts`, `leads-pipeline.test.ts`, `new-business-leads.test.ts`, `notifications.test.ts`, `returns-sign-off.test.ts`, `fixed-assets.test.ts`, `workpapers.test.ts`, `returns/books.test.ts`, `filed-returns.ts`, `messages.ts`, `contribution-remittances.test.ts`, `client-brief.test.ts`, `portal-nav.tsx`, `industries/forms.tsx`, `registration/ai-tools.ts`, `thresholds.ts`, `workpapers/review.ts`, `books-2307.test.ts`, `telegram-uploads.test.ts`, `all-rows.ts`, `connected-mailboxes.test.ts`, `fast-client-access.test.ts`, `lock-by-return-type.test.ts`, `register-books.test.ts`, `returns-books.test.ts`, `batch-review.test.ts`, `payroll-books.test.ts`?**
+  _High betweenness centrality (0.170) - this node is a cross-community bridge._
+- **What connects `DO_NOT_TRACK`, `NODE_USE_ENV_PROXY`, `npx` to the rest of the system?**
   _31 weakly-connected nodes found - possible documentation gaps or missing edges._
-- **Should `LinkButton` be split into smaller, more focused modules?**
-  _Cohesion score 0.11649659863945579 - nodes in this community are weakly interconnected._
-- **Why does `next` connect `supabaseServer` to `LinkButton`, `deadlines.ts`, `react`, `showDate`, `cx`, `invoice-pages.tsx`, `statements.ts`, `cwt-tracker.ts`, `scores/page.tsx`, `playbook/page.tsx`, `gemini.ts`, `quote/page.tsx`, `credentials.ts`, `[id]/audit/page.tsx`, `portal/layout.tsx`, `webhook.ts`, `app/requests/page.tsx`, `minutes.ts`, `fees/[id]/page.tsx`, `oauth/rules.ts`, `risk-check.ts`, `bir-mail/[id]/page.tsx`, `template.ts`, `blocks.tsx`, `steps.ts`, `payment-forms.tsx`, `ai-employees/[key]/page.tsx`, `qap.ts`, `how-we-work/page.tsx`, `app/documents/page.tsx`, `Card`, `settlement-pages.tsx`, `portal/reports/page.tsx`, `notes-panel.tsx`, `marketing/page.tsx`, `intake-picker.tsx`, `LinkButton`, `portal/page.tsx`, `ingest.ts`, `ledger/books.ts`, `marketing/attribution.ts`, `env.ts`, `index.ts`, `filings/[id]/page.tsx`, `Button`, `year-end/page.tsx`, `calendar/page.tsx`, `module-pages.tsx`, `registrations/[id]/page.tsx`, `app/page.tsx`, `[clientId]/page.tsx`, `payroll/data.ts`, `esubmission/gmail.ts`, `brief/page.tsx`, `batch/register.ts`, `[month]/page.tsx`, `filings/actions.ts`, `read.test.ts`, `coa-rules.ts`, `ui.ts`, `dependencies`, `leads/actions.ts`, `tasks/page.tsx`, `meetings/forms.tsx`, `benchmarks/actions.ts`, `book/actions.ts`, `supabaseAdmin`, `workpapers/page.tsx`, `cycle/page.tsx`, `remittances/[id]/page.tsx`, `getIdentity`, `ledger/data.ts`, `ledger/data.ts`, `lib/books/actions.ts`, `lock-bar.tsx`, `templates.ts`, `opengraph-image.tsx`, `@remixicon/react`, `documents/[id]/page.tsx`, `getIdentity`, `form-2316.tsx`, `opening.ts`, `sign-off.ts`, `calendar/page.tsx`, `binder/page.tsx`, `portal/layout.tsx`, `[employeeId]/page.tsx`, `bulk-actions.ts`, `call-scripts/page.tsx`, `profile.ts`, `settings/actions.ts`, `approved-review.tsx`, `zip.test.ts`, `task-form.tsx`, `proof-actions.ts`, `payroll/forms.tsx`, `pending-review.tsx`, `formatAmount`, `tools/page.tsx`, `portal-app.tsx`, `fixed-assets/page.tsx`, `public.ts`, `transactions-actions.ts`, `month-complete.tsx`, `vitest`, `app/settings/page.tsx`, `package.json`, `catch-up-forms.tsx`, `benchmarks/page.tsx`?**
-  _High betweenness centrality (0.115) - this node is a cross-community bridge._
+- **Should `form-2307.ts` be split into smaller, more focused modules?**
+  _Cohesion score 0.08874912648497554 - nodes in this community are weakly interconnected._
+- **Why does `next` connect `supabaseServer` to `form-2307.ts`, `deadlines.ts`, `module-pages.tsx`, `call-scripts/page.tsx`, `portal/page.tsx`, `cwt-tracker.ts`, `scores/page.tsx`, `playbook/page.tsx`, `gemini.ts`, `bir-mail/[id]/page.tsx`, `[id]/audit/page.tsx`, `booksContext`, `@remixicon/react`, `webhook.ts`, `Skeleton`, `meetings/forms.tsx`, `payroll/register.ts`, `modal.tsx`, `authorize/page.tsx`, `risk-check.ts`, `leads/actions.ts`, `cycle/page.tsx`, `steps.ts`, `leads/[id]/page.tsx`, `blocks.tsx`, `people/schema.ts`, `cx.ts`, `cx`, `tin.ts`, `proposal-view.tsx`, `portal/reports/page.tsx`, `leads/notes.ts`, `marketing/page.tsx`, `dropdown.tsx`, `payroll/data.ts`, `documents/[id]/page.tsx`, `fixed-assets/page.tsx`, `showDate`, `ledger/books.ts`, `[id]/review-form.tsx`, `quarters/actions.ts`, `deadlines/actions.ts`, `marketing/attribution.ts`, `year-end/page.tsx`, `onboarding/forms.tsx`, `documents/actions.ts`, `formatAmount`, `Badge`, `requireOwner`, `batch/register.ts`, `post-button.tsx`, `client-load.ts`, `filings/[id]/page.tsx`, `payroll/forms.tsx`, `dependencies`, `calendar/staff.ts`, `site-document.tsx`, `tasks/page.tsx`, `registrations/[id]/page.tsx`, `calendar/page.tsx`, `supabaseAdmin`, `quote/page.tsx`, `documents/labels.ts`, `statement.ts`, `app/layout.tsx`, `package.json`, `books/forms.tsx`, `settings/actions.ts`, `payment-proof/poll.ts`, `quarters/actions.ts`, `lock-bar.tsx`, `opengraph-image.tsx`, `transactions-actions.ts`, `getIdentity`, `form-2316.tsx`, `opening-checklist.tsx`, `upload/page.tsx`, `[clientId]/page.tsx`, `ledger/data.ts`, `binder/page.tsx`, `sign-in-form.tsx`, `@remixicon/react`, `book/actions.ts`, `mapping-rules.tsx`, `calendar/page.tsx`, `profile.ts`, `idle-watcher.tsx`, `onboarding/page.tsx`, `app/documents/page.tsx`, `command-search.tsx`, `clients/[id]/page.tsx`, `clients/actions.ts`, `payroll/forms.tsx`, `periods/quarter.ts`, `react`, `proof-upload.tsx`, `wiki/client-wiki.test.ts`, `wiki/load.ts`, `app/settings/page.tsx`, `toCentavos`, `workpapers/page.tsx`, `payroll-read.tsx`, `[id]/review-form.tsx`, `filings/actions.ts`, `[batchId]/page.tsx`, `month-complete.tsx`, `portal-nav.tsx`, `industries/forms.tsx`, `scripts/actions.ts`, `decision.tsx`?**
+  _High betweenness centrality (0.108) - this node is a cross-community bridge._
 - **Should `deadlines.ts` be split into smaller, more focused modules?**
-  _Cohesion score 0.08357685563997662 - nodes in this community are weakly interconnected._
-- **Why does `react` connect `react` to `LinkButton`, `deadlines.ts`, `showDate`, `cx`, `invoice-pages.tsx`, `statements.ts`, `cwt-tracker.ts`, `scores/page.tsx`, `playbook/page.tsx`, `quote/page.tsx`, `[id]/audit/page.tsx`, `portal/layout.tsx`, `webhook.ts`, `app/requests/page.tsx`, `minutes.ts`, `fees/[id]/page.tsx`, `modal.tsx`, `oauth/rules.ts`, `bir-mail/[id]/page.tsx`, `template.ts`, `blocks.tsx`, `steps.ts`, `stat-cards.tsx`, `payment-forms.tsx`, `ai-employees/[key]/page.tsx`, `qap.ts`, `how-we-work/page.tsx`, `combobox.tsx`, `app/documents/page.tsx`, `Card`, `settlement-pages.tsx`, `portal/reports/page.tsx`, `notes-panel.tsx`, `marketing/page.tsx`, `document-scanner.tsx`, `intake-picker.tsx`, `LinkButton`, `portal/page.tsx`, `ledger/books.ts`, `marketing/attribution.ts`, `index.ts`, `filings/[id]/page.tsx`, `Button`, `year-end/page.tsx`, `calendar/page.tsx`, `module-pages.tsx`, `link-button.tsx`, `registrations/[id]/page.tsx`, `app/page.tsx`, `[clientId]/page.tsx`, `payroll/data.ts`, `esubmission/gmail.ts`, `brief/page.tsx`, `batch/register.ts`, `[month]/page.tsx`, `read.test.ts`, `coa-rules.ts`, `ui.ts`, `dependencies`, `deadlines/page.tsx`, `tasks/page.tsx`, `meetings/forms.tsx`, `book/actions.ts`, `supabaseAdmin`, `workpapers/page.tsx`, `cycle/page.tsx`, `remittances/[id]/page.tsx`, `getIdentity`, `ledger/data.ts`, `lock-bar.tsx`, `templates.ts`, `@remixicon/react`, `documents/[id]/page.tsx`, `getIdentity`, `sign-off.ts`, `calendar/page.tsx`, `binder/page.tsx`, `portal/layout.tsx`, `theme-toggle.tsx`, `[employeeId]/page.tsx`, `call-scripts/page.tsx`, `profile.ts`, `approved-review.tsx`, `quote.ts`, `task-form.tsx`, `supabaseServer`, `proof-actions.ts`, `payroll/forms.tsx`, `pending-review.tsx`, `[batchId]/review-form.tsx`, `formatAmount`, `tools/page.tsx`, `social-button.tsx`, `portal-app.tsx`, `fixed-assets/page.tsx`, `month-complete.tsx`, `app/settings/page.tsx`, `mailboxes/page.tsx`, `package.json`, `catch-up-forms.tsx`, `benchmarks/page.tsx`?**
-  _High betweenness centrality (0.074) - this node is a cross-community bridge._
+  _Cohesion score 0.11923076923076924 - nodes in this community are weakly interconnected._
+- **Why does `supabaseServer()` connect `supabaseServer` to `deadlines.ts`, `scores/page.tsx`, `playbook/page.tsx`, `handler.ts`, `bir-mail/[id]/page.tsx`, `[id]/audit/page.tsx`, `@remixicon/react`, `Skeleton`, `meetings/forms.tsx`, `authorize/page.tsx`, `leads/actions.ts`, `cycle/page.tsx`, `steps.ts`, `leads/[id]/page.tsx`, `people/schema.ts`, `tin.ts`, `proposal-view.tsx`, `leads/notes.ts`, `marketing/page.tsx`, `payroll/data.ts`, `documents/[id]/page.tsx`, `fixed-assets/page.tsx`, `showDate`, `[id]/review-form.tsx`, `marketing/attribution.ts`, `Notice`, `onboarding/forms.tsx`, `documents/actions.ts`, `Badge`, `requireOwner`, `lib/books/actions.ts`, `batch/register.ts`, `post-button.tsx`, `client-load.ts`, `filings/[id]/page.tsx`, `calendar/staff.ts`, `tasks/page.tsx`, `registrations/[id]/page.tsx`, `calendar/page.tsx`, `supabaseAdmin`, `quote/page.tsx`, `documents/labels.ts`, `statement.ts`, `app/layout.tsx`, `books/forms.tsx`, `settings/actions.ts`, `quarters/actions.ts`, `lock-bar.tsx`, `transactions-actions.ts`, `getIdentity`, `[clientId]/page.tsx`, `ledger/data.ts`, `binder/page.tsx`, `sign-in-form.tsx`, `@remixicon/react`, `book/actions.ts`, `runner-drafts.tsx`, `mapping-rules.tsx`, `calendar/page.tsx`, `profile.ts`, `idle-watcher.tsx`, `onboarding/page.tsx`, `app/documents/page.tsx`, `command-search.tsx`, `clients/[id]/page.tsx`, `clients/actions.ts`, `payroll/forms.tsx`, `periods/quarter.ts`, `quote.ts`, `proof-upload.tsx`, `wiki/load.ts`, `app/settings/page.tsx`, `toCentavos`, `workpapers/page.tsx`, `payroll-read.tsx`, `filings/actions.ts`, `month-complete.tsx`, `scripts/load.ts`, `industries/forms.tsx`, `scripts/actions.ts`, `decision.tsx`?**
+  _High betweenness centrality (0.082) - this node is a cross-community bridge._
 - **Should `migrate.yml` be split into smaller, more focused modules?**
   _Cohesion score 0.07407407407407407 - nodes in this community are weakly interconnected._

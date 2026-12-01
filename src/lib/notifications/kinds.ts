@@ -28,6 +28,7 @@ export const NOTIFICATION_KINDS = {
   return_approved: { group: "returns", audience: "staff", label: "A return is approved and ready to file", action: "File the return" },
   esubmission_result: { group: "returns", audience: "staff", label: "eSubmission validated or came back with errors", action: "Open the return" },
   unlock_requested: { group: "returns", audience: "staff", label: "Someone asked to lock or unlock a month", action: "Decide the request", ownerOnly: true, approver: true },
+  quarter_close_requested: { group: "returns", audience: "staff", label: "A preparer asked to close a quarter of a client's books", action: "Open the quarter" },
   unlock_decided: { group: "returns", audience: "staff", label: "My lock or unlock request was decided", action: "Open the books" },
   bir_notice_flagged: { group: "returns", audience: "staff", label: "The BIR Mail Clerk found an urgent BIR notice (LOA, PAN, FAN, FLD, subpoena)", action: "Open the notice", ownerOnly: true },
   return_filed: { group: "returns", audience: "client", label: "A return was filed", action: "See your returns" },

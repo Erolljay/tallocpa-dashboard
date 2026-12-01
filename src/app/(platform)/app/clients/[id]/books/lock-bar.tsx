@@ -1,4 +1,5 @@
 import { RiLockLine, RiLockUnlockLine, RiTimeLine } from "@remixicon/react";
+import Link from "next/link";
 import { Suspense } from "react";
 import { BOOKS_MONTH_STATUS_LABELS, isLocked } from "@/lib/books/periods";
 import { manilaToday } from "@/lib/filings/run";
@@ -31,7 +32,10 @@ const ICON = { open: RiLockUnlockLine, lock_requested: RiTimeLine, locked: RiLoc
 /** One month's status pill, its detail and the viewer's control. Used by the bar and the months page. */
 export function MonthLock({ clientId, month: m, ctx, compact = false }: { clientId: string; month: LockMonth; ctx: LockContext; compact?: boolean }) {
   const month = m.month.slice(0, 10);
-  const action = lockActionFor({ ...m, month }, ctx.viewer, manilaToday());
+  // From the quarterly close a month locks with its quarter: only the unlock stays month by month.
+  const quarterly = ctx.quarterlyFrom != null && month >= ctx.quarterlyFrom.slice(0, 10);
+  const offered = lockActionFor({ ...m, month }, ctx.viewer, manilaToday());
+  const action = quarterly && (offered?.kind === "lock" || offered?.kind === "request_lock") ? null : offered;
   const nameOf = (id: string | null) => (id ? (ctx.names[id] ?? null) : null);
   const Icon = ICON[m.status];
   const locked = isLocked(m.status);
@@ -50,6 +54,9 @@ export function MonthLock({ clientId, month: m, ctx, compact = false }: { client
         </span>
         {m.request_reason && (m.status === "unlock_requested" || m.status === "lock_requested") && (
           <p className="text-caption-1-regular text-text-tertiary">Reason: {m.request_reason}</p>
+        )}
+        {quarterly && m.status === "open" && m.in_books && (
+          <Link href={`/app/clients/${clientId}/books/quarters`} className="text-caption-1-regular text-button-ghost-foreground hover:underline">Locks with its quarter</Link>
         )}
         {m.status === "open" && m.in_books && m.waiting_documents > 0 && !action && (
           <p className="text-caption-1-regular text-text-tertiary">{m.waiting_documents} in the Inbox</p>

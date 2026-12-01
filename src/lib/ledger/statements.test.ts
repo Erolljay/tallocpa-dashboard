@@ -173,3 +173,38 @@ describe("buildStatements", () => {
     expect(sfpOnly.position.columns).toHaveLength(2);
   });
 });
+
+describe("a quarter shows its months", () => {
+  const cash = (opening: number, move: number) => row("1010", "Cash in Bank", "cash_and_equivalents", opening, move);
+  // April to June of a calendar year: sales 10,000, 20,000 and 30,000; 40,000 in the first quarter.
+  const month = (start: string, opening: number, sales: number) => ({ start, rows: [cash(opening, sales), row("4010", "Sales", "revenue", -opening, -sales)] });
+  const fs = buildStatements({
+    kind: "quarterly", periodStart: "2027-04-01", periodEnd: "2027-06-30", yearStart: "2027-01-01", client,
+    year: [cash(0, 100_000), row("4010", "Sales", "revenue", 0, -100_000)],
+    period: [cash(40_000, 60_000), row("4010", "Sales", "revenue", -40_000, -60_000)],
+    months: [month("2027-04-01", 40_000, 10_000), month("2027-05-01", 50_000, 20_000), month("2027-06-01", 70_000, 30_000)],
+  });
+
+  it("on the income statement: each month, the quarter, then the year to date", () => {
+    expect(fs.income.columns).toEqual(["April 2027", "May 2027", "June 2027", "Quarter ended June 30, 2027", "Year to date"]);
+    expect(amount(fs.income, "NET INCOME (LOSS)")).toEqual([P(10_000), P(20_000), P(30_000), P(60_000), P(100_000)]);
+  });
+  it("keeps the cash flows to the quarter and the year, and the position as of the quarter end", () => {
+    expect(fs.cashFlows.columns).toEqual(["Quarter ended June 30, 2027", "Year to date"]);
+    expect(fs.position.columns).toEqual(["June 30, 2027"]);
+    expect(fs.cashDifference).toEqual([0, 0]);
+  });
+  it("in the first quarter the quarter is the year to date", () => {
+    const q1 = buildStatements({
+      kind: "quarterly", periodStart: "2027-01-01", periodEnd: "2027-03-31", yearStart: "2027-01-01", client,
+      year: [cash(0, 40_000), row("4010", "Sales", "revenue", 0, -40_000)],
+      months: [month("2027-01-01", 0, 10_000), month("2027-02-01", 10_000, 10_000), month("2027-03-01", 20_000, 20_000)],
+    });
+    expect(q1.income.columns).toEqual(["January 2027", "February 2027", "March 2027", "Quarter and year to date"]);
+    expect(amount(q1.income, "NET INCOME (LOSS)")).toEqual([P(10_000), P(10_000), P(20_000), P(40_000)]);
+  });
+  it("leaves the monthly and annual statements as they were", () => {
+    const m = buildStatements({ kind: "monthly", periodStart: "2027-01-01", periodEnd: "2027-01-31", yearStart: "2027-01-01", client, year: [cash(0, 10_000), row("4010", "Sales", "revenue", 0, -10_000)], months: [month("2027-01-01", 0, 10_000)] });
+    expect(m.income.columns).toEqual(["Year to date"]);
+  });
+});

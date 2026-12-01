@@ -25,7 +25,7 @@ import { EmployerCard } from "./employer-card";
 import { NotesCard } from "./notes-card";
 import { DeleteDialog } from "@/components/delete-dialog";
 import { deleteClientAction } from "../actions";
-import { AssignForm, CatchUpForm, ClientUserForm, EngagementForm, IncomeTaxMethodForm, RemoveAssignmentButton, RemoveClientUserButton, StatusButton } from "./forms";
+import { AssignForm, CatchUpForm, ClientUserForm, EngagementForm, IncomeTaxMethodForm, PortalNetIncomeSwitch, RemoveAssignmentButton, RemoveClientUserButton, StatusButton } from "./forms";
 
 export default function ClientPage(props: PageProps<"/app/clients/[id]">) {
   return (
@@ -349,6 +349,17 @@ async function ClientDetail({ params, searchParams }: Pick<PageProps<"/app/clien
             <p className="text-body-regular text-text-secondary">{standingOf.size ? [...standingOf.keys()].map((k) => (k === "arap_update" ? "AR/AP update" : "Bank statements")).join(" · ") : "None."}</p>
           )}
         </Card>
+
+        {(isOwner || client.portal_net_income_card) && (
+          <Card title="Net income on the portal" actions={<Badge tone={client.portal_net_income_card ? "done" : "neutral"}>{client.portal_net_income_card ? "On" : "Off"}</Badge>}>
+            <p className="mb-4 text-body-regular text-text-secondary">
+              {client.portal_net_income_card
+                ? "The client sees its net income so far this year on the portal Home, marked as an estimate. It is before income tax and before quarter-end adjustments, and shows no tax figure."
+                : "Off: the client does not see a net income figure on the portal Home. When on, it shows net income so far this year, before income tax and before quarter-end adjustments, with no tax figure."}
+            </p>
+            {isOwner ? <PortalNetIncomeSwitch clientId={id} on={Boolean(client.portal_net_income_card)} /> : <p className="text-caption-1-regular text-text-tertiary">Only the Owner changes it.</p>}
+          </Card>
+        )}
 
         <Card title="Portal contacts" actions={<Link href="/app/contacts" className="text-body-medium text-button-ghost-foreground hover:underline">All contacts</Link>}>
           {(portalUsers.data ?? []).length === 0 ? (

@@ -67,12 +67,12 @@ function StatementTable({ s }: { s: Statement }) {
   return (
     <Card title={s.title} className="break-inside-avoid print:border-0 print:shadow-none">
       <div className="-mx-2 overflow-x-auto">
-        <table className="w-full min-w-[30rem] text-body-regular">
+        <table className={cx("w-full text-body-regular", s.columns.length > 3 ? "min-w-[56rem]" : "min-w-[30rem]")}>
           <thead className="border-b border-separator-border text-caption-1-medium text-text-tertiary">
             <tr>
               <th scope="col" className="px-2 py-1.5 text-start"><span className="sr-only">Line</span></th>
               <th scope="col" className="w-12 px-2 py-1.5 text-center">Note</th>
-              {s.columns.map((c) => <th key={c} scope="col" className="w-36 px-2 py-1.5 text-end">{c}</th>)}
+              {s.columns.map((c, i) => <th key={`${c}-${i}`} scope="col" className="w-36 px-2 py-1.5 text-end">{c}</th>)}
             </tr>
           </thead>
           <tbody>

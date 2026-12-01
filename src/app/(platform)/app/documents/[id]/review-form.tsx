@@ -199,6 +199,7 @@ export function ReviewForm(props: { documentId: string; docType: string; mode: "
               {state.lockedMonth.canRedate
                 ? `Approve it dated ${fmtDay(state.lockedMonth.openMonth)} instead? It is reported and posted in ${fmtMonthOf(state.lockedMonth.openMonth)}; the document keeps its own date, and the move is recorded.`
                 : `The client's reviewer or the Owner can approve it dated ${fmtDay(state.lockedMonth.openMonth)} (reported in ${fmtMonthOf(state.lockedMonth.openMonth)}). Ask them to open this document.`}
+              {/\b(0619-E|1601-C|1601-EQ)\b/.test(state.lockedMonth.message) && " The other way is to amend that return: ask for the amendment on the return's page, then approve this document in its own month."}
             </p>
             {state.lockedMonth.canRedate && (
               <Button type="submit" name="redate" value="1" size="sm" disabled={pending}>

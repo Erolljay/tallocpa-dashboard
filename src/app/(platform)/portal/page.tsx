@@ -14,6 +14,9 @@ import { formatPeso, toCentavos } from "@/lib/returns/money";
 import { monthLabel, REMITTANCE_KINDS, type RemittanceKind } from "@/lib/remittances/labels";
 import { cx } from "@/utils/cx";
 import { BooksChart } from "./_home/books-chart";
+import { EstimateCards } from "./_home/estimate-cards";
+import { QuarterCard } from "./_home/quarter-card";
+import { loadOpenQuarter } from "@/lib/portal/quarter";
 import { portalContext, type PortalClient } from "./client-context";
 import { MonthComplete, type SentRow, type StandingRow } from "./month-complete";
 import { standingLine, type StandingKind } from "@/lib/requests/labels";
@@ -163,6 +166,18 @@ async function Home({ searchParams }: Pick<PageProps<"/portal">, "searchParams">
           </ul>
         )}
       </Card>
+
+      {clients.map((c) => (
+        <Suspense key={`quarter-${c.id}`} fallback={null}>
+          <QuarterCard supabase={supabase} client={c} several={several} today={today} canUpload={canAct(c.access)} />
+        </Suspense>
+      ))}
+
+      {clients.map((c) => (
+        <Suspense key={`estimates-${c.id}`} fallback={null}>
+          <EstimateCards supabase={supabase} client={c} several={several} today={today} />
+        </Suspense>
+      ))}
 
       {status.map((x) => (
         <Card
@@ -372,8 +387,12 @@ async function MonthCard(props: { client: PortalClient; several: boolean; period
   if ((payroll ?? []).length) sent.push({ label: "Payroll register", count: payroll!.length, checked: payroll!.filter((p) => p.status === "posted").length });
   const holidays = new Set((hols ?? []).map((h: { date: string }) => String(h.date).slice(0, 10)));
   const confirmedOn = props.confirmedAt ? manilaDay(props.confirmedAt) : null;
+  // In the quarterly close the month has two dates: its own for payroll and withheld purchases, the quarter's for the rest.
+  const openQuarter = await loadOpenQuarter(supabase, client.id);
+  const quarterCutoff = openQuarter && period >= openQuarter.start && period <= openQuarter.end ? openQuarter.cutoff : null;
   const timeline = monthTimeline({
     cutoff: props.cutoff,
+    quarterCutoff,
     confirmedOn,
     cutoffDay: client.submission_cutoff_day,
     holidays,

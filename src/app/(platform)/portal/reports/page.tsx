@@ -1,4 +1,6 @@
 import { RiArrowRightSLine } from "@remixicon/react";
+import { loadOpenQuarter } from "@/lib/portal/quarter";
+import { quarterName } from "@/lib/periods/quarter";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Skeleton } from "@/components/ui";
@@ -51,6 +53,9 @@ async function Reports({ searchParams }: Pick<PageProps<"/portal/reports">, "sea
   ]);
   const fye = client?.fiscal_year_end_month ?? 12;
   const months = lockedMonths(books?.booksStart ?? null, books?.lockedThrough ?? null);
+  // The quarter still open: its statements and books show as provisional.
+  const openQuarter = books ? await loadOpenQuarter(supabase, clientId) : null;
+  const openName = openQuarter ? quarterName(openQuarter.start, openQuarter.end) : null;
 
   const rows = (filings ?? []) as FiledReturnRow[];
   const years = filedYears(rows);
@@ -74,7 +79,7 @@ async function Reports({ searchParams }: Pick<PageProps<"/portal/reports">, "sea
         )}
       </div>
 
-      <Statements clientId={client1} closed={months} holds={books?.statementHolds ?? []} fye={fye} released={(released ?? []) as Released[]} />
+      <Statements clientId={client1} closed={months} holds={books?.statementHolds ?? []} fye={fye} released={(released ?? []) as Released[]} openName={openName} />
 
       <Section title="Filed returns" description="Each return we filed for you, with its scanned copy (the return, proof of payment and attachments) and the BIR's validation report." action={years.length > 1 && year != null ? (
         <ParamSelect name="year" label="Year" value={String(year)} options={years.map((y) => ({ value: String(y), label: String(y) }))} className="w-28" />
@@ -132,7 +137,7 @@ async function Reports({ searchParams }: Pick<PageProps<"/portal/reports">, "sea
         )}
       </Section>
 
-      <BooksSection clientId={client1} months={months} fye={fye} />
+      <BooksSection clientId={client1} months={months} fye={fye} openName={openName} />
     </div>
   );
 }
@@ -145,7 +150,7 @@ interface Released {
   released_at: string;
 }
 
-function Statements({ clientId, closed, holds, fye, released }: { clientId: string | null; closed: string[]; holds: StatementHold[]; fye: number; released: Released[] }) {
+function Statements({ clientId, closed, holds, fye, released, openName }: { clientId: string | null; closed: string[]; holds: StatementHold[]; fye: number; released: Released[]; openName: string | null }) {
   // The latest report of each kind offered: on a closed month whose returns the client has approved.
   const periods = statementPeriods(closed, holds, fye).reverse();
   const latest = (["monthly", "quarterly", "annual"] as ReportKind[])
@@ -154,8 +159,15 @@ function Statements({ clientId, closed, holds, fye, released }: { clientId: stri
   return (
     <Section title="Financial statements" description="Balance sheet, income statement and notes, from your books for the months we have closed and you have approved the returns.">
       <HeldNote holds={holds} />
+      {openName && (
+        <ul className={listClass}>
+          <li className={rowLi}>
+            <NavRow href={reportsHref("/portal/reports/statements", { client: clientId })} title={`${openName} so far`} detail="Provisional: the books of this quarter are still open" bare />
+          </li>
+        </ul>
+      )}
       {latest.length === 0 ? (
-        closed.length === 0 ? <p className={emptyClass}>Your statements appear here once we close the first month of your books.</p> : null
+        closed.length === 0 && !openName ? <p className={emptyClass}>Your statements appear here once we close the first month of your books.</p> : null
       ) : (
         <ul className={listClass}>
           {latest.map(({ kind, month }) => (
@@ -188,12 +200,20 @@ function Statements({ clientId, closed, holds, fye, released }: { clientId: stri
   );
 }
 
-function BooksSection({ clientId, months, fye }: { clientId: string | null; months: string[]; fye: number }) {
+function BooksSection({ clientId, months, fye, openName }: { clientId: string | null; months: string[]; fye: number; openName: string | null }) {
   const [year] = booksYears(months, fye);
   return (
     <Section title="Books of account" description="Your loose-leaf books in the BIR format, for each closed month and bound for the year.">
       {!year ? (
-        <p className={emptyClass}>Your books appear here once we close the first month.</p>
+        openName ? (
+          <ul className={listClass}>
+            <li className={rowLi}>
+              <NavRow href={reportsHref("/portal/reports/books", { client: clientId })} title={`${openName}, month by month`} detail="Provisional: the books of this quarter are still open" bare />
+            </li>
+          </ul>
+        ) : (
+          <p className={emptyClass}>Your books appear here once we close the first month.</p>
+        )
       ) : (
         <ul className={listClass}>
           {BOOK_KINDS.map((kind) => (
@@ -207,7 +227,7 @@ function BooksSection({ clientId, months, fye }: { clientId: string | null; mont
             </li>
           ))}
           <li className={rowLi}>
-            <NavRow href={reportsHref("/portal/reports/books", { client: clientId })} title="Each month and earlier years" bare />
+            <NavRow href={reportsHref("/portal/reports/books", { client: clientId })} title="Each quarter, month by month, and earlier years" detail={openName ? `${openName} is still open: its months are provisional` : undefined} bare />
           </li>
         </ul>
       )}

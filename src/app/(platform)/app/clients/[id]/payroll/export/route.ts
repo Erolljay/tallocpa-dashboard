@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { loadEmployees, loadItems, loadStored, payrollAccess, employeesForMonth } from "@/lib/payroll/data";
+import { loadEmployees, loadItems, loadOwnMonth, loadStored, payrollAccess, employeesForMonth } from "@/lib/payroll/data";
 import { buildEmployeeTemplate } from "@/lib/payroll/employees-xlsx";
 import { buildRegisterTemplate, monthTitle, XLSX_TYPE } from "@/lib/payroll/register-xlsx";
 import { draftToTemplate, initialDraft } from "@/lib/payroll/read/draft";
@@ -33,7 +33,8 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/app/clients/
     const ym = q.get("month") ?? "";
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(ym)) return new NextResponse("Bad month", { status: 400 });
     const month = `${ym}-01`;
-    const [items, employees, stored] = await Promise.all([loadItems(supabase, id, true), loadEmployees(supabase, id), loadStored(supabase, id, month, month)]);
+    const [items, employees, stored] = await Promise.all([loadItems(supabase, id, true), // The month's own figures: a late payroll carried in from an earlier month has its own register.
+      loadEmployees(supabase, id), loadOwnMonth(supabase, id, month)]);
     const existing = new Map(stored.map((s) => [s.employeeId, s.lines]));
     const list = employeesForMonth(employees, month, new Set(existing.keys())).sort(byName);
     const buf = await buildRegisterTemplate({ clientName: client.name, month, employees: list, items, existing });

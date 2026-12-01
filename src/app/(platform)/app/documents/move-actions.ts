@@ -25,11 +25,13 @@ export async function moveSelectedAction(clientId: string, ids: string[], _: Mov
   const supabase = await supabaseServer();
   const { data: docs, error } = await supabase.from("documents").select("id, file_name, document_month").in("id", ids).eq("client_id", clientId);
   if (error) return { error: error.message };
+  const { data: clientInfo } = await supabase.from("clients").select("fiscal_year_end_month").eq("id", clientId).maybeSingle();
+  const fyeMonth = Number(clientInfo?.fiscal_year_end_month ?? 12) || 12;
   let done = 0;
   const months = new Set<string>();
   const failed: string[] = [];
   for (const d of docs ?? []) {
-    const target = moveTarget(String(d.document_month), to);
+    const target = moveTarget(String(d.document_month), to, fyeMonth);
     const r = await supabase.rpc("defer_document", { p_document: d.id, p_to: target, p_reason: reason });
     if (r.error) failed.push(`${d.file_name} (${r.error.message})`);
     else {

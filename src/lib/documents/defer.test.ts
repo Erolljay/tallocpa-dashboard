@@ -22,3 +22,11 @@ describe("crossesYear", () => {
     expect(crossesYear("2026-12-01", "2027-01-01", 6)).toBe(false);
   });
 });
+
+describe("moveTarget on a fiscal year", () => {
+  it("moves to the next quarter of the client's taxable year", () => {
+    // Year ends in January: quarters are Feb–Apr, May–Jul, Aug–Oct, Nov–Jan.
+    expect(moveTarget("2027-03-01", "next_quarter", 1)).toBe("2027-05-01");
+    expect(moveTarget("2027-12-01", "next_quarter", 1)).toBe("2028-02-01");
+  });
+});

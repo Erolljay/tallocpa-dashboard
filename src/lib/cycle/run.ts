@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { loadEmailBrand } from "@/lib/email/brand";
 import { settingsUrlFor } from "@/lib/email/layout";
 import { sendBrandedEmail } from "./email";
-import { cycleMessage, type NoticeKind } from "./messages";
+import { cycleMessage, cycleQuarter, type NoticeKind } from "./messages";
 
 interface Due {
   cycle_id: string;
@@ -16,7 +16,8 @@ interface Due {
 /**
  * The nightly monthly-cycle step (spec §3.10): opens, marks missed and closes cycles
  * in the database, then emails the day's document requests and reminders to each
- * client's portal users. A notice is marked sent once emailed; when email is not set
+ * client's portal users. For a client on the quarterly close (the month is on or after
+ * clients.quarterly_from) the wording has two dates: see messages.ts. A notice is marked sent once emailed; when email is not set
  * up it is marked anyway, since the portal shows the same request.
  */
 export async function runDocumentCycles(admin: SupabaseClient, today: string, siteUrl: string) {
@@ -43,19 +44,22 @@ export async function runDocumentCycles(admin: SupabaseClient, today: string, si
   for (const n of notices) {
     try {
       const [{ data: client }, { data: users }] = await Promise.all([
-        admin.from("clients").select("name, brand_id").eq("id", n.client_id).single(),
+        admin.from("clients").select("name, brand_id, quarterly_from, fiscal_year_end_month").eq("id", n.client_id).single(),
         admin.from("client_users").select("user_id").eq("client_id", n.client_id),
       ]);
       const to = (await Promise.all((users ?? []).map((u) => emailOf(u.user_id)))).filter((e): e is string => !!e);
       const clientName = client?.name ?? "your business";
-      const m = cycleMessage(n.kind, { clientName, period: n.period, cutoff: n.cutoff_date, portalUrl });
+      // On the quarterly close the message carries two dates: the monthly one (payroll, purchases with withholding) and the quarter's.
+      const quarter = cycleQuarter(n.period, client?.quarterly_from, client?.fiscal_year_end_month ?? 12);
+      const m = cycleMessage(n.kind, { clientName, period: n.period, cutoff: n.cutoff_date, portalUrl, quarter });
       const sent = await sendBrandedEmail(to, m, {
         brand: await loadEmailBrand(client?.brand_id ?? null, admin),
         footerNote: `you are a portal user for ${clientName}`,
         settingsUrl: settingsUrlFor(origin, "client"),
       });
       if (sent === "sent") emailed += 1;
-      const { error: markError } = await admin.rpc("mark_cycle_notice", { p_cycle: n.cycle_id, p_kind: n.kind });
+      // The payroll reminder is the month's reminder: marked as one, so it goes once.
+      const { error: markError } = await admin.rpc("mark_cycle_notice", { p_cycle: n.cycle_id, p_kind: n.kind === "payroll_reminder" ? "reminder" : n.kind });
       if (markError) throw new Error(markError.message);
     } catch (e) {
       failures.push(`${n.kind} ${n.client_id}: ${(e as Error).message}`);

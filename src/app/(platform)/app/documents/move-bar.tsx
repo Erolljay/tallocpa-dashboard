@@ -32,8 +32,8 @@ export function MoveBar({ clientId, selected, approved = false, fyeMonth = 12 }:
   const [unlockState, unlock, unlocking] = useActionState((s: MoveState, f: FormData) => requestUnlockToDeferAction(clientId, lockedMonths, lockedLabels, s, f), {} as MoveState);
   const blocked = lockedMonths.length + requestedMonths.length > 0;
   const state = moving || backing || unlocking ? {} : { ...unlockState, ...backState, ...moveState };
-  const targets = [...new Set(selected.map((s) => moveTarget(s.month, to)))].sort();
-  const crossing = selected.filter((s) => crossesYear(s.month, moveTarget(s.month, to), fyeMonth)).length;
+  const targets = [...new Set(selected.map((s) => moveTarget(s.month, to, fyeMonth)))].sort();
+  const crossing = selected.filter((s) => crossesYear(s.month, moveTarget(s.month, to, fyeMonth), fyeMonth)).length;
   const busy = moving || backing || unlocking;
 
   if (ids.length === 0 && !state.ok && !state.error) return null;
@@ -50,7 +50,12 @@ export function MoveBar({ clientId, selected, approved = false, fyeMonth = 12 }:
             </div>
             <div className="min-w-64 flex-1">
               <label htmlFor="move-reason" className="text-caption-1-regular text-text-tertiary">Reason (kept on the document)</label>
-              <Input id="move-reason" name="reason" required placeholder="For example: client's request, invoice received late" />
+              <Input id="move-reason" name="reason" required list="move-reasons" placeholder="For example: client's decision to defer, invoice received late" />
+              <datalist id="move-reasons">
+                <option value="Client's decision to defer" />
+                <option value="Received late from the client" />
+                <option value="Its quarter is closed" />
+              </datalist>
             </div>
             {lockedMonths.length > 0 && (
               <Button type="submit" size="sm" formAction={unlock} disabled={busy}>

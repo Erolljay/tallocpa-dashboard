@@ -1,6 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { monthChoices, openMonth } from "@/lib/documents/cutoff";
+import { intakeMonth, staffMonthChoices } from "@/lib/documents/cutoff";
 import { showMonth, type DocType } from "@/lib/documents/labels";
 import { manilaToday } from "@/lib/filings/run";
 import { readOrQueue } from "@/lib/ocr/schedule";
@@ -65,6 +65,17 @@ async function choicesFor(admin: SupabaseClient, chatId: number, query: string) 
   return (data ?? []) as { id: string; code: string; name: string }[];
 }
 
+/**
+ * The quarter the client works in (quarterly close; migration 20270122000010), or null
+ * before it applies: a client's files then go in the month open for documents, as before.
+ */
+async function openQuarterOf(admin: SupabaseClient, chatId: number, clientId: string | null): Promise<{ start: string; end: string } | null> {
+  if (!clientId) return null;
+  const { data } = await admin.rpc("telegram_open_quarter", { p_chat: chatId, p_client: clientId });
+  const row = ((data ?? []) as { quarter_start: string; quarter_end: string }[])[0];
+  return row ? { start: String(row.quarter_start).slice(0, 10), end: String(row.quarter_end).slice(0, 10) } : null;
+}
+
 /** A contact chat that may switch between several businesses, like staff switch clients. */
 const severalBusinesses = async (admin: SupabaseClient, link: Link) => !link.staff && (await choicesFor(admin, link.chat_id, "")).length > 1;
 
@@ -73,10 +84,12 @@ const severalBusinesses = async (admin: SupabaseClient, link: Link) => !link.sta
  * can take a while; Telegram retries a webhook that does not answer quickly).
  *
  * Who and where: a chat sends only once linked from a signed-in account. A client's chat
- * files for that client, in the month open for documents; a contact linked to several
+ * files for that client, in the month open for documents (in the quarterly close never a
+ * month before the client's open quarter); a contact linked to several
  * businesses switches between them with /client, as staff do (only their own businesses
  * with Telegram on and upload access). A staff chat files for the client chosen with
- * /client (only clients that person may upload for), in the month they tap.
+ * /client (only clients that person may upload for), in the month they tap (the open
+ * quarter's months are offered first).
  *
  * Two ways to say what a file is: tap a button under each file (or album) after sending
  * it, or choose first with /send (staff: and the month) and then send any number of
@@ -226,7 +239,8 @@ const UPLOAD_COLUMNS = "id, chat_id, client_id, media_group_id, file_id, file_na
 
 /**
  * A file sent while the chat's /send choice is active: filed straight away as that type
- * (staff: in the month they chose; clients: the month open for documents), no buttons.
+ * (staff: in the month they chose; clients: the month open for documents, never before
+ * their open quarter), no buttons.
  *
  * One reply per file or album, correct when Telegram delivers an album's files as
  * separate, concurrent webhook calls:
@@ -256,7 +270,10 @@ async function sendUnderMode(admin: SupabaseClient, tg: TelegramApi, link: Link,
   // Keep the choice alive, unless /done or another /send changed it meanwhile.
   await admin.from("telegram_links").update({ send_active_at: new Date().toISOString() }).eq("chat_id", chatId).eq("send_doc_type", docType);
 
-  const month = link.staff && link.send_month ? link.send_month : openMonth(manilaToday(), link.clients?.submission_cutoff_day ?? 10);
+  const month =
+    link.staff && link.send_month
+      ? link.send_month
+      : intakeMonth(manilaToday(), link.clients?.submission_cutoff_day ?? 10, await openQuarterOf(admin, chatId, link.client_id));
   const row = {
     chat_id: chatId,
     user_id: link.user_id,
@@ -368,10 +385,11 @@ async function onChoice(admin: SupabaseClient, tg: TelegramApi, q: NonNullable<T
       await tg.editMessage(chatId, messageId, refusal ?? NOT_LINKED);
       return null;
     }
-    // Staff tapped the kind: ask the month next (this month and the three before it).
+    // Staff tapped the kind: ask the month next (the open quarter's months first, then this month and the three before it).
     if (choice.action === "sendType" && link.staff) {
       await tg.answerCallback(q.id);
-      await tg.editMessage(chatId, messageId, `${label(choice.docType)}. Which month is it for?`, sendMonthButtons(choice.docType, monthChoices(manilaToday(), 4)));
+      const months = staffMonthChoices(manilaToday(), await openQuarterOf(admin, chatId, link.client_id));
+      await tg.editMessage(chatId, messageId, `${label(choice.docType)}. Which month is it for?`, sendMonthButtons(choice.docType, months));
       return null;
     }
     // Staff: the month they tapped (never a future one). Clients: none; each file goes in the month open when it arrives.
@@ -381,7 +399,7 @@ async function onChoice(admin: SupabaseClient, tg: TelegramApi, q: NonNullable<T
       return null;
     }
     await admin.from("telegram_links").update({ send_doc_type: choice.docType, send_month: month, send_active_at: new Date().toISOString() }).eq("chat_id", chatId);
-    const shownMonth = month ?? openMonth(manilaToday(), link.clients?.submission_cutoff_day ?? 10);
+    const shownMonth = month ?? intakeMonth(manilaToday(), link.clients?.submission_cutoff_day ?? 10, await openQuarterOf(admin, chatId, link.client_id));
     await tg.answerCallback(q.id);
     await tg.editMessage(
       chatId,
@@ -398,10 +416,11 @@ async function onChoice(admin: SupabaseClient, tg: TelegramApi, q: NonNullable<T
   }
   const { data: link } = await loadLink(admin, chatId);
 
-  // Staff tapped the kind: ask the month next (this month and the three before it).
+  // Staff tapped the kind: ask the month next (the open quarter's months first, then this month and the three before it).
   if (choice.action === "file" && link?.staff) {
     await tg.answerCallback(q.id);
-    await tg.editMessage(chatId, messageId, `${label(choice.docType)}. Which month is it for?`, monthButtons(first.id, choice.docType, monthChoices(manilaToday(), 4)));
+    const months = staffMonthChoices(manilaToday(), await openQuarterOf(admin, chatId, first.client_id));
+    await tg.editMessage(chatId, messageId, `${label(choice.docType)}. Which month is it for?`, monthButtons(first.id, choice.docType, months));
     return null;
   }
 
@@ -427,8 +446,11 @@ async function onChoice(admin: SupabaseClient, tg: TelegramApi, q: NonNullable<T
 
   return async () => {
     const { data: client } = await admin.from("clients").select("name, submission_cutoff_day").eq("id", first.client_id).single<{ name: string; submission_cutoff_day: number }>();
-    // Clients: the month open for documents. Staff: the month they tapped.
-    const month = choice.action === "month" ? choice.month : openMonth(manilaToday(), client?.submission_cutoff_day ?? 10);
+    // Clients: the month open for documents, never before their open quarter. Staff: the month they tapped.
+    const month =
+      choice.action === "month"
+        ? choice.month
+        : intakeMonth(manilaToday(), client?.submission_cutoff_day ?? 10, await openQuarterOf(admin, chatId, first.client_id));
     const { filed, failed } = await fileUploads(admin, tg, claimed, docType, month);
     const forWhom = client && link && (link.staff || (await severalBusinesses(admin, link))) ? ` for ${client.name}` : "";
     const lines: string[] = [];

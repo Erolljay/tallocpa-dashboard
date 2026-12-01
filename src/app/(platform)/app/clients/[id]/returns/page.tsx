@@ -120,7 +120,8 @@ async function Returns({ params }: Pick<PageProps<"/app/clients/[id]/returns">, 
               </span>
             ))}
             {openMonths.length > 0 ? `. The Books are still open for ${openMonths.map(monthName).join(", ")}.` : ". Their Books months are not locked yet."}{" "}
-            <Link href={`/app/clients/${id}/books/months`} className="text-button-ghost-foreground underline">Lock the months</Link>
+            <Link href={`/app/clients/${id}/books/quarters`} className="text-button-ghost-foreground underline">Close the quarter</Link>{" "}
+            (months before the quarterly close: <Link href={`/app/clients/${id}/books/months`} className="text-button-ghost-foreground underline">Month locks</Link>)
           </p>
         )}
         {owner && (

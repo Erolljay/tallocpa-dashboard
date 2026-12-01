@@ -4,6 +4,7 @@
 |---|---|
 | **Status** | Every area approved by the Owner, 25 November 2026. Week 1 (PR #51), Phases 1–2 (PR #53) and Phase 3 with Portal Billing and the Leads pipeline (PR #54) merged. Phase 4 (PR #55) merged. Phase 5 built: Year-end page with the Owner's closing entry, 1604-E from the year's QAP, final 2316s, the client's missing-2307 decision, Google Calendar team calendar and booking pages. The Google setup is done (26 Nov 2026); eSubmission has not been run live yet, and every DAT file goes through the BIR validation module first. |
 | **Screens** | Clickable mockup per user (Owner, Reviewer, Preparer, Client), shared as a claude.ai artifact |
+| **Amended** | 1 December 2026 (Owner): the Books close by the quarter from October 2026. Decisions 3a, 4a, 9a to 9c, 10a to 10c, 18a, 18b and 19b. |
 | **Target** | Monthly work and the client portal live before 31 December 2026; year-end and the annual returns ready before their January deadlines |
 
 ## The flow
@@ -15,12 +16,15 @@ Lead → Prospect → Won → Onboarding → Client
         → Inbox: Sales · Purchases & Expenses · Payroll · Other
         → approved into the Books (Manager.io style)
               Sales Invoice (+ Receipt if cash) · Purchase Invoice (+ Payment if cash) · Payslips
-        → the reviewer locks the month
-        → its returns appear, built from the tax codes on the invoices
+        → the monthly 0619-E and 1601-C are prepared while the month is open
+        → the reviewer closes the quarter: its three months lock at once
+        → the quarterly returns appear, built from the tax codes on the invoices
         → Prepared → Reviewed → Client approved → Owner approved (payment verified) → Filed & paid
         → eSubmission of the DAT attachments; the BIR's validation report is attached
         → the client sees it all in the portal
 ```
+
+The flow as amended on 1 December 2026 (decisions 9a and 10a). For months before October 2026 the reviewer locks each month and every return waits for its months (decisions 9 and 10).
 
 ## Decisions (Owner, 25 November 2026)
 
@@ -28,17 +32,25 @@ Lead → Prospect → Won → Onboarding → Client
 1. Four streams: **Sales, Purchases & Expenses** (one stream, as on the SLP), **Payroll**, **Other**.
 2. Payroll comes in the client's own format (Excel, PDF or a photo). Staff copy it into the Tallo template and load it. The portal has no payroll register upload or template download (Owner, 25 November 2026).
 3. The monthly cutoff and "I've sent everything" stay.
+3a. **Two cutoffs (Owner, 1 December 2026; migration 20270122000004):** the monthly cutoff (default the 5th) stays as a soft reminder for every document, and is the **required** date for **payroll and purchases with withholding tax**, every month, including the month after the quarter ends: the monthly returns need them. A quarter's documents are due on the **10th of the month after the quarter**.
 4. Approving a document posts it to the Books as the entry chosen on the row: a cash sale is a Sales Invoice **and** its Receipt; a sale on account is a Sales Invoice only, and its balance waits under the Customer; purchases the same with Purchase Invoices and Payments; a customer's 2307 is the CWT line of its Receipt.
+4a. **Staff Inbox by client (Owner, 1 December 2026):** clients with documents waiting are listed apart from those with none, each with what waits by quarter and how much of it the monthly returns need (payroll, and purchases with withholding tax).
 
 ### Books (Manager.io style, staff only)
 5. **No registers.** Modules: Summary, Bank and Cash Accounts, Receipts, Payments, Customers, Sales Invoices, Suppliers, Purchase Invoices, Employees, Payslips, Journal Entries, Reports, Settings. Lists with Edit / View, a totals row, and status (Paid in full, Overdue, Due in).
 6. **Tax codes go only on Sales Invoices and Purchase Invoices.** Receipts and Payments only move cash (Dr Cash, Cr AR; Dr AP, Cr Cash). View shows the Manager-style Transaction Journal.
 7. Tax codes: Output VAT 12%, VAT Exempt Sales, Zero-Rated Sales, Input VAT 12% (Capital Goods / Other Goods / Services), VAT Exempt Purchases, Zero-Rated Purchases, **NVS – Non-VAT Sales** and **NVP – Non-VAT Purchases** for non-VAT clients (percentage tax or 8%; every line is coded), **ND – Non-deductible expense** (penalties, surcharges, fines, unsupported expenses: in the books, added back for income tax, on no VAT return or list), **NR – No invoice, not reported (deductible)** for purchases and expenses with no invoice (fish, produce, small sellers: in the income statement and deducted for income tax, on no BIR list or return, supported by the photo or voucher), WC/WI withholding codes, WV010/WV020. A withholding code on a Purchase Invoice is EWT (0619-E, 1601-EQ, QAP, 2307 issued); on a Sales Invoice it is CWT (SAWT, 2307 received).
 8. Reports: Balance Sheet, Profit and Loss, Trial Balance, General Ledger, **SLS per customer, SLP per supplier** (Excel and DAT), and the **loose-leaf books** (Sales, Purchase, Cash Receipts, Cash Disbursements and General Journals, General Ledger) in BIR format, monthly and bound for the year.
-9. **The reviewer locks a month.** The preparer asks once the month's Inbox is clear. To unlock, the reviewer asks with a reason and the **Owner or the acting approver** unlocks; the Owner and the acting approver in office can also unlock directly, with a reason. Unlocking a month whose return was filed flags it for an **amended return**.
+9. **The reviewer locks a month.** The preparer asks once the month's Inbox is clear. To unlock, the reviewer asks with a reason and the **Owner or the acting approver** unlocks; the Owner and the acting approver in office can also unlock directly, with a reason. Unlocking a month whose return was filed flags it for an **amended return**. **From October 2026 the Books close by the quarter (9a); this month lock stays for the months before.**
+9a. **The reviewer closes a quarter (Owner, 1 December 2026; migrations 20270122000001 and 20270122000002).** The Books are closed and locked by the **quarter of each client's taxable year**, starting with October to December 2026 (`clients.quarterly_from`; a month of that quarter already locked stays locked). Earlier months keep the month lock, and catch-up accounting is unchanged. The client's cutoff for the quarter is the **10th** of the month after it; the firm aims to close by the **15th**. A person closes: the preparer asks once the checklist is done, and the client's **reviewer or the Owner** closes. Quarters close in order. Closing locks the three months at once. Unlocking is unchanged and by the month; unlocking one month reopens the quarter.
+9b. **Quarter-close checklist:** Inbox clear (the app sees it), bank reconciliation, tie-outs, review notes, depreciation, accruals and prepayments, inventory and cost of sales, 2307s received. A step can be marked "does not apply".
+9c. **A document dated in a closed quarter (Owner, 1 December 2026; migrations 20270122000003 and 20270122000004):** the portal accepts it and says the quarter is closed. Staff decide: reopen (unlock request, approved by the Owner or the acting approver in office) or record it in the open quarter with "move to a later period". The reason is required, and "Client's decision to defer" is a standard choice. There is no preset by document type: many clients ask to defer when the tax is high, so it is the Owner's call. A late document with no withholding tax whose quarter is still open is booked in its own month.
 
 ### Returns
-10. **A return appears only when the Books for its whole period are locked** (all three months for a quarterly return). Filings lists "Books still open" with the nearest BIR date, so no deadline is lost.
+10. **A return appears only when the Books for its whole period are locked** (all three months for a quarterly return). Filings lists "Books still open" with the nearest BIR date, so no deadline is lost. **From October 2026 this holds for the quarterly returns only (10a).**
+10a. **Monthly returns do not wait for a lock (Owner, 1 December 2026; migration 20270122000003).** The **0619-E** is prepared once no purchase of its month waits in the Inbox; the **1601-C** once the month's payroll is loaded and posted. The quarterly returns (2550Q, 2551Q, 1701Q/1702Q, 1601-EQ) need the quarter closed. A filed monthly return **locks only its own kind for its month**: purchases with EWT (0619-E) or payroll (1601-C). Everything else in the month stays open until the quarter is closed. `filing_items` records what the return was worked out from when its worksheet is saved; if the Books change afterwards, the return cannot move on until the worksheet is worked out again (confirmed by the Owner). For a client whose taxable year does not end in March, June, September or December, the calendar-quarter 1601-EQ works like the monthly returns: it locks only what it declares.
+10b. **Late purchase with EWT for a filed month:** the preset is to carry it to the next open month ("move to a later period"; the original date stays on record). The alternative is to amend the return. An amendment of a monthly return reopens only what that return locks, not the month.
+10c. **Late payroll for a filed 1601-C month (migrations 20270122000007 and 20270122000008):** if the client sent it late, it is loaded in a later month of the same calendar year as its own run ("Late payroll of October"), with a required reason; SSS, PhilHealth and Pag-IBIG stay with the month the pay belongs to. If the error was the firm's, the 1601-C is amended. It is never carried across the calendar year: a late December payroll means an amended 1601-C.
 11. Worksheets:
     - **2550Q:** SLS, SLP, SAWT – VAT (WV010/WV020), carry-over from the previous return.
     - **0619-E:** the month's QAP.
@@ -60,8 +72,11 @@ Lead → Prospect → Won → Onboarding → Client
     **No retainer month is lost (Owner, 25 November 2026; 20261209000001):** every month from the engagement's start through the billing month with a retainer above zero and no retainer due yet is in Ready to bill (earlier months marked "Not billed"), and a run bills all of them, each its own due with its own month; billed or waived months, months outside the engagement's start and end, and future months are never billed.
 17. Portal Billing: the client **chooses a bank or e-wallet and sees only its QR**, uploads the proof; each payment shows **Pending verification → Verified** (with the items it paid) or **Rejected** (with the reason). Previous statements are listed.
 18. Portal Home: progress of the month, to-do, financial position and a 6-month chart, dues, the client's team with Book a meeting.
+18a. **The client works in one open quarter (Owner, 1 December 2026; migration 20270122000004; upload link and Telegram: 20270122000010).** It moves on when the firm closes it. Home shows the quarter with its three months as a checklist, in place of the progress of the month. The upload month is chosen inside that quarter; a later month is received and held for the next quarter; a month of a closed quarter is received for the firm to decide (9c).
+18b. **Estimate cards on Home (migrations 20270122000005 and 20270122000009):** for the open quarter, VAT (output less input) or percentage tax, and each month's withholding on purchases and on payroll, marked **Estimate** until the quarter is closed. Income tax shows **net income for the year to date only, with no tax figure**; it is off by default and the Owner switches it on per client.
 19. Portal Reports: financial statements; **filed returns per year per tax type, one link to the scanned copy**; **2307 per supplier, per transaction, month or quarter**; **2316 per employee per year**; the loose-leaf books. No payroll or BIR-list sections.
-19a. **Statements after the client's approval (Owner, option b):** each month stands on its own returns: a closed month's financial statements show in the portal once every monthly or quarterly return covering **that month** is Client approved or later (a nil return once past that step); an unapproved earlier month does not hold later months, although statements read the year to date. A month no return covers shows on the lock alone. A **quarter** shows when its three months show; the **year** when its twelve months show **and its annual income tax return** (1701, 1701A, 1702-RT/EX/MX) is Client approved or later. Other annual returns (1604-C, 1604-E, inventory list) hold nothing. **The latest return of a period decides:** once an amended return is started for an obligation and period, the original's approval no longer counts and the period's statements are hidden again until the client approves the amended return (the books of that period were corrected; the client sees the corrected statements together with the amended return). The portal says "Corrected — waiting for your approval of the amended *form* for *period*" with the link to the return. Corrections stay in the original return's period (unlocking and amending are unchanged). An approval sent back (kick-back, unlock) no longer counts. Staff see everything; the loose-leaf books, 2307s and Home keep the lock-only rule (migrations 20261207000001 and 20261207000002).
+19a. **Statements after the client's approval (Owner, option b):** each month stands on its own returns: a closed month's financial statements show in the portal once every monthly or quarterly return covering **that month** is Client approved or later (a nil return once past that step); an unapproved earlier month does not hold later months, although statements read the year to date. A month no return covers shows on the lock alone. A **quarter** shows when its three months show; the **year** when its twelve months show **and its annual income tax return** (1701, 1701A, 1702-RT/EX/MX) is Client approved or later. Other annual returns (1604-C, 1604-E, inventory list) hold nothing. **The latest return of a period decides:** once an amended return is started for an obligation and period, the original's approval no longer counts and the period's statements are hidden again until the client approves the amended return (the books of that period were corrected; the client sees the corrected statements together with the amended return). The portal says "Corrected — waiting for your approval of the amended *form* for *period*" with the link to the return. Corrections stay in the original return's period (unlocking and amending are unchanged). An approval sent back (kick-back, unlock) no longer counts. Staff see everything; the loose-leaf books, 2307s and Home keep the lock-only rule (migrations 20261207000001 and 20261207000002). **From October 2026 see 19b.**
+19b. **Statements by the quarter (Owner, 1 December 2026; migrations 20270122000005 and 20270122000006).** A quarterly income statement shows each month, the quarter and the year to date; the financial position is as of the quarter end. The client sees the **open quarter's** statements and books as they stand, marked **Provisional**: posted entries only, with the number of documents still being processed. A **closed quarter's** statements show once the client approved its quarterly returns; the monthly 0619-E and 1601-C hold nothing. "Final" is for the year-end statements only. The rest of 19a (the latest return decides, amended returns, the year) is unchanged.
 
 ### Firm, leads, calendar, year-end
 20. Leads pipeline: **Lead → Prospect → Won → Onboarding | Lost** (with a reason). **The Owner assigns a reviewer**, who holds the **discovery call** and writes its notes; quote and proposal follow. When won, the client's preparer and reviewer are picked separately at onboarding.
@@ -76,8 +91,8 @@ Lead → Prospect → Won → Onboarding → Client
 |---|---|
 | Home | Overview · My work · Team calendar |
 | Clients | Clients · Customers & suppliers · Requests · Registrations; each client: Overview · Inbox · Books · Returns · Year-end |
-| Inbox | Waiting for approval, by stream · Month status |
-| Filings | By due date: overdue, this week, later; books still open |
+| Inbox | Waiting for approval, by stream · Month status. From 1 December 2026: clients with documents waiting apart from those with none, with what waits by quarter (4a) |
+| Filings | By due date: overdue, this week, later; books still open (quarterly returns only from October 2026, 10a) |
 | Firm (Owner; reviewers see their leads) | Leads · Collections · Staff · Scores · Settings |
 
 ## What changes underneath
@@ -92,6 +107,18 @@ Lead → Prospect → Won → Onboarding → Client
 | Payroll | Payroll entries per run | Payslips per employee per pay period in the Books, from the Tallo template |
 | Collections | Payment applied oldest item first | Owner ticks the items; cash for remittance; channel QR; payment statuses |
 | Google | — | Calendar (free/busy, events with Meet) per staff member; Gmail of the firm's mailbox for eSubmission |
+
+Quarterly close (Owner, 1 December 2026), from each client's `quarterly_from`:
+
+| Area | Rework as first built | Quarterly close |
+|---|---|---|
+| Lock | `books_month_locks`, one month at a time, by the reviewer | The reviewer or the Owner closes a quarter: `books_quarter_closes` records it and its three months are locked in `books_month_locks` in one step; `quarter_close_checks` holds the checklist (20270122000002) |
+| Monthly returns | Appear when the month is locked; a filed return locks the month | Prepared while the month is open; a filed 0619-E or 1601-C locks only its purchases with EWT or its payroll; `filing_items` keeps what it declared (20270122000003) |
+| Quarterly returns | Appear when their three months are locked | Appear when the quarter is closed |
+| Late payroll | Waits for an amendment | Carried to a later month of the same calendar year: `payroll_entries.carried_from` and `carried_reason` (20270122000007, 20270122000008) |
+| Portal | The open month; statements of locked months after the client's approval | The open quarter (`client_open_quarter`, 20270122000004); provisional statements and books (`portal_trial_balance_live`, 20270122000005, 20270122000006); estimate cards (`portal_tax_estimates`; `clients.portal_net_income_card`, 20270122000009) |
+
+AI employees read `books_quarter_closes` and `quarter_close_checks` with the client's records and `filing_items` with the Books at Full access. Read-only.
 
 Existing data moves across in a migration: every approved document and register line becomes its invoice (and receipt or payment), keeping its account title and figures; filed months stay locked. Reports run old and new side by side until they agree to the centavo.
 

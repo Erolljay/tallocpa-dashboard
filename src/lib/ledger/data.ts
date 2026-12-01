@@ -1,4 +1,5 @@
 import "server-only";
+import { addMonths, monthEnd } from "@/lib/periods/quarter";
 import { notFound } from "next/navigation";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireStaff } from "@/lib/auth";
@@ -118,7 +119,7 @@ export async function loadTrialBalance(
   clientId: string,
   from: string,
   to: string,
-  rpc: "trial_balance" | "portal_trial_balance" = "trial_balance",
+  rpc: "trial_balance" | "portal_trial_balance" | "portal_trial_balance_live" = "trial_balance",
   kind?: "monthly" | "quarterly" | "annual",
 ): Promise<TbRowOut[]> {
   const { data, error } = await supabase.rpc(rpc, { p_client: clientId, p_from: from, p_to: to, ...(rpc === "portal_trial_balance" && kind ? { p_kind: kind } : {}) });
@@ -368,10 +369,13 @@ export async function statementsFrom(
   const priorStart = taxableYearStart(priorEnd, client.fiscal_year_end_month);
   const start = booksStart ?? p.yearStart;
   const withPrior = kind === "annual" && priorEnd >= new Date(Date.parse(`${start}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
-  const [year, period, prior] = await Promise.all([
+  // A quarter also shows each of its months (the months before the books start have nothing to show).
+  const monthStarts = kind === "quarterly" ? [0, 1, 2].map((i) => addMonths(p.start, i)).filter((m) => monthEnd(m) >= start) : [];
+  const [year, period, prior, ...monthRows] = await Promise.all([
     tb(p.yearStart, p.end),
     p.start !== p.yearStart ? tb(p.start, p.end) : Promise.resolve(null),
     withPrior ? tb(priorStart, priorEnd) : Promise.resolve(null),
+    ...monthStarts.map((m) => tb(m, monthEnd(m))),
   ]);
   const fs = buildStatements({
     kind,
@@ -382,6 +386,7 @@ export async function statementsFrom(
     year: toRows(year),
     period: period ? toRows(period) : undefined,
     prior: prior ? { end: priorEnd, rows: toRows(prior), income: priorStart >= start } : undefined,
+    months: monthStarts.map((m, i) => ({ start: m, rows: toRows(monthRows[i] as TbRowOut[]) })),
   });
   return { fs } as const;
 }

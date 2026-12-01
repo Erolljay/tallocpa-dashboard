@@ -3,11 +3,11 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { applyRegister, previewOf, type RegisterPreview } from "@/lib/payroll/apply";
-import { loadEmployees, loadItems, loadStored, payrollAccess } from "@/lib/payroll/data";
+import { loadEmployees, loadItems, loadOwnMonth, loadStored, monthLocked, payrollAccess } from "@/lib/payroll/data";
 import { checkEmployeeImport, readEmployeeFile, type CheckedEmployees } from "@/lib/payroll/employees-xlsx";
 import { CATEGORIES, type BirCategory, type ItemKind } from "@/lib/payroll/items";
 import { checkRegister, type RegisterRow } from "@/lib/payroll/register";
-import { periodEnd } from "@/lib/payroll/periods";
+import { canCarry, carriedPeriodEnd, lateReason, laterMonths, periodEnd } from "@/lib/payroll/periods";
 import { readRegister } from "@/lib/payroll/register-xlsx";
 import { categoryToDb, monthPayload, sameMonth, toEntries, type MonthInput } from "@/lib/payroll/rows";
 import { employeeSchema, payrollSettingsSchema, priorEmployerSchema } from "@/lib/payroll/schema";
@@ -76,7 +76,7 @@ export async function saveMonthAction(clientId: string, month: string, _: FormSt
 
   const year = Number(month.slice(0, 4));
   const stored = await loadStored(supabase, clientId, `${year}-01-01`, month);
-  const current = new Map(stored.filter((s) => s.payMonth === month).map((s) => [s.employeeId, s]));
+  const current = new Map((await loadOwnMonth(supabase, clientId, month)).map((s) => [s.employeeId, s]));
   for (const [id, v] of input) if (sameMonth(current.get(id), v)) input.delete(id);
   if (input.size === 0) return { ok: "No changes." };
   const payload = monthPayload(year, Number(month.slice(5, 7)) - 1, employees, items, toEntries(stored.filter((s) => s.payMonth < month), items), input);
@@ -102,9 +102,24 @@ export async function previewRegisterAction(clientId: string, month: string, _: 
   const [items, employees] = await Promise.all([loadItems(supabase, clientId), loadEmployees(supabase, clientId)]);
   const read = await readRegister(await f.file.arrayBuffer(), items);
   if ("error" in read) return { error: read.error };
-  const preview = previewOf(checkRegister(read.rows, employees, items, month), employees, items);
+  const late = await lateMonth(supabase, clientId, month, form);
+  if (late && "error" in late) return late;
+  const preview = previewOf(checkRegister(read.rows, employees, items, late?.from ?? month), employees, items);
   if (preview.rowCount === 0) return { error: "The register has no amounts for this month." };
   return { preview };
+}
+
+/**
+ * The earlier month a late payroll belongs to (form field carried_from), or null for the
+ * month itself. Only a month of the same year whose 1601-C is filed: an open month takes
+ * its own payroll.
+ */
+async function lateMonth(supabase: Parameters<typeof monthLocked>[0], clientId: string, month: string, form: FormData): Promise<{ from: string; reason: string | null } | null | { error: string }> {
+  const from = String(form.get("carried_from") ?? "");
+  if (!from) return null;
+  if (!canCarry(month, from)) return { error: "A late payroll is carried only from an earlier month of the same year." };
+  if (!(await monthLocked(supabase, clientId, from))) return { error: "The 1601-C of that month is not filed yet: load this payroll in its own month." };
+  return { from, reason: lateReason(form.get("carried_reason")) };
 }
 
 /** Staff upload, step 2: read the file again and save it into the month. */
@@ -115,7 +130,9 @@ export async function saveRegisterAction(clientId: string, month: string, _: Reg
   if ("error" in f) return { error: f.error };
   const read = await readRegister(await f.file.arrayBuffer(), await loadItems(supabase, clientId));
   if ("error" in read) return { error: read.error };
-  const r = await applyRegister(supabase, clientId, month, read.rows, { addNew: form.get("add_new") === "on", periodEnd: periodEnd(month, String(form.get("pay_period") ?? "month")) });
+  const late = await lateMonth(supabase, clientId, month, form);
+  if (late && "error" in late) return late;
+  const r = await applyRegister(supabase, clientId, month, read.rows, { addNew: form.get("add_new") === "on", periodEnd: periodEnd(month, String(form.get("pay_period") ?? "month")), carriedFrom: late?.from, carriedReason: late?.reason });
   if ("error" in r) return { error: r.error, preview: r.preview };
   revalidatePath(`/app/clients/${clientId}/payroll`, "layout");
   return { ok: r.saved ? `Saved the register: ${r.saved} employee${r.saved === 1 ? "" : "s"} changed.` : "Saved: nothing had changed." };
@@ -132,6 +149,42 @@ export async function postSubmissionAction(clientId: string, submissionId: strin
   revalidatePath(`/app/clients/${clientId}/payroll`, "layout");
   revalidatePath("/portal", "layout");
   return { ok: `Posted: ${r.saved} employee${r.saved === 1 ? "" : "s"} changed.` };
+}
+
+const monthLabel = (month: string) => new Intl.DateTimeFormat("en-PH", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${month}T00:00:00Z`));
+
+/**
+ * A client's register for a month whose 1601-C is already filed: loads it into the
+ * earliest later month of the same year whose 1601-C is not filed, as a late payroll
+ * of its own month, and marks the submission posted.
+ */
+export async function carrySubmissionAction(clientId: string, submissionId: string, _: RegisterState, form: FormData): Promise<RegisterState> {
+  const { supabase } = await payrollAccess(clientId);
+  const { data: sub } = await supabase.from("payroll_submissions").select("id, pay_month, rows, status").eq("id", submissionId).eq("client_id", clientId).maybeSingle();
+  if (!sub) return { error: "Submission not found." };
+  if (sub.status !== "pending") return { error: `This register was already ${sub.status}.` };
+  const from = String(sub.pay_month).slice(0, 10);
+  const reason = lateReason(form.get("carried_reason"));
+  if (!reason) return { error: "Say why this payroll is loaded late." };
+  if (!(await monthLocked(supabase, clientId, from))) return { error: `The 1601-C of ${monthLabel(from)} is not filed: post this register into its own month.` };
+  let into: string | null = null;
+  for (const m of laterMonths(from)) {
+    if (!(await monthLocked(supabase, clientId, m))) {
+      into = m;
+      break;
+    }
+  }
+  if (!into || !canCarry(into, from)) return { error: `No later month of ${from.slice(0, 4)} is open. The 1601-C of ${monthLabel(from)} has to be amended.` };
+  // One late run per month of origin: a second one would replace the first.
+  const { data: there, error: readError } = await supabase.from("payroll_entries").select("id").eq("client_id", clientId).eq("pay_month", into).eq("pay_period_end", carriedPeriodEnd(into, from)).limit(1);
+  if (readError) return { error: readError.message };
+  if (there?.length) return { error: `A late payroll of ${monthLabel(from)} is already loaded in ${monthLabel(into)}, and loading this one would replace it. Put both in one register and upload it in ${monthLabel(into)} as a late payroll, then return this one.` };
+  const r = await applyRegister(supabase, clientId, into, sub.rows as RegisterRow[], { addNew: form.get("add_new") === "on", submissionId, carriedFrom: from, carriedReason: reason });
+  if ("error" in r) return { error: r.error, preview: r.preview };
+  revalidatePath(`/app/clients/${clientId}/payroll`, "layout");
+  revalidatePath("/portal", "layout");
+  // On to the month it was loaded in: the late run is there to review and post to the books.
+  redirect(`/app/clients/${clientId}/payroll/month/${into.slice(0, 7)}`);
 }
 
 /** Return a client's register with a reason; they upload a corrected one. */

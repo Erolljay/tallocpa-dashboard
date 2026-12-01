@@ -4,6 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 import { RiCameraLine, RiCheckboxCircleLine, RiErrorWarningLine, RiFileUploadLine, RiLoader4Line } from "@remixicon/react";
 import { useEffect, useRef, useState } from "react";
 import { Field, Input, Select } from "@/components/ui";
+import { MONTH_GROUP_HINT, MONTH_GROUP_NOTE, type MonthGroup } from "@/lib/documents/cutoff";
 import { showMonth } from "@/lib/documents/labels";
 import { shrinkImage } from "@/lib/documents/shrink";
 import { finishLinkUpload, startLinkUpload } from "@/lib/upload-links/public-actions";
@@ -32,10 +33,31 @@ const remember = (name: string) => {
 /**
  * The upload link's page: choose photos or PDFs, and they are sent. Everything else is
  * optional (who is sending, what it is, which month): staff sort the rest in review.
+ *
+ * `openMonth` is the month the database files in when none is sent. In the quarterly close
+ * the page also gets the months of the open quarter (`monthGroups` says why a month is
+ * outside it), the month to start on, and a line naming the quarter and its cutoff.
  */
-export function LinkUpload({ token, clientName, openMonth, months }: { token: string; clientName: string; openMonth: string; months: string[] }) {
+export function LinkUpload({
+  token,
+  clientName,
+  openMonth,
+  months,
+  defaultMonth = openMonth,
+  monthGroups,
+  quarterNote,
+}: {
+  token: string;
+  clientName: string;
+  openMonth: string;
+  months: string[];
+  defaultMonth?: string;
+  monthGroups?: Record<string, MonthGroup>;
+  quarterNote?: string;
+}) {
   const [docType, setDocType] = useState<LinkDocType | "">("");
-  const [month, setMonth] = useState(openMonth);
+  const [month, setMonth] = useState(defaultMonth);
+  const monthHint = monthGroups ? MONTH_GROUP_HINT[monthGroups[month] ?? "open"] : null;
   const [items, setItems] = useState<Item[]>([]);
   const [busy, setBusy] = useState(false);
   const camera = useRef<HTMLInputElement>(null);
@@ -168,10 +190,14 @@ export function LinkUpload({ token, clientName, openMonth, months }: { token: st
               {LINK_DOC_TYPES.map((t) => <option key={t} value={t}>{LINK_TYPE_LABELS[t]}</option>)}
             </Select>
           </Field>
-          <Field label="For the month of" htmlFor="link_month">
+          <Field label="For the month of" hint={quarterNote} htmlFor="link_month">
             <Select id="link_month" value={month} onChange={(e) => setMonth(e.target.value)}>
-              {months.map((m) => <option key={m} value={m}>{showMonth(m)}{m === openMonth ? " (now open)" : ""}</option>)}
+              {months.map((m) => {
+                const note = monthGroups ? MONTH_GROUP_NOTE[monthGroups[m] ?? "open"] : m === openMonth ? "now open" : null;
+                return <option key={m} value={m}>{showMonth(m)}{note ? ` (${note})` : ""}</option>;
+              })}
             </Select>
+            {monthHint && <p role="status" className="text-caption-1-regular text-text-tertiary">{monthHint}</p>}
           </Field>
         </div>
       </details>

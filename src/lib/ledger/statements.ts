@@ -23,6 +23,7 @@
  * stored as it was released.
  */
 import { FS_LINES, isFsLine, type FsLineKey, type Section } from "./fs-lines";
+import { taxableYearStart } from "@/lib/periods/quarter";
 import { defaultCashFlow, type CashFlowClass } from "./cash-flow";
 import type { Centavos } from "./types";
 
@@ -87,16 +88,10 @@ export interface FinancialStatements {
 
 // ── Periods ────────────────────────────────────────────────
 
+export { taxableYearStart };
+
 const iso = (y: number, m: number, d: number) => new Date(Date.UTC(y, m - 1, d)).toISOString().slice(0, 10);
 const monthEndOf = (y: number, m: number) => iso(y, m + 1, 0);
-
-/** First day of the taxable year that contains `date`, for a year ending in month `fyeMonth`. */
-export function taxableYearStart(date: string, fyeMonth: number): string {
-  const y = Number(date.slice(0, 4));
-  const m = Number(date.slice(5, 7));
-  const startMonth = (fyeMonth % 12) + 1;
-  return m >= startMonth ? iso(y, startMonth, 1) : iso(y - 1, startMonth, 1);
-}
 
 /**
  * The dates a report covers, from its kind and its last month ("YYYY-MM").
@@ -202,6 +197,12 @@ export function buildStatements(opts: {
   period?: StatementRow[];
   /** Annual reports: the prior taxable year's trial balance; `income` false when the books did not cover that year (balance sheet only). */
   prior?: { end: string; rows: StatementRow[]; income: boolean };
+  /**
+   * Quarterly reports: the trial balance of each month of the quarter (its first day and its
+   * rows), shown as a column each on the statement of comprehensive income, before the
+   * quarter and the year to date.
+   */
+  months?: { start: string; rows: StatementRow[] }[];
 }): FinancialStatements {
   const { year } = opts;
   const twoColumns = opts.periodStart !== opts.yearStart && !!opts.period;
@@ -214,7 +215,13 @@ export function buildStatements(opts: {
   if (opts.prior?.income) flows.push({ label: `Year ended ${fmtDate(opts.prior.end)}`, rows: opts.prior.rows });
   const balancesAt: Column[] = [{ label: fmtDate(opts.periodEnd), rows: year }];
   if (opts.prior) balancesAt.push({ label: fmtDate(opts.prior.end), rows: opts.prior.rows });
-  const sciColumns = flows.map((c) => c.label);
+  // The income statement of a quarter shows its months first; the cash flows keep the quarter and the year.
+  const byMonth = opts.kind === "quarterly" && !!opts.months?.length;
+  const sciFlows: Column[] = byMonth
+    ? [...opts.months!.map((m) => ({ label: fmtMonth(m.start), rows: m.rows })), ...flows.map((c, i) => (i === 0 && !twoColumns ? { ...c, label: "Quarter and year to date" } : c))]
+    : flows;
+  const sciColumns = sciFlows.map((c) => c.label);
+  const cfColumns = flows.map((c) => c.label);
   const sfpColumns = balancesAt.map((c) => c.label);
   const unclassified = year.filter((r) => fsOf(r) === "unclassified" && (r.closing !== 0 || r.debit !== 0 || r.credit !== 0)).map((r) => `${r.code} ${r.name}`);
 
@@ -283,7 +290,7 @@ export function buildStatements(opts: {
   posLines.push({ label: "TOTAL LIABILITIES AND EQUITY", amounts: totalLe, kind: "total" });
 
   // ── Statement of Comprehensive Income ──
-  const mv = flows.map((c) => movement(c.rows));
+  const mv = sciFlows.map((c) => movement(c.rows));
   const n = mv.length;
   const pnlKeys = ordered(mv.flatMap((c) => [...c.keys()]));
   const pnlAmounts = (k: Fs): Centavos[] => mv.map((c) => [...(c.get(k)?.values() ?? [])].reduce((a, v) => a + v, 0));
@@ -332,6 +339,7 @@ export function buildStatements(opts: {
   eq.push({ label: `Balance at ${fmtDate(opts.periodEnd)}`, amounts: [endEquity], kind: "total" });
 
   // ── Statement of Cash Flows (indirect method), one column per income column ──
+  const nf = flows.length;
   const cf = flows.map((c) => {
     const lines = new Map<string, Centavos>(); // "class|label" → cash effect
     let noncash = 0;
@@ -361,8 +369,8 @@ export function buildStatements(opts: {
   const groupKeys = (cls: CashFlowClass) => [...new Set(cf.flatMap((c) => [...c.lines.keys()].filter((key) => key.startsWith(`${cls}|`))))];
   const opLabel = (label: string, assetLike: boolean) => (assetLike ? `(Increase) decrease in ${label.toLowerCase()}` : `Increase (decrease) in ${label.toLowerCase()}`);
   const assetLabels = new Set(ORDER.filter((k) => FS_LINES[k].section === "current_assets" || FS_LINES[k].section === "noncurrent_assets").map((k) => FS_LINES[k].label as string));
-  const section = (cls: CashFlowClass, title: string, totalLabel: string, extra: StatementLine[] = [], extraAmounts: Centavos[] = zero(n)): Centavos[] => {
-    cfLines.push({ label: title, amounts: blank(n), kind: "heading" });
+  const section = (cls: CashFlowClass, title: string, totalLabel: string, extra: StatementLine[] = [], extraAmounts: Centavos[] = zero(nf)): Centavos[] => {
+    cfLines.push({ label: title, amounts: blank(nf), kind: "heading" });
     cfLines.push(...extra);
     let total = extraAmounts;
     for (const key of groupKeys(cls)) {
@@ -395,7 +403,7 @@ export function buildStatements(opts: {
     position: { title: "Statement of Financial Position", columns: sfpColumns, lines: posLines },
     income: { title: "Statement of Comprehensive Income", columns: sciColumns, lines: inc },
     equity: { title: "Statement of Changes in Equity", columns: [`Year to ${fmtDate(opts.periodEnd)}`], lines: eq },
-    cashFlows: { title: "Statement of Cash Flows", columns: sciColumns, lines: cfLines },
+    cashFlows: { title: "Statement of Cash Flows", columns: cfColumns, lines: cfLines },
     notes,
     difference: assets[0] - totalLe[0],
     cashDifference: cf.map((c, i) => netChange[i] - (c.cashClose - c.cashOpen)),

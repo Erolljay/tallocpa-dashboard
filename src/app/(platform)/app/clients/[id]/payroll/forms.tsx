@@ -1,6 +1,6 @@
 "use client";
 
-import { PAY_PERIODS } from "@/lib/payroll/periods";
+import { LATE_REASONS, LATE_REASON_HINT, PAY_PERIODS } from "@/lib/payroll/periods";
 
 import { useActionState, useMemo, useState } from "react";
 import { PickInput } from "@/components/books/pick";
@@ -18,6 +18,7 @@ import {
   savePriorEmployerAction,
   withdraw2316Action,
   postSubmissionAction,
+  carrySubmissionAction,
   previewEmployeesAction,
   saveEmployeesAction,
   saveItemAction,
@@ -304,20 +305,50 @@ function PreviewTable({ preview }: { preview: RegisterPreview }) {
   );
 }
 
-export function RegisterUpload({ clientId, month }: { clientId: string; month: string }) {
+/** Why a payroll is loaded late: free text, with the usual reasons offered. */
+function LateReasonField({ id, value, onChange, defaultValue }: { id: string; value?: string; onChange?: (v: string) => void; defaultValue?: string }) {
+  return (
+    <Field label="Reason it is late" htmlFor={id} hint={LATE_REASON_HINT}>
+      <Input id={id} name="carried_reason" list={`${id}-reasons`} required maxLength={200} autoComplete="off" value={value} defaultValue={defaultValue} onChange={onChange ? (x) => onChange(x.target.value) : undefined} className="sm:w-80" />
+      <datalist id={`${id}-reasons`}>
+        {LATE_REASONS.map((r) => <option key={r} value={r} />)}
+      </datalist>
+    </Field>
+  );
+}
+
+export function RegisterUpload({ clientId, month, lateMonths = [] }: { clientId: string; month: string; /** Earlier months whose 1601-C is filed: a late payroll of one is loaded here. */ lateMonths?: { month: string; label: string }[] }) {
   const [file, setFile] = useState<File | null>(null);
+  const [late, setLate] = useState("");
+  const [reason, setReason] = useState("");
   const [preview, previewAction, previewing] = useActionState(previewRegisterAction.bind(null, clientId, month), {} as RegisterState);
   const [saved, saveAction, saving] = useActionState(saveRegisterAction.bind(null, clientId, month), {} as RegisterState);
   const shown = saved.preview ?? preview.preview;
   const tooBig = file != null && file.size > 950_000;
   return (
     <div className="space-y-4">
-      <form action={previewAction} className="flex flex-wrap items-end gap-3">
+      <form action={previewAction} className="flex flex-wrap items-start gap-3">
         <Field label="Filled-in register (.xlsx)" htmlFor="register_file">
           <Input id="register_file" name="file" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required onChange={(x) => setFile(x.target.files?.[0] ?? null)} className="py-1.5" />
         </Field>
-        <Button type="submit" variant="secondary" disabled={previewing || !file || tooBig}>{previewing ? "Reading…" : "Preview"}</Button>
+        {lateMonths.length > 0 && (
+          <Field label="This register is for" htmlFor="register_for">
+            <Select id="register_for" name="carried_from" value={late} onChange={(x) => setLate(x.target.value)} className="w-auto">
+              <option value="">This month</option>
+              {lateMonths.map((l) => <option key={l.month} value={l.month}>Late payroll of {l.label}</option>)}
+            </Select>
+          </Field>
+        )}
+        {late && <LateReasonField id="register_reason" value={reason} onChange={setReason} />}
+        <div className="pt-7">
+          <Button type="submit" variant="secondary" disabled={previewing || !file || tooBig}>{previewing ? "Reading…" : "Preview"}</Button>
+        </div>
       </form>
+      {late && (
+        <Notice tone="waiting">
+          The 1601-C of that month is filed, so this payroll is loaded here as its own run: this month&rsquo;s 1601-C declares it and the Books carry it in this month. SSS, PhilHealth and Pag-IBIG stay with the month the pay belongs to. Uploading again for the same month replaces the late payroll already loaded here, so put everything late for that month in one register.
+        </Notice>
+      )}
       {tooBig && <Notice tone="blocked">The file is over 1 MB. Delete unused rows and sheets, or ask the Owner to raise the upload limit.</Notice>}
       {preview.error && <Notice tone="blocked">{preview.error}</Notice>}
       {shown && <PreviewTable preview={shown} />}
@@ -325,6 +356,10 @@ export function RegisterUpload({ clientId, month }: { clientId: string; month: s
         <form
           action={(fd) => {
             fd.set("file", file);
+            if (late) {
+              fd.set("carried_from", late);
+              fd.set("carried_reason", reason);
+            }
             return saveAction(fd);
           }}
           className="flex flex-wrap items-center gap-4"
@@ -334,13 +369,15 @@ export function RegisterUpload({ clientId, month }: { clientId: string; month: s
               <input type="checkbox" name="add_new" className="size-4" /> Add them as new employees ({preview.preview.newEmployees}); complete their details afterwards
             </label>
           )}
+          {!late && (
             <label className="flex items-center gap-2 text-body-regular text-text-primary" htmlFor="register_period">
-            Pay period
-            <Select id="register_period" name="pay_period" defaultValue="month" className="w-auto">
-              {Object.entries(PAY_PERIODS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-            </Select>
-          </label>
-          <Button type="submit" disabled={saving}>{saving ? "Saving…" : "Save into the month"}</Button>
+              Pay period
+              <Select id="register_period" name="pay_period" defaultValue="month" className="w-auto">
+                {Object.entries(PAY_PERIODS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+              </Select>
+            </label>
+          )}
+          <Button type="submit" disabled={saving || (!!late && !reason.trim())}>{saving ? "Saving…" : "Save into the month"}</Button>
         </form>
       )}
       {saved.error && <Notice tone="blocked">{saved.error}</Notice>}
@@ -349,21 +386,50 @@ export function RegisterUpload({ clientId, month }: { clientId: string; month: s
   );
 }
 
-export function SubmissionReview({ clientId, submissionId, preview }: { clientId: string; submissionId: string; preview: RegisterPreview }) {
-  const [posted, postAction, posting] = useActionState(postSubmissionAction.bind(null, clientId, submissionId), {} as RegisterState);
+export function SubmissionReview({
+  clientId,
+  submissionId,
+  preview,
+  late,
+}: {
+  clientId: string;
+  submissionId: string;
+  preview: RegisterPreview;
+  /** Set when the month's 1601-C is filed: the register cannot be posted here. `into` is the next open month of the year (null: none left). */
+  late?: { month: string; into: { month: string; label: string } | null };
+}) {
+  const [posted, postAction, posting] = useActionState((late ? carrySubmissionAction : postSubmissionAction).bind(null, clientId, submissionId), {} as RegisterState);
   const [returned, returnAction, returning] = useActionState(returnSubmissionAction.bind(null, clientId, submissionId), {} as FormState);
   if (posted.ok) return <Notice tone="done">{posted.ok}</Notice>;
   if (returned.ok) return <Notice tone="done">{returned.ok}</Notice>;
+  const newEmployees = preview.newEmployees > 0 && (
+    <label className="flex items-center gap-2 text-body-regular text-text-primary">
+      <input type="checkbox" name="add_new" className="size-4" /> Add {preview.newEmployees} new employee{preview.newEmployees === 1 ? "" : "s"}
+    </label>
+  );
   return (
     <div className="space-y-4">
       <PreviewTable preview={posted.preview ?? preview} />
-      {preview.errors.length === 0 && (
+      {late && !late.into && (
+        <Notice tone="blocked">
+          No later month of this year is open, so this payroll cannot be loaded as a late payroll. The 1601-C of {late.month} has to be amended.
+        </Notice>
+      )}
+      {late?.into && preview.errors.length === 0 && (
+        <form action={postAction} className="space-y-3">
+          <LateReasonField id={`late-reason-${submissionId}`} defaultValue={LATE_REASONS[0]} />
+          <div className="flex flex-wrap items-center gap-4">
+            {newEmployees}
+            <Button type="submit" disabled={posting}>{posting ? "Loading…" : `Load as late payroll in ${late.into.label}`}</Button>
+          </div>
+          <p className="text-caption-1-regular text-text-tertiary">
+            It becomes a run of its own in {late.into.label}: that month&rsquo;s 1601-C declares it. SSS, PhilHealth and Pag-IBIG stay with {late.month}.
+          </p>
+        </form>
+      )}
+      {!late && preview.errors.length === 0 && (
         <form action={postAction} className="flex flex-wrap items-center gap-4">
-          {preview.newEmployees > 0 && (
-            <label className="flex items-center gap-2 text-body-regular text-text-primary">
-              <input type="checkbox" name="add_new" className="size-4" /> Add {preview.newEmployees} new employee{preview.newEmployees === 1 ? "" : "s"}
-            </label>
-          )}
+          {newEmployees}
           <Button type="submit" disabled={posting}>{posting ? "Posting…" : "Post into the month"}</Button>
         </form>
       )}

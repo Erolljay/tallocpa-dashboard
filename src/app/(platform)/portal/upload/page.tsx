@@ -5,7 +5,9 @@ import { DocumentUpload } from "@/components/document-upload";
 import { TelegramLinkButton, TelegramUnlinkButton } from "@/components/telegram/telegram-link";
 import { NothingToSubmitButton } from "@/components/cycle-forms";
 import { AnchorButton, Badge, Card, LinkButton, Notice, Skeleton } from "@/components/ui";
-import { monthChoices, nextCutoff } from "@/lib/documents/cutoff";
+import { monthChoices, nextCutoff, quarterChoices } from "@/lib/documents/cutoff";
+import { loadOpenQuarter } from "@/lib/portal/quarter";
+import { quarterName } from "@/lib/periods/quarter";
 import { showMonth, STREAMS, type DocType, type Stream } from "@/lib/documents/labels";
 import { showDate } from "@/lib/filings/labels";
 import { manilaToday } from "@/lib/filings/run";
@@ -71,6 +73,10 @@ async function Upload({ searchParams }: Pick<PageProps<"/portal/upload">, "searc
     return { client, month, cutoff, daysLeft, open: !!y && !y.closed_at, nothing: !!y?.nothing_to_submit_at, confirmed: !!y?.client_confirmed_at, count };
   });
   const main = status[0];
+  // The quarterly close: the client works in the open quarter, and the month choice stays inside it.
+  const quarter = await loadOpenQuarter(supabase, main.client.id);
+  const choices = quarter ? quarterChoices(today, quarter, quarter.quarterlyFrom) : null;
+  const quarterDays = quarter ? Math.round((Date.parse(`${quarter.cutoff}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000) : 0;
   // Telegram is opt-in per client (staff switch it on); others never see it.
   const telegram = clients.filter((c) => c.telegram_enabled);
   const { data: links } = telegram.length
@@ -82,6 +88,14 @@ async function Upload({ searchParams }: Pick<PageProps<"/portal/upload">, "searc
     <div className="space-y-6">
       <div>
         <h1 className="text-title-1-medium text-text-primary">Upload</h1>
+        {quarter && (
+          <p className="mt-1 text-body-regular text-text-secondary">
+            You are working on <span className="text-body-medium text-text-primary">{quarterName(quarter.start, quarter.end)}</span>. Its documents are due by{" "}
+            <span className="text-body-medium text-text-primary">{showDate(quarter.cutoff)}</span>
+            {quarterDays > 0 ? ` — ${quarterDays} day${quarterDays === 1 ? "" : "s"} left.` : quarterDays === 0 ? " — today is the last day." : "."}{" "}
+            Payroll and purchases with withholding tax are needed every month, by the monthly date below.
+          </p>
+        )}
         <p className="mt-1 text-body-regular text-text-secondary">
           {showMonth(main.month)} documents are due by <span className="text-body-medium text-text-primary">{showDate(main.cutoff)}</span>
           {main.daysLeft > 0 ? ` — ${main.daysLeft} day${main.daysLeft === 1 ? "" : "s"} left.` : main.daysLeft === 0 ? " — today is the last day." : "."}
@@ -129,8 +143,9 @@ async function Upload({ searchParams }: Pick<PageProps<"/portal/upload">, "searc
           key={stream}
           clients={clients.map((x) => ({ id: x.id, name: x.name }))}
           docTypes={[...types]}
-          months={monthChoices(today, 6)}
-          defaultMonth={main.month}
+          months={choices ? choices.months : monthChoices(today, 6)}
+          defaultMonth={choices ? (choices.months.includes(main.month) ? main.month : choices.defaultMonth) : main.month}
+          monthGroups={choices?.groups}
         />
       </Card>
 
