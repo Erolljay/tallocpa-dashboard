@@ -50,7 +50,12 @@ export function MoveBar({ clientId, selected, approved = false, fyeMonth = 12 }:
             </div>
             <div className="min-w-64 flex-1">
               <label htmlFor="move-reason" className="text-caption-1-regular text-text-tertiary">Reason (kept on the document)</label>
-              <Input id="move-reason" name="reason" required placeholder="For example: client's request, invoice received late" />
+              <Input id="move-reason" name="reason" required list="move-reasons" placeholder="For example: client's decision to defer, invoice received late" />
+              <datalist id="move-reasons">
+                <option value="Client's decision to defer" />
+                <option value="Received late from the client" />
+                <option value="Its quarter is closed" />
+              </datalist>
             </div>
             {lockedMonths.length > 0 && (
               <Button type="submit" size="sm" formAction={unlock} disabled={busy}>

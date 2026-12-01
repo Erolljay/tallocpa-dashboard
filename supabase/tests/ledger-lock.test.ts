@@ -79,6 +79,9 @@ describe.skipIf(!url)("ledger: period lock and amendments", () => {
     client = (await db.query(`insert into public.clients (brand_id, code, name, taxpayer_type) values ($1, 'TC-9501', 'Client L', 'corporation') returning id`, [brand])).rows[0].id;
     await db.query(`insert into public.staff_assignments (client_id, user_id, role) values ($1, $2, 'preparer'), ($1, $3, 'reviewer')`, [client, STAFF, REVIEWER]);
     await db.query(`insert into public.engagements (client_id, service_line, start_date) values ($1, 'bookkeeping', '2027-01-01')`, [client]);
+    // These are the rules of the months locked one by one (before clients.quarterly_from): this client stays on them.
+    // The quarterly close has its own tests (quarter-close.test.ts, monthly-returns.test.ts).
+    await db.query(`update public.clients set quarterly_from = null where id = $1`, [client]);
     const returns: [string, string, string, string, string, string][] = [
       // form, rule, label, start, end, due
       ["2550Q", "2550Q", "Q1 2027", "2027-01-01", "2027-03-31", "2027-04-25"],
