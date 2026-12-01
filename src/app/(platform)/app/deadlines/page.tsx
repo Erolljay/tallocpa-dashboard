@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { Badge, Card, Notice, PageHeader, peso, Skeleton } from "@/components/ui";
 import { requireStaff } from "@/lib/auth";
-import { booksStillOpen, filingsNeedingAmendment, type AmendmentFlag, type StillOpenRow } from "@/lib/books/actions";
+import { booksStillOpen, filingsNeedingAmendment, quartersToClose, type AmendmentFlag, type QuarterToClose, type StillOpenRow } from "@/lib/books/actions";
 import { loadBoard, loadCoverage, type BoardRow } from "@/lib/deadlines/safeguards-load";
 import { RISK_LABELS, type RiskState } from "@/lib/deadlines/safeguards";
 import { causeTag, DUE_GROUP_LABELS, groupByDue, waitingOn, waitingOnText, type DueGroup } from "@/lib/filings/board";
@@ -170,6 +170,9 @@ async function Deadlines({ searchParams }: Pick<PageProps<"/app/deadlines">, "se
       {shownFlags.length > 0 && <AmendmentCard flags={shownFlags} clientName={clientName} />}
 
       <BooksStillOpen rows={open} today={today} held={held} />
+      <Suspense fallback={null}>
+        <QuartersToClose today={today} />
+      </Suspense>
     </div>
   );
 }
@@ -282,6 +285,55 @@ function AmendmentCard({ flags, clientName }: { flags: AmendmentFlag[]; clientNa
         ))}
       </ul>
     </Card>
+  );
+}
+
+/** Quarters that have ended and are not closed yet (quarterly close): the client cutoff is the 10th, the close target the 15th. */
+async function QuartersToClose({ today }: { today: string }) {
+  const rows: QuarterToClose[] = await quartersToClose(today);
+  if (rows.length === 0) return null;
+  return (
+    <section aria-labelledby="quarters-to-close" className="space-y-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h2 id="quarters-to-close" className="text-title-3-semibold text-text-primary">Quarters to close <span className="tabular-nums">({rows.length})</span></h2>
+        <span className="text-caption-1-regular text-text-tertiary">Documents are due on the 10th after the quarter; the books close by the 15th</span>
+      </div>
+      <div className="overflow-x-auto rounded-3xl border border-border-button-default bg-background-primary-default shadow-xs">
+        <table className="w-full min-w-[44rem] text-body-regular">
+          <thead className="border-b border-separator-border bg-background-secondary-default text-body-medium text-text-tertiary">
+            <tr>
+              <th scope="col" className="px-4 py-3 text-start">Client</th>
+              <th scope="col" className="px-4 py-3 text-start">Quarter</th>
+              <th scope="col" className="px-4 py-3 text-start">Holding it</th>
+              <th scope="col" className="px-4 py-3 text-start">Close by</th>
+              <th scope="col" className="px-4 py-3 text-end"><span className="sr-only">Open</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => {
+              const start = r.quarter_start.slice(0, 10);
+              const target = r.close_target.slice(0, 10);
+              return (
+                <tr key={`${r.client_id}|${start}`} className="border-t border-separator-border align-top transition-colors duration-150 hover:bg-background-secondary-hover">
+                  <td className="px-4 py-3"><Link href={`/app/clients/${r.client_id}`} className="text-text-primary hover:underline">{r.client_name}</Link></td>
+                  <td className="whitespace-nowrap px-4 py-3 text-text-primary">{monthName(start)} to {monthName(r.quarter_end.slice(0, 10))}</td>
+                  <td className="px-4 py-3 text-text-secondary">
+                    {r.waiting_documents > 0 ? `${plural(r.waiting_documents, "document")} waiting in the Inbox` : r.close_requested ? "Close requested, with the reviewer" : "Inbox clear: finish the checklist"}
+                  </td>
+                  <td className="whitespace-nowrap px-4 py-3 tabular-nums">
+                    <span className={r.late ? "font-medium text-text-error-primary" : "text-text-primary"}>{showDate(target)}</span>
+                    {r.late && <span className="ms-1 text-caption-1-semibold text-text-error-primary">late</span>}
+                  </td>
+                  <td className="whitespace-nowrap px-4 py-3 text-end">
+                    <Link href={`/app/clients/${r.client_id}/books/quarters`} className="rounded-sm font-medium text-button-ghost-foreground outline-none hover:underline focus-visible:ring-2 focus-visible:ring-border-focus-ring">Quarter close</Link>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
   );
 }
 

@@ -44,7 +44,12 @@ async function Months({ params, searchParams }: Pick<PageProps<"/app/clients/[id
       <PageHeader
         title={`Month locks ${year}`}
         description={<>{client.name}: the reviewer locks each month once its Inbox is clear. Returns appear only for locked months.</>}
-        actions={<LinkButton href={`/app/clients/${id}/books`} variant="ghost">Back to Books</LinkButton>}
+        actions={
+          <>
+            <LinkButton href={`/app/clients/${id}/books/quarters`} variant="ghost">Quarter close</LinkButton>
+            <LinkButton href={`/app/clients/${id}/books`} variant="ghost">Back to Books</LinkButton>
+          </>
+        }
       />
       {!books && (
         <div className="mb-6"><Notice tone="waiting">The books are not set up yet. Set them up on the <Link href={`/app/clients/${id}/books`} className="underline">Books</Link> page first.</Notice></div>

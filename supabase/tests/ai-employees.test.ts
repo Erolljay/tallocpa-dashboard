@@ -42,7 +42,11 @@ const BOOKS = [
 ];
 const OWN = ["ai_employees", "ai_assignments", "ai_tool_grants", "ai_drafts"];
 /** Client records granted with the client (step 2, migration 20270107000002). */
-const CLIENT_RECORDS = ["clients", "obligations", "filing_instances", "return_worksheets", "client_pos_machines"];
+const CLIENT_RECORDS = [
+  "clients", "obligations", "filing_instances", "return_worksheets", "client_pos_machines",
+  // The quarterly close and its checklist (migration 20270122000002): read with the client.
+  "books_quarter_closes", "quarter_close_checks",
+];
 /** The Document Clerk's reading (step 3, migration 20270108000002): documents, OCR readings, its clients' suppliers; and the Batch Reviewer's staged batch files (migration 20270113000005). */
 const DOCUMENT_RECORDS = ["documents", "extractions", "client_parties", "parties", "batch_uploads", "batch_rows"];
 /** The client's notes (Second Memory step 2, migration 20270115000001): read-only, a transaction note at Full books access. */

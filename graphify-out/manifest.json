@@ -2190,9 +2190,9 @@
     "semantic_hash": ""
   },
   "src/lib/books/actions.ts": {
-    "mtime": 1796045586.0304618,
-    "seen": 1796048143.4967153,
-    "ast_hash": "d177e4858e527b92f2ec726063dce0fe",
+    "mtime": 1796107132.7633421,
+    "seen": 1796107596.491041,
+    "ast_hash": "7cc61410bff01404886def8a540ded42",
     "semantic_hash": ""
   },
   "src/lib/books/periods.test.ts": {
@@ -3324,9 +3324,9 @@
     "semantic_hash": ""
   },
   "src/app/(platform)/app/clients/[id]/books/months/page.tsx": {
-    "mtime": 1796045586.0089245,
-    "seen": 1796048143.495778,
-    "ast_hash": "4aab5b108774cc066b0f5c5bd4a881e2",
+    "mtime": 1796107184.4649477,
+    "seen": 1796107596.4782083,
+    "ast_hash": "7444b4abad2f3320ccf1da764bf6646c",
     "semantic_hash": ""
   },
   "src/app/(platform)/app/clients/[id]/books/opening-checklist.tsx": {
@@ -3858,9 +3858,9 @@
     "semantic_hash": ""
   },
   "src/app/(platform)/app/deadlines/page.tsx": {
-    "mtime": 1796104100.3612704,
-    "seen": 1796106885.7039175,
-    "ast_hash": "92114f15f4f96eaf27ba8a235aa453ff",
+    "mtime": 1796107242.9509876,
+    "seen": 1796107596.4814224,
+    "ast_hash": "cc3d4559d23e090255525e3aa501ffe6",
     "semantic_hash": ""
   },
   "src/app/(platform)/app/deadlines/step-progress.tsx": {
@@ -5556,9 +5556,9 @@
     "semantic_hash": ""
   },
   "supabase/tests/ai-employees.test.ts": {
-    "mtime": 1796104100.3764424,
-    "seen": 1796106885.7254932,
-    "ast_hash": "edb2559e5b56812ddc7b4d319c4afe7e",
+    "mtime": 1796107080.238108,
+    "seen": 1796107596.5014715,
+    "ast_hash": "d14eb9267d68b15657be8ff999aedaa0",
     "semantic_hash": ""
   },
   "docs/AI-WORKFORCE.md": {
@@ -7905,6 +7905,42 @@
     "mtime": 1796106834.425275,
     "seen": 1796106885.7268612,
     "ast_hash": "012aa5deabb817667ee01453a645bde3",
+    "semantic_hash": ""
+  },
+  "src/app/(platform)/app/clients/[id]/books/quarters/actions.ts": {
+    "mtime": 1796107184.4485483,
+    "seen": 1796107596.4786506,
+    "ast_hash": "a1c869cde7c3a72f8b46f62732d717a8",
+    "semantic_hash": ""
+  },
+  "src/app/(platform)/app/clients/[id]/books/quarters/forms.tsx": {
+    "mtime": 1796107184.450106,
+    "seen": 1796107596.478653,
+    "ast_hash": "363d15e59b970dad35113d6b3f0d6633",
+    "semantic_hash": ""
+  },
+  "src/app/(platform)/app/clients/[id]/books/quarters/page.tsx": {
+    "mtime": 1796107184.4514997,
+    "seen": 1796107596.4786546,
+    "ast_hash": "b84b881b9507cad74cd2ffc8c9f9c1ed",
+    "semantic_hash": ""
+  },
+  "src/lib/lock/quarter-close.test.ts": {
+    "mtime": 1796107132.7488348,
+    "seen": 1796107596.494873,
+    "ast_hash": "e08f2685c7ab213010904575fe17f7fb",
+    "semantic_hash": ""
+  },
+  "src/lib/lock/quarter-close.ts": {
+    "mtime": 1796107132.7474282,
+    "seen": 1796107596.4948752,
+    "ast_hash": "1354629d2ca2be46d9b290266fd47bd6",
+    "semantic_hash": ""
+  },
+  "supabase/tests/quarter-close.test.ts": {
+    "mtime": 1796107080.2375224,
+    "seen": 1796107596.5029771,
+    "ast_hash": "81d1d866a1b061bcc31975be491b101f",
     "semantic_hash": ""
   },
   "pnpm-lock.yaml": {

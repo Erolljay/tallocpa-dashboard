@@ -42,6 +42,7 @@
  * Payslips
  *   payslips(clientId, month): Promise<Payslip[]>
  */
+import type { CheckState, QuarterCheckItem, QuarterRow } from "@/lib/lock/quarter-close";
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabaseServer } from "@/lib/supabase/server";
@@ -201,6 +202,40 @@ export async function requestBooksUnlock(clientId: string, month: string, reason
 
 export async function decideBooksUnlock(requestId: string, approve: boolean, note?: string | null, db?: Db): Promise<void> {
   await rpc("decide_books_unlock", { p_request: requestId, p_approve: approve, p_note: note ?? null }, db);
+}
+
+// Quarter close (migration 20270122000002).
+
+export async function booksQuarterStatus(clientId: string, yearStart: string, db?: Db): Promise<QuarterRow[]> {
+  return (await rpc<QuarterRow[] | null>("books_quarter_status", { p_client: clientId, p_year_start: yearStart }, db)) ?? [];
+}
+
+export async function setQuarterCloseCheck(clientId: string, quarter: string, item: QuarterCheckItem, state: CheckState | null, note?: string | null, db?: Db): Promise<void> {
+  await rpc("set_quarter_close_check", { p_client: clientId, p_quarter: quarter, p_item: item, p_state: state, p_note: note ?? null }, db);
+}
+
+export async function requestBooksQuarterClose(clientId: string, quarter: string, db?: Db): Promise<void> {
+  await rpc("request_books_quarter_close", { p_client: clientId, p_quarter: quarter }, db);
+}
+
+export async function closeBooksQuarter(clientId: string, quarter: string, note?: string | null, db?: Db): Promise<void> {
+  await rpc("close_books_quarter", { p_client: clientId, p_quarter: quarter, p_note: note ?? null }, db);
+}
+
+export interface QuarterToClose {
+  client_id: string;
+  client_name: string;
+  quarter_start: string;
+  quarter_end: string;
+  cutoff: string;
+  close_target: string;
+  late: boolean;
+  close_requested: boolean;
+  waiting_documents: number;
+}
+
+export async function quartersToClose(today?: string | null, db?: Db): Promise<QuarterToClose[]> {
+  return (await rpc<QuarterToClose[] | null>("quarters_to_close", { p_today: today ?? null }, db)) ?? [];
 }
 
 export interface UnlockRequest {
