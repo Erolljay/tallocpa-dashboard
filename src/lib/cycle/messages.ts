@@ -13,7 +13,8 @@ import { quarterDates, quarterName, quarterOf } from "@/lib/periods/quarter";
 const dayFmt = new Intl.DateTimeFormat("en-PH", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" });
 const showDay = (iso: string) => dayFmt.format(new Date(`${iso}T00:00:00Z`));
 
-export type NoticeKind = "request" | "reminder";
+/** "payroll_reminder": other documents of the month came in, the payroll did not (quarterly close; migration 20270122000012). */
+export type NoticeKind = "request" | "reminder" | "payroll_reminder";
 
 /** The quarter a cycle month belongs to, for the two-date wording. */
 export interface CycleQuarter {
@@ -44,6 +45,7 @@ export function cycleMessage(
 ): EmailContent {
   const month = showMonth(p.period);
   const due = showDay(p.cutoff);
+  if (kind === "payroll_reminder") return payrollMessage(p, month, due);
   if (p.quarter) return quarterlyMessage(kind, { ...p, quarter: p.quarter }, month, due);
   const subject = kind === "request" ? `${month} documents for ${p.clientName} — due ${due}` : `Reminder: ${month} documents are due tomorrow`;
   const lead =
@@ -73,6 +75,32 @@ export function cycleMessage(
 }
 
 /** The same request and reminder for a client on the quarterly close: two dates, and the month as a reminder only. */
+/** The payroll is the one thing missing: the client sent other documents of the month. */
+function payrollMessage(p: { clientName: string; portalUrl: string }, month: string, due: string): EmailContent {
+  const lead = `We have ${p.clientName}'s other ${month} documents. The payroll for ${month} is still needed by ${due}.`;
+  const bodyText = [
+    "Hello,",
+    "",
+    lead,
+    "",
+    "We need the payroll each month for your withholding tax return on compensation (1601-C) and for the SSS, PhilHealth and Pag-IBIG contributions.",
+    "",
+    "Send the payroll register from your phone or computer, as you have it.",
+    "",
+    "If nobody was paid this month, reply to this email so we can note it.",
+    "",
+    "Thank you,",
+    "Tallo CPA",
+  ].join("\n");
+  return {
+    subject: `Reminder: ${month} payroll for ${p.clientName} is needed by ${due}`,
+    heading: `${month} payroll is needed by ${due}`,
+    preheader: lead,
+    bodyText,
+    action: { label: "Send the payroll", url: p.portalUrl },
+  };
+}
+
 function quarterlyMessage(
   kind: NoticeKind,
   p: { clientName: string; portalUrl: string; quarter: CycleQuarter },

@@ -63,3 +63,13 @@ describe("cycleMessage on the quarterly close", () => {
     );
   });
 });
+
+describe("the payroll reminder", () => {
+  it("says the other documents arrived and the payroll is still needed", () => {
+    const m = cycleMessage("payroll_reminder", { clientName: "Client A", period: "2026-11-01", cutoff: "2026-12-05", portalUrl: "https://x/portal/upload" });
+    expect(m.subject).toBe("Reminder: November 2026 payroll for Client A is needed by Saturday, December 5");
+    expect(m.preheader).toBe("We have Client A's other November 2026 documents. The payroll for November 2026 is still needed by Saturday, December 5.");
+    expect(m.bodyText).toContain("1601-C");
+    expect(m.action).toEqual({ label: "Send the payroll", url: "https://x/portal/upload" });
+  });
+});

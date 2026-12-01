@@ -119,4 +119,47 @@ describe.skipIf(!url)("Open quarter on the upload link and Telegram", () => {
     }
     await expect(as(null, `select * from public.client_open_quarter($1)`, [molo], "anon")).rejects.toThrow(/permission denied/);
   });
+
+  describe("the reminder when the payroll is the one thing missing (migration 20270122000012)", () => {
+    const due = async (today: string) =>
+      // As the nightly job (the database's own role in these tests, like the cycle tests in db.test.ts).
+      (await db.query(`select kind from public.cycle_notices_due($1) where client_id = $2`, [today, molo])).rows.map((r) => r.kind as string);
+    const doc = async (type: string) =>
+      (await db.query(
+        `insert into public.documents (client_id, uploaded_by, source, doc_type, period, document_month, file_name, mime_type, size_bytes, storage_path, status)
+         values ($1, $2, 'staff', $3, '2026-11-01', '2026-11-01', 'x.jpg', 'image/jpeg', 1, gen_random_uuid()::text, 'received') returning id`, [molo, OWNER, type])).rows[0].id as string;
+    let employee: string;
+
+    it("goes to a client with employees who sent other documents but no payroll", async () => {
+      await db.query(`update public.clients set status = 'active' where id = $1`, [molo]);
+      await db.query(`delete from public.document_cycles where client_id = $1`, [molo]);
+      await db.query(`insert into public.document_cycles (client_id, period, cutoff_date, requested_at) values ($1, '2026-11-01', '2026-12-05', '2026-12-01 08:00+08')`, [molo]);
+      employee = (await db.query(`insert into public.employees (client_id, last_name, first_name) values ($1, 'Cruz', 'Lea') returning id`, [molo])).rows[0].id;
+      // Nothing sent at all: the usual reminder.
+      expect(await due("2026-12-04")).toEqual(["reminder"]);
+      await doc("sales_invoice");
+      expect(await due("2026-12-04")).toEqual(["payroll_reminder"]);
+      // Not before the day before the cutoff.
+      expect(await due("2026-12-03")).toEqual([]);
+    });
+
+    it("does not go once a payroll arrived, without employees, or before the quarterly close", async () => {
+      const payroll = await doc("payroll");
+      expect(await due("2026-12-04")).toEqual([]);
+      await db.query(`delete from public.documents where id = $1`, [payroll]);
+      await db.query(`update public.employees set active = false where id = $1`, [employee]);
+      expect(await due("2026-12-04")).toEqual([]);
+      await db.query(`update public.employees set active = true where id = $1`, [employee]);
+      await db.query(`update public.clients set quarterly_from = '2027-01-01' where id = $1`, [molo]);
+      expect(await due("2026-12-04")).toEqual([]);
+      await db.query(`update public.clients set quarterly_from = '2026-10-01' where id = $1`, [molo]);
+      expect(await due("2026-12-04")).toEqual(["payroll_reminder"]);
+    });
+
+    it("is marked as the month's reminder, so it goes once", async () => {
+      const cycle = (await db.query(`select id from public.document_cycles where client_id = $1`, [molo])).rows[0].id;
+      await db.query(`select public.mark_cycle_notice($1, 'reminder')`, [cycle]);
+      expect(await due("2026-12-05")).toEqual([]);
+    });
+  });
 });

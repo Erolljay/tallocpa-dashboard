@@ -269,7 +269,7 @@ A document keeps its own month and is posted on its own date. Nothing carries fo
 | Payroll, its month's 1601-C filed, the client sent it late | Loaded in a later month of the same calendar year as its own run ("Late payroll of October"), with a required reason. SSS, PhilHealth and Pag-IBIG stay with the month the pay belongs to (Q106) |
 | Payroll, its month's 1601-C filed, the firm's error | The 1601-C is amended |
 | Late December payroll | Never carried across the calendar year: an amended 1601-C |
-| Dated in a closed quarter | Accepted; the portal says the quarter is closed. Staff decide: reopen (unlock request, the Owner approves; unlocking one month reopens the quarter) or record it in the open quarter with "move to a later period". The reason is required; "Client's decision to defer" is a standard choice. No preset by document type (Q107) |
+| Dated in a closed quarter | Accepted; the portal says the quarter is closed. Staff decide: reopen (unlock request, approved by the Owner or the acting approver in office; unlocking one month reopens the quarter) or record it in the open quarter with "move to a later period". The reason is required; "Client's decision to defer" is a standard choice. No preset by document type (Q107) |
 | Dated after the open quarter | Received and held for its own quarter |
 
 ### 3.11 Dashboards & scores (Q36, Q39–Q41, Q51)

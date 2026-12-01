@@ -58,7 +58,8 @@ export async function runDocumentCycles(admin: SupabaseClient, today: string, si
         settingsUrl: settingsUrlFor(origin, "client"),
       });
       if (sent === "sent") emailed += 1;
-      const { error: markError } = await admin.rpc("mark_cycle_notice", { p_cycle: n.cycle_id, p_kind: n.kind });
+      // The payroll reminder is the month's reminder: marked as one, so it goes once.
+      const { error: markError } = await admin.rpc("mark_cycle_notice", { p_cycle: n.cycle_id, p_kind: n.kind === "payroll_reminder" ? "reminder" : n.kind });
       if (markError) throw new Error(markError.message);
     } catch (e) {
       failures.push(`${n.kind} ${n.client_id}: ${(e as Error).message}`);

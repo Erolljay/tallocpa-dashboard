@@ -288,9 +288,9 @@
     "semantic_hash": ""
   },
   "docs/DECISIONS.md": {
-    "mtime": 1796116478.5091357,
-    "seen": 1796117491.270247,
-    "ast_hash": "93fa78bf133741d189b05d2fed0a61ea",
+    "mtime": 1796120471.253324,
+    "seen": 1796121044.0900314,
+    "ast_hash": "76ca14006f455de872cb8ed75cfd5a17",
     "semantic_hash": ""
   },
   "docs/SETUP.md": {
@@ -300,9 +300,9 @@
     "semantic_hash": ""
   },
   "docs/SPEC.md": {
-    "mtime": 1796116517.4362922,
-    "seen": 1796117491.27031,
-    "ast_hash": "c82b504715aad9319e6cf99ed5ab3bdc",
+    "mtime": 1796120471.2545266,
+    "seen": 1796121044.0900998,
+    "ast_hash": "3f77822cf2d38098ba43217b8bd4371c",
     "semantic_hash": ""
   },
   "supabase/migrations/20261123000005_calendar_year_rules_and_2026_holidays.sql": {
@@ -594,21 +594,21 @@
     "semantic_hash": ""
   },
   "src/lib/cycle/messages.test.ts": {
-    "mtime": 1796116472.8677366,
-    "seen": 1796117491.2571528,
-    "ast_hash": "9a7f79e7c85474b8366fbe0176df6b26",
+    "mtime": 1796120412.2252264,
+    "seen": 1796121044.0749083,
+    "ast_hash": "7e174150e1bc763ad02d57f811be40b0",
     "semantic_hash": ""
   },
   "src/lib/cycle/messages.ts": {
-    "mtime": 1796116472.8673558,
-    "seen": 1796117491.2571547,
-    "ast_hash": "fbaeab8594a7adae0691dad6a5417063",
+    "mtime": 1796120412.2237384,
+    "seen": 1796121044.074911,
+    "ast_hash": "37c2496d72046fb3b62c93eea8d85e44",
     "semantic_hash": ""
   },
   "src/lib/cycle/run.ts": {
-    "mtime": 1796116472.8680377,
-    "seen": 1796117491.2571607,
-    "ast_hash": "ce7124843b68f37bcbed7434d2521304",
+    "mtime": 1796120412.2248724,
+    "seen": 1796121044.0749671,
+    "ast_hash": "3f65217b29e5622a9ddd8239dba20d69",
     "semantic_hash": ""
   },
   "src/lib/cycle/summary.test.ts": {
@@ -2184,9 +2184,9 @@
     "semantic_hash": ""
   },
   "docs/REWORK.md": {
-    "mtime": 1796116452.6061094,
-    "seen": 1796117491.2702699,
-    "ast_hash": "030f45128a2b3dd7e4bcb7fdae95d8be",
+    "mtime": 1796120471.2525513,
+    "seen": 1796121044.090056,
+    "ast_hash": "b24750c724fef8c20c781f91b472a727",
     "semantic_hash": ""
   },
   "src/lib/books/actions.ts": {
@@ -8004,9 +8004,9 @@
     "semantic_hash": ""
   },
   "supabase/tests/quarter-intake-channels.test.ts": {
-    "mtime": 1796116509.4685507,
-    "seen": 1796117491.2690992,
-    "ast_hash": "4eb13fc890548286617cbd580513fca8",
+    "mtime": 1796120454.5646057,
+    "seen": 1796121044.0886052,
+    "ast_hash": "92b3ea6ed5b3c09c8c4b813ac89222a7",
     "semantic_hash": ""
   },
   "supabase/tests/quarter-rehearsal.test.ts": {
