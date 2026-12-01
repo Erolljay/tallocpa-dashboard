@@ -187,6 +187,14 @@ describe.skipIf(!url)("returns: the monthly returns in the quarterly close", () 
       expect(e.months[1]).toMatchObject({ month: "2026-05-01", ewt: 15, ewt_filed: false });
     });
 
+    it("reads the books of an open month of the quarterly close, month by month (migration 20270122000006)", async () => {
+      const books = (await as(CLIENT_USER, `select public.portal_book_entries($1, '2026-04-01', '2026-04-30') as b`, [client])).rows[0].b;
+      expect(books.entries.length).toBeGreaterThan(0);
+      expect((await as(CLIENT_USER, `select count(*)::int as n from public.portal_book_openings($1, '2026-05-01', '2026-05-31')`, [client])).rows[0].n).toBeGreaterThan(0);
+      // February 2026 is before the quarterly close and not locked: still refused.
+      await expect(as(CLIENT_USER, `select public.portal_book_entries($1, '2026-02-01', '2026-02-28')`, [client])).rejects.toThrow(/not locked yet/);
+    });
+
     it("a monthly return never holds the client's statements", async () => {
       const holds = (await db.query(`select form from private.portal_statement_holds($1)`, [client])).rows.map((r) => r.form);
       expect(holds).not.toContain("0619-E");

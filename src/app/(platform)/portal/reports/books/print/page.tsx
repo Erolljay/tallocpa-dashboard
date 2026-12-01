@@ -7,6 +7,7 @@ import { Notice, Skeleton } from "@/components/ui";
 import { BOOK_KINDS, BOOK_TITLES, type BookKind } from "@/lib/ledger/books";
 import { bookPeriodLabel, loadLooseLeaf } from "@/lib/ledger/loose-leaf";
 import { loadPortalBooks, portalBooksClient, portalBooksReader } from "@/lib/portal/books";
+import { loadOpenQuarter } from "@/lib/portal/quarter";
 import { portalContext } from "../../../client-context";
 import { linkClass, pickClient, reportsHref } from "../../shared";
 
@@ -36,7 +37,11 @@ async function BookPrint({ searchParams }: Pick<PageProps<"/portal/reports/books
   const [client, books] = await Promise.all([portalBooksClient(supabase, picked.id), loadPortalBooks(supabase, picked.id)]);
   if (!client || !books) notFound();
   const back = <Link href={reportsHref("/portal/reports/books", { client: clients.length > 1 ? picked.id : null })} className={linkClass}>Books of account</Link>;
-  if (!books.lockedThrough || to > books.lockedThrough) {
+  // In the quarterly close the months of an open quarter show as they stand, marked provisional.
+  const beyondLock = !books.lockedThrough || to > books.lockedThrough;
+  const quarter = beyondLock ? await loadOpenQuarter(supabase, picked.id) : null;
+  const provisional = beyondLock && !!quarter?.quarterlyFrom && to >= quarter.quarterlyFrom;
+  if (beyondLock && !provisional) {
     return (
       <div className="space-y-6">
         {back}
@@ -57,10 +62,14 @@ async function BookPrint({ searchParams }: Pick<PageProps<"/portal/reports/books
             {period} · {pages.length} page{pages.length === 1 ? "" : "s"}, {book.orientation === "portrait" ? "8.5 × 13 in portrait" : "13 × 8.5 in landscape"}
           </p>
         </div>
-        <PrintButton />
+        {provisional ? (
+          <Notice tone="waiting">Provisional: the books of this quarter are still open, so these pages can still change. They are for your reference, not for binding or submission.</Notice>
+        ) : (
+          <PrintButton />
+        )}
         {book.lines.length === 0 && <Notice tone="done">Nothing was recorded in this book for the period.</Notice>}
       </div>
-      <div className="-mx-4 overflow-x-auto px-4 print:mx-0 print:overflow-visible print:px-0">
+      <div className={provisional ? "-mx-4 overflow-x-auto rounded-3xl border border-dashed border-border-button-hover bg-status-yellow-background/30 px-4 py-3 print:mx-0 print:overflow-visible print:px-0" : "-mx-4 overflow-x-auto px-4 print:mx-0 print:overflow-visible print:px-0"}>
         <LooseLeafPages head={{ name: client.name, tin: client.tin, address: client.registered_address, manual: client.book_type === "manual", permit: books.permit, period }} book={book} pages={pages} />
       </div>
     </div>
