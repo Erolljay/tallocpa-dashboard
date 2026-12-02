@@ -6,8 +6,10 @@ import { ThemeToggle } from "@/components/application/theme/theme-toggle";
 import { Avatar } from "@/components/base/avatar/avatar";
 import { Skeleton } from "@/components/base/skeleton/skeleton";
 import { Lockup } from "@/components/brand/lockup";
-import { getIdentity } from "@/lib/auth";
+import { moduleForPath } from "@/lib/access/modules";
+import { getIdentity, getModuleAccess } from "@/lib/auth";
 import { NavLinks, NavLinksFallback, type NavKey } from "./nav/app-nav";
+import { SECTIONS } from "./nav/section-tabs";
 import { SidebarToggle } from "./nav/sidebar-toggle";
 import { CommandSearch } from "@/components/application/search/command-search";
 
@@ -48,7 +50,7 @@ export default function AppLayout({ children }: LayoutProps<"/app">) {
           <CommandSearch />
           <nav aria-label="Main" className="-mx-4 flex gap-1 overflow-x-auto px-4 [scrollbar-width:none] max-md:mask-r-from-85% md:mx-0 md:flex-1 md:flex-col md:overflow-y-auto md:px-0">
             <Suspense fallback={<NavLinksFallback keys={nav} />}>
-              <NavLinks keys={nav} />
+              <StaffNavLinks />
             </Suspense>
             <Suspense fallback={null}>
               <OwnerNavLinks />
@@ -77,6 +79,32 @@ export default function AppLayout({ children }: LayoutProps<"/app">) {
       <IdleWatcher audience="staff" />
     </div>
   );
+}
+
+/**
+ * The main places, without those whose every page is closed to the person (Settings →
+ * Staff access); a place whose first page is closed opens on the first one they may see.
+ */
+async function StaffNavLinks() {
+  const access = await getModuleAccess();
+  if (!access) return <NavLinks keys={nav} />;
+  const keys: NavKey[] = [];
+  const hrefs: Partial<Record<NavKey, string>> = {};
+  for (const key of nav) {
+    const tabs = key in SECTIONS ? SECTIONS[key as keyof typeof SECTIONS] : null;
+    if (!tabs) {
+      keys.push(key);
+      continue;
+    }
+    const open = (tabs as readonly { href: string }[]).filter((t) => {
+      const m = moduleForPath(t.href);
+      return m === null || access.levels[m] !== "none";
+    });
+    if (open.length === 0) continue;
+    keys.push(key);
+    if (open[0] !== tabs[0]) hrefs[key] = open[0].href;
+  }
+  return <NavLinks keys={keys} hrefs={hrefs} />;
 }
 
 async function OwnerNavLinks() {

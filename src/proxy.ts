@@ -1,13 +1,15 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
+import { moduleForPath, moduleLabel, parseModuleAccess, requestAllowed } from "@/lib/access/modules";
 import { IDLE_COOKIE, IDLE_COOKIE_MAX_AGE, formatIdleCookie, idleAudienceFor, isIdle } from "@/lib/session/idle";
 
 const PROTECTED = ["/app", "/portal"];
 
 /**
  * Refreshes the Supabase session on every request and sends signed-out
- * visitors to the sign-in page. Pages still check access themselves; the
- * database enforces it with row-level security.
+ * visitors to the sign-in page, and keeps staff out of modules the Owner closed to
+ * them. Pages still check access themselves; the database enforces it with
+ * row-level security.
  */
 export async function proxy(request: NextRequest) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -63,6 +65,22 @@ export async function proxy(request: NextRequest) {
     const target = new URL("/login", request.url);
     target.searchParams.set("next", path);
     return redirectKeepingCookies(request, response, target.pathname + target.search);
+  }
+
+  // Staff access by module (Settings → Staff access): a module set to No access does not
+  // open; one set to View opens, but nothing on it can be changed (server actions and any
+  // other non-GET request). Only paths that belong to a module cost the extra lookup.
+  if (signedIn && moduleForPath(path)) {
+    const { data: raw } = await supabase.rpc("my_module_access");
+    const access = parseModuleAccess(raw);
+    const changes = request.method !== "GET" && request.method !== "HEAD";
+    const refused = access ? requestAllowed(access, path, changes) : null;
+    if (refused) {
+      if (changes) {
+        return new NextResponse(`Your access to ${moduleLabel(refused.module)} is view only. Ask the Owner for Edit access.`, { status: 403 });
+      }
+      return redirectKeepingCookies(request, response, `/app?denied=${refused.module}`);
+    }
   }
   return response;
 }

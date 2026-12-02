@@ -19,12 +19,16 @@ import { UnlockRequests } from "./unlock-requests";
 import { keepBooksReady } from "@/lib/filings/books-ready";
 import { catchUpOpenIds, withoutCatchUp } from "@/lib/filings/catch-up";
 import { SectionTabs } from "@/app/(platform)/app/nav/section-tabs";
+import { isModuleKey, moduleLabel } from "@/lib/access/modules";
 
-export default function DashboardPage() {
+export default function DashboardPage({ searchParams }: PageProps<"/app">) {
   return (
     <>
       <PageHeader title="Home" description="What needs attention across your clients." />
       <SectionTabs section="home" active="overview" />
+      <Suspense fallback={null}>
+        <DeniedNotice searchParams={searchParams} />
+      </Suspense>
       <Suspense fallback={null}>
         <ActingNotice />
       </Suspense>
@@ -231,6 +235,17 @@ async function Summary() {
         <h2 className="mb-3 text-title-2-medium text-text-primary">Overdue and due in the next 14 days</h2>
         <FilingTable rows={rows} today={today} empty="Nothing due in the next 14 days." />
       </section>
+    </div>
+  );
+}
+
+/** Sent here from a module the Owner closed to this person (src/proxy.ts). */
+async function DeniedNotice({ searchParams }: { searchParams: PageProps<"/app">["searchParams"] }) {
+  const denied = (await searchParams).denied;
+  if (!isModuleKey(denied)) return null;
+  return (
+    <div className="mb-6">
+      <Notice tone="blocked">You do not have access to {moduleLabel(denied)}. Ask the Owner if you need it.</Notice>
     </div>
   );
 }

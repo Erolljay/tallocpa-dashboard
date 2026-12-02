@@ -27,8 +27,8 @@ const under = (path: string, href: string) => path === href || path.startsWith(`
  * On the collapsed icon rail (md and up) the label becomes visually hidden, so the
  * link keeps its accessible name, and the title gives sighted users a tooltip.
  */
-export function NavLinks({ keys }: { keys: readonly NavKey[] }) {
-  return <Links keys={keys} path={usePathname()} />;
+export function NavLinks({ keys, hrefs }: { keys: readonly NavKey[]; hrefs?: Partial<Record<NavKey, string>> }) {
+  return <Links keys={keys} hrefs={hrefs} path={usePathname()} />;
 }
 
 /** Same rows with nothing selected: the Suspense fallback while the URL is read. */
@@ -36,7 +36,7 @@ export function NavLinksFallback({ keys }: { keys: readonly NavKey[] }) {
   return <Links keys={keys} path={null} />;
 }
 
-function Links({ keys, path }: { keys: readonly NavKey[]; path: string | null }) {
+function Links({ keys, hrefs, path }: { keys: readonly NavKey[]; hrefs?: Partial<Record<NavKey, string>>; path: string | null }) {
   const active = (key: NavKey) => {
     if (path === null) return false;
     const { href, also } = items[key];
@@ -47,7 +47,9 @@ function Links({ keys, path }: { keys: readonly NavKey[]; path: string | null })
     return (href === "/app" ? path === "/app" : under(path, href)) || also.some((a) => under(path, a));
   };
   return keys.map((key) => {
-    const { href, label, icon: Icon } = items[key];
+    const { label, icon: Icon } = items[key];
+    // A place whose first page is closed to the person opens on its first page they may see.
+    const href = hrefs?.[key] ?? items[key].href;
     const current = active(key);
     return (
       <Link

@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { redirect } from "next/navigation";
+import { parseModuleAccess, type ModuleAccess } from "@/lib/access/modules";
 import type { ContactAccess } from "@/lib/contacts/access";
 import { supabaseServer } from "@/lib/supabase/server";
 
@@ -63,6 +64,22 @@ export async function requireOwnerOrReviewer() {
   if (id.staff.role === "staff") redirect("/app?error=owner_only");
   return id;
 }
+
+/**
+ * The signed-in staff member's level in each module (Settings → Staff access), or null for
+ * anyone who is not active staff. The proxy enforces it per request; screens use it to
+ * hide what the person cannot open.
+ */
+export const getModuleAccess = cache(async (): Promise<ModuleAccess | null> => {
+  const supabase = await supabaseServer();
+  const { data, error } = await supabase.rpc("my_module_access");
+  if (error) {
+    // Before the migration is applied, everyone keeps the access they had.
+    console.error("my_module_access failed", error);
+    return null;
+  }
+  return parseModuleAccess(data);
+});
 
 /** Where a person lands after signing in. */
 export function homeFor(id: Identity): string {
