@@ -167,6 +167,29 @@ describe.skipIf(!url)("staff access by module", () => {
     });
   });
 
+  it("all-clients staff attach the scanned copy of an approved return of any client", async () => {
+    const ob = (await db.query(`insert into public.obligations (client_id, form, frequency, start_date) values ($1, '2550Q', 'quarterly', '2020-01-01') returning id`, [beta])).rows[0].id;
+    const filing = (await db.query(
+      `insert into public.filing_instances (obligation_id, client_id, form, period_label, period_start, period_end, rule_id, statutory_due_date, due_date, status)
+       values ($1, $2, '2550Q', 'Q1 2026', '2026-01-01', '2026-03-31', '2550Q', '2026-04-25', '2026-04-25', 'owner_approved') returning id`,
+      [ob, beta],
+    )).rows[0].id;
+    const path = `${beta}/${filing}/scan.pdf`;
+    const attach = `select public.add_filing_file($1, 'filed_copy', $2, 'scan.pdf', 'application/pdf', 2048)`;
+    // Not before the Owner gives them every client.
+    await as(SCANNER, () => fails(`insert into storage.objects (bucket_id, name) values ('filing-files', $1)`, [path], /row-level security/));
+    await asScanner(async () => {
+      await works(`insert into storage.objects (bucket_id, name) values ('filing-files', $1)`, [path]);
+      await works(attach, [filing, path]);
+      const files = await q(`select id from public.filing_files where filing_instance_id = $1 and kind = 'filed_copy'`, [filing]);
+      expect(files).toHaveLength(1);
+    });
+    // The bank's proof of payment on a return follows the same rule.
+    const [{ src }] = await q<{ src: string }>(`select prosrc as src from pg_proc where proname = 'attach_payment_proof'`);
+    expect(src).toContain("private.can_attach(f.client_id)");
+    expect(src).not.toContain("can_keep_books");
+  });
+
   it("all-clients staff do no other work on a client not assigned to them", async () => {
     await asScanner(async () => {
       const [{ books }] = await q<{ books: boolean }>(`select private.can_keep_books($1) as books`, [beta]);

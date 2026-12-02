@@ -4,7 +4,7 @@ import { cx } from "@/utils/cx";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Badge, Card, Notice, PageHeader, peso, Skeleton } from "@/components/ui";
-import { requireStaff } from "@/lib/auth";
+import { requireStaff, getModuleAccess } from "@/lib/auth";
 import { esubmissionLabel, esubmissionTone, filingStatusLabel, filingStatusTone, showDate, type EsubmissionState } from "@/lib/filings/labels";
 import { activeFor, type Delegation } from "@/lib/acting/period";
 import { availableActions, isNilReturn, SIGN_OFF_STEPS, stepIndex, type FilingStatus } from "@/lib/filings/sign-off";
@@ -125,6 +125,9 @@ async function Filing({ params }: { params: PageProps<"/app/filings/[id]">["para
     (me.staff.role === "owner" || (team ?? []).some((t) => t.user_id === me.userId && t.role === "reviewer"));
   const acting = activeFor((delegations ?? []) as Delegation[], me.userId);
   const canAttach = me.staff.role === "owner" || (team ?? []).some((t) => t.user_id === me.userId);
+  // Attaching papers (the scanned copy, the proof of payment) is also open to staff who attach
+  // for every client (Settings → Staff access); sending to the BIR and the books stay with canAttach.
+  const attachesFiles = canAttach || (await getModuleAccess())?.clientScope === "all";
   const allFiles = (files ?? []) as FilingFile[];
   const filedCopy = allFiles.find((x) => x.kind === "filed_copy" && !x.replaced_at) ?? null;
   const reports = allFiles.filter((x) => x.kind === "validation_report");
@@ -222,7 +225,7 @@ async function Filing({ params }: { params: PageProps<"/app/filings/[id]">["para
           </Suspense>
           {/* The Payment Proof Clerk's match of a payment email to this return, for staff to attach. */}
           <Suspense fallback={null}>
-            <PaymentProofSuggestions filingId={f.id} canAttach={canAttach} />
+            <PaymentProofSuggestions filingId={f.id} canAttach={attachesFiles} />
           </Suspense>
           {/* BIR emails linked to this return, and the BIR Mail Clerk's proposals naming it (nothing when neither). */}
           <Suspense fallback={null}>
@@ -453,7 +456,7 @@ async function Filing({ params }: { params: PageProps<"/app/filings/[id]">["para
                 {status === "owner_approved" || status === "filed" ? "Not attached yet. Needed for Filed & paid; the client sees it under Returns." : "Attached once the Owner approves the return."}
               </p>
             )}
-            {canAttach && (status === "owner_approved" || status === "filed") && (
+            {attachesFiles && (status === "owner_approved" || status === "filed") && (
               <ReturnFileUpload filingId={f.id} kind="filed_copy" label={filedCopy ? "Replace the scanned copy" : "Attach the scanned copy"} />
             )}
           </div>

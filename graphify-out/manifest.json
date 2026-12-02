@@ -3948,9 +3948,9 @@
     "semantic_hash": ""
   },
   "src/app/(platform)/app/filings/[id]/page.tsx": {
-    "mtime": 1796182963.6453774,
-    "seen": 1796184185.3910887,
-    "ast_hash": "113f649fa44340314b7477778e710a42",
+    "mtime": 1796186765.0236633,
+    "seen": 1796187127.422863,
+    "ast_hash": "4facec8032087b45c248242bab14778b",
     "semantic_hash": ""
   },
   "src/app/(platform)/app/filings/[id]/return-files.tsx": {
@@ -8046,9 +8046,9 @@
     "semantic_hash": ""
   },
   "supabase/tests/staff-access.test.ts": {
-    "mtime": 1796183620.9028819,
-    "seen": 1796184185.3926313,
-    "ast_hash": "5de62da3766b082899f5e7d59f077b26",
+    "mtime": 1796186782.4308126,
+    "seen": 1796187127.448014,
+    "ast_hash": "5b44412e1e19e51e9dd1639f5416da66",
     "semantic_hash": ""
   },
   "pnpm-lock.yaml": {

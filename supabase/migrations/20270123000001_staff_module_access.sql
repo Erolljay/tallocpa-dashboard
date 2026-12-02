@@ -12,7 +12,8 @@
 -- Which clients: a staff member works on the clients assigned to them (client_scope
 -- 'assigned'). For a person whose job is to scan and attach the papers of every client,
 -- the Owner sets client_scope 'all': they see every client and may attach files to it
--- (documents, return files, remittance files, registration files, client files), but
+-- (documents, scanned returns and their proof of payment, remittance, registration and
+-- client files), but
 -- anything else (posting, preparing, reviewing, approving, filing) still needs the client
 -- assigned to them, as before. The Owner, Reviewer and preparer roles on a client are not
 -- changed by it.
@@ -306,6 +307,53 @@ begin
           case when p_kind = 'contract' then p_signed_on end, auth.uid())
   returning * into f;
   return f;
+end;
+$$;
+
+create or replace function public.attach_payment_proof(p_draft uuid, p_reference text, p_paid_on date, p_bir_reference text default null)
+returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare
+  d public.ai_drafts;
+  f public.filing_instances;
+  m public.payment_mail;
+  v_id uuid;
+begin
+  select * into d from public.ai_drafts where id = p_draft for update;
+  if d.id is null or d.kind <> 'payment_proof' or d.subject_table is distinct from 'filing_instances' then
+    raise exception 'No such suggestion' using errcode = 'P0002';
+  end if;
+  select * into f from public.filing_instances where id = d.subject_id;
+  if f.id is null or not (private.is_staff() and private.can_access_client(f.client_id)) then
+    raise exception 'Return not found' using errcode = 'P0002';
+  end if;
+  if not private.can_attach(f.client_id) then
+    raise exception 'Only the Owner or staff assigned to this client can attach files to its returns' using errcode = '42501';
+  end if;
+  if d.status <> 'open' then
+    raise exception 'This suggestion was already %', d.status using errcode = '23514';
+  end if;
+  select * into m from public.payment_mail where id = (d.payload ->> 'mail_id')::uuid for update;
+  if m.id is null or m.pdf_path is null then
+    raise exception 'The payment email has no PDF to attach' using errcode = '22023';
+  end if;
+  if m.status <> 'unmatched' then
+    raise exception 'This payment email is already attached to a return' using errcode = '23514';
+  end if;
+  if nullif(btrim(coalesce(p_reference, '')), '') is null or p_paid_on is null then
+    raise exception 'Enter the payment reference and the date paid' using errcode = '22023';
+  end if;
+  insert into public.filing_files (filing_instance_id, client_id, kind, file_name, mime_type, size_bytes, storage_path, source)
+  values (f.id, f.client_id, 'payment_proof', coalesce(nullif(btrim(m.pdf_name), ''), 'proof-of-payment.pdf'), 'application/pdf', m.pdf_size, m.pdf_path, 'mailbox')
+  returning id into v_id;
+  update public.payment_mail
+  set status = 'attached', filing_instance_id = f.id, client_id = f.client_id,
+      payment_reference = btrim(p_reference),
+      bir_reference = coalesce(nullif(btrim(coalesce(p_bir_reference, '')), ''), m.extracted ->> 'bir_reference'),
+      paid_on = p_paid_on, attached_by = auth.uid(), attached_at = now()
+  where id = m.id;
+  perform public.decide_ai_draft(p_draft, true, 'Attached the proof of payment');
+  return v_id;
 end;
 $$;
 
