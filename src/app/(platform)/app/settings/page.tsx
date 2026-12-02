@@ -16,7 +16,7 @@ export default function SettingsPage() {
     <>
       <PageHeader
         title="Settings"
-        description="Brand, fee schedule, branches and your stand-in, the Firm Wiki and Client Wiki, where clients pay, BIR deadline rules and non-working days. Rule changes move the due dates of filings not yet filed; filed ones keep their dates."
+        description="Brand, fee schedule, branches, staff access and your stand-in, the Firm Wiki and Client Wiki, where clients pay, BIR deadline rules and non-working days. Rule changes move the due dates of filings not yet filed; filed ones keep their dates."
       />
       <div className="mb-6 grid gap-4 sm:grid-cols-2">
         <Card title="Brand" actions={<Link href="/app/settings/brand" className="text-body-regular text-button-ghost-foreground hover:underline">Open</Link>}>
@@ -42,6 +42,9 @@ export default function SettingsPage() {
         </Card>
         <Card title="Call script templates" actions={<Link href="/app/settings/call-scripts" className="text-body-regular text-button-ghost-foreground hover:underline">Open</Link>}>
           <p className="text-body-regular text-text-secondary">The discovery call script and the kick-off agenda the AI employees start from, read-only.</p>
+        </Card>
+        <Card title="Staff access" actions={<Link href="/app/settings/access" className="text-body-regular text-button-ghost-foreground hover:underline">Open</Link>}>
+          <p className="text-body-regular text-text-secondary">What Reviewers and Staff may do in each module (No access, View, Edit), by role and per person, and who attaches files for every client. Staff only; client contacts are set per business.</p>
         </Card>
         <Card title="Acting approver" actions={<Link href="/app/settings/acting-approver" className="text-body-regular text-button-ghost-foreground hover:underline">Open</Link>}>
           <p className="text-body-regular text-text-secondary">Name a Reviewer to give the final approval while you are away, with a peso limit and a daily digest.</p>

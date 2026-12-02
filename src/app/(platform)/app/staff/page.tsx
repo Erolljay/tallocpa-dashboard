@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { Badge, Card, Notice, PageHeader, Skeleton } from "@/components/ui";
+import { Badge, Card, LinkButton, Notice, PageHeader, Skeleton } from "@/components/ui";
 import { requireOwner } from "@/lib/auth";
 import type { Branch } from "@/lib/branches";
 import { loadPoints } from "@/lib/people/schema";
@@ -10,7 +10,11 @@ import { InviteStaffForm, StaffRowForm } from "./forms";
 export default function StaffPage() {
   return (
     <>
-      <PageHeader title="Staff" description="Who works on which clients, and how full each person's load is. Load points = monthly retainers ÷ ₱1,000." />
+      <PageHeader
+        title="Staff"
+        description="Who works on which clients, and how full each person's load is. Load points = monthly retainers ÷ ₱1,000."
+        actions={<LinkButton href="/app/settings/access" variant="secondary">Staff access</LinkButton>}
+      />
       <Suspense fallback={<Skeleton rows={5} />}>
         <StaffList />
       </Suspense>

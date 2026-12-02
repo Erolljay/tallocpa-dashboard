@@ -34,6 +34,8 @@ TalloCPA OS is the firm's own operating system. It **replaces Moxie (CRM, projec
 
 Access is enforced in the database with Postgres row-level security (RLS), not only in the screens (Q13).
 
+**Staff access by module (Owner, 2 December 2026).** In Settings → Staff access the Owner sets, for Reviewers and Staff, a level in each module (Tasks, Team calendar, Client profiles, Contacts, Customers & suppliers, Client requests, Business registration, Document inbox, Books & journal, Payroll, Returns & deadlines, Review queue, Remittances, BIR mail, Audit & LOA, Leads): **No access** (hidden; its pages refuse), **View** (read-only) or **Edit** (as the role allows). Each role has defaults, which start at what the role could do before; one person can be given another level per module. A person's **client scope** is *Assigned clients* (as before) or *All clients: view and attach files*, for someone who scans and attaches every client's papers: they see every client and attach documents, filed returns, proof of payment, remittance and registration files, while any other work still needs the client assigned (enforced in the database, migration `20270123000001_staff_module_access.sql`). Levels never widen a role: approvals, Collections, Scores, Staff and Settings stay as in the table above. Client contacts are not affected.
+
 ### 1.2 Out of scope for Phase 1
 
 - Website, lead capture, proposals, e-sign (Phase 2, Q17, Q43)
