@@ -11,6 +11,7 @@
  */
 import { branchOfTin, payeeKeyOf } from "@/lib/parties/tin";
 import { grossUp } from "../../money";
+import { withholdingEntries } from "../../source";
 import type { AttachmentFile, Centavos, SourceDocument, WorksheetContext, WorksheetSchedule } from "../../types";
 import { atcInfo, atcKind, normalizeAtc, type AtcKind } from "./atc";
 import {
@@ -45,14 +46,11 @@ export interface SawtResult {
   documentIds: string[];
 }
 
-/**
- * Income payment on a 2307: the total OCR read, else the tax grossed up at the
- * ATC rate (taxify grosses a pass-through withholding line up the same way).
+/*
+ * Income payment on a 2307: the total OCR read (one ATC) or the entry's own income
+ * payment (several ATCs), else the tax grossed up at the ATC rate (taxify grosses a
+ * pass-through withholding line up the same way).
  */
-function incomePayment(d: SourceDocument, rate: number): Centavos {
-  if (d.total > 0) return d.total;
-  return rate > 0 ? grossUp(d.withholding, rate) : 0;
-}
 
 const invoiceLabel = (d: SourceDocument) => `Sales Invoice ${d.number ?? "(no number)"}${d.partyName ? ` — ${d.partyName}` : ""}${d.date ? ` (${d.date})` : ""}`;
 
@@ -66,53 +64,68 @@ export function buildSawt(docs: SourceDocument[], kinds: AtcKind[]): SawtResult 
     if (d.docType !== "bir_2307_received") continue;
     // A withholding code with nothing withheld on the Sales Invoice: nothing to claim.
     if (d.fromBooks && d.withholding <= 0) continue;
-    const atc = normalizeAtc(d.atc);
-    if (!atc) {
-      // Only blocking for the forms it could belong to: an unknown ATC could be any of them.
-      errors.push(
-        d.fromBooks
-          ? `${invoiceLabel(d)} has tax withheld but no withholding code, so it cannot be placed on the SAWT. Give it its WC / WI or WV code in the Books.`
-          : `${docLabel(d)} has no ATC, so it cannot be placed on the SAWT. Add the ATC in review.`,
-      );
-      continue;
+    // One entry per ATC (several ATCs on one invoice or 2307), else the single ATC.
+    const entries = withholdingEntries(d);
+    const several = entries.length > 1;
+    const mine: { atc: string; amount: Centavos; base?: Centavos }[] = [];
+    for (const e of entries) {
+      const atc = normalizeAtc(e.atc);
+      if (!atc) {
+        // Only blocking for the forms it could belong to: an unknown ATC could be any of them.
+        errors.push(
+          d.fromBooks
+            ? `${invoiceLabel(d)} has tax withheld but no withholding code, so it cannot be placed on the SAWT. Give it its WC / WI or WV code in the Books.`
+            : `${docLabel(d)} has no ATC, so it cannot be placed on the SAWT. Add the ATC in review.`,
+        );
+        continue;
+      }
+      if (kinds.includes(atcKind(atc))) mine.push({ ...e, atc });
     }
-    if (!kinds.includes(atcKind(atc))) continue;
+    if (!mine.length) continue;
+    const atcs = mine.map((e) => e.atc).join(", ");
     if (d.cwtStopped) {
-      warnings.push(`${invoiceLabel(d)}: no 2307 came, and the client decided not to claim the tax withheld (${atc}); left out.`);
+      warnings.push(`${invoiceLabel(d)}: no 2307 came, and the client decided not to claim the tax withheld (${atcs}); left out.`);
       continue;
     }
-    const info = atcInfo(atc);
-    let rate = info?.rate ?? 0;
-    if (!info) {
-      if (d.total > 0 && d.withholding > 0) rate = Math.round((d.withholding / d.total) * 10000) / 100;
-      warnings.push(`${docLabel(d)}: ATC ${atc} is not in the ATC table; rate taken as ${rate}% from the amounts.`);
-    }
-    if (d.withholding <= 0) warnings.push(`${docLabel(d)} shows no tax withheld.`);
     if (tinDigits(d.partyTin).length < 9) warnings.push(`${docLabel(d)}: the withholding agent has no valid TIN; the SAWT will carry 000000000, which the BIR Validation Module rejects.`);
-    if (d.total <= 0 && d.withholding > 0) warnings.push(`${docLabel(d)}: no income payment read; grossed up from the tax withheld at ${rate}%.`);
-    if (d.fromBooks && d.cwtSupported === false && d.withholding > 0) {
+    const withheldHere = mine.reduce((a, e) => a + e.amount, 0);
+    if (d.fromBooks && d.cwtSupported === false && withheldHere > 0) {
       missing2307.push(d);
       warnings.push(
         d.cwtFollowedUpAt
-          ? `${invoiceLabel(d)}: the customer's 2307 (${atc}) is not in yet. The tax withheld is claimed; followed up on ${d.cwtFollowedUpAt.slice(0, 10)}.`
-          : `${invoiceLabel(d)}: the customer's 2307 (${atc}) is not in yet. The tax withheld is claimed; ask the customer for it and mark it followed up.`,
+          ? `${invoiceLabel(d)}: the customer's 2307 (${atcs}) is not in yet. The tax withheld is claimed; followed up on ${d.cwtFollowedUpAt.slice(0, 10)}.`
+          : `${invoiceLabel(d)}: the customer's 2307 (${atcs}) is not in yet. The tax withheld is claimed; ask the customer for it and mark it followed up.`,
       );
     }
-    const base = incomePayment(d, rate);
-    // One row per withholding agent per branch (head office when the TIN shows none) per ATC.
-    const key = `${payeeKeyOf(d.partyTin) ?? "n:" + (d.partyName ?? "").trim().toUpperCase()}|${atc}`;
-    let g = groups.get(key);
-    if (!g) {
-      g = { partyName: d.partyName ?? "", partyTin: d.partyTin, atc, desc: info?.desc ?? atc, rate, base: 0, withheld: 0, months: {}, documentIds: [] };
-      groups.set(key, g);
+    for (const e of mine) {
+      const { atc } = e;
+      const info = atcInfo(atc);
+      let rate = info?.rate ?? 0;
+      // The income payment of this ATC: its own when known; one ATC: the document's total.
+      const total = e.base ?? (several ? 0 : d.total);
+      if (!info) {
+        if (total > 0 && e.amount > 0) rate = Math.round((e.amount / total) * 10000) / 100;
+        warnings.push(`${docLabel(d)}: ATC ${atc} is not in the ATC table; rate taken as ${rate}% from the amounts.`);
+      }
+      if (e.amount <= 0) warnings.push(`${docLabel(d)} shows no tax withheld${several ? ` under ${atc}` : ""}.`);
+      // Several ATCs without their own income payment: each grossed up from its tax withheld (as the Books do), quietly.
+      if (total <= 0 && e.amount > 0 && !several) warnings.push(`${docLabel(d)}: no income payment read; grossed up from the tax withheld at ${rate}%.`);
+      const base = total > 0 ? total : rate > 0 ? grossUp(e.amount, rate) : 0;
+      // One row per withholding agent per branch (head office when the TIN shows none) per ATC.
+      const key = `${payeeKeyOf(d.partyTin) ?? "n:" + (d.partyName ?? "").trim().toUpperCase()}|${atc}`;
+      let g = groups.get(key);
+      if (!g) {
+        g = { partyName: d.partyName ?? "", partyTin: d.partyTin, atc, desc: info?.desc ?? atc, rate, base: 0, withheld: 0, months: {}, documentIds: [] };
+        groups.set(key, g);
+      }
+      const mk = monthKeyOf(d);
+      g.months[mk] ??= { base: 0, withheld: 0 };
+      g.months[mk].base += base;
+      g.months[mk].withheld += e.amount;
+      g.base += base;
+      g.withheld += e.amount;
+      if (!g.documentIds.includes(d.id)) g.documentIds.push(d.id);
     }
-    const mk = monthKeyOf(d);
-    g.months[mk] ??= { base: 0, withheld: 0 };
-    g.months[mk].base += base;
-    g.months[mk].withheld += d.withholding;
-    g.base += base;
-    g.withheld += d.withholding;
-    g.documentIds.push(d.id);
   }
   const rows = [...groups.values()].sort((a, b) => a.partyName.localeCompare(b.partyName) || a.atc.localeCompare(b.atc));
   return { rows, missing2307, total: rows.reduce((s, r) => s + r.withheld, 0), errors, warnings, documentIds: [...new Set(rows.flatMap((r) => r.documentIds))] };

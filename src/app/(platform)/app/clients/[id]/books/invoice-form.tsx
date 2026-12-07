@@ -20,8 +20,8 @@ export interface InvoiceFormValue {
   issueDate: string;
   dueDate: string;
   description: string;
-  withholdingCodeId: string | null;
-  withholding: string;
+  /** Withholding rows, one per ATC (at least one; the first is the single code of before). Amount blank: at the code's rate (one row only). */
+  withholdings: { codeId: string | null; amount: string }[];
   vatWithholdingCodeId: string | null;
   vatWithheld: string;
   discount: string;
@@ -31,12 +31,16 @@ export interface InvoiceFormValue {
 const OTHER = "__other__";
 const WALK_IN = "__walk_in__";
 const blankLine = () => ({ accountId: null, description: "", amount: "", taxCodeId: null });
+const blankWithholding = () => ({ codeId: null, amount: "" });
+const pesosText = (s: string) => s.replace(/,/g, "").trim();
 
 /**
  * New or edit Sales / Purchase Invoice (save_book_invoice): lines with account,
  * amount (net of VAT) and a tax code that may go on this invoice's lines; a
- * withholding code (CWT on a sale, EWT on a purchase) and, on a sale to the
- * government, a WV code. The figures below work out as the database will.
+ * withholding code per ATC (CWT on a sale, EWT on a purchase; several ATCs each with
+ * its amount) and, on a sale to the government, the business tax it withheld (WV010 /
+ * WV020 for a VAT client, WB080 for a non-VAT one). The figures below work out as the
+ * database will.
  */
 export function InvoiceForm({
   clientId,
@@ -46,6 +50,7 @@ export function InvoiceForm({
   accounts,
   taxCodes,
   minDate,
+  vatRegistered,
 }: {
   clientId: string;
   kind: "sales" | "purchase";
@@ -54,6 +59,8 @@ export function InvoiceForm({
   accounts: PickOption[];
   taxCodes: TaxCode[];
   minDate: string;
+  /** VAT-registered on the invoice date: WV codes; else WB080. */
+  vatRegistered: boolean;
 }) {
   const [v, setV] = useState<InvoiceFormValue>(() => ({
     ...value,
@@ -69,13 +76,20 @@ export function InvoiceForm({
   const who = kind === "sales" ? "Customer" : "Supplier";
 
   const lineCodes = (keep: string | null) => codesFor(taxCodes, kind, "line", keep).map((c) => ({ id: c.id, label: c.name }));
-  const invoiceCodes = codesFor(taxCodes, kind, "invoice", v.withholdingCodeId ?? v.vatWithholdingCodeId);
-  const whCodes = invoiceCodes.filter((c) => c.kind === "withholding" || c.id === v.withholdingCodeId).map((c) => ({ id: c.id, label: c.name }));
-  const wvCodes = invoiceCodes.filter((c) => c.kind === "govt_vat_withheld").map((c) => ({ id: c.id, label: c.name }));
+  const chosen = new Set(v.withholdings.map((w) => w.codeId).filter(Boolean));
+  const whCodes = taxCodes.filter((c) => c.kind === "withholding" && (c.active || chosen.has(c.id))).map((c) => ({ id: c.id, label: c.name }));
+  // Business tax withheld by a government customer: WV010 / WV020 (VAT client), WB080 (non-VAT client, kind govt_pt_withheld).
+  const wvCodes = taxCodes
+    .filter((c) => (c.active || c.id === v.vatWithholdingCodeId) && (vatRegistered ? c.kind === "govt_vat_withheld" : (c.kind as string) === "govt_pt_withheld" || c.code === "WB080"))
+    .map((c) => ({ id: c.id, label: c.name }));
+  const several = v.withholdings.length > 1;
+  const setWithholding = (i: number, patch: Partial<InvoiceFormValue["withholdings"][number]>) => setV((s) => ({ ...s, withholdings: s.withholdings.map((w, j) => (j === i ? { ...w, ...patch } : w)) }));
+  const first = v.withholdings[0] ?? blankWithholding();
   const preview = invoicePreview(v.lines.map((l) => ({ amount: l.amount, taxCodeId: l.taxCodeId })), taxCodes, {
     discount: kind === "sales" ? v.discount : "",
-    withholdingCodeId: v.withholdingCodeId,
-    withholding: v.withholding,
+    withholdingCodeId: first.codeId,
+    withholding: first.amount,
+    withholdings: v.withholdings,
     vatWithholdingCodeId: kind === "sales" ? v.vatWithholdingCodeId : null,
     vatWithheld: v.vatWithheld,
   });
@@ -83,6 +97,14 @@ export function InvoiceForm({
   const submit = () => {
     setError(null);
     const lines = v.lines.filter((l) => l.accountId || l.amount.trim());
+    // Several ATCs: every row needs its code and the amount withheld (a rate cannot split one base between them).
+    const rows = v.withholdings.filter((w) => w.codeId || w.amount.trim());
+    if (rows.length > 1) {
+      const j = rows.findIndex((w) => !w.codeId || !(Number(pesosText(w.amount)) > 0));
+      if (j >= 0) return setError(`Withholding, row ${j + 1}: choose its code and enter the tax withheld.`);
+      if (new Set(rows.map((w) => w.codeId)).size < rows.length) return setError("The same withholding code is on two rows: put its amounts on one row.");
+    }
+    const one = rows.length > 1 ? null : (rows[0] ?? blankWithholding());
     const input: InvoiceInput = {
       id: v.id,
       kind,
@@ -93,8 +115,9 @@ export function InvoiceForm({
       issue_date: v.issueDate,
       due_date: v.dueDate || null,
       description: v.description.trim() || null,
-      withholding_code_id: v.withholdingCodeId,
-      withholding: v.withholdingCodeId && v.withholding.trim() ? v.withholding.replace(/,/g, "").trim() : null,
+      withholding_code_id: one ? one.codeId : rows[0].codeId,
+      withholding: one ? (one.codeId && one.amount.trim() ? pesosText(one.amount) : null) : (preview.withholding / 100).toFixed(2),
+      ...(one ? {} : { withholdings: rows.map((w) => ({ tax_code_id: w.codeId as string, amount: pesosText(w.amount) })) }),
       vat_withholding_code_id: kind === "sales" ? v.vatWithholdingCodeId : null,
       vat_withheld: kind === "sales" && v.vatWithholdingCodeId && v.vatWithheld.trim() ? v.vatWithheld.replace(/,/g, "").trim() : null,
       discount: kind === "sales" && v.discount.trim() ? v.discount.replace(/,/g, "").trim() : null,
@@ -169,16 +192,42 @@ export function InvoiceForm({
 
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-2">
-          <Pick label={kind === "sales" ? "Withholding code (CWT the customer withholds)" : "Withholding code (EWT you withhold)"} value={v.withholdingCodeId} onChange={(x) => set("withholdingCodeId", x)} options={whCodes} noneLabel="None" />
-          {v.withholdingCodeId && (
-            <Field label="Tax withheld" htmlFor="withholding" hint="Blank: at the code's rate"><Input id="withholding" inputMode="decimal" value={v.withholding} onChange={(e) => set("withholding", e.target.value)} className="text-end tabular-nums" /></Field>
-          )}
+          <h3 className="text-body-medium text-text-primary">{kind === "sales" ? "Withholding tax (CWT the customer withholds)" : "Withholding tax (EWT you withhold)"}</h3>
+          <ul className="space-y-2">
+            {v.withholdings.map((w, i) => (
+              <li key={i} className="grid items-end gap-2 sm:grid-cols-[minmax(0,1fr)_9rem_auto]">
+                <Pick ariaLabel={several ? `Withholding code, row ${i + 1}` : "Withholding code"} value={w.codeId} onChange={(x) => setWithholding(i, { codeId: x })} options={whCodes} noneLabel="None" tone={several && !w.codeId ? "error" : "neutral"} />
+                <Input
+                  aria-label={several ? `Tax withheld, row ${i + 1}` : "Tax withheld"}
+                  placeholder={several ? "Tax withheld" : "At the code's rate"}
+                  inputMode="decimal"
+                  value={w.amount}
+                  onChange={(e) => setWithholding(i, { amount: e.target.value })}
+                  disabled={!several && !w.codeId}
+                  className="text-end tabular-nums"
+                />
+                <Button variant="ghost" size="sm" aria-label={`Remove withholding row ${i + 1}`} disabled={!several} onClick={() => setV((s) => ({ ...s, withholdings: s.withholdings.filter((_, j) => j !== i) }))}>
+                  <RiDeleteBinLine aria-hidden className="size-4" />
+                </Button>
+              </li>
+            ))}
+          </ul>
+          <Button variant="ghost" size="sm" onClick={() => setV((s) => ({ ...s, withholdings: [...s.withholdings, blankWithholding()] }))}>
+            <RiAddLine aria-hidden className="size-4" /> Add ATC
+          </Button>
+          <p className="text-caption-1-regular text-text-tertiary">{several ? "One row per ATC, each with the tax withheld." : "Tax withheld blank: at the code's rate."}</p>
         </div>
         {kind === "sales" && (
           <div className="space-y-2">
-            <Pick label="VAT withheld by a government customer" value={v.vatWithholdingCodeId} onChange={(x) => set("vatWithholdingCodeId", x)} options={wvCodes} noneLabel="None" />
+            <Pick
+              label={vatRegistered ? "Business tax withheld by a government customer (WV010 / WV020)" : "Business tax withheld by a government customer (WB080)"}
+              value={v.vatWithholdingCodeId}
+              onChange={(x) => set("vatWithholdingCodeId", x)}
+              options={wvCodes}
+              noneLabel="None"
+            />
             {v.vatWithholdingCodeId && (
-              <Field label="VAT withheld" htmlFor="vat_withheld" hint="Blank: at the code's rate"><Input id="vat_withheld" inputMode="decimal" value={v.vatWithheld} onChange={(e) => set("vatWithheld", e.target.value)} className="text-end tabular-nums" /></Field>
+              <Field label="Business tax withheld" htmlFor="vat_withheld" hint="Blank: at the code's rate"><Input id="vat_withheld" inputMode="decimal" value={v.vatWithheld} onChange={(e) => set("vatWithheld", e.target.value)} className="text-end tabular-nums" /></Field>
             )}
             <Field label="SC/PWD discount" htmlFor="discount"><Input id="discount" inputMode="decimal" value={v.discount} onChange={(e) => set("discount", e.target.value)} className="text-end tabular-nums" /></Field>
           </div>
@@ -191,7 +240,7 @@ export function InvoiceForm({
         {preview.discount !== 0 && (<><dt className="text-text-secondary">Discount</dt><dd className="text-end tabular-nums text-text-primary">({formatAmount(preview.discount)})</dd></>)}
         <dt className="border-t border-separator-border pt-1 text-body-medium text-text-primary">Invoice amount</dt><dd className="border-t border-separator-border pt-1 text-end text-body-medium tabular-nums text-text-primary">{formatAmount(preview.total)}</dd>
         {preview.withholding !== 0 && (<><dt className="text-text-secondary">{kind === "sales" ? "Less CWT" : "Less EWT"}</dt><dd className="text-end tabular-nums text-text-primary">({formatAmount(preview.withholding)})</dd></>)}
-        {preview.vatWithheld !== 0 && (<><dt className="text-text-secondary">Less VAT withheld</dt><dd className="text-end tabular-nums text-text-primary">({formatAmount(preview.vatWithheld)})</dd></>)}
+        {preview.vatWithheld !== 0 && (<><dt className="text-text-secondary">Less business tax withheld</dt><dd className="text-end tabular-nums text-text-primary">({formatAmount(preview.vatWithheld)})</dd></>)}
         <dt className="text-body-medium text-text-primary">{kind === "sales" ? "Receivable" : "Payable"}</dt><dd className="text-end text-body-medium tabular-nums text-text-primary">{formatAmount(preview.due)}</dd>
       </dl>
 

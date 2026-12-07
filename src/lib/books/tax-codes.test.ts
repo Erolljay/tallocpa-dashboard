@@ -3,7 +3,7 @@ import { appliesTo, canGoOn, formsFor, placeOf, RETURN_LINES, returnLinesFor, sl
 
 describe("tax code kinds", () => {
   it("covers every kind the database allows, each with the return lines it feeds", () => {
-    expect(TAX_CODE_KINDS).toHaveLength(15);
+    expect(TAX_CODE_KINDS).toHaveLength(16);
     for (const k of TAX_CODE_KINDS) {
       // Purchases with no invoice are deliberately on no BIR list or return.
       if (k !== "not_reported_purchases" && k !== "non_vat_purchases" && k !== "books_only") for (const side of appliesTo(k)) expect(returnLinesFor(k, side).length, `${k} on ${side}`).toBeGreaterThan(0);
@@ -65,6 +65,16 @@ describe("tax code kinds", () => {
     expect(formsFor("withholding", "purchase")).toEqual(["0619-E", "1601-EQ", "QAP", "2307 issued"]);
     expect(formsFor("withholding", "sales")).toEqual(["SAWT", "2307 received", "1702Q", "1701Q"]);
     expect(formsFor("govt_vat_withheld", "sales")).toEqual(["2550Q", "SAWT"]);
+  });
+
+  it("credits a non-VAT seller's WB080 on the 2551Q item 15 and the SAWT, never the 2550Q", () => {
+    expect(appliesTo("govt_pt_withheld")).toEqual(["sales"]);
+    expect(placeOf("govt_pt_withheld")).toBe("invoice");
+    expect(canGoOn("govt_pt_withheld", "sales", "invoice")).toBe(true);
+    expect(canGoOn("govt_pt_withheld", "purchase", "invoice")).toBe(false);
+    expect(canGoOn("govt_pt_withheld", "sales", "line")).toBe(false);
+    expect(returnLinesFor("govt_pt_withheld", "sales").map((l) => `${l.form} ${l.line}`)).toEqual(["2551Q 15", "SAWT pt_withheld"]);
+    expect(formsFor("govt_pt_withheld", "sales")).not.toContain("2550Q");
   });
 
   it("works out tax in centavos and reads database rows", () => {

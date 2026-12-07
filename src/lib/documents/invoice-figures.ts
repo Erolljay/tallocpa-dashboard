@@ -22,7 +22,8 @@
  *   No invoice / no TIN         purchase: one amount → NR or ND; sale: no tax line at all,
  *                               everything to account rows "Not for BIR (Books only)" (BO)
  */
-import type { AllocationPortion, DocumentAllocation, DocumentCodes, DocumentPortion } from "@/lib/books/actions";
+import type { AllocationPortion, DocumentAllocation, DocumentCodes, DocumentPortion, WithholdingRow } from "@/lib/books/actions";
+import { parseWithholdingLines } from "@/lib/ocr/fields";
 import { formatAmount, prorateVat, toCentavos } from "@/lib/returns/money";
 
 export type InvoiceSide = "sales" | "purchase";
@@ -64,6 +65,7 @@ export interface FigureInputs {
   /** The one amount of a non-VAT client or of a document without an invoice. */
   gross: number | null;
   discount: number | null;
+  /** Income tax withheld: the sum of the withholding rows (one per ATC). */
   withholding: number | null;
   vatWithheld: number | null;
   otherDeduction: number | null;
@@ -408,7 +410,7 @@ export function figureWarnings(i: FigureInputs, opts: { readTotal?: number | nul
 export function buildBooksCodes(
   i: FigureInputs,
   lookup: (code: string) => string | null,
-  opts: { withholdingCodeId: string | null; vatWithholdingCodeId: string | null; rows?: AllocationRow[] | null; booksOnly?: boolean },
+  opts: { withholdingCodeId: string | null; vatWithholdingCodeId: string | null; rows?: AllocationRow[] | null; booksOnly?: boolean; withholdings?: WithholdingEntry[] | null },
 ): { codes: DocumentCodes; missing: string[] } {
   const missing: string[] = [];
   const booksOnly = opts.booksOnly ?? Boolean(opts.rows?.some((r) => r.portion === "books_only" && n(r.amount) > 0));
@@ -419,6 +421,12 @@ export function buildBooksCodes(
     return { portion, tax_code_id: id };
   });
   const codes: DocumentCodes = { lines, withholding_code_id: opts.withholdingCodeId };
+  // Several ATCs: one row each (codes.withholdings); the first row's code stays the invoice's code.
+  const several = booksWithholdings(opts.withholdings);
+  if (several.length) {
+    codes.withholdings = several;
+    codes.withholding_code_id = several[0].tax_code_id;
+  }
   if (i.side === "sales") codes.vat_withholding_code_id = opts.vatWithholdingCodeId;
   if (opts.rows) codes.allocations = toAllocations(opts.rows);
   return { codes, missing };
@@ -438,6 +446,98 @@ export function portionOfCode(code: { code: string; kind: string } | null | unde
   return null;
 }
 
+// ---------------------------------------------------------------------------
+// Withholding tax by ATC (Owner, 7 December 2026): a sale's CWT or a purchase's EWT may
+// carry several ATCs (a government payor withholding WC158 on goods and WC160 on
+// services). The first row is the single line of before; the Figures take their sum.
+// ---------------------------------------------------------------------------
+
+/** One "Less: Withholding tax" row: its withholding code (Books clients) or ATC, and the amount withheld. */
+export interface WithholdingEntry {
+  codeId: string | null;
+  atc: string | null;
+  amount: number | null;
+}
+
+/** The rows' amounts added up; null when every row is blank. */
+export function withholdingTotal(rows: Pick<WithholdingEntry, "amount">[]): number | null {
+  return rows.some((r) => r.amount != null) ? rows.reduce((a, r) => a + n(r.amount), 0) : null;
+}
+
+const atcText = (v: string | null | undefined) => {
+  const s = (v ?? "").toUpperCase().replace(/[\s-]/g, "");
+  return s === "" ? null : s;
+};
+
+/** The withholding rows stored on a document: `withholding_lines` when it reads, else the single ATC and amount. */
+export function storedWithholdings(f: FieldsLike): { atc: string | null; amount: number | null }[] {
+  const lines = parseWithholdingLines(f.withholding_lines ?? null);
+  if (lines && lines.length) return lines.map((l) => ({ atc: l.atc, amount: toCentavos(l.amount) }));
+  return [{ atc: atcText(f.atc), amount: c(f.withholding) }];
+}
+
+/**
+ * What is wrong with the rows (empty when nothing). One row behaves as the single line of
+ * before (its ATC is checked with the other required fields); two or more each need an
+ * amount above zero and a code (`books`) or ATC, each ATC once.
+ */
+export function withholdingIssues(rows: WithholdingEntry[], books: boolean): string[] {
+  const out: string[] = [];
+  if (rows.some((r) => r.amount != null && r.amount < 0)) out.push("Withholding tax: an amount is below zero.");
+  if (rows.length < 2) return out;
+  rows.forEach((r, j) => {
+    const what = `Withholding tax, row ${j + 1}`;
+    const atc = atcText(r.atc);
+    if (books ? !r.codeId : !atc) out.push(`${what}: choose its ATC.`);
+    else if (!books && !/^[A-Z]{2}\d{3}$/.test(atc as string)) out.push(`${what}: ${atc} is not an ATC (two letters and three digits, e.g. WC158).`);
+    if (r.amount == null || r.amount <= 0) out.push(`${what}: enter the tax withheld.`);
+  });
+  const keys = rows.map((r) => (books ? r.codeId : atcText(r.atc))).filter((k): k is string => Boolean(k));
+  const twice = keys.find((k, j) => keys.indexOf(k) !== j);
+  if (twice) out.push(`Withholding tax: the same ATC${books ? "" : ` ${twice}`} is on two rows. Put its amounts on one row.`);
+  return out;
+}
+
+/** The `withholding_lines` field: the rows as JSON when there are two or more, else null (the single ATC and amount say it). */
+export function withholdingLinesField(rows: Pick<WithholdingEntry, "atc" | "amount">[]): string | null {
+  const kept = rows.filter((r) => atcText(r.atc) && n(r.amount) > 0);
+  if (rows.length < 2 || kept.length < 2) return null;
+  return JSON.stringify(kept.map((r) => ({ atc: atcText(r.atc), amount: money(r.amount as number) })));
+}
+
+/** The Books' `withholdings` (DocumentCodes / InvoiceInput): every row with a code and an amount, when there are two or more rows. */
+export function booksWithholdings(rows: WithholdingEntry[] | null | undefined): WithholdingRow[] {
+  if (!rows || rows.length < 2) return [];
+  const kept = rows.filter((r) => r.codeId && n(r.amount) > 0);
+  return kept.length < 2 ? [] : kept.map((r) => ({ tax_code_id: r.codeId as string, amount: money(r.amount as number) }));
+}
+
+/**
+ * The rows sent by the form (FIG.withholdings: [{code_id, atc, amount}], amounts as typed).
+ * Never trusted: amounts parsed again, codes checked for shape (the action checks they exist).
+ */
+export function parseWithholdingEntries(raw: string | null): { rows: WithholdingEntry[] } | { error: string } {
+  let list: unknown;
+  try {
+    list = JSON.parse(raw ?? "");
+  } catch {
+    return { error: "The withholding tax rows could not be read." };
+  }
+  if (!Array.isArray(list)) return { error: "The withholding tax rows could not be read." };
+  if (list.length > 20) return { error: "Too many withholding tax rows: 20 at most." };
+  const rows: WithholdingEntry[] = [];
+  for (const [j, r] of list.entries()) {
+    const row = (r ?? {}) as Record<string, unknown>;
+    const codeId = typeof row.code_id === "string" && row.code_id.trim() !== "" ? row.code_id.trim().toLowerCase() : null;
+    if (codeId && !UUID.test(codeId)) return { error: `Withholding tax, row ${j + 1}: unknown withholding code.` };
+    const typed = typeof row.amount === "string" || typeof row.amount === "number" ? String(row.amount).trim() : "";
+    const amount = typed === "" ? null : toCentavos(typed);
+    if (typed !== "" && amount == null) return { error: `Withholding tax${list.length > 1 ? `, row ${j + 1}` : ""}: enter a number like 1120.50.` };
+    rows.push({ codeId, atc: atcText(typeof row.atc === "string" ? row.atc : null), amount });
+  }
+  return { rows: rows.length ? rows : [{ codeId: null, atc: null, amount: null }] };
+}
+
 /** The form's input names for the Figures. */
 export const FIG = {
   layout: "fig_layout",
@@ -451,13 +551,15 @@ export const FIG = {
   vat: "fig_vat",
   gross: "fig_gross",
   noTinTreatment: "fig_no_tin_code",
+  /** JSON [{code_id, atc, amount}]: the withholding rows (one per ATC). */
+  withholdings: "fig_withholdings",
 } as const;
 
 const LINE_INPUT: Record<VatableLine, string> = { sales: FIG.sales, capital_goods: FIG.capital_goods, other_goods: FIG.other_goods, services: FIG.services };
 export const lineInputName = (l: VatableLine) => LINE_INPUT[l];
 
 /** Reads the Figures back from a submitted form; `error` names a field that is not a number. */
-export function figureInputsFromForm(get: (name: string) => string | null, side: InvoiceSide, vatRegistered: boolean): { inputs: FigureInputs } | { error: string } {
+export function figureInputsFromForm(get: (name: string) => string | null, side: InvoiceSide, vatRegistered: boolean): { inputs: FigureInputs; withholdings: WithholdingEntry[] } | { error: string } {
   const i = blankInputs(side, vatRegistered);
   const read = (name: string, label: string): number | null | string => {
     const v = (get(name) ?? "").trim();
@@ -483,7 +585,16 @@ export function figureInputsFromForm(get: (name: string) => string | null, side:
   }
   i.noTin = get("no_tin") === "1";
   i.noTinTreatment = get(FIG.noTinTreatment) === "ND" ? "ND" : "NR";
-  return { inputs: i };
+  // The withholding rows, when sent: the withholding is their sum (never the typed total).
+  let withholdings: WithholdingEntry[] = [{ codeId: null, atc: atcText(get("atc")), amount: i.withholding }];
+  const rawRows = get(FIG.withholdings);
+  if (rawRows != null && rawRows.trim() !== "") {
+    const parsed = parseWithholdingEntries(rawRows);
+    if ("error" in parsed) return { error: parsed.error };
+    withholdings = parsed.rows;
+    i.withholding = withholdingTotal(withholdings);
+  }
+  return { inputs: i, withholdings };
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

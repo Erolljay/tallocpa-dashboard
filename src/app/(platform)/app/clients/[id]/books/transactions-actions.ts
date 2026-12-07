@@ -34,8 +34,18 @@ function checkInvoice(inv: InvoiceInput): string | null {
     if (!AMOUNT.test(l.amount ?? "") || Number(l.amount) === 0) return `Line ${i + 1}: enter an amount like 1120.50.`;
     if (l.tax_code_id && !UUID.test(l.tax_code_id)) return `Line ${i + 1}: unknown tax code.`;
   }
-  for (const [k, v] of [["withholding", inv.withholding], ["VAT withheld", inv.vat_withheld], ["discount", inv.discount]] as const) {
+  for (const [k, v] of [["withholding", inv.withholding], ["business tax withheld", inv.vat_withheld], ["discount", inv.discount]] as const) {
     if (v && !AMOUNT.test(v)) return `Enter the ${k} as an amount like 1120.50.`;
+  }
+  // Several withholding ATCs: a code and an amount above zero on each row, each code once.
+  if (inv.withholdings != null) {
+    if (!Array.isArray(inv.withholdings) || inv.withholdings.length > 20) return "The withholding rows could not be read.";
+    for (const [i, w] of inv.withholdings.entries()) {
+      if (!UUID.test(w?.tax_code_id ?? "")) return `Withholding, row ${i + 1}: choose its code.`;
+      if (!AMOUNT.test(w.amount ?? "") || !(Number(w.amount) > 0)) return `Withholding, row ${i + 1}: enter the tax withheld as an amount like 1120.50.`;
+      if (w.base != null && w.base !== "" && !AMOUNT.test(w.base)) return `Withholding, row ${i + 1}: enter the income payment as an amount like 1120.50.`;
+    }
+    if (new Set(inv.withholdings.map((w) => w.tax_code_id)).size < inv.withholdings.length) return "The same withholding code is on two rows: put its amounts on one row.";
   }
   return null;
 }

@@ -1,6 +1,21 @@
 import { describe, expect, it } from "vitest";
 import { lookupAtc, normalizeAtc } from "./atc";
-import { buildPriorFigures, flattenFigures, fromBooksRow, fromRegisterLine, isApproved, purchaseCategoryAmounts, monthInPeriod, monthsInPeriod, priorKey, taxableYearStart, toSourceDocument, type DocumentRow } from "./source";
+import {
+  buildPriorFigures,
+  flattenFigures,
+  fromBooksRow,
+  fromRegisterLine,
+  isApproved,
+  parseWithholdings,
+  purchaseCategoryAmounts,
+  monthInPeriod,
+  monthsInPeriod,
+  priorKey,
+  taxableYearStart,
+  toSourceDocument,
+  withholdingEntries,
+  type DocumentRow,
+} from "./source";
 
 const row = (over: Partial<DocumentRow> = {}): DocumentRow => ({
   id: "d1",
@@ -142,5 +157,45 @@ describe("purchaseCategoryAmounts", () => {
 
   it("does not use a split that does not add up to the VATable amount", () => {
     expect(purchaseCategoryAmounts({ slpCategory: "services", vatableCapital: 1000, vatableServices: 300 }, 300, 36)).toMatchObject({ capital: 0, services: 300, vatServices: 36 });
+  });
+});
+
+describe("several withholding ATCs on one document", () => {
+  const lines = '[{"atc":"WC158","amount":"200.00"},{"atc":"WC160","amount":"1000.00"}]';
+
+  it("reads withholding_lines from the approved fields; the single ATC and sum stay", () => {
+    const fields = { date: "2026-02-14", party_name: "City of Iloilo", party_tin: "222-333-444", total: "112000.00", atc: "WC158", withholding: "1200.00", withholding_lines: lines };
+    const d = toSourceDocument({ id: "d1", doc_type: "bir_2307_received", document_month: "2026-02-01", status: "posted", extractions: { approved_fields: fields } })!;
+    expect(d).toMatchObject({ atc: "WC158", withholding: 120000, withholdings: [{ atc: "WC158", amount: 20000 }, { atc: "WC160", amount: 100000 }] });
+    expect(withholdingEntries(d)).toEqual(d.withholdings);
+  });
+
+  it("keeps one ATC as before: no withholdings key, one entry from atc and withholding", () => {
+    const d = toSourceDocument(row())!;
+    expect(d).not.toHaveProperty("withholdings");
+    expect(withholdingEntries(d)).toEqual([{ atc: "WC158", amount: 100000 }]);
+  });
+
+  it("reads the register's and the Books' withholdings arrays (numbers or numeric strings, base when known)", () => {
+    const line = fromRegisterLine({
+      document_id: "d", kind: "ewt_issued", month: "2026-02-01", line_date: null, reference: null, party_name: null, party_tin: null, party_address: null,
+      vatable: "0", vat_exempt: "0", zero_rated: "0", vat: "0", total: "11500.00", atc: "WC010", withholding: "1150.00", slp_category: null,
+      withholdings: [{ atc: "wc010", amount: "1000.00" }, { atc: "WC158", amount: 150, base: "15000" }],
+    });
+    expect(line.withholdings).toEqual([{ atc: "WC010", amount: 100000 }, { atc: "WC158", amount: 15000, base: 1500000 }]);
+    const books = fromBooksRow({
+      invoice_id: "i", source: "bir_2307_received", month: "2026-02-01", issue_date: null, reference: null, party_id: null, party_name: null, party_tin: null, slp_category: null,
+      vatable: "0", vat_exempt: "0", zero_rated: "0", non_vat: "0", vat: "0", total: "120000", atc: "WC158", tax_code: "WC158", withholding: "1200", uncoded: "0", cwt_supported: true, cwt_followed_up_at: null, document_id: null,
+      withholdings: [{ atc: "WC158", amount: 200, base: 20000 }, { atc: "WC160", amount: 1000, base: 50000 }],
+    });
+    expect(withholdingEntries(books)).toEqual([{ atc: "WC158", amount: 20000, base: 2000000 }, { atc: "WC160", amount: 100000, base: 5000000 }]);
+    expect(fromBooksRow({ ...({} as Parameters<typeof fromBooksRow>[0]), invoice_id: "i", source: "sales_invoice", month: "2026-02-01", withholdings: null } as Parameters<typeof fromBooksRow>[0])).not.toHaveProperty("withholdings");
+  });
+
+  it("drops entries without an ATC or an amount, and a list that does not read", () => {
+    expect(parseWithholdings([{ atc: "", amount: 1 }, { atc: "WC158", amount: 0 }, { atc: "WC160", amount: "x" }])).toBeUndefined();
+    expect(parseWithholdings("not json")).toBeUndefined();
+    expect(parseWithholdings(null)).toBeUndefined();
+    expect(parseWithholdings('[{"atc":"WC158","amount":"20"},{"amount":"5"}]')).toEqual([{ atc: "WC158", amount: 2000 }]);
   });
 });

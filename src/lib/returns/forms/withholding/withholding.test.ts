@@ -263,3 +263,45 @@ describe("QAP", () => {
     expect(splitIndividualName("Maria Santos", "WI100")).toBeNull();
   });
 });
+
+describe("several ATCs on one Purchase Invoice (EWT)", () => {
+  // Professional fees (WC010, 10%) and goods (WC158, 1%) on one invoice from the Books.
+  const multi = doc({
+    id: "pi1", month: "2026-02-01", date: "2026-02-12", number: "PI-7", partyName: "Gamma Consulting Inc.", partyTin: "555-666-777-00000",
+    fromBooks: true, atc: "WC010", total: 11500000, withholding: 1150000,
+    withholdings: [{ atc: "WC010", amount: 1000000, base: 10000000 }, { atc: "WC158", amount: 150000 }],
+  });
+
+  it("gives one EWT line per ATC, each with its own base (else grossed up at its rate)", () => {
+    const { lines, errors, warnings } = ewtLines([multi]);
+    expect(errors).toEqual([]);
+    expect(warnings).toEqual([]);
+    expect(lines.map((l) => [l.atc, l.rate, l.base, l.withheld])).toEqual([
+      ["WC010", 10, 10000000, 1000000],
+      ["WC158", 1, 15000000, 150000],
+    ]);
+    expect(totalsByAtc(lines).map((t) => [t.atc, t.count, t.withheld])).toEqual([["WC010", 1, 1000000], ["WC158", 1, 150000]]);
+  });
+
+  it("puts each ATC on the QAP and 1601-EQ, and the sum on the 0619-E", () => {
+    const rows = buildQapRows(ewtLines([multi]).lines, "2026-01-01");
+    expect(rows.map((r) => [r.atc, r.withheld])).toEqual([["WC010", 1000000], ["WC158", 150000]]);
+    const r0619 = form0619E.compute(ctx("0619-E", "2026-02-01", "2026-02-28", [multi]));
+    expect(lineMap(r0619)["14"]).toBe(1150000);
+    expect(r0619.schedules[0].rows.map((x) => x.atc)).toEqual(["WC010", "WC158"]);
+    const r1601 = form1601EQ.compute(ctx("1601-EQ", "2026-01-01", "2026-03-31", [...Q1, multi]));
+    expect(r1601.sections[1].lines.slice(0, 5).map((l) => [l.key, l.amount])).toEqual([
+      ["atc_WC010", 1000000],
+      ["atc_WC100", 200000],
+      ["atc_WC158", 300000],
+      ["atc_WI010", 100000],
+      ["total_taxes_withheld", 1600000],
+    ]);
+  });
+
+  it("flags a row with no ATC as before", () => {
+    const { lines, errors } = ewtLines([{ ...multi, withholdings: undefined, atc: null }]);
+    expect(lines).toEqual([]);
+    expect(errors[0]).toMatch(/no withholding code/);
+  });
+});

@@ -38,6 +38,7 @@ export function Pick({
   isDisabled,
   className,
   name,
+  form,
   id,
 }: {
   label?: string;
@@ -52,6 +53,8 @@ export function Pick({
   isDisabled?: boolean;
   className?: string;
   name?: string;
+  /** With `name`: the id of the <form> the hidden input belongs to, when the field sits outside it. */
+  form?: string;
   id?: string;
 }) {
   const selected: Key | null = value ?? (noneLabel ? NONE : null);
@@ -118,7 +121,7 @@ export function Pick({
           : options.map(item)}
       </ComboBox>
       {/* Disabled fields do not submit either way: the hidden input keeps the id in the form. */}
-      {name ? <input type="hidden" name={name} value={value ?? ""} /> : null}
+      {name ? <input type="hidden" form={form} name={name} value={value ?? ""} /> : null}
     </>
   );
 }

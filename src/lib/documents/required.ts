@@ -80,7 +80,7 @@ export function missingForApproval(docType: string, f: OcrFields, books?: BooksC
       // A receipt that is not a sale (no invoice) has no tax line: only Books-only account rows.
       need((noTin && sale) || (inv.lineCodes.length > 0 && inv.lineCodes.every((c) => has(c))), "tax_code", "Tax code on every amount");
       need(!withheld || has(inv.withholdingCode), "withholding_code", "Withholding code");
-      need(!vatWithheld || has(inv.vatWithholdingCode), "vat_withholding_code", "VAT withheld code (WV010 / WV020)");
+      need(!vatWithheld || has(inv.vatWithholdingCode), "vat_withholding_code", "Business tax withheld code (WV010 / WV020 / WB080)");
       need(inv.terms !== "cash" || has(inv.cashAccountId), "payment_account", "Paid from / deposited to");
     }
   }

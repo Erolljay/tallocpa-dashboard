@@ -220,6 +220,8 @@ export interface MatchCandidate {
   issue_date: string;
   reference: string | null;
   atc: string | null;
+  /** Every ATC of the invoice when it has several (book_invoice_withholdings); absent: `atc` alone. */
+  atcs?: string[];
   withholding: number;
   /** The 2307 supporting it, if any. */
   document_id: string | null;
@@ -253,7 +255,7 @@ const php = new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP" 
  * the Books can tie to a customer.
  */
 export function explainMatch(
-  doc: { id: string; date: string; atc: string | null; withholding: number; approved: boolean },
+  doc: { id: string; date: string; atc: string | null; atcs?: string[]; withholding: number; approved: boolean },
   candidates: MatchCandidate[],
   hasCustomer: boolean,
 ): MatchExplanation {
@@ -270,14 +272,20 @@ export function explainMatch(
   else {
     const inWindow = candidates.filter((c) => c.issue_date >= w.from && c.issue_date <= w.to && c.withholding > 0);
     const open = inWindow.filter((c) => !c.document_id);
-    const atc = doc.atc?.toUpperCase() ?? null;
-    const sameAtc = open.filter((c) => !atc || !c.atc || c.atc.toUpperCase() === atc);
+    // Several ATCs on the 2307 or the invoice: an invoice fits when they share one.
+    const upper = (xs: (string | null | undefined)[]) => xs.filter((x): x is string => Boolean(x)).map((x) => x.toUpperCase());
+    const docAtcs = upper(doc.atcs?.length ? doc.atcs : [doc.atc]);
+    const atc = docAtcs.length ? docAtcs.join(", ") : null;
+    const sameAtc = open.filter((c) => {
+      const mine = upper(c.atcs?.length ? c.atcs : [c.atc]);
+      return !docAtcs.length || !mine.length || mine.some((a) => docAtcs.includes(a));
+    });
     if (inWindow.length === 0) {
       reason = `No Sales Invoice with tax withheld for this customer from ${w.label}. Key the invoice in the Books (with its WC / WI code), then match again.`;
     } else if (open.length === 0) {
       reason = `Every Sales Invoice with tax withheld for this customer from ${w.label} already has its 2307. This may be a duplicate, or the invoice is in another quarter.`;
     } else if (sameAtc.length === 0) {
-      const codes = [...new Set(open.map((c) => c.atc).filter(Boolean))].join(", ");
+      const codes = [...new Set(open.flatMap((c) => (c.atcs?.length ? c.atcs : [c.atc])).filter(Boolean))].join(", ");
       reason = `The open invoices of this customer use ${codes}; this 2307 says ${atc}. Correct the ATC on the 2307 or the withholding code on the invoice.`;
     } else {
       // Oldest first, adding while the total stays within the 2307: the earliest decides.

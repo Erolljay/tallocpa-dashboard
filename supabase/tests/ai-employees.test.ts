@@ -34,6 +34,8 @@ const MARKETER = "00000000-0000-0000-0000-00000000a1a2";
 const BOOKS = [
   "client_books", "ledger_accounts", "journal_entries", "journal_lines", "client_party_accounts",
   "open_items", "open_item_applications", "arap_updates", "book_invoices", "book_invoice_lines",
+  // An invoice's withholding rows, one per ATC (migration 20270126000001): read as book_invoices, Full only.
+  "book_invoice_withholdings",
   "book_settlements", "book_settlement_allocations", "books_month_locks", "book_invoice_list",
   // The Pre-Review Assistant's tie-outs (migration 20270109000001): registers and explanations, Full only.
   "register_lines", "workpaper_explanations",
