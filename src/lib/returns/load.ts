@@ -155,10 +155,10 @@ export async function loadWorksheet(filingId: string, supabase?: Supabase): Prom
                 .range(a, b),
             );
           const base = "document_id, kind, month, line_date, reference, party_name, party_tin, party_address, vatable, vat_exempt, zero_rated, vat, total, atc, withholding, slp_category, documents(file_name, created_at)";
-          const full = await lines(`${base}, vatable_capital, vatable_goods, vatable_services`);
-          // A database not yet migrated (category split, 20270125000001) has no such columns: read
+          const full = await lines(`${base}, vatable_capital, vatable_goods, vatable_services, withholdings`);
+          // A database not yet migrated (category split, several ATCs) has no such columns: read
           // the register as before rather than fail every worksheet; those documents use their
-          // single SLP category.
+          // single SLP category and ATC.
           return full.error && /does not exist|could not find/i.test(full.error.message) ? lines(base) : full;
         })(),
     // Earlier worksheets of the same client in the same taxable year.
@@ -194,7 +194,8 @@ export async function loadWorksheet(filingId: string, supabase?: Supabase): Prom
     const { data: stopped, error: stopError } = await db.from("book_invoices").select("id").eq("client_id", f.client_id).eq("cwt_claim", "stop").gte("issue_date", docsFrom).lte("issue_date", f.period_end);
     if (stopError) throw new Error(`Could not read the client's missing-2307 decisions: ${stopError.message}`);
     const ids = new Set(((stopped ?? []) as { id: string }[]).map((r) => r.id));
-    for (const s of bookSources) if (ids.has(s.id) && s.docType === "bir_2307_received" && !(s.taxCode ?? "").startsWith("WV")) s.cwtStopped = true;
+    // Business tax withheld by a government customer (WV VAT, WB percentage tax) is not CWT: always claimed.
+    for (const s of bookSources) if (ids.has(s.id) && s.docType === "bir_2307_received" && !/^W[VB]/.test(s.taxCode ?? "")) s.cwtStopped = true;
   }
   const directory = await lookupParties(db, [...registerDocs.map((d) => d.source.partyTin), ...bookSources.map((s) => s.partyTin)]).catch(() => new Map<string, Party>());
   for (const d of registerDocs) d.source = withDirectoryParty(d.source, directory);

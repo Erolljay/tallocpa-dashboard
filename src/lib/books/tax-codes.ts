@@ -3,7 +3,8 @@
  * and the return lines each kind feeds. The codes themselves are the firm-wide
  * `tax_codes` table (migration 20261126000002_tax_codes.sql); every code has one of
  * these kinds. Tax codes go only on Sales and Purchase Invoices: a VAT code on each
- * line, a withholding code (and on a sale to the government a WV code) on the invoice.
+ * line, a withholding code (and on a sale to the government a WV code, or WB080 for a
+ * non-VAT seller) on the invoice.
  *
  * Line numbers are those of the 2550Q worksheet (src/lib/returns/forms/business/vat.ts).
  */
@@ -24,6 +25,7 @@ export const TAX_CODE_KINDS = [
   "books_only",
   "withholding",
   "govt_vat_withheld",
+  "govt_pt_withheld",
 ] as const;
 export type TaxCodeKind = (typeof TAX_CODE_KINDS)[number];
 
@@ -43,6 +45,7 @@ export const TAX_CODE_KIND_LABELS: Record<TaxCodeKind, string> = {
   books_only: "Not for BIR (Books only)",
   withholding: "Withholding tax (EWT on purchases, CWT on sales)",
   govt_vat_withheld: "VAT withheld by a government customer",
+  govt_pt_withheld: "Percentage tax withheld by a government customer (non-VAT seller)",
 };
 
 export type InvoiceKind = "sales" | "purchase";
@@ -65,12 +68,12 @@ export interface TaxCode {
 /** The invoices a kind goes on (as tax_codes.applies_to). */
 export function appliesTo(kind: TaxCodeKind): InvoiceKind[] {
   if (kind === "withholding" || kind === "books_only") return ["sales", "purchase"];
-  if (kind === "output_vat" || kind === "vat_exempt_sales" || kind === "zero_rated_sales" || kind === "non_vat_sales" || kind === "govt_vat_withheld") return ["sales"];
+  if (kind === "output_vat" || kind === "vat_exempt_sales" || kind === "zero_rated_sales" || kind === "non_vat_sales" || kind === "govt_vat_withheld" || kind === "govt_pt_withheld") return ["sales"];
   return ["purchase"];
 }
 
 export function placeOf(kind: TaxCodeKind): TaxCodePlace {
-  return kind === "withholding" || kind === "govt_vat_withheld" ? "invoice" : "line";
+  return kind === "withholding" || kind === "govt_vat_withheld" || kind === "govt_pt_withheld" ? "invoice" : "line";
 }
 
 /** Whether a code of this kind may go on this invoice, in this place (the database checks the same). */
@@ -138,6 +141,12 @@ export const RETURN_LINES: Record<TaxCodeKind, Partial<Record<InvoiceKind, Retur
   },
   govt_vat_withheld: {
     sales: [L("2550Q", "16", "Creditable VAT withheld (Schedule 3)"), L("SAWT", "vat_withheld", "VAT withheld by a government payor (WV ATC)")],
+  },
+  // A non-VAT seller's percentage tax withheld by a government customer (WB080, 3%):
+  // kept in the invoice's VAT-withheld columns, but credited on the 2551Q, never the 2550Q
+  // (migration 20270126000001).
+  govt_pt_withheld: {
+    sales: [L("2551Q", "15", "Creditable percentage tax withheld per BIR 2307"), L("SAWT", "pt_withheld", "Percentage tax withheld by a government payor (WB ATC)")],
   },
 };
 

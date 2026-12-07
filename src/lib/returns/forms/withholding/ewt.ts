@@ -13,9 +13,12 @@
  *   - tax base (income payment): the 2307's total; when the total is blank,
  *     the tax withheld grossed up at the ATC rate (taxify: base = ewt / rate);
  *   - tax withheld: the 2307's tax withheld; when blank, base × rate.
+ * Several ATCs on one invoice (Owner, 7 December 2026): one line per ATC, each with its
+ * own income payment (else its tax withheld grossed up at its rate).
  */
 import { lookupAtc } from "../../atc";
 import { applyRate, formatAmount, formatPeso, grossUp } from "../../money";
+import { withholdingEntries } from "../../source";
 import type { Centavos, SourceDocument, WorksheetSchedule } from "../../types";
 
 export interface EwtLine {
@@ -69,13 +72,16 @@ export function ewtLines(documents: SourceDocument[]): { lines: EwtLine[]; error
     if (d.docType !== "bir_2307_issued") continue;
     const label = docLabel(d);
     const fix = d.fromBooks ? "Edit the Purchase Invoice in the Books and" : "Edit the document and";
-    let bad = false;
     if (d.fromBooks && d.withholding <= 0) {
       // The Books say nothing was withheld, whatever the code's rate.
       warnings.push(`${label}: withholding code ${d.taxCode ?? d.atc ?? ""} but no tax withheld; left out.`);
       continue;
     }
-    if (!d.atc) {
+    // One line per ATC (several ATCs on one invoice or 2307), else the single ATC.
+    const entries = withholdingEntries(d);
+    const several = entries.length > 1;
+    let bad = false;
+    if (entries.some((e) => !e.atc)) {
       errors.push(d.fromBooks ? `${label}: tax withheld but no withholding code. ${fix} choose its WC / WI code.` : `${label}: no ATC. ${fix} enter the ATC.`);
       bad = true;
     }
@@ -86,53 +92,58 @@ export function ewtLines(documents: SourceDocument[]): { lines: EwtLine[]; error
       errors.push(`${label}: the payee TIN ${d.partyTin} is not 9 digits.`);
       bad = true;
     }
-    if (bad || !d.atc) continue;
+    if (bad) continue;
 
-    const info = lookupAtc(d.atc);
-    let rate: number | null = info?.rate ?? null;
-    if (!info) {
-      // Unknown ATC: keep the 2307's own figures and show the implied rate.
-      if (d.total > 0 && d.withholding > 0) rate = Math.round((d.withholding / d.total) * 10000) / 100;
-      warnings.push(`${label}: ATC ${d.atc} is not in the ATC table. Check the code; the figures are taken as written on the 2307.`);
-    }
-
-    let base = d.total;
-    let withheld = d.withholding;
-    if (base <= 0 && withheld > 0 && rate) {
-      base = grossUp(withheld, rate);
-      warnings.push(`${label}: no income payment on the 2307; worked back from the tax withheld at ${rate}% (${formatPeso(base)}).`);
-    }
-    if (withheld <= 0 && base > 0 && rate) {
-      withheld = applyRate(base, rate);
-      warnings.push(`${label}: no tax withheld on the 2307; computed at ${rate}% (${formatPeso(withheld)}).`);
-    }
-    if (base <= 0 && withheld <= 0) {
-      errors.push(`${label}: no income payment or tax withheld. ${fix} enter the amounts.`);
-      continue;
-    }
-    if (info && base > 0 && withheld > 0) {
-      const expected = applyRate(base, info.rate);
-      // More than ₱1 off: a wrong ATC or a misread figure, most likely.
-      if (Math.abs(expected - withheld) > 100) {
-        warnings.push(`${label}: tax withheld ${formatAmount(withheld)} is not ${info.rate}% of ${formatAmount(base)} (expected ${formatAmount(expected)}). Check the ATC and amounts.`);
+    for (const e of entries) {
+      const atc = e.atc as string;
+      const what = several ? `${label} (${atc})` : label;
+      const info = lookupAtc(atc);
+      let rate: number | null = info?.rate ?? null;
+      // The income payment of this ATC: its own when known; one ATC: the document's total.
+      let base = e.base ?? (several ? 0 : d.total);
+      let withheld = e.amount;
+      if (!info) {
+        // Unknown ATC: keep the 2307's own figures and show the implied rate.
+        if (base > 0 && withheld > 0) rate = Math.round((withheld / base) * 10000) / 100;
+        warnings.push(`${what}: ATC ${atc} is not in the ATC table. Check the code; the figures are taken as written on the 2307.`);
       }
-    }
+      if (base <= 0 && withheld > 0 && rate) {
+        base = grossUp(withheld, rate);
+        // Several ATCs without their own income payment: each worked back from its tax withheld (as the Books do), quietly.
+        if (!several) warnings.push(`${label}: no income payment on the 2307; worked back from the tax withheld at ${rate}% (${formatPeso(base)}).`);
+      }
+      if (withheld <= 0 && base > 0 && rate) {
+        withheld = applyRate(base, rate);
+        warnings.push(`${what}: no tax withheld on the 2307; computed at ${rate}% (${formatPeso(withheld)}).`);
+      }
+      if (base <= 0 && withheld <= 0) {
+        errors.push(`${what}: no income payment or tax withheld. ${fix} enter the amounts.`);
+        continue;
+      }
+      if (info && base > 0 && withheld > 0) {
+        const expected = applyRate(base, info.rate);
+        // More than ₱1 off: a wrong ATC or a misread figure, most likely.
+        if (Math.abs(expected - withheld) > 100) {
+          warnings.push(`${what}: tax withheld ${formatAmount(withheld)} is not ${info.rate}% of ${formatAmount(base)} (expected ${formatAmount(expected)}). Check the ATC and amounts.`);
+        }
+      }
 
-    lines.push({
-      documentId: d.id,
-      month: d.month,
-      date: d.date,
-      number: d.number,
-      payeeName: d.partyName ?? "(no name)",
-      payeeTin: d.partyTin,
-      atc: info?.atc ?? d.atc,
-      desc: info?.desc ?? "Not in the ATC table",
-      rate,
-      base,
-      withheld,
-      known: !!info,
-      party: d.party,
-    });
+      lines.push({
+        documentId: d.id,
+        month: d.month,
+        date: d.date,
+        number: d.number,
+        payeeName: d.partyName ?? "(no name)",
+        payeeTin: d.partyTin,
+        atc: info?.atc ?? atc,
+        desc: info?.desc ?? "Not in the ATC table",
+        rate,
+        base,
+        withheld,
+        known: !!info,
+        party: d.party,
+      });
+    }
   }
   return { lines, errors, warnings };
 }

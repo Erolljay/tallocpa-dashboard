@@ -8,7 +8,21 @@ import type { DocActionState } from "@/lib/documents/actions";
 import { missingForApproval, missingMessage } from "@/lib/documents/required";
 import { streamOf, type DocType } from "@/lib/documents/labels";
 import { normalizeFields, OCR_FIELDS, type OcrFields } from "@/lib/ocr/fields";
-import { BOOKS_ONLY_MISSING, buildBooksCodes, computeFigures, FIG, figureInputsFromForm, parseAllocations, portionCodes, taxLineOptions, toStoredFields, type FigureInputs } from "@/lib/documents/invoice-figures";
+import {
+  BOOKS_ONLY_MISSING,
+  buildBooksCodes,
+  computeFigures,
+  FIG,
+  figureInputsFromForm,
+  parseAllocations,
+  portionCodes,
+  taxLineOptions,
+  toStoredFields,
+  withholdingIssues,
+  withholdingLinesField,
+  type FigureInputs,
+  type WithholdingEntry,
+} from "@/lib/documents/invoice-figures";
 import { vatRegisteredOn } from "@/lib/documents/vat-registered";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -30,6 +44,7 @@ export async function approveDocumentAction(documentId: string, mode: "approve" 
   // out here again from what was typed (VATable lines VAT inclusive), never taken from the form.
   const side = docRow?.doc_type === "sales_invoice" ? "sales" : docRow?.doc_type === "purchase_receipt" ? "purchase" : null;
   let figures: FigureInputs | null = null;
+  let withholdings: WithholdingEntry[] = [];
   if (side && form.get(FIG.layout) === "invoice") {
     const vatRegistered = await vatRegisteredOn(supabase, docRow!.client_id, normalizeFields({ date: raw.date }).date ?? docRow!.document_month);
     const shownVat = form.get(FIG.vatRegistered) === "1";
@@ -43,11 +58,19 @@ export async function approveDocumentAction(documentId: string, mode: "approve" 
     }, side, shownVat);
     if ("error" in read) return { error: read.error };
     figures = read.inputs;
+    withholdings = read.withholdings;
     // Not VAT-registered on this date (the date moved out of its VAT registration): the lines become one gross amount.
     if (shownVat && !vatRegistered) figures = { ...figures, vatRegistered: false, gross: figures.noTin ? figures.gross : computeFigures(figures).total };
     // Goods, services and capital goods may share one receipt: each category's net amount is stored.
     Object.assign(raw, toStoredFields(figures));
     raw.no_tin = figures.noTin ? "1" : null;
+    // Withholding by ATC: the sum is the withholding; the first row's ATC the document's ATC
+    // (Books clients: the ATC of each code, set below once the codes are checked).
+    const issues = withholdingIssues(withholdings, form.has("books_codes"));
+    if (issues.length) return { error: issues[0] };
+    raw.withholding = figures.withholding == null ? null : (figures.withholding / 100).toFixed(2);
+    raw.atc = withholdings[0]?.atc ?? null;
+    raw.withholding_lines = withholdingLinesField(withholdings);
     // No invoice or no TIN: the party is not named (and goes on no BIR list).
     if (figures.noTin) Object.assign(raw, { party_name: null, party_kind: null, party_last_name: null, party_first_name: null, party_middle_name: null, party_tin: null, party_address: null });
   }
@@ -86,17 +109,37 @@ export async function approveDocumentAction(documentId: string, mode: "approve" 
   if (figures && codes) {
     const booksOnly = Boolean(codes.allocations?.some((a) => a.portion === "books_only"));
     const wanted = [...new Set([...portionCodes(figures).map((p) => p.code), ...(booksOnly ? ["BO"] : [])])];
-    const picked = [codes.withholding_code_id, codes.vat_withholding_code_id].filter((x): x is string => typeof x === "string" && UUID.test(x));
-    const [{ data: byCode, error: codeError }, { data: byId }] = await Promise.all([
+    // The codes chosen on the withholding rows (the first is the invoice's code) and the business-tax-withheld code.
+    const rowCodes = withholdings.length > 1 ? withholdings.map((w) => w.codeId) : [typeof codes.withholding_code_id === "string" ? codes.withholding_code_id : null];
+    const vwId = typeof codes.vat_withholding_code_id === "string" ? codes.vat_withholding_code_id : null;
+    const picked = [...rowCodes, vwId].filter((x): x is string => typeof x === "string" && UUID.test(x));
+    const [{ data: byCode, error: codeError }, { data: byId, error: idError }] = await Promise.all([
       supabase.from("tax_codes").select("id, code").in("code", wanted).eq("active", true),
-      picked.length ? supabase.from("tax_codes").select("id, kind, atc").in("id", picked) : Promise.resolve({ data: [] as { id: string; kind: string; atc: string | null }[] }),
+      picked.length ? supabase.from("tax_codes").select("id, code, kind, atc").in("id", picked) : Promise.resolve({ data: [] as { id: string; code: string; kind: string; atc: string | null }[], error: null }),
     ]);
-    if (codeError) return { error: `Could not read the tax codes: ${codeError.message}` };
+    if (codeError || idError) return { error: `Could not read the tax codes: ${(codeError ?? idError)!.message}` };
     const ids = new Map((byCode ?? []).map((r) => [r.code as string, r.id as string]));
+    const pickedCodes = new Map(((byId ?? []) as { id: string; code: string; kind: string; atc: string | null }[]).map((r) => [r.id, r]));
+    // Each withholding row: a withholding code (kind withholding) that exists; its ATC follows the code.
+    const rows: WithholdingEntry[] = rowCodes.map((id, j) => ({ codeId: id, atc: null, amount: withholdings.length > 1 ? withholdings[j].amount : figures!.withholding }));
+    for (const [j, r] of rows.entries()) {
+      if (!r.codeId) continue;
+      const code = pickedCodes.get(r.codeId);
+      if (!code || code.kind !== "withholding") return { error: `Withholding tax${rows.length > 1 ? `, row ${j + 1}` : ""}: choose a withholding code (WC / WI).` };
+      r.atc = code.atc;
+    }
+    // Business tax withheld by a government customer: WV010 / WV020 for a VAT client, WB080 (3% percentage tax) for a non-VAT one.
+    if (vwId && figures.side === "sales") {
+      const vw = pickedCodes.get(vwId);
+      if (!vw || !["govt_vat_withheld", "govt_pt_withheld"].includes(vw.kind)) return { error: "Business tax withheld: choose WV010 / WV020 (VAT) or WB080 (percentage tax)." };
+      if (figures.vatRegistered && vw.kind !== "govt_vat_withheld") return { error: `Business tax withheld: ${vw.code} is percentage tax, but the client is VAT-registered on this date. Choose WV010 or WV020.` };
+      if (!figures.vatRegistered && vw.kind === "govt_vat_withheld") return { error: `Business tax withheld: ${vw.code} is VAT, but the client is not VAT-registered on this date. Choose WB080.` };
+    }
     const built = buildBooksCodes(figures, (code) => ids.get(code) ?? null, {
-      withholdingCodeId: typeof codes.withholding_code_id === "string" ? codes.withholding_code_id : null,
-      vatWithholdingCodeId: typeof codes.vat_withholding_code_id === "string" ? codes.vat_withholding_code_id : null,
+      withholdingCodeId: rows[0]?.codeId ?? null,
+      vatWithholdingCodeId: vwId,
       booksOnly,
+      withholdings: rows,
     });
     if (built.missing.includes("BO")) return { error: BOOKS_ONLY_MISSING };
     if (built.missing.length) return { error: `The tax code ${built.missing.join(", ")} is not set up: ask the Owner.` };
@@ -104,8 +147,10 @@ export async function approveDocumentAction(documentId: string, mode: "approve" 
     if (figures.noTin && figures.side === "sales" && !codes.allocations?.some((a) => a.portion === "books_only")) {
       return { error: "Put the amount received on an account title (for example Due to Guards): a receipt without an invoice goes to the Books only." };
     }
-    const wh = (byId ?? []).find((r) => r.id === codes!.withholding_code_id && r.kind === "withholding");
-    if (wh?.atc && Number(fields.withholding ?? 0) > 0) fields.atc = wh.atc;
+    if (Number(fields.withholding ?? 0) > 0) {
+      if (rows[0]?.atc) fields.atc = rows[0].atc;
+      fields.withholding_lines = withholdingLinesField(rows);
+    }
   }
   // What the Books and the BIR lists (SLS, SLP, QAP, SAWT) need, checked before anything is approved.
   const inBooks = form.has("ledger_account");

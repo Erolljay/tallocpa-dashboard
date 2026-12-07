@@ -549,9 +549,13 @@ async function loadBooking(
     supabase.from("book_invoices").select("id, kind, withholding_code_id, vat_withholding_code_id").eq("document_id", doc.id).is("voided_at", null).maybeSingle(),
   ]);
   // Approving again: the account-title rows start from the invoice's lines (tax code → tax line).
-  const { data: postedLines } = posted
-    ? await supabase.from("book_invoice_lines").select("account_id, amount, tax_code_id, line_no").eq("invoice_id", posted.id).order("line_no")
-    : { data: null };
+  // …and the withholding rows from its ATCs (book_invoice_withholdings; none before that migration).
+  const [{ data: postedLines }, { data: postedWithholdings }] = posted
+    ? await Promise.all([
+        supabase.from("book_invoice_lines").select("account_id, amount, tax_code_id, line_no").eq("invoice_id", posted.id).order("line_no"),
+        supabase.from("book_invoice_withholdings").select("tax_code_id, amount, base").eq("invoice_id", posted.id).then((r) => (r.error ? { data: null } : r)),
+      ])
+    : [{ data: null }, { data: null }];
   const codeById = new Map(taxCodes.map((t) => [t.id, t]));
   const rows = (postedLines ?? [])
     .map((l) => ({ accountId: l.account_id as string, portion: portionOfCode(l.tax_code_id ? codeById.get(l.tax_code_id) : null), amount: String(l.amount) }))
@@ -583,6 +587,9 @@ async function loadBooking(
       ? {
           withholding_code_id: posted.withholding_code_id ?? null,
           vat_withholding_code_id: posted.vat_withholding_code_id ?? null,
+          withholdings: ((postedWithholdings ?? []) as { tax_code_id: string | null; amount: string | number }[])
+            .filter((w) => w.tax_code_id)
+            .map((w) => ({ tax_code_id: w.tax_code_id as string, amount: String(w.amount) })),
           line_codes: (postedLines ?? []).map((l) => (l.tax_code_id ? codeById.get(l.tax_code_id)?.code : null)).filter((c): c is string => Boolean(c)),
         }
       : null,

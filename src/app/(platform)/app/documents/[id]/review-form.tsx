@@ -80,11 +80,17 @@ export interface Booking {
   /** Approving again: the posted invoice's lines as account-title rows (amounts net of VAT). */
   rows?: { accountId: string; portion: AllocationPortion; amount: string }[] | null;
   /** Approving again: the posted invoice's withholding codes and line codes. */
-  postedCodes?: { withholding_code_id: string | null; vat_withholding_code_id: string | null; line_codes: string[] } | null;
+  postedCodes?: {
+    withholding_code_id: string | null;
+    vat_withholding_code_id: string | null;
+    line_codes: string[];
+    /** The invoice's withholding rows, one per ATC (book_invoice_withholdings); empty or absent before that migration. */
+    withholdings?: { tax_code_id: string; amount: string }[];
+  } | null;
 }
 
 /** Shown in the invoice-style Figures of a sale or purchase instead of the generic grid. */
-const FIGURE_KEYS = new Set(["vatable", "vat_exempt", "zero_rated", "vat", "total", "atc", "withholding", "discount", "vat_withheld", "other_deduction", "other_deduction_account", "slp_category", "vatable_capital", "vatable_goods", "vatable_services", "no_tin"]);
+const FIGURE_KEYS = new Set(["vatable", "vat_exempt", "zero_rated", "vat", "total", "atc", "withholding", "withholding_lines", "discount", "vat_withheld", "other_deduction", "other_deduction_account", "slp_category", "vatable_capital", "vatable_goods", "vatable_services", "no_tin"]);
 /** Greyed out when the document has no invoice or no TIN. */
 const PARTY_KEYS = new Set(["party_name", "party_kind", "party_last_name", "party_first_name", "party_middle_name", "party_tin", "party_address"]);
 
@@ -164,7 +170,8 @@ export function ReviewForm(props: { documentId: string; docType: string; mode: "
         )}
         <div className="grid gap-3 sm:grid-cols-2">
           {OCR_FIELDS.map((f) => {
-            if (f.kind === "flag") return null;
+            // Flags and JSON lists (withholding by ATC) have their own controls.
+            if (f.kind === "flag" || f.kind === "json") return null;
             if (invoiceLayout && FIGURE_KEYS.has(f.key)) return null;
             // No invoice / no TIN: the party fields stay on screen, greyed out, and are not sent.
             const off = !props.canAct || (noTin && PARTY_KEYS.has(f.key));

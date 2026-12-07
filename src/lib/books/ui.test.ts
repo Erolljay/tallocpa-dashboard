@@ -154,6 +154,19 @@ describe("invoice form", () => {
     expect(invoicePreview([{ amount: "100", taxCodeId: null }], CODES, { withholding: "5" }).withholding).toBe(0);
   });
 
+  it("adds up the withholding rows of several ATCs (each with its amount); one row works as before", () => {
+    const lines = [{ amount: "10000", taxCodeId: "ovat" }];
+    const p = invoicePreview(lines, [...CODES, code("wc160", "withholding", 0.02)], {
+      withholdings: [{ codeId: "wc158", amount: "20" }, { codeId: "wc160", amount: "100" }, { codeId: null, amount: "999" }],
+      withholdingCodeId: "wc158",
+    });
+    expect(p).toMatchObject({ total: 1120000, withholding: 12000, due: 1108000 });
+    const missing = invoicePreview(lines, CODES, { withholdings: [{ codeId: "wc158", amount: "" }, { codeId: "wc158", amount: "5" }] });
+    expect(missing.withholding).toBe(500);
+    const one = invoicePreview(lines, CODES, { withholdings: [{ codeId: "wc158", amount: "" }], withholdingCodeId: "wc158" });
+    expect(one.withholding).toBe(10000);
+  });
+
   it("leaves Not for BIR lines out of the withholding base, not out of the total", () => {
     const p = invoicePreview([{ amount: "1000", taxCodeId: "ovat" }, { amount: "5000", taxCodeId: "bo" }], [...CODES, code("bo", "books_only", 0)], { withholdingCodeId: "wc158", vatWithholdingCodeId: "wv010" });
     expect(p).toMatchObject({ subtotal: 600000, tax: 12000, total: 612000, withholding: 1000, vatWithheld: 5000, due: 606000 });

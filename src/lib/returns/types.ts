@@ -17,6 +17,13 @@ export type Centavos = number;
 export type TaxpayerType = "individual" | "opc" | "partnership" | "corporation" | "non_stock";
 
 /** One approved document, with the reviewer-approved OCR fields (extractions.approved_fields). */
+/** One ATC of a document's withholding: the ATC, the tax withheld and, when known, the income payment. */
+export interface WithholdingEntry {
+  atc: string;
+  amount: Centavos;
+  base?: Centavos;
+}
+
 export interface SourceDocument {
   id: string;
   docType: "sales_invoice" | "purchase_receipt" | "bir_2307_received" | "bir_2307_issued" | "other";
@@ -49,6 +56,14 @@ export interface SourceDocument {
   total: Centavos;
   atc: string | null;
   withholding: Centavos;
+  /**
+   * Several income-tax withholding ATCs on one document (Owner, 7 December 2026): one entry
+   * per ATC with the tax withheld and, when known, the income payment it was withheld on.
+   * When present, `atc` is the first entry's and `withholding` their sum; the withholding
+   * returns (SAWT, QAP, 0619-E, 1601-EQ, 1701Q / 1702Q credits) read the entries instead.
+   * Absent: the single `atc` / `withholding`. Read them through `withholdingEntries` (source.ts).
+   */
+  withholdings?: WithholdingEntry[];
   /** SLP purchase category from the register line, when known (capital goods for property and equipment). */
   slpCategory?: "capital_goods" | "other_goods" | "services" | "zero_rated" | "exempt" | null;
   /**

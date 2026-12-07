@@ -21,20 +21,31 @@ import {
   lineInputName,
   NO_TIN_LABELS,
   PURCHASE_CATEGORY_LABELS,
+  storedWithholdings,
   taxLineOptions,
   vatableLines,
+  withholdingIssues,
+  withholdingTotal,
   type AllocationRow,
   type FigureInputs,
   type InvoiceSide,
   type NoTinTreatment,
   type VatableLine,
+  type WithholdingEntry,
 } from "@/lib/documents/invoice-figures";
 import { LOW_CONFIDENCE, type FieldKey, type OcrConfidence, type OcrFields } from "@/lib/ocr/fields";
 import { formatAmount, toCentavos } from "@/lib/returns/money";
 import { cx } from "@/utils/cx";
 import type { Booking } from "./review-form";
 
-type TextKey = VatableLine | "exempt" | "zero" | "vat" | "gross" | "discount" | "withholding" | "vat_withheld" | "other_deduction";
+type TextKey = VatableLine | "exempt" | "zero" | "vat" | "gross" | "discount" | "vat_withheld" | "other_deduction";
+/** One withholding row as typed: its code (Books clients) or ATC, and the amount. */
+interface WithholdingState {
+  key: string;
+  codeId: string | null;
+  atc: string;
+  amount: string;
+}
 interface RowState {
   key: string;
   accountId: string | null;
@@ -68,7 +79,6 @@ export function useInvoiceFigures(opts: { side: InvoiceSide; vatRegistered: bool
     vat: toText(initial.vatOverride),
     gross: toText(initial.gross),
     discount: toText(initial.discount),
-    withholding: toText(initial.withholding),
     vat_withheld: toText(initial.vatWithheld),
     other_deduction: toText(initial.otherDeduction),
   }));
@@ -80,20 +90,31 @@ export function useInvoiceFigures(opts: { side: InvoiceSide; vatRegistered: bool
   );
   const [nextKey, setNextKey] = useState(0);
 
-  // Withholding (ATC) and VAT-withheld codes: the suggestion (a party default first), the
-  // posted invoice's, else the code of the ATC read.
+  // Withholding rows (one per ATC) and the business-tax-withheld code: the suggestion (a party
+  // default first), the posted invoice's, else the codes of the ATCs read.
   const kind = booking?.invoiceKind ?? null;
   const taxCodes = booking?.taxCodes ?? [];
   const invoiceCodes = kind ? codesFor(taxCodes, kind, "invoice") : [];
   const whCodes = invoiceCodes.filter((c) => c.kind === "withholding");
-  const vwCodes = invoiceCodes.filter((c) => c.kind === "govt_vat_withheld");
+  // A VAT client: WV010 / WV020; a non-VAT client: WB080 (3% percentage tax, kind govt_pt_withheld).
+  const vwCodes = taxCodes.filter((c) => c.active && (vatRegistered ? c.kind === "govt_vat_withheld" : (c.kind as string) === "govt_pt_withheld" || c.code === "WB080"));
   const atcRead = (fields.atc ?? "").trim().toUpperCase();
-  const [wh, setWh] = useState<string | null>(
-    () => booking?.codes?.withholding_code_id ?? booking?.postedCodes?.withholding_code_id ?? whCodes.find((c) => atcRead && (c.atc ?? "").toUpperCase() === atcRead)?.id ?? null,
-  );
+  const [whRows, setWhRows] = useState<WithholdingState[]>(() => {
+    const codeOf = (atc: string | null) => whCodes.find((c) => atc && (c.atc ?? "").toUpperCase() === atc)?.id ?? null;
+    const posted = booking?.postedCodes?.withholdings ?? [];
+    if (posted.length > 1) {
+      return posted.map((w, j) => ({ key: `w${j}`, codeId: w.tax_code_id, atc: taxCodes.find((c) => c.id === w.tax_code_id)?.atc ?? "", amount: toText(toCentavos(w.amount)) }));
+    }
+    const stored = storedWithholdings(fields);
+    if (stored.length > 1) return stored.map((w, j) => ({ key: `w${j}`, codeId: codeOf(w.atc), atc: w.atc ?? "", amount: toText(w.amount) }));
+    const codeId = booking?.codes?.withholding_code_id ?? booking?.postedCodes?.withholding_code_id ?? codeOf(atcRead);
+    return [{ key: "w0", codeId, atc: (codeId ? taxCodes.find((c) => c.id === codeId)?.atc : null) ?? fields.atc ?? "", amount: toText(initial.withholding) }];
+  });
+  const [nextWh, setNextWh] = useState(0);
   const [vw, setVw] = useState<string | null>(
     () => booking?.codes?.vat_withholding_code_id ?? booking?.postedCodes?.vat_withholding_code_id ?? vwCodes.find((c) => c.code === (W_TO_WV[atcRead] ?? atcRead))?.id ?? null,
   );
+  const whEntries: WithholdingEntry[] = whRows.map((r) => ({ codeId: kind ? r.codeId : null, atc: (kind ? whCodes.find((c) => c.id === r.codeId)?.atc : r.atc) ?? null, amount: parse(r.amount) }));
 
   const inputs: FigureInputs = {
     side,
@@ -105,7 +126,7 @@ export function useInvoiceFigures(opts: { side: InvoiceSide; vatRegistered: bool
     vatOverride: vatEdited ? parse(text.vat) : null,
     gross: parse(text.gross),
     discount: parse(text.discount),
-    withholding: parse(text.withholding),
+    withholding: withholdingTotal(whEntries),
     vatWithheld: parse(text.vat_withheld),
     otherDeduction: parse(text.other_deduction),
     noTinTreatment: treatment,
@@ -117,12 +138,12 @@ export function useInvoiceFigures(opts: { side: InvoiceSide; vatRegistered: bool
   const editRows = (f: (rs: RowState[]) => RowState[]) => setRowsState(f(rows));
 
   const byCode = new Map(taxCodes.filter((t) => t.active).map((t) => [t.code, t.id]));
-  const built = kind ? buildBooksCodes(inputs, (code) => byCode.get(code) ?? null, { withholdingCodeId: wh, vatWithholdingCodeId: vw, rows: allocRows }) : null;
+  const built = kind ? buildBooksCodes(inputs, (code) => byCode.get(code) ?? null, { withholdingCodeId: whRows[0]?.codeId ?? null, vatWithholdingCodeId: vw, rows: allocRows, withholdings: whEntries }) : null;
   const blocking = [
     built?.missing.includes("BO") ? BOOKS_ONLY_MISSING : null,
     built && built.missing.some((c) => c !== "BO") ? `The tax code ${built.missing.filter((c) => c !== "BO").join(", ")} is not set up: ask the Owner.` : null,
   ].filter((x): x is string => Boolean(x));
-  const warnings = figureWarnings(inputs, { readTotal: invoiceTotalFromStored(fields, side), rows: kind ? allocRows : null });
+  const warnings = [...withholdingIssues(whEntries, Boolean(kind)), ...figureWarnings(inputs, { readTotal: invoiceTotalFromStored(fields, side), rows: kind ? allocRows : null })];
 
   return {
     side,
@@ -153,8 +174,14 @@ export function useInvoiceFigures(opts: { side: InvoiceSide; vatRegistered: bool
       setNextKey((k) => k + 1);
     },
     removeRow: (key: string) => editRows((rs) => rs.filter((r) => r.key !== key)),
-    wh,
-    setWh,
+    whRows,
+    whEntries,
+    setWhRow: (key: string, patch: Partial<WithholdingState>) => setWhRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r))),
+    addWhRow: () => {
+      setWhRows((rs) => [...rs, { key: `x${nextWh}`, codeId: null, atc: "", amount: "" }]);
+      setNextWh((k) => k + 1);
+    },
+    removeWhRow: (key: string) => setWhRows((rs) => (rs.length > 1 ? rs.filter((r) => r.key !== key) : rs)),
     vw,
     setVw,
     whCodes,
@@ -224,7 +251,7 @@ export function InvoiceFigures({ fig, booking, canAct, mode, confidence, issueFo
   const kind = booking?.invoiceKind ?? null;
   const disabled = !canAct;
   const conf = (k: FieldKey) => confidence[k] ?? null;
-  const amount = (k: "sales" | "capital_goods" | "other_goods" | "services" | "exempt" | "zero" | "gross" | "discount" | "withholding" | "vat_withheld" | "other_deduction", name: string, isDisabled = false) => (
+  const amount = (k: "sales" | "capital_goods" | "other_goods" | "services" | "exempt" | "zero" | "gross" | "discount" | "vat_withheld" | "other_deduction", name: string, isDisabled = false) => (
     <Input
       id={`fig-${k}`}
       name={name}
@@ -237,7 +264,8 @@ export function InvoiceFigures({ fig, booking, canAct, mode, confidence, issueFo
     />
   );
   const numberIssue = (k: keyof typeof text, ocrKey?: string) => (bad(text[k]) ? NUMBER_HINT : ocrKey ? issueFor(ocrKey) || undefined : undefined);
-  const atc = fig.whCodes.find((c) => c.id === fig.wh)?.atc ?? "";
+  const several = fig.whRows.length > 1;
+  const whTotal = fig.inputs.withholding;
   const [terms, setTerms] = useState(initialTerms);
   const [cash, setCash] = useState<string | null>(cashAccountId ?? booking?.cashAccounts[0]?.id ?? null);
   const options = taxLineOptions(fig.inputs);
@@ -344,31 +372,95 @@ export function InvoiceFigures({ fig, booking, canAct, mode, confidence, issueFo
             {amount("discount", "discount")}
           </Line>
         )}
-        <Line
-          id="fig-withholding"
-          label="Less: Withholding tax"
-          low={conf("withholding")}
-          issue={numberIssue("withholding", "withholding") ?? (issueFor("atc") || undefined)}
-          extra={
-            kind ? (
-              <>
-                <Pick ariaLabel="ATC (withholding code)" size="sm" value={fig.wh} onChange={fig.setWh} options={fig.whCodes.map((c) => ({ id: c.id, label: c.name }))} noneLabel="No ATC" isDisabled={disabled} />
-                <input type="hidden" name="atc" value={atc} />
-              </>
-            ) : (
-              <Input aria-label="ATC" name="atc" placeholder="ATC, e.g. WC158" defaultValue={fig.atcRead} className="max-w-40" disabled={disabled} />
-            )
-          }
-        >
-          {amount("withholding", "withholding")}
-        </Line>
+        <div role="group" aria-label="Withholding tax by ATC" className="space-y-1">
+          {/* What the action reads: the rows (one per ATC), their sum and the first row's ATC. */}
+          <input type="hidden" name={FIG.withholdings} value={JSON.stringify(fig.whRows.map((r, j) => ({ code_id: kind ? r.codeId : null, atc: fig.whEntries[j]?.atc ?? null, amount: r.amount })))} />
+          <input type="hidden" name="withholding" value={whTotal == null ? "" : toText(whTotal)} />
+          <input type="hidden" name="atc" value={fig.whEntries[0]?.atc ?? ""} />
+          {fig.whRows.map((r, j) => {
+            const n = j + 1;
+            const id = j === 0 ? "fig-withholding" : `fig-withholding-${r.key}`;
+            return (
+              <Line
+                key={r.key}
+                id={id}
+                label={j === 0 ? "Less: Withholding tax" : `Withholding tax, ATC ${n}`}
+                low={j === 0 ? conf("withholding") : null}
+                issue={bad(r.amount) ? NUMBER_HINT : j === 0 ? issueFor("withholding") || issueFor("atc") || undefined : undefined}
+                extra={
+                  <div className="flex flex-wrap items-center gap-2">
+                    {kind ? (
+                      <Pick
+                        ariaLabel={several ? `ATC (withholding code), row ${n}` : "ATC (withholding code)"}
+                        size="sm"
+                        value={r.codeId}
+                        onChange={(x) => fig.setWhRow(r.key, { codeId: x })}
+                        options={fig.whCodes.map((c) => ({ id: c.id, label: c.name }))}
+                        noneLabel="No ATC"
+                        isDisabled={disabled}
+                        tone={several && !r.codeId ? "error" : "neutral"}
+                      />
+                    ) : (
+                      <Input
+                        aria-label={several ? `ATC, row ${n}` : "ATC"}
+                        placeholder="ATC, e.g. WC158"
+                        value={r.atc}
+                        onChange={(e) => fig.setWhRow(r.key, { atc: e.target.value })}
+                        className="max-w-40"
+                        disabled={disabled}
+                      />
+                    )}
+                    {several && canAct && (
+                      <Button size="sm" variant="ghost" aria-label={`Remove ATC row ${n}`} onClick={() => fig.removeWhRow(r.key)} disabled={disabled}>
+                        <RiDeleteBinLine aria-hidden className="size-4" />
+                      </Button>
+                    )}
+                  </div>
+                }
+              >
+                <Input
+                  id={id}
+                  inputMode="decimal"
+                  value={r.amount}
+                  onChange={(e) => fig.setWhRow(r.key, { amount: e.target.value })}
+                  disabled={disabled}
+                  aria-invalid={bad(r.amount) || undefined}
+                  className="text-end tabular-nums"
+                />
+              </Line>
+            );
+          })}
+          {canAct && (
+            <div className="px-2">
+              <Button size="sm" variant="ghost" onClick={fig.addWhRow}>
+                <RiAddLine aria-hidden className="size-4" />
+                Add ATC
+              </Button>
+            </div>
+          )}
+          {several && <Computed id="fig-withholding-total" label="Total withholding tax" value={whTotal ?? 0} />}
+        </div>
         {sale && (
           <Line
             id="fig-vat-withheld"
-            label="Less: VAT withheld (government)"
+            label="Less: Business tax withheld (government)"
             low={conf("vat_withheld")}
             issue={numberIssue("vat_withheld", "vat_withheld")}
-            extra={kind ? <Pick ariaLabel="VAT withheld code (WV010 / WV020)" size="sm" value={fig.vw} onChange={fig.setVw} options={fig.vwCodes.map((c) => ({ id: c.id, label: c.name }))} noneLabel="No WV code" isDisabled={disabled} /> : undefined}
+            extra={
+              kind ? (
+                <Pick
+                  ariaLabel={fig.vatRegistered ? "Business tax withheld code (WV010 / WV020)" : "Business tax withheld code (WB080)"}
+                  size="sm"
+                  value={fig.vw}
+                  onChange={fig.setVw}
+                  options={fig.vwCodes.map((c) => ({ id: c.id, label: c.name }))}
+                  noneLabel={fig.vatRegistered ? "No WV code" : "No WB code"}
+                  isDisabled={disabled}
+                />
+              ) : (
+                <span className="text-caption-1-regular text-text-tertiary">{fig.vatRegistered ? "VAT withheld (WV010 / WV020)." : "Percentage tax withheld (WB080, 3%)."}</span>
+              )
+            }
           >
             {amount("vat_withheld", "vat_withheld")}
           </Line>

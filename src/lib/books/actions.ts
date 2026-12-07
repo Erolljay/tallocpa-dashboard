@@ -91,6 +91,12 @@ export interface DocumentCodes {
   withholding_code_id?: string | null;
   vat_withholding_code_id?: string | null;
   /**
+   * Several income-tax withholding ATCs on one invoice (Owner, 7 December 2026): EWT on
+   * a purchase, CWT on a sale. When present (non-empty) it replaces withholding_code_id,
+   * one row per ATC with its own amount withheld; absent keeps the single code.
+   */
+  withholdings?: WithholdingRow[];
+  /**
    * Account-title rows. Absent or empty: one line per portion on the document's account
    * (as before). Rows of a portion that fall short of it leave the rest on the document's
    * account; books_only rows are added on top of the document's figures.
@@ -141,6 +147,15 @@ export interface InvoiceLineInput {
   tax_amount?: string | null;
 }
 
+/** One income-tax withholding on an invoice: its code (kind withholding) and the amount withheld. */
+export interface WithholdingRow {
+  tax_code_id: string;
+  /** Pesos withheld, as "1000.00". */
+  amount: string;
+  /** The income payment it was withheld on (net of VAT); defaults to amount ÷ the code's rate. */
+  base?: string | null;
+}
+
 export interface InvoiceInput {
   id?: string;
   kind: "sales" | "purchase";
@@ -154,6 +169,8 @@ export interface InvoiceInput {
   withholding_code_id?: string | null;
   /** Defaults to (subtotal − discount) × the code's rate. */
   withholding?: string | null;
+  /** Several withholding ATCs; when non-empty it replaces withholding_code_id / withholding. */
+  withholdings?: WithholdingRow[];
   vat_withholding_code_id?: string | null;
   vat_withheld?: string | null;
   discount?: string | null;

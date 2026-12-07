@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { Rematch2307Button } from "@/components/bir/cwt-forms";
 import { Card, Notice, peso } from "@/components/ui";
 import { explainMatch, matchWindow, type MatchCandidate } from "@/lib/books/cwt-tracker";
-import type { OcrFields } from "@/lib/ocr/fields";
+import { parseWithholdingLines, type OcrFields } from "@/lib/ocr/fields";
 import { parseTin } from "@/lib/parties/tin";
 
 const dateFmt = new Intl.DateTimeFormat("en-PH", { dateStyle: "medium", timeZone: "UTC" });
@@ -44,20 +44,29 @@ export async function CwtMatch({
   type Row = { id: string; issue_date: string; reference: string | null; withholding: string | number; cwt_document_id: string | null; withholding_code_id: string | null };
   const rows = new Map<string, Row>();
   for (const r of [...((linked ?? []) as Row[]), ...((near ?? []) as Row[])]) rows.set(r.id, r);
-  const codeIds = [...new Set([...rows.values()].map((r) => r.withholding_code_id).filter((x): x is string => Boolean(x)))];
+  // Invoices with several ATCs: each one's codes (book_invoice_withholdings; skipped before that table exists).
+  const { data: whRows, error: whError } = rows.size
+    ? await supabase.from("book_invoice_withholdings").select("invoice_id, tax_code_id").in("invoice_id", [...rows.keys()])
+    : { data: [], error: null };
+  const several = ((whError ? [] : whRows ?? []) as { invoice_id: string; tax_code_id: string | null }[]).filter((w) => w.tax_code_id);
+  const codeIds = [...new Set([...[...rows.values()].map((r) => r.withholding_code_id), ...several.map((w) => w.tax_code_id)].filter((x): x is string => Boolean(x)))];
   const { data: codes } = codeIds.length ? await supabase.from("tax_codes").select("id, atc").in("id", codeIds) : { data: [] };
   const atcOf = new Map(((codes ?? []) as { id: string; atc: string | null }[]).map((c) => [c.id, c.atc]));
+  const atcsOf = (invoiceId: string) => several.filter((w) => w.invoice_id === invoiceId).map((w) => atcOf.get(w.tax_code_id as string)).filter((a): a is string => Boolean(a));
   const candidates: MatchCandidate[] = [...rows.values()].map((r) => ({
     id: r.id,
     issue_date: String(r.issue_date).slice(0, 10),
     reference: r.reference,
-    atc: r.withholding_code_id ? atcOf.get(r.withholding_code_id) ?? null : null,
+    atc: atcsOf(r.id).length > 1 ? atcsOf(r.id).join(", ") : r.withholding_code_id ? atcOf.get(r.withholding_code_id) ?? null : null,
+    atcs: atcsOf(r.id),
     withholding: Number(r.withholding),
     document_id: r.cwt_document_id,
   }));
 
   const posted = doc.status === "posted";
-  const x = explainMatch({ id: doc.id, date, atc: fields.atc ?? null, withholding: amount(fields.withholding), approved: posted }, candidates, Boolean(partyId || tin));
+  // A 2307 listing several ATCs: all of them (withholding_lines), else its one ATC.
+  const docAtcs = (parseWithholdingLines(fields.withholding_lines) ?? []).map((l) => l.atc);
+  const x = explainMatch({ id: doc.id, date, atc: fields.atc ?? null, atcs: docAtcs, withholding: amount(fields.withholding), approved: posted }, candidates, Boolean(partyId || tin));
   const open = candidates.filter((c) => !c.document_id && c.issue_date >= w.from && c.issue_date <= w.to);
   const tracker = `/app/clients/${doc.client_id}/books/reports/cwt-2307?month=${date.slice(0, 7)}`;
 
