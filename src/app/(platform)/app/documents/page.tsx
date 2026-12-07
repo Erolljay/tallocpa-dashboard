@@ -205,6 +205,10 @@ async function Documents({ searchParams }: Pick<PageProps<"/app/documents">, "se
             {client && (tab === "sales" || tab === "purchases") && (
               <LinkButton href={`/app/clients/${clientId}/batch?kind=${tab}`} variant="secondary">Upload Excel</LinkButton>
             )}
+            {/* Payroll is uploaded a month at a time (the Tallo register template): the period's last month, this month at the latest. */}
+            {client && tab === "payroll" && (
+              <LinkButton href={`/app/clients/${clientId}/payroll/month/${payrollUploadMonth(range, manilaToday())}`} variant="secondary">Upload Excel</LinkButton>
+            )}
             <LinkButton href="/app/cycle" variant="secondary">Month status</LinkButton>
           </>
         }
@@ -275,6 +279,13 @@ async function Documents({ searchParams }: Pick<PageProps<"/app/documents">, "se
       )}
     </>
   );
+}
+
+/** The payroll month the Upload Excel button opens ("YYYY-MM"): the period's last month, but not after this month. */
+function payrollUploadMonth(range: ReturnType<typeof periodRange>, today: string): string {
+  const now = today.slice(0, 7);
+  const end = range ? range.to.slice(0, 7) : now;
+  return end < now ? end : now;
 }
 
 /** Open months each client confirmed as complete in the portal (P1): staff can start before the cutoff. */
