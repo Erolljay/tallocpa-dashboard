@@ -385,10 +385,17 @@ const monthLabel = (ym: string) => monthName.format(new Date(`${ym}-01T00:00:00Z
 const byString = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 /**
- * Staff and client text as Markdown, but never a [[wikilink]]: a link typed in a note
- * would point at a page the vault does not have.
+ * Staff and client text as Markdown, but never a [[wikilink]] (a link typed in a note
+ * would point at a page the vault does not have) and never an Obsidian comment: `%%`
+ * hides everything up to the next `%%`. A backslash after each `%` that starts a pair
+ * leaves no `%%` in the file, and Obsidian still shows `%%`.
  */
-const text = (s: string | null | undefined) => (s ?? "").replace(/\r\n?/g, "\n").replace(/\[\[/g, "[\\[").trim();
+const text = (s: string | null | undefined) =>
+  (s ?? "")
+    .replace(/\r\n?/g, "\n")
+    .replace(/\[\[/g, "[\\[")
+    .replace(/%(?=%)/g, "%\\")
+    .trim();
 const block = (s: string | null | undefined, empty = "—") => text(s) || empty;
 
 /** Whether a meeting may enter the memory: accepted, and not court-flagged unless the Owner cleared it (Q87). */

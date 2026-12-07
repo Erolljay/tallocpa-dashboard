@@ -103,7 +103,7 @@ export const fixture = (): ClientWikiInput => ({
     meeting({ id: "m6", heldOn: "2026-11-26", title: "Plain title", decisions: "UNFLAGGED-SECRET: the rehabilitation court approved the plan." }),
   ],
   notes: [
-    { id: "n1", at: "2026-11-02T01:00:00Z", author: "Owner", kind: "Habit", pinned: true, body: "Always sends 2307s late.", anchor: null },
+    { id: "n1", at: "2026-11-02T01:00:00Z", author: "Owner", kind: "Habit", pinned: true, body: "Always sends 2307s late. Discount 10%% %%% if paid early.", anchor: null },
     { id: "n2", at: "2026-11-03T01:00:00Z", author: "Ana Preparer", kind: "General", pinned: false, body: "Note on the September month.", anchor: { type: "books_month", id: "2026-09" } },
     { id: "n3", at: "2026-11-04T01:00:00Z", author: "Ana Preparer", kind: "General", pinned: false, body: "Note on the return.", anchor: { type: "filing", id: F1, label: "2550Q 2026-Q3" } },
     { id: "n4", at: "2026-11-05T01:00:00Z", author: null, kind: "General", pinned: false, body: "Note on the request.", anchor: { type: "request", id: R1, label: "Bank statements" } },
