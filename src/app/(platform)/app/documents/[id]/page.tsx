@@ -152,7 +152,20 @@ async function Review({ params }: { params: PageProps<"/app/documents/[id]">["pa
       />
       {history}
       {canChangeType && <div className="mb-4"><DocumentTypeChanger documentId={doc.id} current={doc.doc_type as LinkDocType} /></div>}
-      <div className="grid gap-6 lg:grid-cols-2">
+      <ReviewForm
+            documentId={doc.id}
+            docType={doc.doc_type}
+            fields={fields}
+            confidence={confidence}
+            issues={issues}
+            canAct={canAct && (["received", "under_review"].includes(doc.status) || (posted && !lock))}
+            mode={posted ? "edit" : "approve"}
+            canRead={canAct && !ext?.approved_at && !bundle}
+            model={ext?.model ?? null}
+            directory={resolved && { partyId: resolved.party!.id, name: resolved.name, tin: resolved.tin, address: resolved.address, verified: Boolean(resolved.party!.verified_at), warning: resolved.warning }}
+            booking={booking}
+            vatRegistered={vatRegistered}
+        image={
         <Card title={doc.file_name}>
           {noImage ? (
             <div className="flex flex-col items-start gap-3 rounded-2xl bg-background-secondary-default p-4">
@@ -175,7 +188,9 @@ async function Review({ params }: { params: PageProps<"/app/documents/[id]">["pa
             </p>
           )}
         </Card>
-        <div className="space-y-4">
+        }
+        asideTop={
+          <>
           {bundle && place && doc.bundle_page && (
             <div className="space-y-3 rounded-3xl border border-border-button-default bg-background-primary-default p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -225,24 +240,18 @@ async function Review({ params }: { params: PageProps<"/app/documents/[id]">["pa
           {ext?.approved_at && !lock && (
             <Notice tone="done">Approved. {posted && canAct ? "You can still correct these figures until the return for this month is filed." : "These are the approved figures."}</Notice>
           )}
+          </>
+        }
+        asideBottom={
+          <>
           {inBooks && <DocumentVsBooks status={inBooks} clientId={doc.client_id} received={doc.created_at} approved={ext?.approved_at ?? null} via={via} />}
           {canAct && ["received", "under_review"].includes(doc.status) && (
             <AiDraftsPanel subject={{ table: "documents", id: doc.id }} path={`/app/documents/${doc.id}`} title="Suggested by the Document Clerk" />
           )}
-          <ReviewForm
-            documentId={doc.id}
-            docType={doc.doc_type}
-            fields={fields}
-            confidence={confidence}
-            issues={issues}
-            canAct={canAct && (["received", "under_review"].includes(doc.status) || (posted && !lock))}
-            mode={posted ? "edit" : "approve"}
-            canRead={canAct && !ext?.approved_at && !bundle}
-            model={ext?.model ?? null}
-            directory={resolved && { partyId: resolved.party!.id, name: resolved.name, tin: resolved.tin, address: resolved.address, verified: Boolean(resolved.party!.verified_at), warning: resolved.warning }}
-            booking={booking}
-            vatRegistered={vatRegistered}
-          />
+          </>
+        }
+      />
+      <div className="mt-6 space-y-4">
           {canSplit && (
             <details className="rounded-3xl border border-border-button-default bg-background-primary-default p-4">
               <summary className="cursor-pointer text-body-medium text-button-ghost-foreground">This PDF holds more than one invoice?</summary>
@@ -255,7 +264,6 @@ async function Review({ params }: { params: PageProps<"/app/documents/[id]">["pa
           {doc.doc_type === "bir_2307_received" && doc.status !== "returned" && (
             <CwtMatch supabase={supabase} doc={doc} fields={fields} partyId={entry?.id ?? null} canAct={canAct} />
           )}
-        </div>
       </div>
     </>
   );

@@ -301,8 +301,9 @@ export function InvoiceFigures({ fig, booking, canAct, mode, confidence, issueFo
           </>
         )}
 
+        {/* One amount, no VAT lines: OCR's "VATable + exempt + zero-rated + VAT" total check does not apply here. */}
         {t.mode === "non_vat" && (
-          <Line id="fig-gross" label={sale ? "Gross sales" : "Gross purchases"} low={conf("total")} issue={numberIssue("gross", "total")}>
+          <Line id="fig-gross" label={sale ? "Gross sales" : "Gross purchases"} low={conf("total")} issue={numberIssue("gross")}>
             {amount("gross", FIG.gross)}
           </Line>
         )}
@@ -313,7 +314,7 @@ export function InvoiceFigures({ fig, booking, canAct, mode, confidence, issueFo
               id="fig-gross"
               label={sale ? "Amount received" : "Amount paid"}
               low={conf("total")}
-              issue={numberIssue("gross", "total")}
+              issue={numberIssue("gross")}
               extra={
                 <span className="text-caption-1-regular text-text-tertiary">
                   {sale
