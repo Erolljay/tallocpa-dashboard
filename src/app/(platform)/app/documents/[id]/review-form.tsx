@@ -26,6 +26,9 @@ const ONLY_FOR: Partial<Record<string, readonly string[]>> = {
   other_deduction: ["sales_invoice", "purchase_receipt"],
   other_deduction_account: ["sales_invoice", "purchase_receipt"],
   slp_category: ["purchase_receipt"],
+  vatable_capital: ["purchase_receipt"],
+  vatable_goods: ["purchase_receipt"],
+  vatable_services: ["purchase_receipt"],
   payment_account: ["sales_invoice", "purchase_receipt"],
 };
 
@@ -81,7 +84,7 @@ export interface Booking {
 }
 
 /** Shown in the invoice-style Figures of a sale or purchase instead of the generic grid. */
-const FIGURE_KEYS = new Set(["vatable", "vat_exempt", "zero_rated", "vat", "total", "atc", "withholding", "discount", "vat_withheld", "other_deduction", "other_deduction_account", "slp_category", "no_tin"]);
+const FIGURE_KEYS = new Set(["vatable", "vat_exempt", "zero_rated", "vat", "total", "atc", "withholding", "discount", "vat_withheld", "other_deduction", "other_deduction_account", "slp_category", "vatable_capital", "vatable_goods", "vatable_services", "no_tin"]);
 /** Greyed out when the document has no invoice or no TIN. */
 const PARTY_KEYS = new Set(["party_name", "party_kind", "party_last_name", "party_first_name", "party_middle_name", "party_tin", "party_address"]);
 

@@ -10,15 +10,20 @@
  * private.document_tax_suggestion read it), so vatable + vat_exempt + zero_rated =
  * total − vat + discount. The form shows the invoice's total before the discount.
  *
+ * A VAT purchase also stores its VATable amount per SLP category, net of VAT
+ * (vatable_capital / vatable_goods / vatable_services; Part 2): `vatable` is their sum,
+ * `vat` the document's VAT, and `slp_category` the one category when only one has an
+ * amount (else null). VAT per category is not stored: `prorateVat` shares it out.
+ *
  *   Sales (VAT-registered)      VATable sales (incl.) → OVAT12, exempt → VES, zero → ZRS
  *   Purchases (VAT-registered)  capital goods / other goods / services (incl.) →
- *                               IVAT12-CG / -OG / -S (one per document), exempt → VEP, zero → ZRP
+ *                               IVAT12-CG / -OG / -S (any of them on one receipt), exempt → VEP, zero → ZRP
  *   Non-VAT client              one gross line → NVS / NVP
  *   No invoice / no TIN         purchase: one amount → NR or ND; sale: no tax line at all,
  *                               everything to account rows "Not for BIR (Books only)" (BO)
  */
 import type { AllocationPortion, DocumentAllocation, DocumentCodes, DocumentPortion } from "@/lib/books/actions";
-import { formatAmount, toCentavos } from "@/lib/returns/money";
+import { formatAmount, prorateVat, toCentavos } from "@/lib/returns/money";
 
 export type InvoiceSide = "sales" | "purchase";
 export const PURCHASE_CATEGORIES = ["capital_goods", "other_goods", "services"] as const;
@@ -39,7 +44,10 @@ export const NO_TIN_LABELS: Record<NoTinTreatment, string> = {
   ND: "Non-deductible expense",
 };
 export const BOOKS_ONLY_LABEL = "Not for BIR (Books only)";
-export const ONE_CATEGORY_ERROR = "Split this receipt: one document can carry only one of capital goods, other goods or services for now.";
+/** Each purchase category's portion of the document, stored field (net of VAT) and tax code. */
+export const CATEGORY_PORTION = { capital_goods: "vatable_capital", other_goods: "vatable_goods", services: "vatable_services" } as const satisfies Record<PurchaseCategory, DocumentPortion>;
+export type CategoryPortion = (typeof CATEGORY_PORTION)[PurchaseCategory];
+export const CATEGORY_CODE: Record<PurchaseCategory, string> = { capital_goods: "IVAT12-CG", other_goods: "IVAT12-OG", services: "IVAT12-S" };
 export const BOOKS_ONLY_MISSING = "The Not for BIR (Books only) tax code BO is not set up yet: a database migration is pending. Ask the Owner before approving this receipt.";
 
 /** What staff typed (or OCR read) in the Figures; null is blank. */
@@ -109,6 +117,34 @@ export interface FigureTotals {
   net: number;
   /** Purchase categories with an amount. */
   categories: PurchaseCategory[];
+  /** A VAT purchase: each category with an amount, VAT inclusive, its share of the VAT and net of VAT. */
+  byCategory: CategoryAmount[];
+}
+
+export interface CategoryAmount {
+  category: PurchaseCategory;
+  /** VAT inclusive, as typed. */
+  incl: number;
+  /** Its share of the document's VAT (prorateVat over the net amounts). */
+  vat: number;
+  /** Net of VAT: what is stored in its field. */
+  net: number;
+}
+
+/**
+ * Each category's net amount from VAT-inclusive amounts and the document's VAT: the
+ * VAT shared with prorateVat in proportion to the inclusive amounts (the same
+ * proportions as the net amounts, up to rounding), taken off each.
+ *
+ * Read back, the edit form shows each category as net + prorateVat(vat, nets). That
+ * gives the typed amounts again in most cases, but net + share skips about one value
+ * in nine (the share grows by 0.12 a peso), so a category can come back a centavo or
+ * two off, its neighbour the other way: the total, the VAT and the stored fields never
+ * change (approving again stores the same figures).
+ */
+export function splitInclusive(vat: number, incl: number[]): { vat: number[]; net: number[] } {
+  const shares = prorateVat(vat, incl);
+  return { vat: shares, net: incl.map((x, j) => x - shares[j]) };
 }
 
 export function computeFigures(i: FigureInputs): FigureTotals {
@@ -126,12 +162,13 @@ export function computeFigures(i: FigureInputs): FigureTotals {
   const booksOnly = mode === "no_tin" && i.side === "sales" ? gross : 0;
   const deductions = (i.side === "sales" ? n(i.discount) + n(i.vatWithheld) : 0) + n(i.withholding) + n(i.otherDeduction);
   const netOfVat = mode === "vat" ? vatableNet + exempt + zero : total;
-  return { mode, vatableIncl, computedVat, vat, vatableNet, exempt, zero, netOfVat, total, booksOnly, deductions, net: total + booksOnly - deductions, categories };
-}
-
-/** The one blocking rule: one purchase category per document (for now). */
-export function oneCategoryError(i: FigureInputs): string | null {
-  return figureMode(i) === "vat" && computeFigures(i).categories.length > 1 ? ONE_CATEGORY_ERROR : null;
+  let byCategory: CategoryAmount[] = [];
+  if (vatOn && i.side === "purchase" && categories.length) {
+    const incl = categories.map((k) => n(i.vatable[k]));
+    const parts = splitInclusive(vat, incl);
+    byCategory = categories.map((category, j) => ({ category, incl: incl[j], vat: parts.vat[j], net: parts.net[j] }));
+  }
+  return { mode, vatableIncl, computedVat, vat, vatableNet, exempt, zero, netOfVat, total, booksOnly, deductions, net: total + booksOnly - deductions, categories, byCategory };
 }
 
 /** The figures as stored on the document ("1000.00", null when blank). */
@@ -142,6 +179,10 @@ export interface StoredFigures {
   zero_rated: string | null;
   total: string | null;
   slp_category: string | null;
+  /** A VAT purchase's VATable amount per SLP category, net of VAT (null on anything else). */
+  vatable_capital: string | null;
+  vatable_goods: string | null;
+  vatable_services: string | null;
 }
 
 const money = (c: number) => `${c < 0 ? "-" : ""}${Math.floor(Math.abs(c) / 100)}.${String(Math.abs(c) % 100).padStart(2, "0")}`;
@@ -154,11 +195,15 @@ export function toStoredFields(i: FigureInputs): StoredFigures {
   const t = computeFigures(i);
   // Stored after the SC/PWD discount (the database's convention); a receipt that is not a sale has none.
   const total = t.total === 0 ? 0 : t.total - discountOf(i);
+  const split = { vatable_capital: null, vatable_goods: null, vatable_services: null } as Pick<StoredFigures, CategoryPortion>;
   if (t.mode !== "vat") {
-    return { vatable: null, vat: null, vat_exempt: null, zero_rated: null, total: moneyOrNull(total), slp_category: null };
+    return { vatable: null, vat: null, vat_exempt: null, zero_rated: null, total: moneyOrNull(total), slp_category: null, ...split };
   }
-  const slp = i.side === "purchase" ? (t.categories[0] ?? (t.zero !== 0 ? "zero_rated" : t.exempt !== 0 ? "exempt" : null)) : null;
+  for (const k of t.byCategory) split[CATEGORY_PORTION[k.category]] = money(k.net);
+  // Goods and services on one receipt: no single SLP category (the split fields say it).
+  const slp = i.side === "purchase" ? (t.categories.length > 1 ? null : (t.categories[0] ?? (t.zero !== 0 ? "zero_rated" : t.exempt !== 0 ? "exempt" : null))) : null;
   return {
+    ...split,
     vatable: t.vatableIncl === 0 ? null : money(t.vatableNet),
     vat: t.vatableIncl === 0 && t.vat === 0 ? null : money(t.vat),
     vat_exempt: moneyOrNull(t.exempt),
@@ -179,7 +224,8 @@ export function invoiceTotalFromStored(f: FieldsLike, side: InvoiceSide): number
 
 /**
  * Prefill from stored (or OCR) fields: VATable inclusive = vatable + vat, in the
- * purchase's category; a total is taken back to before the discount.
+ * purchase's category; a total is taken back to before the discount. A purchase
+ * stored per category: each category's net plus its prorated share of the VAT.
  */
 export function fromStoredFields(f: FieldsLike, side: InvoiceSide, vatRegistered: boolean): FigureInputs {
   const i = blankInputs(side, vatRegistered);
@@ -195,6 +241,18 @@ export function fromStoredFields(f: FieldsLike, side: InvoiceSide, vatRegistered
   i.otherDeduction = c(f.other_deduction);
   if (i.noTin || !vatRegistered) {
     i.gross = total ?? (vatable != null || vat != null || exempt != null || zero != null ? n(vatable) + n(vat) + n(exempt) + n(zero) : null);
+    return i;
+  }
+  const nets = PURCHASE_CATEGORIES.map((k) => c(f[CATEGORY_PORTION[k]]));
+  if (side === "purchase" && nets.some((x) => x != null)) {
+    const shares = prorateVat(n(vat), nets.map(n));
+    PURCHASE_CATEGORIES.forEach((k, j) => {
+      if (n(nets[j]) !== 0) i.vatable[k] = n(nets[j]) + shares[j];
+    });
+    i.exempt = exempt;
+    i.zero = zero;
+    const incl = nets.reduce<number>((a, x) => a + n(x), 0) + n(vat);
+    if (vat != null && vat !== vatFromInclusive(incl)) i.vatOverride = vat;
     return i;
   }
   const line: VatableLine = side === "sales" ? "sales" : (PURCHASE_CATEGORIES as readonly string[]).includes(f.slp_category ?? "") ? (f.slp_category as PurchaseCategory) : "other_goods";
@@ -225,7 +283,8 @@ export function documentPortions(i: FigureInputs): Portion[] {
   if (t.mode === "no_tin") return sale ? [] : t.total !== 0 ? [{ portion: "total", label: NO_TIN_LABELS[i.noTinTreatment], amount: t.total }] : [];
   if (t.mode === "non_vat") return t.total !== 0 ? [{ portion: "total", label: sale ? "Gross sales" : "Gross purchases", amount: t.total }] : [];
   const out: Portion[] = [];
-  if (t.vatableIncl !== 0) out.push({ portion: "vatable", label: sale ? "VATable sales" : PURCHASE_CATEGORY_LABELS[t.categories[0] ?? "other_goods"], amount: t.vatableNet });
+  if (sale && t.vatableIncl !== 0) out.push({ portion: "vatable", label: "VATable sales", amount: t.vatableNet });
+  for (const k of t.byCategory) out.push({ portion: CATEGORY_PORTION[k.category], label: PURCHASE_CATEGORY_LABELS[k.category], amount: k.net });
   if (t.exempt !== 0) out.push({ portion: "vat_exempt", label: sale ? "VAT-exempt sales" : "VAT-exempt purchases", amount: t.exempt });
   if (t.zero !== 0) out.push({ portion: "zero_rated", label: sale ? "Zero-rated sales" : "Zero-rated purchases", amount: t.zero });
   return out;
@@ -243,15 +302,27 @@ export function portionCodes(i: FigureInputs): { portion: DocumentPortion; code:
   // A receipt that is not a sale has no tax line: only its Books-only account rows.
   if (t.mode === "no_tin") return sale ? [] : [{ portion: "total", code: i.noTinTreatment }];
   if (t.mode === "non_vat") return [{ portion: "total", code: sale ? "NVS" : "NVP" }];
-  const c12 = sale ? "OVAT12" : ({ capital_goods: "IVAT12-CG", other_goods: "IVAT12-OG", services: "IVAT12-S" } as const)[t.categories[0] ?? "other_goods"];
   const ex = sale ? "VES" : "VEP";
   const zr = sale ? "ZRS" : "ZRP";
   const out: { portion: DocumentPortion; code: string }[] = [];
-  if (t.vatableIncl !== 0) out.push({ portion: "vatable", code: c12 });
+  if (sale && t.vatableIncl !== 0) out.push({ portion: "vatable", code: "OVAT12" });
+  for (const k of t.byCategory) out.push({ portion: CATEGORY_PORTION[k.category], code: CATEGORY_CODE[k.category] });
   if (t.exempt !== 0) out.push({ portion: "vat_exempt", code: ex });
   if (t.zero !== 0) out.push({ portion: "zero_rated", code: zr });
   return out;
 }
+
+/** Every portion an account row can name, but Books only. */
+const DOCUMENT_PORTIONS = ["vatable", "vatable_capital", "vatable_goods", "vatable_services", "vat_exempt", "zero_rated", "total"] as const satisfies readonly DocumentPortion[];
+const PORTION_TEXT: Record<DocumentPortion, string> = {
+  vatable: "VATable",
+  vatable_capital: "capital goods",
+  vatable_goods: "other goods",
+  vatable_services: "services",
+  vat_exempt: "VAT-exempt",
+  zero_rated: "zero-rated",
+  total: "whole amount",
+};
 
 /** One account-title row of the form. */
 export interface AllocationRow {
@@ -266,7 +337,7 @@ export function defaultRows(i: FigureInputs, accountId: string | null): Allocati
   const t = computeFigures(i);
   if (t.mode === "no_tin" && i.side === "sales") return [{ accountId, portion: "books_only", amount: t.booksOnly || null }];
   const rows = documentPortions(i).map((p) => ({ accountId, portion: p.portion, amount: p.amount }));
-  return rows.length ? rows : [{ accountId, portion: "vatable", amount: null }];
+  return rows.length ? rows : [{ accountId, portion: i.side === "purchase" && t.mode === "vat" ? CATEGORY_PORTION.other_goods : "vatable", amount: null }];
 }
 
 /** The rows to send: an account and a positive amount each. */
@@ -292,8 +363,8 @@ export function allocationTies(i: FigureInputs, rows: AllocationRow[]): TieRow[]
     return { portion: p.portion, label: p.label, expected: p.amount, allocated, ties: allocated === p.amount };
   });
   const known = new Set<AllocationPortion>(out.map((r) => r.portion));
-  for (const p of ["vatable", "vat_exempt", "zero_rated", "total"] as const) {
-    if (!known.has(p) && rows.some((r) => r.portion === p)) out.push({ portion: p, label: `Not on this document (${p.replace("_", "-")})`, expected: 0, allocated: sum(p), ties: sum(p) === 0 });
+  for (const p of DOCUMENT_PORTIONS) {
+    if (!known.has(p) && rows.some((r) => r.portion === p)) out.push({ portion: p, label: `Not on this document (${PORTION_TEXT[p]})`, expected: 0, allocated: sum(p), ties: sum(p) === 0 });
   }
   const books = sum("books_only");
   if (t.mode === "no_tin" && i.side === "sales") out.push({ portion: "books_only", label: BOOKS_ONLY_LABEL, expected: t.booksOnly, allocated: books, ties: books === t.booksOnly });
@@ -357,6 +428,9 @@ export function buildBooksCodes(
 export function portionOfCode(code: { code: string; kind: string } | null | undefined): AllocationPortion | null {
   if (!code) return null;
   if (code.code === "BO" || code.kind === "books_only") return "books_only";
+  if (code.kind === "input_vat_capital") return CATEGORY_PORTION.capital_goods;
+  if (code.kind === "input_vat_goods") return CATEGORY_PORTION.other_goods;
+  if (code.kind === "input_vat_services") return CATEGORY_PORTION.services;
   if (code.kind === "output_vat" || code.kind.startsWith("input_vat")) return "vatable";
   if (code.kind === "vat_exempt_sales" || code.kind === "vat_exempt_purchases") return "vat_exempt";
   if (code.kind === "zero_rated_sales" || code.kind === "zero_rated_purchases") return "zero_rated";
@@ -413,7 +487,7 @@ export function figureInputsFromForm(get: (name: string) => string | null, side:
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const PORTIONS: readonly AllocationPortion[] = ["vatable", "vat_exempt", "zero_rated", "total", "books_only"];
+const PORTIONS: readonly AllocationPortion[] = [...DOCUMENT_PORTIONS, "books_only"];
 
 /** Checks the account rows sent with `books_codes` (never trust the form). */
 export function parseAllocations(raw: unknown): { allocations: DocumentAllocation[] } | { error: string } {

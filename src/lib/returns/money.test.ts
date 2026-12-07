@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyRate, formatAmount, formatPeso, grossUp, roundHalfAway, sum, toCentavos, toDecimalString } from "./money";
+import { applyRate, formatAmount, formatPeso, grossUp, prorateVat, roundHalfAway, sum, toCentavos, toDecimalString } from "./money";
 
 describe("toCentavos", () => {
   it("parses the ways amounts are written", () => {
@@ -65,5 +65,30 @@ describe("rates", () => {
     expect(roundHalfAway(-2.5)).toBe(-3);
     // 1.005 * 100 is 100.49999999999999 in binary floating point.
     expect(roundHalfAway(1.005 * 100)).toBe(101);
+  });
+});
+
+describe("prorateVat", () => {
+  it("shares the VAT by the net amounts, the last non-zero category taking the rounding", () => {
+    expect(prorateVat(18000, [0, 50000, 100000])).toEqual([0, 6000, 12000]);
+    // 32 × 89 / 269 = 10.59 → 11 twice; the last takes 32 − 22.
+    expect(prorateVat(32, [89, 89, 91])).toEqual([11, 11, 10]);
+    expect(prorateVat(100, [1, 1, 1])).toEqual([33, 33, 34]);
+    // The last non-zero category, not the last position.
+    expect(prorateVat(100, [1, 1, 0])).toEqual([50, 50, 0]);
+    expect(prorateVat(7, [3, 0, 0])).toEqual([7, 0, 0]);
+  });
+
+  it("rounds half away from zero, also below zero", () => {
+    expect(prorateVat(3, [1, 1])).toEqual([2, 1]);
+    expect(prorateVat(-3, [-1, -1])).toEqual([-2, -1]);
+  });
+
+  it("always adds up to the VAT, with nothing to share on no amounts", () => {
+    expect(prorateVat(500, [0, 0, 0])).toEqual([0, 0, 0]);
+    expect(prorateVat(0, [100, 200])).toEqual([0, 0]);
+    // Large amounts stay exact (BigInt products).
+    const big = prorateVat(1234567891234, [987654321098, 123456789012, 555555555555]);
+    expect(big.reduce((a, x) => a + x, 0)).toBe(1234567891234);
   });
 });

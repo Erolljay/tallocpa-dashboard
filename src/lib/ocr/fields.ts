@@ -31,6 +31,11 @@ export const OCR_FIELDS = [
   { key: "other_deduction", label: "Other deduction (bank or card charges)", kind: "amount" },
   { key: "other_deduction_account", label: "Account for the other deduction", kind: "account", ocr: false },
   { key: "slp_category", label: "Purchase category (SLP)", kind: "slp", ocr: false },
+  // A purchase's VATable amount per SLP category, net of VAT (one receipt can carry several; Part 2).
+  // Worked out from the review form's purchase lines, never read by OCR.
+  { key: "vatable_capital", label: "VATable purchases – capital goods (net)", kind: "amount", ocr: false },
+  { key: "vatable_goods", label: "VATable purchases – other goods (net)", kind: "amount", ocr: false },
+  { key: "vatable_services", label: "VATable purchases – services (net)", kind: "amount", ocr: false },
   { key: "payment_terms", label: "Cash or charge", kind: "terms" },
   { key: "payment_account", label: "Paid from / deposited to", kind: "payment_account", ocr: false },
   // No invoice or no TIN (an acknowledgement receipt, a purchase without an invoice): "1" when ticked.

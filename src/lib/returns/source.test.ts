@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { lookupAtc, normalizeAtc } from "./atc";
-import { buildPriorFigures, flattenFigures, fromRegisterLine, isApproved, monthInPeriod, monthsInPeriod, priorKey, taxableYearStart, toSourceDocument, type DocumentRow } from "./source";
+import { buildPriorFigures, flattenFigures, fromBooksRow, fromRegisterLine, isApproved, purchaseCategoryAmounts, monthInPeriod, monthsInPeriod, priorKey, taxableYearStart, toSourceDocument, type DocumentRow } from "./source";
 
 const row = (over: Partial<DocumentRow> = {}): DocumentRow => ({
   id: "d1",
@@ -105,5 +105,42 @@ describe("register lines", () => {
     const base = { document_id: "d", month: "2026-02-01", line_date: null, reference: null, party_name: null, party_tin: null, party_address: null, vatable: "0", vat_exempt: "0", zero_rated: "0", vat: "0", total: "0", atc: null, withholding: "0", slp_category: null };
     expect((["sale", "purchase", "cwt_received", "ewt_issued"] as const).map((kind) => fromRegisterLine({ ...base, kind }).docType)).toEqual(["sales_invoice", "purchase_receipt", "bir_2307_received", "bir_2307_issued"]);
     expect(fromRegisterLine({ ...base, kind: "purchase", vatable: "100.00", vat: "12.00", slp_category: "capital_goods" })).toMatchObject({ total: 0, vatable: 10000, slpCategory: "capital_goods" });
+  });
+
+  it("carry a purchase's split by SLP category (Part 2), and nothing on older lines", () => {
+    const base = { document_id: "d", kind: "purchase" as const, month: "2026-02-01", line_date: null, reference: null, party_name: null, party_tin: null, party_address: null, vatable: "1500.00", vat_exempt: "0", zero_rated: "0", vat: "180.00", total: "1680.00", atc: null, withholding: "0", slp_category: null };
+    expect(fromRegisterLine({ ...base, vatable_capital: null, vatable_goods: "500.00", vatable_services: 1000 })).toMatchObject({ vatableCapital: 0, vatableGoods: 50000, vatableServices: 100000 });
+    const old = fromRegisterLine({ ...base, vatable_capital: null, vatable_goods: null, vatable_services: null });
+    expect(old).not.toHaveProperty("vatableGoods");
+    expect(fromRegisterLine(base)).not.toHaveProperty("vatableGoods");
+    const fields = { vatable: "1500.00", vat: "180.00", total: "1680.00", vatable_goods: "500.00", vatable_services: "1000.00" };
+    expect(toSourceDocument({ id: "d1", doc_type: "purchase_receipt", document_month: "2026-02-01", status: "posted", extractions: { approved_fields: fields } })).toMatchObject({ vatableCapital: 0, vatableGoods: 50000, vatableServices: 100000 });
+    const books = fromBooksRow({
+      invoice_id: "i", source: "purchase_receipt", month: "2026-02-01", issue_date: null, reference: null, party_id: null, party_name: null, party_tin: null, slp_category: null,
+      vatable: "1500", vatable_goods: "500", vatable_services: "1000", vat_exempt: "0", zero_rated: "0", non_vat: "0", vat: "180", total: "1680", atc: null, tax_code: null, withholding: "0", uncoded: "0", cwt_supported: null, cwt_followed_up_at: null, document_id: null,
+    });
+    expect(books).toMatchObject({ vatableCapital: 0, vatableGoods: 50000, vatableServices: 100000 });
+  });
+});
+
+describe("purchaseCategoryAmounts", () => {
+  it("uses the split and prorates the VAT, the last category taking the rounding", () => {
+    expect(purchaseCategoryAmounts({ slpCategory: null, vatableCapital: 89, vatableGoods: 89, vatableServices: 91 }, 269, 32)).toEqual({ capital: 89, goods: 89, services: 91, vatCapital: 11, vatGoods: 11, vatServices: 10 });
+  });
+
+  it("puts an older document wholly in its category (other goods when none)", () => {
+    expect(purchaseCategoryAmounts({ slpCategory: "services" }, 1000, 120)).toEqual({ capital: 0, goods: 0, services: 1000, vatCapital: 0, vatGoods: 0, vatServices: 120 });
+    expect(purchaseCategoryAmounts({ slpCategory: "capital_goods" }, 1000, 120)).toMatchObject({ capital: 1000, vatCapital: 120 });
+    expect(purchaseCategoryAmounts({ slpCategory: null }, 1000, 120)).toMatchObject({ goods: 1000, vatGoods: 120 });
+    expect(purchaseCategoryAmounts({ slpCategory: "exempt" }, 0, 0)).toMatchObject({ capital: 0, goods: 0, services: 0 });
+  });
+
+  it("uses a split a centavo off the VATable amount, the last category taking the centavo (as the database allows)", () => {
+    expect(purchaseCategoryAmounts({ slpCategory: null, vatableGoods: 1000, vatableServices: 2000 }, 3001, 360)).toMatchObject({ goods: 1000, services: 2001 });
+    expect(purchaseCategoryAmounts({ slpCategory: null, vatableGoods: 1000, vatableServices: 2000 }, 2999, 360)).toMatchObject({ goods: 1000, services: 1999 });
+  });
+
+  it("does not use a split that does not add up to the VATable amount", () => {
+    expect(purchaseCategoryAmounts({ slpCategory: "services", vatableCapital: 1000, vatableServices: 300 }, 300, 36)).toMatchObject({ capital: 0, services: 300, vatServices: 36 });
   });
 });
