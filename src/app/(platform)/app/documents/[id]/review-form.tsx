@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useRef, useState } from "react";
+import { useActionState, useRef, useState, type ReactNode } from "react";
 import { Button, Field, Input, Notice, Select } from "@/components/ui";
 import { reviewDocumentAction, runOcrAction, type DocActionState } from "@/lib/documents/actions";
 import type { Issue } from "@/lib/ocr/checks";
@@ -80,16 +80,28 @@ export interface Booking {
   /** Approving again: the posted invoice's lines as account-title rows (amounts net of VAT). */
   rows?: { accountId: string; portion: AllocationPortion; amount: string }[] | null;
   /** Approving again: the posted invoice's withholding codes and line codes. */
-  postedCodes?: { withholding_code_id: string | null; vat_withholding_code_id: string | null; line_codes: string[] } | null;
+  postedCodes?: {
+    withholding_code_id: string | null;
+    vat_withholding_code_id: string | null;
+    line_codes: string[];
+    /** The invoice's withholding rows, one per ATC (book_invoice_withholdings); empty or absent before that migration. */
+    withholdings?: { tax_code_id: string; amount: string }[];
+  } | null;
 }
 
 /** Shown in the invoice-style Figures of a sale or purchase instead of the generic grid. */
-const FIGURE_KEYS = new Set(["vatable", "vat_exempt", "zero_rated", "vat", "total", "atc", "withholding", "discount", "vat_withheld", "other_deduction", "other_deduction_account", "slp_category", "vatable_capital", "vatable_goods", "vatable_services", "no_tin"]);
+const FIGURE_KEYS = new Set(["vatable", "vat_exempt", "zero_rated", "vat", "total", "atc", "withholding", "withholding_lines", "discount", "vat_withheld", "other_deduction", "other_deduction_account", "slp_category", "vatable_capital", "vatable_goods", "vatable_services", "no_tin"]);
 /** Greyed out when the document has no invoice or no TIN. */
 const PARTY_KEYS = new Set(["party_name", "party_kind", "party_last_name", "party_first_name", "party_middle_name", "party_tin", "party_address"]);
 
-/** The figures beside the image: low-confidence fields highlighted, check warnings inline. */
-export function ReviewForm(props: { documentId: string; docType: string; mode: "approve" | "edit"; fields: OcrFields; confidence: OcrConfidence; issues: Issue[]; canAct: boolean; canRead: boolean; model: string | null; directory?: DirectoryParty | null; booking?: Booking | null; vatRegistered?: boolean }) {
+/**
+ * The document page's review (Owner's sketch, 7 December 2026): the image on the left;
+ * beside it the notices, "Document review" (the party and document details) and the
+ * Document vs Books card; below, across the full width, the Figures with the account
+ * titles. The details sit outside the <form> and join it by its id (`form` attribute).
+ */
+export function ReviewForm(props: { documentId: string; docType: string; mode: "approve" | "edit"; fields: OcrFields; confidence: OcrConfidence; issues: Issue[]; canAct: boolean; canRead: boolean; model: string | null; directory?: DirectoryParty | null; booking?: Booking | null; vatRegistered?: boolean; image?: ReactNode; asideTop?: ReactNode; asideBottom?: ReactNode }) {
+  const formId = `review-${props.documentId}`;
   const [state, approve, pending] = useActionState(approveDocumentAction.bind(null, props.documentId, props.mode), {} as DocActionState);
   const [retState, ret, retPending] = useActionState(reviewDocumentAction.bind(null, props.documentId, "return"), {} as DocActionState);
   const [readState, read, readPending] = useActionState(async () => runOcrAction(props.documentId), {} as DocActionState);
@@ -128,18 +140,22 @@ export function ReviewForm(props: { documentId: string; docType: string; mode: "
   };
 
   return (
-    <div className="space-y-4">
-      <form ref={formRef} action={approve} className="space-y-3 rounded-3xl border border-border-button-default bg-background-primary-default shadow-xs p-4">
-        <div className="flex items-baseline justify-between gap-3">
-          <h2 className="text-headline-semibold text-text-primary">Figures</h2>
-          <p className="text-caption-1-regular text-text-tertiary">{lowCount ? `${lowCount} field(s) OCR was unsure of are highlighted.` : props.model ? `Read by ${props.model}.` : ""}</p>
-        </div>
+    <div className="space-y-6">
+      <div className="grid gap-6 lg:grid-cols-2">
+        <div className="min-w-0">{props.image}</div>
+        <div className="min-w-0 space-y-4">
+          {props.asideTop}
+          <section aria-labelledby={`${formId}-details`} className="space-y-3 rounded-3xl border border-border-button-default bg-background-primary-default shadow-xs p-4">
+            <div className="flex items-baseline justify-between gap-3">
+              <h2 id={`${formId}-details`} className="text-headline-semibold text-text-primary">Document review</h2>
+              <p className="text-caption-1-regular text-text-tertiary">{lowCount ? `${lowCount} field(s) OCR was unsure of are highlighted.` : props.model ? `Read by ${props.model}.` : ""}</p>
+            </div>
         {invoiceLayout && (
           <div className="space-y-1">
             <Checkbox isSelected={fig.noTin} onChange={fig.setNoTin} isDisabled={!props.canAct}>
               {props.docType === "sales_invoice" ? "Not a sale (e.g. acknowledgement receipt)" : "No invoice / no TIN"}
             </Checkbox>
-            <input type="hidden" name="no_tin" value={fig.noTin ? "1" : ""} />
+            <input type="hidden" form={formId} name="no_tin" value={fig.noTin ? "1" : ""} />
             {props.docType === "sales_invoice" && !fig.noTin && (
               <p className="text-caption-1-regular text-text-tertiary">Walk-in sales with no TIN: leave this unticked and choose Walk-in / Various customers below.</p>
             )}
@@ -154,7 +170,8 @@ export function ReviewForm(props: { documentId: string; docType: string; mode: "
         )}
         <div className="grid gap-3 sm:grid-cols-2">
           {OCR_FIELDS.map((f) => {
-            if (f.kind === "flag") return null;
+            // Flags and JSON lists (withholding by ATC) have their own controls.
+            if (f.kind === "flag" || f.kind === "json") return null;
             if (invoiceLayout && FIGURE_KEYS.has(f.key)) return null;
             // No invoice / no TIN: the party fields stay on screen, greyed out, and are not sent.
             const off = !props.canAct || (noTin && PARTY_KEYS.has(f.key));
@@ -178,35 +195,36 @@ export function ReviewForm(props: { documentId: string; docType: string; mode: "
               <div key={f.key} className={cx(wide && "sm:col-span-2", low && "rounded-lg bg-status-yellow-background p-2")}>
                 <Field label={`${f.label}${required ? " *" : ""}${low ? ` · ${Math.round((conf ?? 0) * 100)}% sure` : ""}`} htmlFor={id} error={issue || undefined}>
                   {f.kind === "doc_type" ? (
-                    <Select id={id} name={f.key} defaultValue={props.fields[f.key] ?? ""} disabled={off}>
+                    <Select id={id} form={formId} name={f.key} defaultValue={props.fields[f.key] ?? ""} disabled={off}>
                       <option value="">—</option>
                       {OCR_DOC_TYPES.map((t) => <option key={t} value={t}>{typeLabel[t]}</option>)}
                     </Select>
                   ) : f.kind === "party_kind" ? (
-                    <Select id={id} name={f.key} value={partyKind} onChange={(e) => setPartyKind(e.target.value)} disabled={off}>
+                    <Select id={id} form={formId} name={f.key} value={partyKind} onChange={(e) => setPartyKind(e.target.value)} disabled={off}>
                       <option value="">Not stated (business)</option>
                       {Object.entries(PARTY_KINDS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
                     </Select>
                   ) : f.kind === "slp" ? (
-                    <Select id={id} name={f.key} defaultValue={props.fields[f.key] ?? ""} disabled={off}>
+                    <Select id={id} form={formId} name={f.key} defaultValue={props.fields[f.key] ?? ""} disabled={off}>
                       <option value="">From the account title</option>
                       {SLP_CATEGORY_KEYS.map((k) => <option key={k} value={k}>{SLP_CATEGORIES[k]}</option>)}
                     </Select>
                   ) : f.kind === "payment_account" ? (
-                    <Select id={id} name={f.key} defaultValue={props.fields[f.key] ?? ""} disabled={off}>
+                    <Select id={id} form={formId} name={f.key} defaultValue={props.fields[f.key] ?? ""} disabled={off}>
                       <option value="">Cash (default)</option>
                       {(props.booking?.cashAccounts ?? []).map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
                     </Select>
                   ) : f.kind === "account" ? (
-                    <PickInput id={id} ariaLabel={f.label} name={f.key} defaultValue={props.fields[f.key] ?? null} options={props.booking?.accounts ?? []} noneLabel="None" isDisabled={off} />
+                    <PickInput id={id} form={formId} ariaLabel={f.label} name={f.key} defaultValue={props.fields[f.key] ?? null} options={props.booking?.accounts ?? []} noneLabel="None" isDisabled={off} />
                   ) : f.kind === "terms" ? (
-                    <Select id={id} name={f.key} defaultValue={props.fields[f.key] ?? ""} disabled={off}>
+                    <Select id={id} form={formId} name={f.key} defaultValue={props.fields[f.key] ?? ""} disabled={off}>
                       <option value="">Not stated (cash)</option>
                       {Object.entries(PAYMENT_TERMS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
                     </Select>
                   ) : (
                     <Input
                       id={id}
+                      form={formId}
                       name={f.key}
                       type={f.kind === "date" ? "date" : "text"}
                       inputMode={f.kind === "amount" ? "decimal" : undefined}
@@ -245,6 +263,12 @@ export function ReviewForm(props: { documentId: string; docType: string; mode: "
             )}
           </div>
         )}
+          </section>
+          {props.asideBottom}
+        </div>
+      </div>
+      <form id={formId} ref={formRef} action={approve} className="space-y-3 rounded-3xl border border-border-button-default bg-background-primary-default shadow-xs p-4">
+        <h2 className="text-headline-semibold text-text-primary">Figures</h2>
         {invoiceLayout ? (
           <InvoiceFigures
             fig={fig}

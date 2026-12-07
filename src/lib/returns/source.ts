@@ -4,7 +4,7 @@
  */
 import { normalizeAtc } from "./atc";
 import { prorateVat, toCentavos } from "./money";
-import type { Centavos, SourceDocument, WorksheetResult } from "./types";
+import type { Centavos, SourceDocument, WithholdingEntry, WorksheetResult } from "./types";
 import { displayName, fullAddress, partyTinLabel, type Party } from "@/lib/parties/format";
 import { partyKey } from "@/lib/parties/tin";
 
@@ -87,6 +87,52 @@ export function purchaseCategoryAmounts(d: Pick<SourceDocument, "slpCategory" | 
   return { capital: parts[0], goods: parts[1], services: parts[2], vatCapital: vc, vatGoods: vg, vatServices: vs };
 }
 
+/**
+ * A per-document withholding list → its entries, or undefined when there is none: the
+ * approved field `withholding_lines` (a JSON string), the register's `withholdings` or a
+ * Books row's `withholdings` (arrays), each entry {atc, amount, base?} in pesos as numbers
+ * or numeric strings. Entries without an ATC or an amount are dropped; so is the whole
+ * list when nothing is left.
+ */
+export function parseWithholdings(v: unknown): WithholdingEntry[] | undefined {
+  let raw = v;
+  if (typeof v === "string") {
+    try {
+      raw = JSON.parse(v);
+    } catch {
+      return undefined;
+    }
+  }
+  if (!Array.isArray(raw)) return undefined;
+  const out: WithholdingEntry[] = [];
+  for (const r of raw) {
+    if (r == null || typeof r !== "object") continue;
+    const row = r as Record<string, unknown>;
+    const atc = normalizeAtc(typeof row.atc === "string" ? row.atc : null);
+    const num = (x: unknown) => (typeof x === "string" || typeof x === "number" ? toCentavos(x) : null);
+    const amt = num(row.amount);
+    if (!atc || amt == null || amt === 0) continue;
+    const base = num(row.base);
+    out.push(base != null && base > 0 ? { atc, amount: amt, base } : { atc, amount: amt });
+  }
+  return out.length ? out : undefined;
+}
+
+/**
+ * A document's withholding, one entry per ATC: its `withholdings` when it has them, else
+ * the single ATC and amount (one entry, even with no ATC or nothing withheld, so the
+ * returns can say so as before).
+ */
+export function withholdingEntries(d: Pick<SourceDocument, "atc" | "withholding" | "withholdings">): { atc: string | null; amount: Centavos; base?: Centavos }[] {
+  return d.withholdings?.length ? d.withholdings : [{ atc: d.atc, amount: d.withholding }];
+}
+
+/** `withholdings` on a SourceDocument, only when there are some (else the key stays absent). */
+const withWithholdings = (v: unknown): Pick<SourceDocument, "withholdings"> => {
+  const w = parseWithholdings(v);
+  return w ? { withholdings: w } : {};
+};
+
 /** An approved document row → SourceDocument (amounts in centavos), or null if it is not one a return reads. */
 export function toSourceDocument(row: DocumentRow): SourceDocument | null {
   if (!isApproved(row)) return null;
@@ -108,6 +154,7 @@ export function toSourceDocument(row: DocumentRow): SourceDocument | null {
     total: amount(f.total),
     atc: normalizeAtc(text(f.atc)),
     withholding: amount(f.withholding),
+    ...withWithholdings(f.withholding_lines),
     ...categorySplit(f),
   };
 }
@@ -134,6 +181,8 @@ export interface RegisterSourceRow {
   vatable_capital?: string | number | null;
   vatable_goods?: string | number | null;
   vatable_services?: string | number | null;
+  /** Several withholding ATCs: [{atc, amount, base?}] (register_lines.withholdings); null or absent with one. */
+  withholdings?: unknown;
 }
 
 const DOC_TYPE_OF_KIND = { sale: "sales_invoice", purchase: "purchase_receipt", cwt_received: "bir_2307_received", ewt_issued: "bir_2307_issued" } as const;
@@ -160,6 +209,7 @@ export function fromRegisterLine(r: RegisterSourceRow): SourceDocument {
     total: amount(r.total),
     atc: normalizeAtc(text(r.atc)),
     withholding: amount(r.withholding),
+    ...withWithholdings(r.withholdings),
     slpCategory: r.slp_category ?? null,
     ...categorySplit(r),
   };
@@ -189,6 +239,8 @@ export interface BooksSourceRow {
   atc: string | null;
   tax_code: string | null;
   withholding: string | number;
+  /** Several withholding ATCs on the invoice: [{atc, amount, base?}]; null or absent with one. */
+  withholdings?: unknown;
   uncoded: string | number;
   cwt_supported: boolean | null;
   cwt_followed_up_at: string | null;
@@ -216,6 +268,7 @@ export function fromBooksRow(r: BooksSourceRow): SourceDocument {
     total: amount(r.total),
     atc: normalizeAtc(text(r.atc)),
     withholding: amount(r.withholding),
+    ...withWithholdings(r.withholdings),
     slpCategory: r.slp_category ?? null,
     ...categorySplit(r),
     fromBooks: true,

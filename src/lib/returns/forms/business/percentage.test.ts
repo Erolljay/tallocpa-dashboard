@@ -151,3 +151,42 @@ describe("SAWT branches", () => {
     expect(rows.map((r) => [r.partyTin, r.documentIds])).toEqual([["222-333-444", ["a", "b"]], ["222-333-444-00003", ["c"]]]);
   });
 });
+
+describe("SAWT with several ATCs on one Sales Invoice", () => {
+  const govt = { partyName: "CITY OF ILOILO", partyTin: "222-333-444-00000" };
+
+  it("gives one SAWT row per ATC, income ATCs on the income SAWT only", () => {
+    const d = {
+      ...cert2307({ id: "si1", month: "2026-02", ...govt, atc: "WC158", total: 112_000, withholding: 1_200 }),
+      fromBooks: true,
+      cwtSupported: true,
+      withholdings: [{ atc: "WC158", amount: 20_000, base: 2_000_000 }, { atc: "WC160", amount: 100_000 }],
+    };
+    const income = buildSawt([d], ["income"]);
+    expect(income.errors).toEqual([]);
+    expect(income.rows.map((r) => [r.atc, r.rate, r.base, r.withheld])).toEqual([
+      ["WC158", 1, 2_000_000, 20_000],
+      ["WC160", 2, 5_000_000, 100_000],
+    ]);
+    expect(income.total).toBe(120_000);
+    expect(income.documentIds).toEqual(["si1"]);
+    expect(buildSawt([d], ["percentage"]).rows).toEqual([]);
+  });
+
+  it("keeps a single ATC as before", () => {
+    const d = cert2307({ id: "one", month: "2026-02", ...govt, atc: "WC158", total: 100_000, withholding: 1_000 });
+    expect(buildSawt([d], ["income"]).rows.map((r) => [r.atc, r.base, r.withheld])).toEqual([["WC158", 10_000_000, 100_000]]);
+  });
+
+  it("puts WB080 on a non-VAT sale (business tax withheld by the government) in the percentage SAWT and on the 2551Q", () => {
+    const wb = { ...cert2307({ id: "wb", month: "2026-02", ...govt, atc: "WB080", total: 100_000, withholding: 3_000 }), fromBooks: true, cwtSupported: true, taxCode: "WB080" };
+    const mixed = { ...cert2307({ id: "mx", month: "2026-02", ...govt, atc: "WC158", total: 100_000, withholding: 4_000 }), withholdings: [{ atc: "WC158", amount: 100_000 }, { atc: "WB080", amount: 300_000 }] };
+    const pt = buildSawt([wb, mixed], ["percentage"]);
+    expect(pt.rows.map((r) => [r.atc, r.rate, r.withheld, r.documentIds])).toEqual([["WB080", 3, 600_000, ["wb", "mx"]]]);
+    expect(buildSawt([wb, mixed], ["income"]).rows.map((r) => [r.atc, r.withheld])).toEqual([["WC158", 100_000]]);
+    const r = form2551Q.compute(
+      ctxFor({ form: "2551Q", periodStart: "2026-01-01", periodEnd: "2026-03-31", client: individual, documents: [sale({ month: "2026-02", total: 100_000 }), wb], inputs: { income_tax_option: "graduated" } }),
+    );
+    expect(amounts(r)).toMatchObject({ creditable_pt_withheld: 3_000 });
+  });
+});

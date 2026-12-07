@@ -21,6 +21,12 @@ import {
   toAllocations,
   toStoredFields,
   vatFromInclusive,
+  booksWithholdings,
+  parseWithholdingEntries,
+  storedWithholdings,
+  withholdingIssues,
+  withholdingLinesField,
+  withholdingTotal,
   type FigureInputs,
 } from "./invoice-figures";
 import { prorateVat } from "@/lib/returns/money";
@@ -551,7 +557,10 @@ describe("figureInputsFromForm", () => {
 
   it("reads the typed figures back", () => {
     const r = figureInputsFromForm(form({ [FIG.capital_goods]: "2,240.00", [FIG.vat]: "", withholding: "20", no_tin: "", [FIG.noTinTreatment]: "ND" }), "purchase", true);
-    expect(r).toEqual({ inputs: { ...purchase({ vatable: { capital_goods: 224000, other_goods: null, services: null }, withholding: 2000 }), noTinTreatment: "ND" } });
+    expect(r).toEqual({
+      inputs: { ...purchase({ vatable: { capital_goods: 224000, other_goods: null, services: null }, withholding: 2000 }), noTinTreatment: "ND" },
+      withholdings: [{ codeId: null, atc: null, amount: 2000 }],
+    });
   });
 
   it("reads a typed VAT, the gross and No invoice", () => {
@@ -571,5 +580,96 @@ describe("figureInputsFromForm", () => {
   it("approves goods and services on one receipt (no one-category rule)", () => {
     const r = figureInputsFromForm(form({ [FIG.other_goods]: "560", [FIG.services]: "1120" }), "purchase", true);
     expect("inputs" in r && toStoredFields(r.inputs)).toMatchObject({ vatable: "1500.00", vat: "180.00", slp_category: null, vatable_goods: "500.00", vatable_services: "1000.00" });
+  });
+});
+
+const UUID1 = "11111111-1111-4111-8111-111111111111";
+const UUID2 = "22222222-2222-4222-8222-222222222222";
+
+describe("withholding by ATC", () => {
+  const form = (o: Record<string, string>) => (k: string) => o[k] ?? null;
+
+  it("adds the rows up: the Figures' withholding is their sum, and the net follows", () => {
+    expect(withholdingTotal([{ amount: 100000 }, { amount: 40000 }])).toBe(140000);
+    expect(withholdingTotal([{ amount: null }, { amount: null }])).toBeNull();
+    const t = computeFigures(sale({ vatable: { sales: 2240000 }, withholding: withholdingTotal([{ amount: 20000 }, { amount: 40000 }]) }));
+    expect(t.net).toBe(2240000 - 60000);
+  });
+
+  it("reads a multi-ATC sale back from the form (government payor: WC158 on goods, WC160 on services)", () => {
+    const rows = JSON.stringify([
+      { code_id: UUID1, atc: "wc158", amount: "200.00" },
+      { code_id: UUID2, atc: "WC160", amount: "1,000" },
+    ]);
+    const r = figureInputsFromForm(form({ [FIG.sales]: "112000", withholding: "5", [FIG.withholdings]: rows }), "sales", true);
+    expect("inputs" in r && r.inputs.withholding).toBe(120000);
+    expect("withholdings" in r && r.withholdings).toEqual([
+      { codeId: UUID1, atc: "WC158", amount: 20000 },
+      { codeId: UUID2, atc: "WC160", amount: 100000 },
+    ]);
+  });
+
+  it("keeps the single line of before when only one row is sent", () => {
+    const r = figureInputsFromForm(form({ [FIG.services]: "1120", withholding: "20", atc: "wc160", [FIG.withholdings]: JSON.stringify([{ code_id: null, atc: "WC160", amount: "20" }]) }), "purchase", true);
+    expect("inputs" in r && r.inputs.withholding).toBe(2000);
+    expect("withholdings" in r && r.withholdings).toEqual([{ codeId: null, atc: "WC160", amount: 2000 }]);
+    expect(withholdingLinesField("withholdings" in r ? r.withholdings : [])).toBeNull();
+  });
+
+  it("refuses a row amount that is not a number, and a code that is not an id", () => {
+    expect(parseWithholdingEntries(JSON.stringify([{ amount: "1" }, { amount: "x" }]))).toEqual({ error: "Withholding tax, row 2: enter a number like 1120.50." });
+    expect(parseWithholdingEntries(JSON.stringify([{ code_id: "nope", amount: "1" }]))).toEqual({ error: "Withholding tax, row 1: unknown withholding code." });
+    expect(parseWithholdingEntries("{")).toEqual({ error: "The withholding tax rows could not be read." });
+    expect(parseWithholdingEntries("[]")).toEqual({ rows: [{ codeId: null, atc: null, amount: null }] });
+  });
+
+  it("asks for an ATC and an amount on every row once there are two, each ATC once", () => {
+    expect(withholdingIssues([{ codeId: null, atc: null, amount: 100 }], true)).toEqual([]);
+    expect(withholdingIssues([{ codeId: UUID1, atc: "WC158", amount: 100 }, { codeId: null, atc: null, amount: null }], true)).toEqual([
+      "Withholding tax, row 2: choose its ATC.",
+      "Withholding tax, row 2: enter the tax withheld.",
+    ]);
+    expect(withholdingIssues([{ codeId: null, atc: "WC158", amount: 100 }, { codeId: null, atc: "wc158", amount: 200 }], false)).toEqual([
+      "Withholding tax: the same ATC WC158 is on two rows. Put its amounts on one row.",
+    ]);
+    expect(withholdingIssues([{ codeId: null, atc: "WC158", amount: -1 }], false)).toEqual(["Withholding tax: an amount is below zero."]);
+    expect(withholdingIssues([{ codeId: null, atc: "WC158", amount: 1 }, { codeId: null, atc: "158", amount: 1 }], false)).toEqual([
+      "Withholding tax, row 2: 158 is not an ATC (two letters and three digits, e.g. WC158).",
+    ]);
+  });
+
+  it("stores withholding_lines only with two or more rows", () => {
+    expect(withholdingLinesField([{ atc: "wc158", amount: 20000 }, { atc: "WC160", amount: 100000 }])).toBe('[{"atc":"WC158","amount":"200.00"},{"atc":"WC160","amount":"1000.00"}]');
+    expect(withholdingLinesField([{ atc: "WC158", amount: 20000 }])).toBeNull();
+  });
+
+  it("prefills from withholding_lines, else the single ATC and amount", () => {
+    expect(storedWithholdings({ withholding_lines: '[{"atc":"WC010","amount":"150.00"},{"atc":"WC158","amount":"20.00"}]', atc: "WC010", withholding: "170.00" })).toEqual([
+      { atc: "WC010", amount: 15000 },
+      { atc: "WC158", amount: 2000 },
+    ]);
+    expect(storedWithholdings({ atc: "wc158", withholding: "20.00" })).toEqual([{ atc: "WC158", amount: 2000 }]);
+    expect(storedWithholdings({ withholding_lines: "not json", atc: null, withholding: null })).toEqual([{ atc: null, amount: null }]);
+  });
+
+  it("sends the Books one withholding row per ATC on a multi-ATC purchase (EWT WC010 + WC158)", () => {
+    const i = purchase({ vatable: { services: 112000 }, withholding: 17000 });
+    const rows = [
+      { codeId: "wc010", atc: "WC010", amount: 15000 },
+      { codeId: "wc158", atc: "WC158", amount: 2000 },
+    ];
+    const { codes } = buildBooksCodes(i, lookup, { withholdingCodeId: null, vatWithholdingCodeId: null, withholdings: rows });
+    expect(codes.withholding_code_id).toBe("wc010");
+    expect(codes.withholdings).toEqual([
+      { tax_code_id: "wc010", amount: "150.00" },
+      { tax_code_id: "wc158", amount: "20.00" },
+    ]);
+    expect(booksWithholdings([{ codeId: "wc158", atc: null, amount: 2000 }])).toEqual([]);
+  });
+
+  it("leaves a single-ATC invoice's codes as before", () => {
+    const i = sale({ vatable: { sales: 112000 }, withholding: 2000 });
+    const { codes } = buildBooksCodes(i, lookup, { withholdingCodeId: "wc158", vatWithholdingCodeId: null, withholdings: [{ codeId: "wc158", atc: "WC158", amount: 2000 }] });
+    expect(codes).toEqual({ lines: [{ portion: "vatable", tax_code_id: "id-ovat" }], withholding_code_id: "wc158", vat_withholding_code_id: null });
   });
 });

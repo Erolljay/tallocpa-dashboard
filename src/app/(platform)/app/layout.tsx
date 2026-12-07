@@ -69,7 +69,8 @@ export default function AppLayout({ children }: LayoutProps<"/app">) {
           </div>
         </div>
       </aside>
-      <main className="mx-auto w-full max-w-6xl min-w-0 flex-1 px-4 py-6 sm:px-8 md:py-8 print:max-w-none print:p-0">
+      {/* A page that needs the room (the Inbox registers) marks a part of it data-wide: the page then uses the full width. */}
+      <main className="mx-auto w-full max-w-6xl min-w-0 flex-1 px-4 py-6 sm:px-8 md:py-8 has-[[data-wide]]:max-w-none print:max-w-none print:p-0">
         {children}
       </main>
       <div className="border-t border-separator-border px-4 py-3 md:hidden print:hidden">

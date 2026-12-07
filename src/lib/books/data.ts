@@ -110,6 +110,25 @@ export async function loadInvoiceLines(supabase: SupabaseClient, invoiceId: stri
   return (data ?? []) as InvoiceLineRow[];
 }
 
+/** One withholding ATC of an invoice (book_invoice_withholdings): its code, the income payment and the tax withheld. */
+export interface InvoiceWithholdingRow {
+  tax_code_id: string;
+  base: string | null;
+  amount: string;
+}
+
+/**
+ * An invoice's withholding rows, one per ATC (several on one invoice, Owner, 7 December 2026).
+ * Empty when it has one code only, or before the table exists (the read is then skipped).
+ */
+export async function loadInvoiceWithholdings(supabase: SupabaseClient, invoiceId: string): Promise<InvoiceWithholdingRow[]> {
+  const { data, error } = await supabase.from("book_invoice_withholdings").select("tax_code_id, base, amount").eq("invoice_id", invoiceId);
+  if (error) return [];
+  return ((data ?? []) as { tax_code_id: string | null; base: string | number | null; amount: string | number }[])
+    .filter((r) => r.tax_code_id)
+    .map((r) => ({ tax_code_id: r.tax_code_id as string, base: r.base == null ? null : String(r.base), amount: String(r.amount) }));
+}
+
 /** A client's Receipts or Payments, newest first, optionally dated from…to. */
 export async function loadSettlements(supabase: SupabaseClient, clientId: string, kind: "receipt" | "payment", opts: { from?: string; to?: string } = {}): Promise<SettlementRow[]> {
   const query = () => {

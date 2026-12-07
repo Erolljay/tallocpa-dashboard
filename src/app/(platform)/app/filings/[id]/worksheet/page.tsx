@@ -179,7 +179,15 @@ async function Worksheet({ params }: { params: PageProps<"/app/filings/[id]/work
   const attachments = form.attachments?.(ctx, shown) ?? [];
   const fromBooks = ctx.source === "books" || (!!form.usesLedger && booksCover(ctx));
   // Decision 12: CWT claimed without the customer's 2307 yet, to follow up.
-  const missing2307 = [...new Map(ctx.documents.filter((d) => d.fromBooks && d.docType === "bir_2307_received" && d.cwtSupported === false && d.withholding > 0 && used.has(d.id)).map((d) => [d.id, d])).values()];
+  // An invoice with several ATCs comes as one row per ATC: shown once, its ATCs and income tax withheld together.
+  const missingById = new Map<string, (typeof ctx.documents)[number]>();
+  for (const d of ctx.documents) {
+    if (!(d.fromBooks && d.docType === "bir_2307_received" && d.cwtSupported === false && d.withholding > 0 && used.has(d.id))) continue;
+    const seen = missingById.get(d.id);
+    if (!seen) missingById.set(d.id, { ...d });
+    else if (!/^W[VB]/.test(d.atc ?? "") && !/^W[VB]/.test(seen.atc ?? "")) missingById.set(d.id, { ...seen, atc: [seen.atc, d.atc].filter(Boolean).join(", "), withholding: seen.withholding + d.withholding });
+  }
+  const missing2307 = [...missingById.values()];
 
   return (
     <>
