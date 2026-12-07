@@ -103,3 +103,40 @@ export function sum(values: (Centavos | null | undefined)[]): Centavos {
 export function formatRate(ratePercent: number | null | undefined): string {
   return ratePercent == null ? "—" : `${ratePercent}%`;
 }
+
+/**
+ * A purchase's VAT split across its SLP categories (capital goods, other goods,
+ * services; Owner, December 2026): VAT per category is not stored, so `vat` is shared
+ * in proportion to each category's amount net of VAT, each share rounded half away
+ * from zero to the centavo, and the last non-zero category takes the rounding so the
+ * shares add up to `vat` exactly. Zero categories get nothing. One helper for the
+ * review form, the Books codes and the returns (the database rounds the same way).
+ */
+export function prorateVat(vat: Centavos, nets: Centavos[]): Centavos[] {
+  const out = nets.map(() => 0);
+  let last = -1;
+  for (let k = nets.length - 1; k >= 0; k--) {
+    if (nets[k] !== 0) {
+      last = k;
+      break;
+    }
+  }
+  if (last < 0) return out;
+  const den = BigInt(sum(nets));
+  let given = 0;
+  if (den !== BigInt(0)) {
+    for (let k = 0; k < last; k++) {
+      if (nets[k] === 0) continue;
+      const num = BigInt(vat) * BigInt(nets[k]);
+      const neg = num < BigInt(0) !== den < BigInt(0);
+      const a = num < BigInt(0) ? -num : num;
+      const d = den < BigInt(0) ? -den : den;
+      let q = a / d;
+      if ((a % d) * BigInt(2) >= d) q += BigInt(1);
+      out[k] = Number(neg ? -q : q);
+      given += out[k];
+    }
+  }
+  out[last] = vat - given;
+  return out;
+}

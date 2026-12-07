@@ -200,6 +200,42 @@ describe("2550Q", () => {
     expect(r.warnings.join(" ")).not.toMatch(/All VATable purchases are treated|spread over suppliers/);
   });
 
+  it("puts a receipt with goods and services in both SLP columns and in the 44A/44B basis", () => {
+    const docs = [
+      // One receipt: other goods ₱500 and services ₱1,000 (net), VAT ₱180 shared 60 / 120; no single category.
+      purchase({ month: "2026-01", vatable: 1_500, vat: 180, total: 1_680, slpCategory: null, vatableCapital: null, vatableGoods: 500, vatableServices: 1_000, ...SUPP1 }),
+      // An older single-category receipt, as before.
+      purchase({ month: "2026-01", vatable: 85_000, vat: 10_200, total: 95_200, slpCategory: "capital_goods", ...SUPP2 }),
+    ];
+    const r = form2550Q.compute(ctxFor({ form: "2550Q", periodStart: "2026-01-01", periodEnd: "2026-03-31", client: { vatRegistered: true }, inputs: { input_tax_carried_over: "0" }, documents: docs }));
+    expect(r.errors).toEqual([]);
+    const lines = r.sections.flatMap((s) => s.lines);
+    expect(lines.find((l) => l.key === "domestic_purchases")?.basis).toBe("Capital goods ₱85,000.00, services ₱1,000.00, other goods ₱500.00.");
+    // 44B: each receipt's VAT by its categories (the split receipt's ₱180 prorated 60 / 120).
+    expect(lines.find((l) => l.key === "domestic_purchases")?.amount).toBe(8_650_000);
+    const tax = lines.find((l) => l.basis?.startsWith("Capital goods ₱10,200.00"));
+    expect(tax?.basis).toBe("Capital goods ₱10,200.00, services ₱120.00, other goods ₱60.00.");
+    const slp = r.schedules.find((s) => s.title.includes("(SLP)"))!.rows;
+    expect(slp.map((x) => [x.name, x.cap, x.svc, x.other, x.vat])).toEqual([
+      ["Supplier One", 0, 100_000, 50_000, 18_000],
+      ["Supplier Two", 8_500_000, 0, 0, 1_020_000],
+    ]);
+    expect(r.warnings.join(" ")).not.toMatch(/All VATable purchases are treated|spread over suppliers/);
+  });
+
+  it("ignores a split that does not add up to the VATable amount and uses the category", () => {
+    const docs = [purchase({ month: "2026-01", vatable: 300, vat: 36, total: 336, slpCategory: "services", vatableCapital: 1_000, vatableServices: 300, ...SUPP1 })];
+    const r = form2550Q.compute(ctxFor({ form: "2550Q", periodStart: "2026-01-01", periodEnd: "2026-03-31", client: { vatRegistered: true }, inputs: { input_tax_carried_over: "0" }, documents: docs }));
+    const slp = r.schedules.find((s) => s.title.includes("(SLP)"))!.rows;
+    expect(slp.map((x) => [x.cap, x.svc, x.other])).toEqual([[0, 30_000, 0]]);
+  });
+
+  it("spreads typed-in amounts over a split receipt as before", () => {
+    const docs = [purchase({ month: "2026-01", vatable: 1_500, vat: 180, total: 1_680, vatableGoods: 500, vatableServices: 1_000, ...SUPP1 })];
+    const r = form2550Q.compute(ctxFor({ form: "2550Q", periodStart: "2026-01-01", periodEnd: "2026-03-31", client: { vatRegistered: true }, inputs: { input_tax_carried_over: "0", purchases_capital_goods: "0", purchases_services: "300" }, documents: docs }));
+    expect(r.sections.flatMap((s) => s.lines).find((l) => l.key === "domestic_purchases")?.basis).toBe("Capital goods ₱0.00, services ₱300.00, other goods ₱1,200.00.");
+  });
+
   it("uses the typed split over the lines' categories", () => {
     const docs = [purchase({ month: "2026-01", vatable: 85_000, vat: 10_200, total: 95_200, slpCategory: "capital_goods", ...SUPP1 })];
     const r = form2550Q.compute(ctxFor({ form: "2550Q", periodStart: "2026-01-01", periodEnd: "2026-03-31", client: { vatRegistered: true }, inputs: { input_tax_carried_over: "0", purchases_capital_goods: "0", purchases_services: "0" }, documents: docs }));

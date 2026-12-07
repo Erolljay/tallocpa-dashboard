@@ -8,7 +8,7 @@ import type { DocActionState } from "@/lib/documents/actions";
 import { missingForApproval, missingMessage } from "@/lib/documents/required";
 import { streamOf, type DocType } from "@/lib/documents/labels";
 import { normalizeFields, OCR_FIELDS, type OcrFields } from "@/lib/ocr/fields";
-import { BOOKS_ONLY_MISSING, buildBooksCodes, computeFigures, FIG, figureInputsFromForm, oneCategoryError, parseAllocations, portionCodes, taxLineOptions, toStoredFields, type FigureInputs } from "@/lib/documents/invoice-figures";
+import { BOOKS_ONLY_MISSING, buildBooksCodes, computeFigures, FIG, figureInputsFromForm, parseAllocations, portionCodes, taxLineOptions, toStoredFields, type FigureInputs } from "@/lib/documents/invoice-figures";
 import { vatRegisteredOn } from "@/lib/documents/vat-registered";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -45,8 +45,7 @@ export async function approveDocumentAction(documentId: string, mode: "approve" 
     figures = read.inputs;
     // Not VAT-registered on this date (the date moved out of its VAT registration): the lines become one gross amount.
     if (shownVat && !vatRegistered) figures = { ...figures, vatRegistered: false, gross: figures.noTin ? figures.gross : computeFigures(figures).total };
-    const blocked = oneCategoryError(figures);
-    if (blocked) return { error: blocked };
+    // Goods, services and capital goods may share one receipt: each category's net amount is stored.
     Object.assign(raw, toStoredFields(figures));
     raw.no_tin = figures.noTin ? "1" : null;
     // No invoice or no TIN: the party is not named (and goes on no BIR list).

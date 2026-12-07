@@ -62,7 +62,13 @@ async function rpc<T>(fn: string, args: Record<string, unknown>, db?: Db): Promi
 // ---------------------------------------------------------------------------
 
 /** Portions of a document's amounts, one invoice line each. */
-export type DocumentPortion = "vatable" | "vat_exempt" | "zero_rated" | "total";
+/**
+ * Portions of a document's amounts, one invoice line each. A purchase whose VATable
+ * amount is split by SLP category (Part 2: fields vatable_capital / vatable_goods /
+ * vatable_services) has one portion per non-zero category (IVAT12-CG / -OG / -S)
+ * instead of "vatable"; every other document keeps "vatable".
+ */
+export type DocumentPortion = "vatable" | "vatable_capital" | "vatable_goods" | "vatable_services" | "vat_exempt" | "zero_rated" | "total";
 
 /**
  * Where an account-title row of the review form belongs: one of the document's tax
