@@ -3,10 +3,10 @@ import { appliesTo, canGoOn, formsFor, placeOf, RETURN_LINES, returnLinesFor, sl
 
 describe("tax code kinds", () => {
   it("covers every kind the database allows, each with the return lines it feeds", () => {
-    expect(TAX_CODE_KINDS).toHaveLength(14);
+    expect(TAX_CODE_KINDS).toHaveLength(15);
     for (const k of TAX_CODE_KINDS) {
       // Purchases with no invoice are deliberately on no BIR list or return.
-      if (k !== "not_reported_purchases" && k !== "non_vat_purchases") for (const side of appliesTo(k)) expect(returnLinesFor(k, side).length, `${k} on ${side}`).toBeGreaterThan(0);
+      if (k !== "not_reported_purchases" && k !== "non_vat_purchases" && k !== "books_only") for (const side of appliesTo(k)) expect(returnLinesFor(k, side).length, `${k} on ${side}`).toBeGreaterThan(0);
       expect(Object.keys(RETURN_LINES[k]).sort()).toEqual([...appliesTo(k)].sort());
     }
   });
@@ -23,6 +23,15 @@ describe("tax code kinds", () => {
     expect(appliesTo("non_deductible")).toEqual(["purchase"]);
     expect(formsFor("non_deductible", "purchase")).toEqual(["1702Q", "1701Q"]);
     for (const f of ["2550Q", "SLP", "SAWT", "QAP"]) expect(formsFor("non_deductible", "purchase")).not.toContain(f);
+  });
+
+  it("keeps Books-only lines off every BIR return and list, on lines of either invoice", () => {
+    expect(appliesTo("books_only")).toEqual(["sales", "purchase"]);
+    expect(canGoOn("books_only", "sales", "line")).toBe(true);
+    expect(canGoOn("books_only", "purchase", "line")).toBe(true);
+    expect(canGoOn("books_only", "sales", "invoice")).toBe(false);
+    expect(formsFor("books_only", "sales")).toEqual([]);
+    expect(formsFor("books_only", "purchase")).toEqual([]);
   });
 
   it("codes a non-VAT client's lines: sales feed the 2551Q, purchases no list", () => {

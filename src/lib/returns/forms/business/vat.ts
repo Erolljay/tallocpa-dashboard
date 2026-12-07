@@ -162,7 +162,20 @@ function computeAll(ctx: WorksheetContext): VatData {
     return { doc: d, ...s };
   };
   const sales = docs.filter((d) => d.docType === "sales_invoice").map((d) => split(d, "sale"));
-  const purchases = docs.filter((d) => d.docType === "purchase_receipt").map((d) => split(d, "purchase"));
+  // A purchase with no supplier TIN and no VAT (no invoice: a receipt, a "No invoice / no TIN"
+  // document) cannot be reported: the SLP has no "various suppliers" line, so it is left off the
+  // SLP and the 2550Q (48A, 49A) and listed in a warning (Owner, 7 December 2026). A VATable one
+  // with no TIN stays an error above. In the Books such purchases are coded NR or ND.
+  const allPurchases = docs.filter((d) => d.docType === "purchase_receipt").map((d) => split(d, "purchase"));
+  const noTin = (s: Split) => tinDigits(s.doc.partyTin).length < 9 && s.vatable === 0 && s.vat === 0 && s.exempt + s.zeroRated > 0;
+  const unreported = allPurchases.filter(noTin);
+  const purchases = allPurchases.filter((s) => !noTin(s));
+  if (unreported.length > 0) {
+    const total = sum(unreported.map((s) => s.exempt + s.zeroRated));
+    warnings.push(
+      `${unreported.length} purchase(s) with no supplier TIN (₱${peso(total)}) are left off the SLP and the 2550Q (48A, 49A): ${unreported.map((s) => docLabel(s.doc)).join("; ")}. ${books ? "Code them NR (no invoice – not reported) or ND in the Books, or add the supplier's TIN." : "Tick “No invoice / no TIN” on them, or add the supplier's TIN."}`,
+    );
+  }
   const nonVatSales = sum(docs.filter((d) => d.docType === "sales_invoice").map((d) => d.nonVat ?? 0));
   if (nonVatSales > 0) warnings.push(`Sales Invoices carry ₱${peso(nonVatSales)} of Non-VAT Sales (NVS), which is on no VAT return; a VAT-registered client codes its sales VATable, exempt or zero-rated.`);
 

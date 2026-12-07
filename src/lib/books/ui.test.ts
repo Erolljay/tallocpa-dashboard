@@ -154,6 +154,11 @@ describe("invoice form", () => {
     expect(invoicePreview([{ amount: "100", taxCodeId: null }], CODES, { withholding: "5" }).withholding).toBe(0);
   });
 
+  it("leaves Not for BIR lines out of the withholding base, not out of the total", () => {
+    const p = invoicePreview([{ amount: "1000", taxCodeId: "ovat" }, { amount: "5000", taxCodeId: "bo" }], [...CODES, code("bo", "books_only", 0)], { withholdingCodeId: "wc158", vatWithholdingCodeId: "wv010" });
+    expect(p).toMatchObject({ subtotal: 600000, tax: 12000, total: 612000, withholding: 1000, vatWithheld: 5000, due: 606000 });
+  });
+
   it("allocates a payment to the oldest invoices first", () => {
     const out = allocateOldestFirst(
       [

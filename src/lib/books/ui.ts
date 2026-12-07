@@ -303,6 +303,8 @@ export interface InvoicePreview {
  * What an invoice comes to, as the database works it out (save_book_invoice):
  * VAT per line at its code's rate, total = subtotal + VAT − discount, withholding
  * at its code's rate on (subtotal − discount) unless typed, VAT withheld likewise.
+ * Lines coded Not for BIR (BO) are in the subtotal and total but not in the base
+ * the tax withheld is worked out on.
  */
 export function invoicePreview(
   lines: PreviewLine[],
@@ -310,7 +312,9 @@ export function invoicePreview(
   opts: { discount?: string; withholdingCodeId?: string | null; withholding?: string; vatWithholdingCodeId?: string | null; vatWithheld?: string } = {},
 ): InvoicePreview {
   const rate = (id: string | null | undefined) => codes.find((c) => c.id === id)?.rate ?? 0;
+  const booksOnly = (id: string | null | undefined) => codes.find((c) => c.id === id)?.kind === "books_only";
   let subtotal = 0;
+  let notForBir = 0;
   let tax = 0;
   const bad: number[] = [];
   lines.forEach((l, i) => {
@@ -320,10 +324,11 @@ export function invoicePreview(
       return;
     }
     subtotal += a;
+    if (booksOnly(l.taxCodeId)) notForBir += a;
     tax += taxOn(a, rate(l.taxCodeId));
   });
   const discount = parsePesos(opts.discount) ?? 0;
-  const base = subtotal - discount;
+  const base = subtotal - notForBir - discount;
   const withholding = opts.withholdingCodeId ? (parsePesos(opts.withholding) ?? taxOn(base, rate(opts.withholdingCodeId))) : 0;
   const vatWithheld = opts.vatWithholdingCodeId ? (parsePesos(opts.vatWithheld) ?? taxOn(base, rate(opts.vatWithholdingCodeId))) : 0;
   const total = subtotal + tax - discount;

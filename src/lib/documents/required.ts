@@ -10,6 +10,8 @@
  *   VAT withheld (SAWT)      the government customer's TIN and address
  *   A sale without either    no TIN or address (walk-in and cash customers)
  *   An individual            last and first name (every list)
+ *   No invoice / no TIN      no number, party, TIN or address; a sale without an
+ *                            invoice no total either (it goes to the Books only)
  *   A 2307                   date, payor / payee, TIN, ATC and the tax withheld
  *   Books clients            the account title, a tax code on every amount, the
  *                            withholding code when tax is withheld, and the cash or
@@ -54,22 +56,29 @@ export function missingForApproval(docType: string, f: OcrFields, books?: BooksC
     return out;
   }
 
-  need(has(f.number), "number", "Document number");
-  need(named, individual ? "party_last_name" : "party_name", individual ? "Last and first name" : sale ? "Customer" : "Supplier");
-  need(positive(f.total), "total", "Total");
+  // No invoice or no TIN (field no_tin): nothing about the party, and it goes on no BIR list.
+  const noTin = f.no_tin === "1";
+  if (noTin) {
+    if (purchase) need(positive(f.total), "total", "Amount");
+  } else {
+    need(has(f.number), "number", "Document number");
+    need(named, individual ? "party_last_name" : "party_name", individual ? "Last and first name" : sale ? "Customer" : "Supplier");
+    need(positive(f.total), "total", "Total");
+  }
   const withheld = positive(f.withholding);
   const vatWithheld = sale && positive(f.vat_withheld);
   // The SLP lists every supplier with TIN and address; the QAP and SAWT every payee and payor.
-  need(!(purchase || withheld || vatWithheld) || has(f.party_tin), "party_tin", "TIN");
+  need(noTin || !(purchase || withheld || vatWithheld) || has(f.party_tin), "party_tin", "TIN");
   // A sale needs the customer's TIN and address only when tax or VAT was withheld (SAWT, 2307).
-  need(!(purchase || withheld || vatWithheld) || has(f.party_address), "party_address", "Address");
+  need(noTin || !(purchase || withheld || vatWithheld) || has(f.party_address), "party_address", "Address");
   need(!withheld || has(f.atc), "atc", "ATC");
 
   if (books) {
     need(has(books.accountId), "ledger_account", "Account title");
     const inv = books.invoice;
     if (inv) {
-      need(inv.lineCodes.length > 0 && inv.lineCodes.every((c) => has(c)), "tax_code", "Tax code on every amount");
+      // A receipt that is not a sale (no invoice) has no tax line: only Books-only account rows.
+      need((noTin && sale) || (inv.lineCodes.length > 0 && inv.lineCodes.every((c) => has(c))), "tax_code", "Tax code on every amount");
       need(!withheld || has(inv.withholdingCode), "withholding_code", "Withholding code");
       need(!vatWithheld || has(inv.vatWithholdingCode), "vat_withholding_code", "VAT withheld code (WV010 / WV020)");
       need(inv.terms !== "cash" || has(inv.cashAccountId), "payment_account", "Paid from / deposited to");
