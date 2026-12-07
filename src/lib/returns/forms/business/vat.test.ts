@@ -53,8 +53,9 @@ describe("2550Q", () => {
       domestic_purchases: 50_000,
       domestic_purchases_input_tax: 6_000,
       zero_rated_purchases: 0,
-      exempt_purchases: 4_120,
-      total_current_purchases: 54_120,
+      // The market stall and the hardware receipt have no supplier TIN: off the 2550Q (Owner, 7 December 2026).
+      exempt_purchases: 0,
+      total_current_purchases: 50_000,
       total_current_input_tax: 6_000,
       total_available_input_tax: 7_000,
       input_tax_deferred_next: 0,
@@ -88,7 +89,8 @@ describe("2550Q", () => {
     expect(basis).toBe("Capital goods ₱1,200.00, services ₱2,400.00, other goods ₱2,400.00.");
     expect(r.warnings.some((w) => w.includes("Hardware") && w.includes("without input VAT"))).toBe(true);
     expect(r.warnings.some((w) => w.includes("Item 53"))).toBe(true);
-    expect(r.documentIds).toHaveLength(8);
+    // The two no-TIN receipts feed no figure, so they are not among the documents used.
+    expect(r.documentIds).toHaveLength(6);
   });
 
   it("applies the manual adjustments to output and input tax", () => {
@@ -150,6 +152,34 @@ describe("2550Q", () => {
     expect(sls[0]).toContain("15000.00,1800.00");
   });
 
+  it("leaves purchases with no supplier TIN and no VAT off the SLP and 48A/49A, with a warning", () => {
+    const ctx = ctxFor({
+      form: "2550Q",
+      periodStart: "2026-01-01",
+      periodEnd: "2026-03-31",
+      client: { vatRegistered: true },
+      inputs: { input_tax_carried_over: "0" },
+      documents: [
+        purchase({ month: "2026-01", number: "R-1", vatable: 10_000, vat: 1_200, total: 11_200, ...SUPP1 }),
+        purchase({ month: "2026-01", number: "R-2", vatExempt: 500, total: 500, partyName: "Tricycle fare" }),
+        purchase({ month: "2026-02", number: "R-3", zeroRated: 700, total: 700 }),
+        // An exempt purchase from a supplier with a TIN is still reported.
+        purchase({ month: "2026-02", number: "R-4", vatExempt: 900, total: 900, ...SUPP2 }),
+      ],
+    });
+    const r = form2550Q.compute(ctx);
+    expect(r.errors).toEqual([]);
+    expect(amounts(r)).toMatchObject({ domestic_purchases: 10_000, zero_rated_purchases: 0, exempt_purchases: 900, total_current_purchases: 10_900 });
+    const w = r.warnings.find((x) => x.includes("no supplier TIN"));
+    expect(w).toContain("2 purchase(s)");
+    expect(w).toContain("₱1,200.00");
+    expect(w).toContain("R-2");
+    expect(w).toContain("R-3");
+    const slp = form2550Q.attachments!(ctx, r).filter((a) => /^slp_dat/.test(a.kind)).flatMap((a) => a.build().body.split("\r\n").filter((l) => l.startsWith("D,P")));
+    expect(slp).toHaveLength(2);
+    expect(slp.some((l) => l.includes("TRICYCLE"))).toBe(false);
+  });
+
   it("takes capital goods and services from the register lines' categories when nothing is typed in", () => {
     const docs = [
       purchase({ month: "2026-01", vatable: 85_000, vat: 10_200, total: 95_200, slpCategory: "capital_goods", ...SUPP1 }),
@@ -202,7 +232,8 @@ describe("2550Q", () => {
     const att = form2550Q.attachments!(ctx, form2550Q.compute(ctx));
     expect(att.map((a) => a.kind)).toEqual([
       "sls_dat_2026-01", "sls_dat_2026-02", "sls_csv",
-      "slp_dat_2026-01", "slp_dat_2026-02", "slp_dat_2026-03", "slp_csv",
+      // March has only the hardware receipt, which has no supplier TIN: no SLP for March.
+      "slp_dat_2026-01", "slp_dat_2026-02", "slp_csv",
       "sawt_dat_2026-03", "sawt_csv",
     ]);
     const get = (k: string) => att.find((a) => a.kind === k)!.build();
@@ -225,10 +256,9 @@ describe("2550Q", () => {
       'H,P,"000123456","","","","","ACME TRADING INC.","1 AYALA AVE. MAKATI CITY","",0.00,0.00,16000.00,8000.00,16000.00,4800.00,4800.00,0.00,050,01/31/2026,12\r\n' +
         'D,P,"111222333","SUPPLIER ONE",,,,,,0.00,0.00,16000.00,8000.00,16000.00,4800.00,"000123456",01/31/2026\r\n',
     );
-    // Feb: Supplier Two (VATable) and the market stall (exempt, no TIN → 000000000), sorted by name.
+    // Feb: Supplier Two only; the market stall has no TIN, so it is left off the SLP.
     expect(get("slp_dat_2026-02").body).toBe(
-      'H,P,"000123456","","","","","ACME TRADING INC.","1 AYALA AVE. MAKATI CITY","",3000.00,0.00,4000.00,2000.00,4000.00,1200.00,1200.00,0.00,050,02/28/2026,12\r\n' +
-        'D,P,"000000000","MARKET STALL",,,,,,3000.00,0.00,0.00,0.00,0.00,0.00,"000123456",02/28/2026\r\n' +
+      'H,P,"000123456","","","","","ACME TRADING INC.","1 AYALA AVE. MAKATI CITY","",0.00,0.00,4000.00,2000.00,4000.00,1200.00,1200.00,0.00,050,02/28/2026,12\r\n' +
         'D,P,"444555666","SUPPLIER TWO",,,,,,0.00,0.00,4000.00,2000.00,4000.00,1200.00,"000123456",02/28/2026\r\n',
     );
 
@@ -260,7 +290,7 @@ describe("2550Q", () => {
 
     const p = att.find((a) => a.kind === "slp_csv")!.build().body.split("\r\n");
     expect(p[14]).toBe("01/31/2026,111-222-333,SUPPLIER ONE,,,40000.00,0.00,0.00,40000.00,16000.00,8000.00,16000.00,4800.00,44800.00");
-    expect(p.find((l) => l.includes("Grand Total"))).toBe(",,,,Grand Total :,54120.00,4120.00,0.00,50000.00,20000.00,10000.00,20000.00,6000.00,56000.00");
+    expect(p.find((l) => l.includes("Grand Total"))).toBe(",,,,Grand Total :,50000.00,0.00,0.00,50000.00,20000.00,10000.00,20000.00,6000.00,56000.00");
   });
 });
 
