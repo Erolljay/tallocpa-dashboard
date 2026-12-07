@@ -1,2 +1,10 @@
 # Third-party design skill: reference material, not part of the app.
 .claude/skills/hallmark/
+# Third-party Obsidian skills: reference material, not part of the app.
+.claude/skills/obsidian-markdown/
+.claude/skills/obsidian-bases/
+.claude/skills/json-canvas/
+.claude/skills/obsidian-cli/
+.claude/skills/obsidian-headless/
+.claude/skills/defuddle/
+.claude/skills/knap/

@@ -1,7 +1,7 @@
 # TalloCPA OS — Second Memory (design note)
 
-Status: **plan approved by the Owner on 29 Nov 2026** (merged in PR #118). Nothing here is
-built yet. Companion to [`AI-WORKFORCE.md`](AI-WORKFORCE.md). The decisions are recorded in
+Status: **plan approved by the Owner on 29 Nov 2026** (merged in PR #118). Build steps 1–13
+are built (see §17). Companion to [`AI-WORKFORCE.md`](AI-WORKFORCE.md). The decisions are recorded in
 [`DECISIONS.md`](DECISIONS.md) as Q85–Q93 (listed in §15).
 
 ---

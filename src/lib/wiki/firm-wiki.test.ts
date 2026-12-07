@@ -90,7 +90,7 @@ const fixture = (docs: FirmWikiInput["docs"]): FirmWikiInput => ({
 
 const fixtureDocs: FirmWikiInput["docs"] = [
   { repoPath: "docs/AI-WORKFORCE.md", markdown: "# AI workforce\n\nSee [the plan](SECOND-MEMORY.md#4-how-it-fits-together) and [code](../src/lib/x.ts).\n" },
-  { repoPath: "docs/SECOND-MEMORY.md", markdown: "# Second Memory\n\nCompanion to [`AI-WORKFORCE.md`](AI-WORKFORCE.md).\n" },
+  { repoPath: "docs/SECOND-MEMORY.md", markdown: "# Second Memory\n\nCompanion to [`AI-WORKFORCE.md`](AI-WORKFORCE.md).\n\n| Doc | Why |\n|---|---|\n| [the workforce](AI-WORKFORCE.md) | Desks |\n" },
   { repoPath: "docs/ai-desks/taskman/README.md", markdown: "# Taskman desk\n\nPaste [`project-instructions.md`](project-instructions.md).\n" },
   { repoPath: "docs/ai-desks/taskman/project-instructions.md", markdown: "Instructions with no heading.\n" },
   { repoPath: "docs/ai-desks/payment-proof-clerk/payment-proofs/SKILL.md", markdown: '---\nname: payment-proofs\ndescription: "Match: proofs"\n---\n# Payment proofs\n\nExample: "TIN 123-456-789-00000, 0619-E for October 2026 all match."\n' },
@@ -123,6 +123,10 @@ function checkVault(input: FirmWikiInput) {
     expect(fields).toMatchObject({ vault: "firm-wiki", generated: input.generatedOn });
     expect(typeof fields.title).toBe("string");
     expect(fields.tags).toContain("firm-wiki");
+
+    // In a table row a wikilink's alias bar is escaped, or Obsidian splits the cell.
+    for (const line of p.markdown.split("\n").filter((l) => l.trimStart().startsWith("|")))
+      for (const link of line.match(/\[\[[^\]]*\]\]/g) ?? []) expect(link, `${p.path}: ${line}`).not.toMatch(/(?<!\\)\|/);
 
     // Every [[wikilink]] resolves to a page in the vault.
     for (const t of wikilinkTargets(p.markdown)) expect(targets.has(t), `${p.path} → [[${t}]]`).toBe(true);
