@@ -142,16 +142,25 @@ export async function loadWorksheet(filingId: string, supabase?: Supabase): Prom
     // One register (slice 2): the approved documents' figures, as register lines.
     booksFrom != null && booksFrom <= docsFrom
       ? Promise.resolve({ data: [] })
-      : allRows((a, b) =>
-          db
-            .from("register_lines")
-            .select("document_id, kind, month, line_date, reference, party_name, party_tin, party_address, vatable, vat_exempt, zero_rated, vat, total, atc, withholding, slp_category, vatable_capital, vatable_goods, vatable_services, documents(file_name, created_at)")
-            .eq("client_id", f.client_id)
-            .gte("month", docsFrom)
-            .lte("month", booksFrom != null && monthOf(dayBefore(booksFrom)) < monthOf(f.period_end) ? monthOf(dayBefore(booksFrom)) : monthOf(f.period_end))
-            .order("id")
-            .range(a, b),
-        ),
+      : (async () => {
+          const lines = (columns: string) =>
+            allRows((a, b) =>
+              db
+                .from("register_lines")
+                .select(columns)
+                .eq("client_id", f.client_id)
+                .gte("month", docsFrom)
+                .lte("month", booksFrom != null && monthOf(dayBefore(booksFrom)) < monthOf(f.period_end) ? monthOf(dayBefore(booksFrom)) : monthOf(f.period_end))
+                .order("id")
+                .range(a, b),
+            );
+          const base = "document_id, kind, month, line_date, reference, party_name, party_tin, party_address, vatable, vat_exempt, zero_rated, vat, total, atc, withholding, slp_category, documents(file_name, created_at)";
+          const full = await lines(`${base}, vatable_capital, vatable_goods, vatable_services`);
+          // A database not yet migrated (category split, 20270125000001) has no such columns: read
+          // the register as before rather than fail every worksheet; those documents use their
+          // single SLP category.
+          return full.error && /does not exist|could not find/i.test(full.error.message) ? lines(base) : full;
+        })(),
     // Earlier worksheets of the same client in the same taxable year.
     db
       .from("return_worksheets")
