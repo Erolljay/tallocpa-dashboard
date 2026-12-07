@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Badge, Card, LinkButton, Notice } from "@/components/ui";
-import { loadClientParties, loadEntryLines, loadInvoice, loadInvoiceLines, loadInvoices, loadInvoicesByOpenItem, loadTaxCodes } from "@/lib/books/data";
+import { loadClientParties, loadEntryLines, loadInvoice, loadInvoiceLines, loadInvoices, loadInvoicesByOpenItem, loadInvoiceWithholdings, loadTaxCodes } from "@/lib/books/data";
+import { vatRegisteredOn } from "@/lib/documents/vat-registered";
 import { invoiceStatus, invoiceTotals, type InvoiceStatusKind } from "@/lib/books/status";
 import { booksHref, cents, journalRows, matches, partyKeyOf } from "@/lib/books/ui";
 import { loadAccounts } from "@/lib/ledger/data";
@@ -100,11 +101,12 @@ export async function InvoiceView({ kind, params, searchParams }: { kind: Kind; 
   const k = INVOICE_KINDS[kind];
   const inv = await loadInvoice(c.supabase, c.id, invoiceId);
   if (!inv || inv.kind !== kind) notFound();
-  const [lines, entry, accounts, codes] = await Promise.all([
+  const [lines, entry, accounts, codes, withholdings] = await Promise.all([
     loadInvoiceLines(c.supabase, inv.id),
     inv.journal_entry_id ? loadEntryLines(c.supabase, inv.journal_entry_id) : Promise.resolve([]),
     loadAccounts(c.supabase, c.id),
     loadTaxCodes(c.supabase),
+    loadInvoiceWithholdings(c.supabase, inv.id),
   ]);
   const byOpenItem = await loadInvoicesByOpenItem(c.supabase, c.id, entry.map((l) => l.openItemId).filter(Boolean) as string[]);
   const accountName = new Map(accounts.map((a) => [a.id, a.name]));
@@ -135,7 +137,16 @@ export async function InvoiceView({ kind, params, searchParams }: { kind: Kind; 
         <dl className="grid gap-x-6 gap-y-1 text-body-regular sm:grid-cols-[10rem_1fr]">
           <dt className="text-text-tertiary">Invoice amount</dt><dd className="tabular-nums text-text-primary">{formatAmount(cents(inv.total))}</dd>
           <dt className="text-text-tertiary">Balance due</dt><dd className="tabular-nums text-text-primary">{formatAmount(cents(inv.balance_due))}{inv.due_date ? ` · due ${fmtDate(inv.due_date)}` : ""}</dd>
-          {inv.withholding_code && (<><dt className="text-text-tertiary">Withholding</dt><dd className="text-text-primary">{inv.withholding_code} · {formatAmount(cents(inv.withholding))}</dd></>)}
+          {withholdings.length > 1 ? (
+            <>
+              <dt className="text-text-tertiary">Withholding</dt>
+              <dd className="text-text-primary">
+                {withholdings.map((w) => `${codeName.get(w.tax_code_id) ?? "Code"} · ${formatAmount(cents(w.amount))}`).join("; ")} (total {formatAmount(cents(inv.withholding))})
+              </dd>
+            </>
+          ) : (
+            inv.withholding_code && (<><dt className="text-text-tertiary">Withholding</dt><dd className="text-text-primary">{inv.withholding_code} · {formatAmount(cents(inv.withholding))}</dd></>)
+          )}
           {inv.description && (<><dt className="text-text-tertiary">Description</dt><dd className="text-text-primary">{inv.description}</dd></>)}
         </dl>
         {inv.voided_at && <Notice tone="blocked">Void: {inv.void_reason}. Its entry was reversed.</Notice>}
@@ -164,7 +175,12 @@ export async function InvoiceEdit({ kind, params, searchParams }: { kind: Kind; 
     loadClientParties(c.supabase, c.id, kind),
   ]);
   if (invoiceId && (!inv || inv.kind !== kind)) notFound();
-  const lines = inv ? await loadInvoiceLines(c.supabase, inv.id) : [];
+  const issueDate = inv ? inv.issue_date : c.month === c.today.slice(0, 7) ? c.today : `${c.month}-01`;
+  const [lines, withholdings, vatRegistered] = await Promise.all([
+    inv ? loadInvoiceLines(c.supabase, inv.id) : Promise.resolve([]),
+    inv ? loadInvoiceWithholdings(c.supabase, inv.id) : Promise.resolve([]),
+    vatRegisteredOn(c.supabase, c.id, issueDate),
+  ]);
   const blocked = inv && (inv.voided_at ? "This invoice is void." : inv.document_id ? "Posted from an approved document: correct its figures in the Inbox." : inv.legacy ? "Came across from the register: void it and enter it again." : null);
   const used = new Set(lines.map((l) => l.account_id));
   const value: InvoiceFormValue = inv
@@ -177,8 +193,11 @@ export async function InvoiceEdit({ kind, params, searchParams }: { kind: Kind; 
         issueDate: inv.issue_date,
         dueDate: inv.due_date ?? "",
         description: inv.description ?? "",
-        withholdingCodeId: inv.withholding_code_id,
-        withholding: Number(inv.withholding) ? inv.withholding : "",
+        // Several ATCs: the invoice's withholding rows; else its one code and amount.
+        withholdings:
+          withholdings.length > 1
+            ? withholdings.map((w) => ({ codeId: w.tax_code_id, amount: w.amount }))
+            : [{ codeId: inv.withholding_code_id, amount: Number(inv.withholding) ? inv.withholding : "" }],
         vatWithholdingCodeId: inv.vat_withholding_code_id,
         vatWithheld: Number(inv.vat_withheld) ? inv.vat_withheld : "",
         discount: Number(inv.discount) ? inv.discount : "",
@@ -189,11 +208,10 @@ export async function InvoiceEdit({ kind, params, searchParams }: { kind: Kind; 
         partyName: "",
         partyTin: "",
         reference: "",
-        issueDate: c.month === c.today.slice(0, 7) ? c.today : `${c.month}-01`,
+        issueDate,
         dueDate: "",
         description: "",
-        withholdingCodeId: null,
-        withholding: "",
+        withholdings: [{ codeId: null, amount: "" }],
         vatWithholdingCodeId: null,
         vatWithheld: "",
         discount: "",
@@ -214,6 +232,7 @@ export async function InvoiceEdit({ kind, params, searchParams }: { kind: Kind; 
             accounts={accounts.filter((a) => (a.active || used.has(a.id)) && !a.control).map((a) => ({ id: a.id, label: `${a.code} · ${a.name}` }))}
             taxCodes={codes}
             minDate={c.books.booksStart}
+            vatRegistered={vatRegistered}
           />
         )}
       </Card>

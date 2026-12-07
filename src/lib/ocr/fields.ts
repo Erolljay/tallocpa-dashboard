@@ -27,7 +27,7 @@ export const OCR_FIELDS = [
   { key: "withholding", label: "Tax withheld (2307)", kind: "amount" },
   // Slice 4: the rest of the worksheet columns (Owner's decisions 9 and 11).
   { key: "discount", label: "SC/PWD discount", kind: "amount" },
-  { key: "vat_withheld", label: "VAT withheld (government customer)", kind: "amount" },
+  { key: "vat_withheld", label: "Business tax withheld (government customer)", kind: "amount" },
   { key: "other_deduction", label: "Other deduction (bank or card charges)", kind: "amount" },
   { key: "other_deduction_account", label: "Account for the other deduction", kind: "account", ocr: false },
   { key: "slp_category", label: "Purchase category (SLP)", kind: "slp", ocr: false },
@@ -40,6 +40,10 @@ export const OCR_FIELDS = [
   { key: "payment_account", label: "Paid from / deposited to", kind: "payment_account", ocr: false },
   // No invoice or no TIN (an acknowledgement receipt, a purchase without an invoice): "1" when ticked.
   { key: "no_tin", label: "No invoice / no TIN", kind: "flag", ocr: false },
+  // Several income-tax withholding ATCs on one invoice (Owner, 7 December 2026): a JSON list
+  // [{"atc":"WC158","amount":"1000.00"}, …]. When set, `withholding` is their sum and `atc` the
+  // first row's ATC, so every reader of the single figures keeps working. Never read by OCR.
+  { key: "withholding_lines", label: "Withholding tax by ATC", kind: "json", ocr: false },
 ] as const;
 
 /** Fields OCR is asked to read; the rest are chosen on review. */
@@ -109,6 +113,49 @@ export function normalizeTin(v: string | null | undefined): string | null {
   return [d.slice(0, 3), d.slice(3, 6), d.slice(6, 9), d.slice(9)].filter(Boolean).join("-");
 }
 
+/** One ATC of `withholding_lines`: the ATC (uppercase) and the amount withheld ("1000.00"). */
+export interface WithholdingLine {
+  atc: string;
+  amount: string;
+}
+
+/** As the database reads them (private.withholding_lines): two letters and three digits, e.g. WC158. */
+const ATC_TEXT = /^[A-Z]{2}[0-9]{3}$/;
+
+/**
+ * `withholding_lines` as stored ('[{"atc":"WC158","amount":"1000.00"}, …]', or the array
+ * itself) → its rows, ATCs uppercase and amounts to two decimals; null when it is blank or
+ * not a list of rows each with an ATC and an amount above zero (all or nothing).
+ */
+export function parseWithholdingLines(v: unknown): WithholdingLine[] | null {
+  let raw: unknown = v;
+  if (typeof v === "string") {
+    if (v.trim() === "") return null;
+    try {
+      raw = JSON.parse(v);
+    } catch {
+      return null;
+    }
+  }
+  if (!Array.isArray(raw) || raw.length === 0 || raw.length > 20) return null;
+  const out: WithholdingLine[] = [];
+  for (const r of raw) {
+    if (r == null || typeof r !== "object") return null;
+    const row = r as Record<string, unknown>;
+    const atc = typeof row.atc === "string" ? row.atc.toUpperCase().replace(/[\s-]/g, "") : "";
+    const amount = typeof row.amount === "string" || typeof row.amount === "number" ? normalizeAmount(String(row.amount)) : null;
+    if (!ATC_TEXT.test(atc) || amount == null || Number(amount) <= 0) return null;
+    out.push({ atc, amount });
+  }
+  return out;
+}
+
+/** Centavo-exact sum of the rows, as "1000.00". */
+function sumLines(lines: WithholdingLine[]): string {
+  const c = lines.reduce((a, l) => a + Math.round(Number(l.amount) * 100), 0);
+  return (c / 100).toFixed(2);
+}
+
 /** Tidies what a provider read: amounts to two decimals, TINs dashed, dates as printed → YYYY-MM-DD (month first; ./dates). */
 export function normalizeFields(f: OcrFields): OcrFields {
   const out: OcrFields = { ...f };
@@ -123,7 +170,11 @@ export function normalizeFields(f: OcrFields): OcrFields {
     if (def.kind === "account" || def.kind === "payment_account") out[def.key] = v && UUID.test(v.trim()) ? v.trim().toLowerCase() : null;
     if (def.kind === "person") out[def.key] = v?.replace(/\s+/g, " ").trim() || null;
     if (def.kind === "flag") out[def.key] = v != null && ["1", "true", "on", "yes"].includes(String(v).trim().toLowerCase()) ? "1" : null;
+    if (def.kind === "json") out[def.key] = null;
   }
+  // Withholding by ATC: kept only when every row reads; then the single figures follow it.
+  const lines = parseWithholdingLines(f.withholding_lines);
+  if (lines) Object.assign(out, { withholding_lines: JSON.stringify(lines), withholding: sumLines(lines), atc: lines[0].atc });
   // An individual named in one line only: split it so the BIR lists get last, first and middle name.
   if (out.party_kind === "individual" && !out.party_last_name && !out.party_first_name && out.party_name) {
     const n = splitPersonName(out.party_name);

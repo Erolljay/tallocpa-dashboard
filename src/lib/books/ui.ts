@@ -291,6 +291,7 @@ export interface InvoicePreview {
   tax: number;
   discount: number;
   total: number;
+  /** Income tax withheld: the sum of the withholding rows when there are several ATCs. */
   withholding: number;
   vatWithheld: number;
   /** What the customer pays or the supplier is paid: total less withholding and VAT withheld. */
@@ -309,7 +310,15 @@ export interface InvoicePreview {
 export function invoicePreview(
   lines: PreviewLine[],
   codes: TaxCode[],
-  opts: { discount?: string; withholdingCodeId?: string | null; withholding?: string; vatWithholdingCodeId?: string | null; vatWithheld?: string } = {},
+  opts: {
+    discount?: string;
+    withholdingCodeId?: string | null;
+    withholding?: string;
+    /** Several ATCs: each row's code and amount withheld (required: each ATC has its own base). Two or more replace the single code. */
+    withholdings?: { codeId: string | null; amount: string }[];
+    vatWithholdingCodeId?: string | null;
+    vatWithheld?: string;
+  } = {},
 ): InvoicePreview {
   const rate = (id: string | null | undefined) => codes.find((c) => c.id === id)?.rate ?? 0;
   const booksOnly = (id: string | null | undefined) => codes.find((c) => c.id === id)?.kind === "books_only";
@@ -329,7 +338,13 @@ export function invoicePreview(
   });
   const discount = parsePesos(opts.discount) ?? 0;
   const base = subtotal - notForBir - discount;
-  const withholding = opts.withholdingCodeId ? (parsePesos(opts.withholding) ?? taxOn(base, rate(opts.withholdingCodeId))) : 0;
+  const rows = (opts.withholdings ?? []).filter((w) => w.codeId);
+  const withholding =
+    rows.length > 1
+      ? rows.reduce((a, w) => a + (parsePesos(w.amount) ?? 0), 0)
+      : opts.withholdingCodeId
+        ? (parsePesos(opts.withholding) ?? taxOn(base, rate(opts.withholdingCodeId)))
+        : 0;
   const vatWithheld = opts.vatWithholdingCodeId ? (parsePesos(opts.vatWithheld) ?? taxOn(base, rate(opts.vatWithholdingCodeId))) : 0;
   const total = subtotal + tax - discount;
   return { subtotal, tax, discount, total, withholding, vatWithheld, due: total - withholding - vatWithheld, bad };
