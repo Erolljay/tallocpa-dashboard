@@ -1,0 +1,1 @@
+Source: https://github.com/obsidianmd/obsidian-skills @ 9c9560a (MIT, Steph Ango). Vendored copy; update by re-copying plugins/obsidian/skills/defuddle from upstream.

@@ -27,6 +27,13 @@ Rules:
 When the user types `/graphify`, use the installed graphify skill or instructions before doing anything else.
 
 <!-- boardui:rules:start -->
+# Obsidian skills (Second Memory)
+
+The Firm Wiki and Client Wiki downloads are Obsidian vaults (`docs/SECOND-MEMORY.md`, `src/lib/wiki/`). The official Obsidian skills are vendored in `.claude/skills/` (`obsidian-markdown`, `obsidian-bases`, `json-canvas`, `obsidian-cli`, `obsidian-headless`, `defuddle`, `knap`; MIT, see each `SOURCE.txt`).
+
+- Before changing a wiki generator, read `obsidian-markdown`: wikilinks resolve by file name or vault path, an alias bar inside a table is escaped (`[[Page\|Label]]`), tags need a non-numeric character, and `%%`, `==` and `#word` in prose mean something to Obsidian.
+- The wiki is one way: app → vault. Never write into a downloaded vault, and do not use `obsidian-cli` or `obsidian-headless` against the Client Wiki: it holds client data, stays on the Owner's device and is never synced or published (Q86).
+
 # AI employees
 
 The firm's AI employees are described in `docs/AI-WORKFORCE.md`. These rules apply to every change:

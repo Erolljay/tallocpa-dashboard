@@ -594,14 +594,25 @@ export function resolveRepoLink(fromRepoPath: string, href: string): string | nu
   return parts.join("/");
 }
 
-/** Turns Markdown links to other included documents into [[wikilinks]]; other links stay as they are. */
+/**
+ * Turns Markdown links to other included documents into [[wikilinks]]; other links stay as they are.
+ * In a table row the alias bar is escaped (`[[Page\|Label]]`), or Obsidian reads it as a cell border.
+ */
 function linkDocs(doc: WikiDoc, body: string, docPath: Map<string, string>): string {
-  return body.replace(/\[([^\]]+)\]\(([^)\s]+?\.md)(#[^)\s]*)?\)/g, (whole, text: string, href: string) => {
-    if (/^[a-z]+:/i.test(href)) return whole;
-    const target = resolveRepoLink(doc.repoPath, decodeURI(href));
-    const path = target ? docPath.get(target) : undefined;
-    return path ? wikilink(path, text) : whole;
-  });
+  return body
+    .split("\n")
+    .map((line) => {
+      const inTable = line.trimStart().startsWith("|");
+      return line.replace(/\[([^\]]+)\]\(([^)\s]+?\.md)(#[^)\s]*)?\)/g, (whole, text: string, href: string) => {
+        if (/^[a-z]+:/i.test(href)) return whole;
+        const target = resolveRepoLink(doc.repoPath, decodeURI(href));
+        const path = target ? docPath.get(target) : undefined;
+        if (!path) return whole;
+        const link = wikilink(path, text);
+        return inTable ? link.replace("|", "\\|") : link;
+      });
+    })
+    .join("\n");
 }
 
 const docTitle = (doc: WikiDoc, body: string) => /^#\s+(.+)$/m.exec(body)?.[1].trim() ?? doc.repoPath.split("/").pop()!.replace(/\.md$/, "");
