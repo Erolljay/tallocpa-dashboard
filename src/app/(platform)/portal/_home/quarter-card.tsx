@@ -24,7 +24,7 @@ export async function QuarterCard({ supabase, client, several, today, canUpload 
   if (!quarter) return null;
   const [{ data: docs }, { data: payroll }, { data: filings }] = await Promise.all([
     supabase.from("documents").select("document_month, doc_type, status").eq("client_id", client.id).gte("document_month", quarter.start).lte("document_month", quarter.end)
-      .not("status", "in", "(uploading,split)").not("doc_type", "in", "(filed_return,payment_proof,cor)").limit(5000),
+      .not("status", "in", "(uploading,split,withdrawn)").not("doc_type", "in", "(filed_return,payment_proof,cor)").limit(5000),
     supabase.from("payroll_submissions").select("pay_month, status").eq("client_id", client.id).gte("pay_month", quarter.start).lte("pay_month", quarter.end),
     supabase.from("filing_instances").select("form, period_end, status").eq("client_id", client.id).in("form", ["0619-E", "1601-C"]).gte("period_end", quarter.start).lte("period_end", quarter.end),
   ]);

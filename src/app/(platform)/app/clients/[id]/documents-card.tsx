@@ -20,6 +20,8 @@ interface Doc {
   bundle_pages: number | null;
   return_reason: string | null;
   client_reply: string | null;
+  withdrawn_at: string | null;
+  withdrawn_reason: string | null;
   created_at: string;
 }
 
@@ -30,7 +32,7 @@ export async function DocumentsCard({ clientId, clientName, cutoffDay, canAct }:
   const supabase = await supabaseServer();
   const { data } = await supabase
     .from("documents")
-    .select("id, doc_type, period, late, prior_year, file_name, source, status, bundle_count, bundle_pages, return_reason, client_reply, created_at")
+    .select("id, doc_type, period, late, prior_year, file_name, source, status, bundle_count, bundle_pages, return_reason, client_reply, withdrawn_at, withdrawn_reason, created_at")
     .eq("client_id", clientId)
     .neq("status", "uploading")
     // A bundled PDF shows once, with how many invoices were found; they are reviewed from the Inbox.
@@ -65,7 +67,12 @@ export async function DocumentsCard({ clientId, clientName, cutoffDay, canAct }:
                 </Link>
               )}
               {d.status === "returned" && d.return_reason && <p className="text-caption-1-regular text-text-secondary">Returned: “{d.return_reason}”</p>}
-              {d.client_reply && d.status !== "returned" && <p className="text-caption-1-regular text-text-secondary">Client replied: “{d.client_reply}”</p>}
+              {d.status === "withdrawn" && d.withdrawn_at && (
+                <Link href={`/app/documents/${d.id}`} className="text-caption-1-regular text-text-secondary hover:underline">
+                  Withdrawn by the client on {when(d.withdrawn_at)} ({d.withdrawn_reason === "replaced" ? "replaced" : "deleted"})
+                </Link>
+              )}
+              {d.client_reply && d.status !== "returned" && d.status !== "withdrawn" && <p className="text-caption-1-regular text-text-secondary">Client replied: “{d.client_reply}”</p>}
               {canAct && <DocReviewActions documentId={d.id} status={d.status} />}
             </li>
           ))}

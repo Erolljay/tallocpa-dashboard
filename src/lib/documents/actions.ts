@@ -29,10 +29,8 @@ export async function startUpload(input: {
   filingId?: string;
 }): Promise<StartUpload> {
   await getIdentity();
-  const sheet = SPREADSHEET_TYPES.includes(input.mimeType);
-  if (sheet && input.docType !== "payroll") return { error: `${input.fileName}: an Excel or CSV file can only be sent as payroll. Send receipts and invoices as photos or PDFs.` };
-  if (!sheet && !ALLOWED.includes(input.mimeType)) return { error: `${input.fileName}: only photos (JPEG, PNG, HEIC), PDF files, and Excel for payroll can be uploaded.` };
-  if (input.size > MAX_BYTES) return { error: `${input.fileName} is over 20 MB.` };
+  const refused = fileRefused(input.docType, input.fileName, input.mimeType, input.size);
+  if (refused) return { error: refused };
   const supabase = await supabaseServer();
   const { data, error } = await supabase.rpc("register_document", {
     p_client: input.clientId,
@@ -48,6 +46,52 @@ export async function startUpload(input: {
   const { data: signed, error: signError } = await supabase.storage.from("documents").createSignedUploadUrl(doc.storage_path);
   if (signError || !signed) return { error: `Could not start the upload: ${signError?.message ?? "no link"}` };
   return { documentId: doc.id, path: signed.path, token: signed.token };
+}
+
+/** The file checks every upload makes before the database is asked; null when the file may be sent. */
+function fileRefused(docType: DocType, fileName: string, mimeType: string, size: number): string | null {
+  const sheet = SPREADSHEET_TYPES.includes(mimeType);
+  if (sheet && docType !== "payroll") return `${fileName}: an Excel or CSV file can only be sent as payroll. Send receipts and invoices as photos or PDFs.`;
+  if (!sheet && !ALLOWED.includes(mimeType)) return `${fileName}: only photos (JPEG, PNG, HEIC), PDF files, and Excel for payroll can be uploaded.`;
+  if (size > MAX_BYTES) return `${fileName} is over 20 MB.`;
+  return null;
+}
+
+/**
+ * Replace file, step 1 (migration 20270124000002_portal_withdraw_returned.sql): a client
+ * sends a new copy of a document we returned. The database checks the contact may act and
+ * the document is still returned, and registers the new file with the returned one's
+ * client, kind and month. Steps 2 and 3 are the usual upload: storage, then finishUpload,
+ * which withdraws the returned document and starts OCR.
+ */
+export async function startReplacement(input: { documentId: string; fileName: string; mimeType: string; size: number }): Promise<StartUpload> {
+  await getIdentity();
+  const supabase = await supabaseServer();
+  const { data: old } = await supabase.from("documents").select("doc_type").eq("id", input.documentId).maybeSingle();
+  if (!old) return { error: "Document not found." };
+  const refused = fileRefused(old.doc_type as DocType, input.fileName, input.mimeType, input.size);
+  if (refused) return { error: refused };
+  const { data, error } = await supabase.rpc("register_replacement", {
+    p_document: input.documentId,
+    p_file_name: input.fileName,
+    p_mime_type: input.mimeType,
+    p_size: input.size,
+  });
+  if (error) return { error: error.message };
+  const doc = data as { id: string; storage_path: string };
+  const { data: signed, error: signError } = await supabase.storage.from("documents").createSignedUploadUrl(doc.storage_path);
+  if (signError || !signed) return { error: `Could not start the upload: ${signError?.message ?? "no link"}` };
+  return { documentId: doc.id, path: signed.path, token: signed.token };
+}
+
+/** Client: delete a returned document. It is withdrawn, not erased: staff keep it on file. */
+export async function withdrawReturnedDocument(documentId: string): Promise<{ ok: true } | { error: string }> {
+  const supabase = await supabaseServer();
+  const { error } = await supabase.rpc("withdraw_returned_document", { p_document: documentId });
+  if (error) return { error: error.message };
+  revalidatePath("/portal", "layout");
+  revalidatePath("/app", "layout");
+  return { ok: true };
 }
 
 /**

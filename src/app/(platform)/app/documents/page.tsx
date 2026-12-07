@@ -58,6 +58,8 @@ interface Row {
   source: string;
   uploaded_by: string;
   sender_name: string | null;
+  /** The returned document this one replaced, from the portal's Replace file. */
+  replaces_document_id: string | null;
   created_at: string;
   extractions: { status: string; fields: Record<string, string | null> | null; confidence: Record<string, number> | null; error: string | null; approved_at: string | null; approved_fields: Record<string, string | null> | null } | null;
 }
@@ -442,7 +444,7 @@ async function ClientPending({ rows, clientId, canMove, fyeMonth }: { rows: Row[
     supabase.from("client_books").select("client_id").eq("client_id", clientId).maybeSingle(),
     supabase.from("ledger_accounts").select("id, code, name, type, active, control").eq("client_id", clientId).eq("active", true).order("sort_order").order("code"),
     supabase.rpc("pending_document_accounts", { p_client: clientId }),
-    supabase.from("extractions").select("approved_fields, documents!inner(client_id)").eq("documents.client_id", clientId).not("approved_fields", "is", null).limit(5000),
+    supabase.from("extractions").select("approved_fields, documents!inner(client_id, status)").eq("documents.client_id", clientId).neq("documents.status", "withdrawn").not("approved_fields", "is", null).limit(5000),
   ]);
   // Tax codes per document (rework): suggested from the party default or OCR; a client without books has none.
   const [taxSuggestions, taxCodes] = books
@@ -489,6 +491,7 @@ async function ClientPending({ rows, clientId, canMove, fyeMonth }: { rows: Row[
       typeLabel: DOC_TYPES[r.doc_type],
       fileName: r.file_name,
       bundle: inBundle.get(r.id) ?? null,
+      replaces: r.replaces_document_id,
       via: [SOURCE_LABELS[r.source] ?? r.source, r.source === "link" ? r.sender_name : nameOf.get(r.uploaded_by)].filter(Boolean).join(" · "),
       telegram: r.source === "telegram",
       month: showMonth(r.period),
@@ -524,7 +527,7 @@ async function ClientPending({ rows, clientId, canMove, fyeMonth }: { rows: Row[
 
 /** Approved documents, newest first. Open ones can still be corrected; filed months are locked. */
 const ROW_SELECT =
-  "id, client_id, doc_type, period, document_month, late, prior_year, carried_from, deferred_from, deferred_reason, file_name, bundle_id, bundle_page, bundle_index, status, source, uploaded_by, sender_name, created_at, extractions(status, fields, confidence, error, approved_at, approved_fields)";
+  "id, client_id, doc_type, period, document_month, late, prior_year, carried_from, deferred_from, deferred_reason, file_name, bundle_id, bundle_page, bundle_index, status, source, uploaded_by, sender_name, replaces_document_id, created_at, extractions(status, fields, confidence, error, approved_at, approved_fields)";
 const SHOWS = ["all", "attention", "agrees"] as const;
 type Show = (typeof SHOWS)[number];
 /** Approved documents shown per page: a busy client approves a thousand a month. */

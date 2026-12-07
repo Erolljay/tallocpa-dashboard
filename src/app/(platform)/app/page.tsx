@@ -175,7 +175,7 @@ async function Summary() {
     supabase.from("filing_instances").select(select, { count: "exact" }).gte("due_date", today).lte("due_date", in14).not("status", "in", "(filed,paid,proof_uploaded)").in("clients.status", currentClientStatuses).order("due_date").limit(100),
     // Months still open where the client sent nothing by the cutoff (spec §3.10, §3.11).
     supabase.from("document_cycles").select("client_id, period, cutoff_date, clients!inner(name)", { count: "exact" }).eq("missed_cutoff", true).in("clients.status", currentClientStatuses).is("closed_at", null).order("cutoff_date", { ascending: false }).limit(8),
-    supabase.from("documents").select("id, clients!inner(status)", { count: "exact", head: true }).eq("exception_status", "open").in("clients.status", currentClientStatuses).neq("status", "split"),
+    supabase.from("documents").select("id, clients!inner(status)", { count: "exact", head: true }).eq("exception_status", "open").in("clients.status", currentClientStatuses).not("status", "in", "(split,withdrawn)"),
     catchUpOpenIds(supabase),
   ]);
   // Returns of catch-up periods were filed outside the app: not overdue (migration 20270104000001).
