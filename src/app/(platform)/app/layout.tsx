@@ -8,7 +8,8 @@ import { Skeleton } from "@/components/base/skeleton/skeleton";
 import { Lockup } from "@/components/brand/lockup";
 import { moduleForPath } from "@/lib/access/modules";
 import { getIdentity, getModuleAccess } from "@/lib/auth";
-import { NavLinks, NavLinksFallback, type NavKey } from "./nav/app-nav";
+import { inboxPendingCount } from "@/lib/documents/pending-count";
+import { InboxCountBadge, NavLinks, NavLinksFallback, type NavKey } from "./nav/app-nav";
 import { SECTIONS } from "./nav/section-tabs";
 import { SidebarToggle } from "./nav/sidebar-toggle";
 import { CommandSearch } from "@/components/application/search/command-search";
@@ -87,7 +88,13 @@ export default function AppLayout({ children }: LayoutProps<"/app">) {
  */
 async function StaffNavLinks() {
   const access = await getModuleAccess();
-  if (!access) return <NavLinks keys={nav} />;
+  // Inbox → Pending's count loads on its own, so the menu never waits for it.
+  const inboxCount = (
+    <Suspense fallback={null}>
+      <InboxCount />
+    </Suspense>
+  );
+  if (!access) return <NavLinks keys={nav} inboxCount={inboxCount} />;
   const keys: NavKey[] = [];
   const hrefs: Partial<Record<NavKey, string>> = {};
   for (const key of nav) {
@@ -104,7 +111,11 @@ async function StaffNavLinks() {
     keys.push(key);
     if (open[0] !== tabs[0]) hrefs[key] = open[0].href;
   }
-  return <NavLinks keys={keys} hrefs={hrefs} />;
+  return <NavLinks keys={keys} hrefs={hrefs} inboxCount={inboxCount} />;
+}
+
+async function InboxCount() {
+  return <InboxCountBadge count={await inboxPendingCount()} />;
 }
 
 async function OwnerNavLinks() {

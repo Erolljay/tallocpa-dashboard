@@ -33,7 +33,7 @@ export const SECTIONS = {
     { key: "audit_rules", label: "BIR audit rules", href: "/app/settings/audit-rules" },
   ],
   inbox: [
-    { key: "documents", label: "Waiting for approval", href: "/app/documents" },
+    { key: "documents", label: "Pending", href: "/app/documents" },
     { key: "cycle", label: "Month status", href: "/app/cycle" },
   ],
 } as const;
