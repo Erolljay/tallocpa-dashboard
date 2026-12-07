@@ -45,3 +45,21 @@ describe("missingForApproval", () => {
     );
   });
 });
+
+describe("missingForApproval with No invoice / no TIN", () => {
+  it("does not ask a purchase without an invoice for its number, supplier, TIN or address", () => {
+    expect(missingForApproval("purchase_receipt", { date: "2026-06-28", total: "300.00", no_tin: "1" })).toEqual([]);
+    expect(missingForApproval("purchase_receipt", { date: "2026-06-28", no_tin: "1" }).map((m) => m.field)).toEqual(["total"]);
+  });
+
+  it("does not ask a receipt that is not a sale for a total or a tax code (it goes to the Books only)", () => {
+    expect(missingForApproval("sales_invoice", { date: "2026-06-28", no_tin: "1" })).toEqual([]);
+    const books = { accountId: "a1", invoice: { lineCodes: [], withholdingCode: null, vatWithholdingCode: null, terms: "charge" as const, cashAccountId: null } };
+    expect(missingForApproval("sales_invoice", { date: "2026-06-28", no_tin: "1" }, books)).toEqual([]);
+    expect(missingForApproval("purchase_receipt", { date: "2026-06-28", total: "300", no_tin: "1" }, books).map((m) => m.field)).toEqual(["tax_code"]);
+  });
+
+  it("still asks for the ATC when tax was withheld", () => {
+    expect(missingForApproval("purchase_receipt", { date: "2026-06-28", total: "300", withholding: "3", no_tin: "1" }).map((m) => m.field)).toEqual(["atc"]);
+  });
+});

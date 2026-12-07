@@ -44,6 +44,7 @@ export const NOTIFICATION_KINDS = {
   statement_issued: { group: "payments", audience: "client", label: "A new statement of account", action: "View the statement" },
 
   request_from_client: { group: "requests", audience: "staff", label: "A client opened a request or replied", action: "Open the request" },
+  document_withdrawn: { group: "requests", audience: "staff", label: "A client replaced or deleted a file we returned", action: "Open the document" },
   request_from_firm: { group: "requests", audience: "client", label: "Tallo CPA sent a request or replied", action: "Open the request" },
   request_assigned: { group: "requests", audience: "staff", label: "A request or ticket was handed to me", action: "Open the request" },
   task_assigned: { group: "requests", audience: "staff", label: "Someone gave me a task", action: "Open the task" },

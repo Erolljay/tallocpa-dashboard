@@ -8,6 +8,10 @@ import type { DocActionState } from "@/lib/documents/actions";
 import { missingForApproval, missingMessage } from "@/lib/documents/required";
 import { streamOf, type DocType } from "@/lib/documents/labels";
 import { normalizeFields, OCR_FIELDS, type OcrFields } from "@/lib/ocr/fields";
+import { BOOKS_ONLY_MISSING, buildBooksCodes, computeFigures, FIG, figureInputsFromForm, parseAllocations, portionCodes, taxLineOptions, toStoredFields, type FigureInputs } from "@/lib/documents/invoice-figures";
+import { vatRegisteredOn } from "@/lib/documents/vat-registered";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 import { supabaseServer } from "@/lib/supabase/server";
 
 /**
@@ -19,6 +23,33 @@ export async function approveDocumentAction(documentId: string, mode: "approve" 
   for (const f of OCR_FIELDS) {
     const v = form.get(f.key);
     raw[f.key] = typeof v === "string" && v.trim() !== "" ? v.trim() : null;
+  }
+  const supabase = await supabaseServer();
+  const { data: docRow } = await supabase.from("documents").select("doc_type, client_id, document_month").eq("id", documentId).maybeSingle();
+  // A sale or purchase reviewed in the invoice-style Figures: the stored amounts are worked
+  // out here again from what was typed (VATable lines VAT inclusive), never taken from the form.
+  const side = docRow?.doc_type === "sales_invoice" ? "sales" : docRow?.doc_type === "purchase_receipt" ? "purchase" : null;
+  let figures: FigureInputs | null = null;
+  if (side && form.get(FIG.layout) === "invoice") {
+    const vatRegistered = await vatRegisteredOn(supabase, docRow!.client_id, normalizeFields({ date: raw.date }).date ?? docRow!.document_month);
+    const shownVat = form.get(FIG.vatRegistered) === "1";
+    // A non-VAT client's lines cannot be split into VAT lines here: ask for them.
+    if (vatRegistered && !shownVat) {
+      return { error: "The client is VAT-registered on this date, but the form showed one gross line (the date moved into its VAT registration). Ask the Owner: the VAT lines cannot be worked out from a gross amount." };
+    }
+    const read = figureInputsFromForm((k) => {
+      const v = form.get(k);
+      return typeof v === "string" ? v : null;
+    }, side, shownVat);
+    if ("error" in read) return { error: read.error };
+    figures = read.inputs;
+    // Not VAT-registered on this date (the date moved out of its VAT registration): the lines become one gross amount.
+    if (shownVat && !vatRegistered) figures = { ...figures, vatRegistered: false, gross: figures.noTin ? figures.gross : computeFigures(figures).total };
+    // Goods, services and capital goods may share one receipt: each category's net amount is stored.
+    Object.assign(raw, toStoredFields(figures));
+    raw.no_tin = figures.noTin ? "1" : null;
+    // No invoice or no TIN: the party is not named (and goes on no BIR list).
+    if (figures.noTin) Object.assign(raw, { party_name: null, party_kind: null, party_last_name: null, party_first_name: null, party_middle_name: null, party_tin: null, party_address: null });
   }
   const fields = normalizeFields(raw);
   for (const f of OCR_FIELDS) {
@@ -39,9 +70,44 @@ export async function approveDocumentAction(documentId: string, mode: "approve" 
   } catch {
     codes = null;
   }
-  const supabase = await supabaseServer();
+  if (codes && (typeof codes !== "object" || Array.isArray(codes))) codes = null;
+  // The account-title rows: shape checked here, then each on a tax line this document has.
+  if (codes) {
+    const parsed = parseAllocations(codes.allocations);
+    if ("error" in parsed) return { error: parsed.error };
+    codes.allocations = parsed.allocations;
+    if (figures) {
+      const lines = new Set(taxLineOptions(figures).map((o) => o.portion));
+      if (parsed.allocations.some((a) => !lines.has(a.portion))) return { error: "An account title is on a tax line this document does not have: choose its tax line again." };
+    }
+  }
+  // Invoice-style Figures: each line's tax code is fixed by the line (looked up again here);
+  // the withholding and VAT-withheld codes are the ones chosen, and the ATC follows the code.
+  if (figures && codes) {
+    const booksOnly = Boolean(codes.allocations?.some((a) => a.portion === "books_only"));
+    const wanted = [...new Set([...portionCodes(figures).map((p) => p.code), ...(booksOnly ? ["BO"] : [])])];
+    const picked = [codes.withholding_code_id, codes.vat_withholding_code_id].filter((x): x is string => typeof x === "string" && UUID.test(x));
+    const [{ data: byCode, error: codeError }, { data: byId }] = await Promise.all([
+      supabase.from("tax_codes").select("id, code").in("code", wanted).eq("active", true),
+      picked.length ? supabase.from("tax_codes").select("id, kind, atc").in("id", picked) : Promise.resolve({ data: [] as { id: string; kind: string; atc: string | null }[] }),
+    ]);
+    if (codeError) return { error: `Could not read the tax codes: ${codeError.message}` };
+    const ids = new Map((byCode ?? []).map((r) => [r.code as string, r.id as string]));
+    const built = buildBooksCodes(figures, (code) => ids.get(code) ?? null, {
+      withholdingCodeId: typeof codes.withholding_code_id === "string" ? codes.withholding_code_id : null,
+      vatWithholdingCodeId: typeof codes.vat_withholding_code_id === "string" ? codes.vat_withholding_code_id : null,
+      booksOnly,
+    });
+    if (built.missing.includes("BO")) return { error: BOOKS_ONLY_MISSING };
+    if (built.missing.length) return { error: `The tax code ${built.missing.join(", ")} is not set up: ask the Owner.` };
+    codes = { ...built.codes, allocations: codes.allocations };
+    if (figures.noTin && figures.side === "sales" && !codes.allocations?.some((a) => a.portion === "books_only")) {
+      return { error: "Put the amount received on an account title (for example Due to Guards): a receipt without an invoice goes to the Books only." };
+    }
+    const wh = (byId ?? []).find((r) => r.id === codes!.withholding_code_id && r.kind === "withholding");
+    if (wh?.atc && Number(fields.withholding ?? 0) > 0) fields.atc = wh.atc;
+  }
   // What the Books and the BIR lists (SLS, SLP, QAP, SAWT) need, checked before anything is approved.
-  const { data: docRow } = await supabase.from("documents").select("doc_type").eq("id", documentId).maybeSingle();
   const inBooks = form.has("ledger_account");
   const missing = missingForApproval(String(fields.doc_type ?? docRow?.doc_type ?? ""), fields, inBooks ? {
     accountId: String(form.get("ledger_account") ?? "") || null,
@@ -55,7 +121,7 @@ export async function approveDocumentAction(documentId: string, mode: "approve" 
   } : null);
   if (missing.length) return { error: missingMessage(missing) };
   // Books clients choose the SLP category once, on the Input VAT tax code: the register follows it.
-  if (codes) {
+  if (codes && !figures) {
     try {
       fields.slp_category = (await slpCategoryFromCodes(supabase, codes)) ?? fields.slp_category ?? null;
     } catch (e) {

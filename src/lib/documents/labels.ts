@@ -56,6 +56,8 @@ export const docStatusLabel: Record<string, string> = {
   returned: "Returned",
   /** A bundled PDF, split into one line per invoice. */
   split: "Split into invoices",
+  /** Returned, then deleted or replaced by the client from the portal; kept on file (migration 20270124000002). */
+  withdrawn: "Withdrawn",
 };
 
 export const docStatusTone = {
@@ -65,6 +67,7 @@ export const docStatusTone = {
   posted: "done",
   returned: "blocked",
   split: "done",
+  withdrawn: "neutral",
 } as const;
 
 /** Invoices and receipts are "Invoice n of N"; 2307s are "Form n of N". */

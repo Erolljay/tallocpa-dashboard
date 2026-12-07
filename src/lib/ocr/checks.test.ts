@@ -35,6 +35,13 @@ describe("normalizing what OCR read", () => {
     expect(normalizeFields({ date: "2026-11-10" })).toMatchObject({ date: "2026-11-10" });
     expect(normalizeFields({ date: "sometime" })).toMatchObject({ date: null });
   });
+  it("keeps the No invoice / no TIN flag as \"1\" or null", () => {
+    expect(normalizeFields({ no_tin: "1" }).no_tin).toBe("1");
+    expect(normalizeFields({ no_tin: "on" }).no_tin).toBe("1");
+    expect(normalizeFields({ no_tin: "0" }).no_tin).toBeNull();
+    expect(normalizeFields({ no_tin: null }).no_tin).toBeNull();
+    expect(normalizeFields({}).no_tin).toBeNull();
+  });
   it("rejects provider output in the wrong shape", () => {
     expect(ocrOutputSchema.safeParse({ fields: { total: 5 }, confidence: { total: 0.9 } }).success).toBe(true);
     expect(ocrOutputSchema.safeParse({ total: 5 }).success).toBe(false);

@@ -165,7 +165,8 @@ async function registerLines(db: Queryable, clientId: string, from: string, to: 
  */
 async function booksSales(db: Queryable, clientId: string, from: string, to: string) {
   const { rows } = await db.query<{ party_name: string; party_tin: string | null; subtotal: string; withholding: string; supported: boolean }>(
-    `select party_name, party_tin, subtotal::text, withholding::text, cwt_document_id is not null as supported
+    // Lines coded Not for BIR (books_only) are not sales (migration 20270124000001).
+    `select party_name, party_tin, (subtotal - books_only)::text as subtotal, withholding::text, cwt_document_id is not null as supported
      from public.book_invoices
      where client_id = $1 and kind = 'sales' and voided_at is null and issue_date between $2::date and $3::date
      limit 20000`,
