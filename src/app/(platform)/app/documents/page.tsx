@@ -18,6 +18,11 @@ import { supabaseServer } from "@/lib/supabase/server";
 import { cx } from "@/utils/cx";
 import { ClientSelect, PeriodFilter } from "./filters";
 import { ApprovedReview, type ApprovedRow } from "./approved-review";
+import { PayrollAlphalist, type PayrollRegisterRow } from "./payroll-alphalist";
+import { registerFigures, registerSearchText, registerTotals, type RegisterSide } from "@/lib/documents/register-figures";
+import { loadPayrollContext } from "@/lib/payroll/load";
+import { buildYear, sortName } from "@/lib/payroll/year";
+import { alphaCols, buildAlphalist } from "@/lib/payroll/alphalist";
 import { PendingReview, type PendingRow } from "./pending-review";
 import { periodRange } from "./period";
 
@@ -177,7 +182,7 @@ async function Documents({ searchParams }: Pick<PageProps<"/app/documents">, "se
 
   const link = (over: Record<string, string>) => {
     const p = new URLSearchParams();
-    const base: Record<string, string> = { client: clientId, tab, view, period: range?.key ?? "", from: one(sp.from), to: one(sp.to), sort: sort === "name" ? "" : sort, show: "", page: "" };
+    const base: Record<string, string> = { client: clientId, tab, view, period: range?.key ?? "", from: one(sp.from), to: one(sp.to), sort: sort === "name" ? "" : sort, show: "", page: "", kind: "", q: "", sched: "" };
     for (const [k, v] of Object.entries({ ...base, ...over })) if (v && !(k === "tab" && v === "sales") && !(k === "view" && v === "waiting") && !((k === "from" || k === "to") && (over.period ?? base.period) !== "custom")) p.set(k, v);
     const s = p.toString();
     return s ? `/app/documents?${s}` : "/app/documents";
@@ -210,7 +215,7 @@ async function Documents({ searchParams }: Pick<PageProps<"/app/documents">, "se
         {STREAM_KEYS.map((k) => [k, STREAMS[k].label, streamCounts.get(k) ?? 0] as const).map(([t, label, count]) => (
           <Link
             key={t}
-            href={link({ tab: t, page: "", show: "" })}
+            href={link({ tab: t, page: "", show: "", kind: "", q: "", sched: "" })}
             aria-current={tab === t ? "page" : undefined}
             className={cx(
               "-mb-px inline-flex items-center gap-2.5 border-b-2 px-2.5 py-2 whitespace-nowrap transition-colors duration-150",
@@ -236,18 +241,28 @@ async function Documents({ searchParams }: Pick<PageProps<"/app/documents">, "se
 
       {!client ? (
         <ClientList clients={clients} view={view} sort={sort} link={link} counts={pendingCounts} waiting={waitingOf} complete={await confirmedMonths(supabase, clients.map((c) => c.id))} />
-      ) : view === "approved" ? (
+      ) : view === "approved" && tab === "payroll" ? (
         <Suspense fallback={<Skeleton rows={6} />}>
-          <ApprovedTable
-            ids={approvedRows.filter((r) => r.client_id === clientId).map((r) => r.id)}
-            clientId={clientId}
-            canMove={canMove}
-            fyeMonth={fyeMonth}
-            show={SHOWS.find((x) => x === one(sp.show)) ?? "all"}
-            page={Math.max(1, Number(one(sp.page)) || 1)}
-            link={link}
-          />
+          <PayrollRegister clientId={clientId} range={range} today={manilaToday()} schedule={one(sp.sched)} q={one(sp.q)} link={link} />
         </Suspense>
+      ) : view === "approved" ? (
+        <div data-wide>
+          <Suspense fallback={<Skeleton rows={6} />}>
+            <ApprovedTable
+              ids={approvedRows.filter((r) => r.client_id === clientId).map((r) => r.id)}
+              clientId={clientId}
+              tab={tab}
+              range={range}
+              canMove={canMove}
+              fyeMonth={fyeMonth}
+              show={SHOWS.find((x) => x === one(sp.show)) ?? "all"}
+              kind={one(sp.kind)}
+              q={one(sp.q)}
+              page={Math.max(1, Number(one(sp.page)) || 1)}
+              link={link}
+            />
+          </Suspense>
+        </div>
       ) : tab === "payroll" ? (
         <PayrollPending rows={rows} submissions={submissions} clientId={clientId} />
       ) : (
@@ -511,27 +526,49 @@ type Show = (typeof SHOWS)[number];
 const APPROVED_PAGE = 200;
 
 /**
- * Approved documents of one client and stream, newest first, a page at a time. Each one's
- * place in the Books is worked out for the whole period (document_books_status, 2,000 at a
- * time), so the counts and the Needs attention filter cover every page.
+ * Approved documents of one client and stream as a register (SLS + SAWT, SLP + QAP), newest
+ * approved first, a page at a time. The approved figures of every document in the period are
+ * read once (light: no files), so the search, the kind filter, the Books-status filter and
+ * the column totals cover every page; each one's place in the Books is worked out for the
+ * whole period (document_books_status, 2,000 at a time).
  */
-async function ApprovedTable({ ids, clientId, canMove, fyeMonth, show, page, link }: { ids: string[]; clientId: string; canMove: boolean; fyeMonth: number; show: Show; page: number; link: (o: Record<string, string>) => string }) {
+async function ApprovedTable({ ids, clientId, tab, range, canMove, fyeMonth, show, kind, q, page, link }: { ids: string[]; clientId: string; tab: Tab; range: ReturnType<typeof periodRange>; canMove: boolean; fyeMonth: number; show: Show; kind: string; q: string; page: number; link: (o: Record<string, string>) => string }) {
   const supabase = await supabaseServer();
+  const side: RegisterSide = tab === "purchases" ? "purchases" : "sales";
+  const types = STREAMS[tab].types as readonly DocType[];
+  let lightQuery = supabase.from("documents").select("id, doc_type, created_at, extractions(approved_at, approved_fields)").eq("client_id", clientId).in("doc_type", [...types]).eq("status", "posted").limit(10000);
+  if (range) lightQuery = lightQuery.gte("period", range.from).lte("period", range.to);
   const statusOf = new Map<string, BooksStatusRow>();
-  for (let i = 0; i < ids.length; i += 2000) {
-    const { data: part } = await supabase.rpc("document_books_status", { p_documents: ids.slice(i, i + 2000) });
-    for (const x of (part ?? []) as BooksStatusRow[]) statusOf.set(x.document_id, x);
-  }
-  const counts = statusCounts(ids.map((id) => statusOf.get(id)?.status ?? null));
-  const shownIds = ids.filter((id) => {
-    const st = statusOf.get(id)?.status;
-    if (show === "attention") return Boolean(st && BOOKS_STATUS[st].attention);
-    if (show === "agrees") return st === "agrees" || st === "matched" || st === "in_books";
+  const [{ data: lightData, error: lightError }] = await Promise.all([
+    lightQuery,
+    (async () => {
+      for (let i = 0; i < ids.length; i += 2000) {
+        const { data: part } = await supabase.rpc("document_books_status", { p_documents: ids.slice(i, i + 2000) });
+        for (const x of (part ?? []) as BooksStatusRow[]) statusOf.set(x.document_id, x);
+      }
+    })(),
+  ]);
+  if (lightError) throw lightError;
+  type Light = { id: string; doc_type: DocType; created_at: string; extractions: { approved_at: string | null; approved_fields: Record<string, string | null> | null } | null };
+  const known = new Set(ids);
+  const light = ((lightData ?? []) as unknown as Light[])
+    .filter((r) => known.has(r.id))
+    .sort((a, b) => (b.extractions?.approved_at ?? b.created_at).localeCompare(a.extractions?.approved_at ?? a.created_at));
+  const counts = statusCounts(light.map((r) => statusOf.get(r.id)?.status ?? null));
+  const kindKey = types.includes(kind as DocType) ? (kind as DocType) : "";
+  const needle = q.trim().toLowerCase();
+  const kept = light.filter((r) => {
+    const st = statusOf.get(r.id)?.status;
+    if (show === "attention" && !(st && BOOKS_STATUS[st].attention)) return false;
+    if (show === "agrees" && !(st === "agrees" || st === "matched" || st === "in_books")) return false;
+    if (kindKey && r.doc_type !== kindKey) return false;
+    if (needle && !registerSearchText(r.extractions?.approved_fields ?? {}).includes(needle)) return false;
     return true;
   });
-  const pages = Math.max(1, Math.ceil(shownIds.length / APPROVED_PAGE));
+  const totals = registerTotals(kept.map((r) => registerFigures(r.doc_type, r.extractions?.approved_fields ?? {}, side)));
+  const pages = Math.max(1, Math.ceil(kept.length / APPROVED_PAGE));
   const at = Math.min(page, pages);
-  const pageIds = shownIds.slice((at - 1) * APPROVED_PAGE, at * APPROVED_PAGE);
+  const pageIds = kept.slice((at - 1) * APPROVED_PAGE, at * APPROVED_PAGE).map((r) => r.id);
   // The page's documents, in chunks that keep the request short.
   const rows: Row[] = [];
   for (let i = 0; i < pageIds.length; i += 100) {
@@ -539,16 +576,39 @@ async function ApprovedTable({ ids, clientId, canMove, fyeMonth, show, page, lin
     if (error) throw error;
     rows.push(...((part ?? []) as unknown as Row[]));
   }
+  // Moved out of this period to a later one (as the client asked): listed apart, below, and kept out
+  // of the totals; they are reported in the month they moved to.
+  let movedOut: Row[] = [];
+  if (range) {
+    const { data: moved, error: movedError } = await supabase
+      .from("documents")
+      .select(ROW_SELECT)
+      .eq("client_id", clientId)
+      .in("doc_type", [...types])
+      .eq("status", "posted")
+      .gte("deferred_from", range.from)
+      .lte("deferred_from", range.to)
+      .gt("document_month", range.to)
+      .order("document_month")
+      .limit(1000);
+    if (movedError) throw movedError;
+    movedOut = ((moved ?? []) as unknown as Row[]).filter((r) => {
+      const f = r.extractions?.approved_fields ?? {};
+      if (kindKey && r.doc_type !== kindKey) return false;
+      return !needle || registerSearchText(f).includes(needle);
+    });
+  }
   const { data } = await supabase
     .from("filing_instances")
     .select("id, client_id, form, period_label, period_start, period_end, status")
     .eq("client_id", clientId)
     .in("status", LOCKED_STATUSES);
   const filings = (data ?? []) as LockFiling[];
-  const inBundle = await bundleLabels(supabase, rows);
-  const sorted = [...rows].sort((a, b) => (b.extractions?.approved_at ?? b.created_at).localeCompare(a.extractions?.approved_at ?? a.created_at));
+  const inBundle = await bundleLabels(supabase, [...rows, ...movedOut]);
+  const order = new Map(pageIds.map((id, i) => [id, i]));
+  const sorted = [...rows].sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
   // The Books lock of each month shown: a reviewer's lock must be lifted before a document in it moves.
-  const years = [...new Set(rows.map((r) => Number(r.document_month.slice(0, 4))))];
+  const years = [...new Set([...rows, ...movedOut].map((r) => Number(r.document_month.slice(0, 4))))];
   const months = new Map<string, BooksMonthRow>();
   if (canMove) {
     const all = await Promise.all(years.map((y) => booksMonthStatus(clientId, y, supabase).catch(() => [] as BooksMonthRow[])));
@@ -560,10 +620,8 @@ async function ApprovedTable({ ids, clientId, canMove, fyeMonth, show, page, lin
     if (m.status === "unlock_requested") return "requested";
     return m.status === "locked" && m.lock_source === "reviewer" ? "locked" : null;
   };
-  const approved: ApprovedRow[] = sorted.map((r) => {
+  const toRow = (r: Row): ApprovedRow => {
     const f = r.extractions?.approved_fields ?? {};
-    const total = f.total != null && f.total !== "" ? Number(f.total) : null;
-    const num = (v: unknown) => (v != null && v !== "" && !Number.isNaN(Number(v)) ? peso.format(Number(v)) : "—");
     const st = statusOf.get(r.id) ?? null;
     const lock = lockingFiling(r.client_id, r.document_month, filings, lockKind(r.doc_type, f));
     return {
@@ -571,6 +629,8 @@ async function ApprovedTable({ ids, clientId, canMove, fyeMonth, show, page, lin
       approved: when(r.extractions?.approved_at ?? r.created_at),
       label: `${DOC_TYPES[r.doc_type]}${f.number ? ` ${f.number}` : ""}`,
       party: [inBundle.get(r.id), f.party_name ?? r.file_name].filter(Boolean).join(" · "),
+      tin: f.party_tin ? String(f.party_tin) : null,
+      address: f.party_address ? String(f.party_address) : null,
       month: showMonth(r.period),
       flags: [
         ...monthFlags(r),
@@ -578,7 +638,6 @@ async function ApprovedTable({ ids, clientId, canMove, fyeMonth, show, page, lin
         ...(booksOf(r.document_month) === "requested" ? [{ label: "unlock requested", title: "Waiting for the Owner to unlock the month", tone: "warn" as const }] : []),
       ],
       documentMonth: r.document_month,
-      total: total == null || Number.isNaN(total) ? "—" : peso.format(total),
       date: f.date ? String(f.date) : null,
       via: [
         SOURCE_LABELS[r.source] ?? r.source,
@@ -586,24 +645,97 @@ async function ApprovedTable({ ids, clientId, canMove, fyeMonth, show, page, lin
         // A POS day's sales from an Excel file keep their machine.
         f.pos_min ? `POS ${f.pos_min}` : null,
       ].filter(Boolean).join(" · "),
-      vat: num(f.vat),
-      withheld: num(Number(f.withholding ?? 0) + Number(f.vat_withheld ?? 0) || null),
+      figures: registerFigures(r.doc_type, f, side),
       inBooks: st ? { status: st.status, detail: booksSummary(st) } : null,
       lock: lock ? `${lock.form} ${lock.period_label}` : null,
       titled: r.doc_type === "sales_invoice" || r.doc_type === "purchase_receipt",
       books: booksOf(r.document_month),
+      movedTo: r.deferred_from ? { month: showMonth(r.document_month), reason: r.deferred_reason } : null,
     };
-  });
+  };
+  const approved = sorted.map(toRow);
+  const deferred = movedOut.map(toRow);
+  // Every link keeps the other filters; a new filter starts again at page 1.
+  const keep = { show: show === "all" ? "" : show, kind: kindKey, q: q.trim() };
+  const to = (over: Record<string, string>) => link({ ...keep, ...over });
+  const kindsInStream = types.filter((t) => light.some((r) => r.doc_type === t));
+  const hidden = Object.fromEntries([...new URL(to({}), "http://x").searchParams.entries()].filter(([k]) => k !== "q" && k !== "page"));
   return (
     <ApprovedReview
       clientId={clientId}
+      side={side}
       rows={approved}
       canMove={canMove}
       fyeMonth={fyeMonth}
       counts={counts}
-      filters={SHOWS.map((k) => ({ key: k, href: link({ show: k === "all" ? "" : k }), current: k === show }))}
-      paging={{ page: at, pages, shown: shownIds.length, prev: at > 1 ? link({ show: show === "all" ? "" : show, page: String(at - 1) }) : null, next: at < pages ? link({ show: show === "all" ? "" : show, page: String(at + 1) }) : null }}
+      totals={totals}
+      deferred={deferred}
+      deferredTotals={registerTotals(movedOut.map((r) => registerFigures(r.doc_type, r.extractions?.approved_fields ?? {}, side)))}
+      filters={SHOWS.map((k) => ({ key: k, href: to({ show: k === "all" ? "" : k }), current: k === show }))}
+      kinds={[{ key: "", label: "All kinds", href: to({ kind: "" }), current: !kindKey }, ...kindsInStream.map((t) => ({ key: t, label: DOC_TYPES[t], href: to({ kind: t }), current: kindKey === t }))]}
+      search={{ q: q.trim(), hidden, clear: q.trim() ? to({ q: "" }) : null }}
+      paging={{ page: at, pages, shown: kept.length, prev: at > 1 ? to({ page: String(at - 1) }) : null, next: at < pages ? to({ page: String(at + 1) }) : null }}
     />
+  );
+}
+
+/** The payroll year as the 1604-C alphalist reads it: one row per employee, the 2316 figures. */
+async function PayrollRegister({ clientId, range, today, schedule, q, link }: { clientId: string; range: ReturnType<typeof periodRange>; today: string; schedule: string; q: string; link: (o: Record<string, string>) => string }) {
+  const supabase = await supabaseServer();
+  // The calendar year of the period's end (withholding follows the calendar year), through its last month.
+  const end = range ? range.to.slice(0, 10) : today;
+  const year = Number(end.slice(0, 4));
+  const throughMonth = Number(end.slice(5, 7));
+  const payroll = await loadPayrollContext(supabase, clientId, "1604-C", `${year}-01-01`, `${year}-${String(throughMonth).padStart(2, "0")}-01`);
+  const list = buildAlphalist(buildYear(payroll), year);
+  const sched = schedule === "1" || schedule === "2" ? schedule : "";
+  const needle = q.trim().toLowerCase();
+  const rows: PayrollRegisterRow[] = [
+    ...list.schedule1.map((r) => ({ r, s: 1 as const })),
+    ...list.schedule2.map((r) => ({ r, s: 2 as const })),
+  ]
+    .filter(({ s }) => !sched || String(s) === sched)
+    .filter(({ r }) => !needle || `${sortName(r.employee)} ${r.employee.tin ?? ""} ${(r.employee.tin ?? "").replace(/\D/g, "")} ${r.employee.employeeNo ?? ""}`.toLowerCase().includes(needle))
+    .map(({ r, s }) => {
+      const c = alphaCols(r);
+      const e = r.employee;
+      return {
+        id: e.id,
+        schedule: s,
+        name: sortName(e),
+        tin: e.tin ? `${e.tin}${e.tinBranch && e.tinBranch !== "0000" ? `-${e.tinBranch}` : ""}` : null,
+        nationality: (e.nationality || "Filipino").toUpperCase(),
+        status: e.employmentStatus || "R",
+        from: e.hireDate,
+        to: e.separationDate,
+        reason: e.separationReason,
+        substituted: e.substitutedFiling,
+        amounts: { c7a: c.c7a, c7b: c.c7b, c7c: c.c7c, c7d: c.c7d, c7e: c.c7e, c7f: c.c7f, c7g: c.c7g, c7h: c.c7h, c7i: c.c7i, c7j: c.c7j, c12j: c.c12j, c13: c.c13, c14: c.c14, c15a: c.c15a, c15b: c.c15b, c17a: c.c17a, c17b: c.c17b },
+      };
+    });
+  const totals: Record<string, number> = {};
+  for (const r of rows) for (const [k, v] of Object.entries(r.amounts)) totals[k] = (totals[k] ?? 0) + v;
+  const keep = { sched, q: q.trim() };
+  const to = (over: Record<string, string>) => link({ ...keep, ...over });
+  const hidden = Object.fromEntries([...new URL(to({}), "http://x").searchParams.entries()].filter(([k]) => k !== "q"));
+  const asOf = new Date(Date.UTC(year, throughMonth - 1, 1)).toLocaleDateString("en-PH", { month: "long", year: "numeric", timeZone: "UTC" });
+  return (
+    <div data-wide>
+      <PayrollAlphalist
+        rows={rows}
+        totals={totals}
+        year={year}
+        asOf={throughMonth === 12 ? `December ${year}` : asOf}
+        counts={{ all: list.schedule1.length + list.schedule2.length, s1: list.schedule1.length, s2: list.schedule2.length }}
+        schedules={[
+          { key: "", label: "All employees", href: to({ sched: "" }), current: !sched },
+          { key: "1", label: `Schedule 1 · ${list.schedule1.length}`, href: to({ sched: "1" }), current: sched === "1" },
+          { key: "2", label: `Schedule 2 (MWE) · ${list.schedule2.length}`, href: to({ sched: "2" }), current: sched === "2" },
+        ]}
+        search={{ q: q.trim(), hidden, clear: q.trim() ? to({ q: "" }) : null }}
+        yearHref={`/app/clients/${clientId}/payroll/year/${year}`}
+      />
+    </div>
   );
 }
 
