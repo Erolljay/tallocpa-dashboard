@@ -8,12 +8,16 @@ import type { Issue } from "@/lib/ocr/checks";
 import { LOW_CONFIDENCE, OCR_DOC_TYPES, OCR_FIELDS, PARTY_KINDS, PAYMENT_TERMS, SLP_CATEGORY_KEYS, type OcrConfidence, type OcrFields } from "@/lib/ocr/fields";
 import { SLP_CATEGORIES } from "@/lib/register/parts";
 import { Pick, PickInput } from "@/components/books/pick";
-import type { DocumentCodes, PendingTaxCodes } from "@/lib/books/actions";
+import type { AllocationPortion, DocumentCodes, PendingTaxCodes } from "@/lib/books/actions";
 import type { TaxCode } from "@/lib/books/tax-codes";
 import { CODE_SOURCE_LABELS, codesFor, codeTone, PORTION_LABELS, postingChoices } from "@/lib/books/ui";
 import { formatAmount } from "@/lib/returns/money";
 import { missingForApproval } from "@/lib/documents/required";
+import { Checkbox } from "@/components/base/checkbox/checkbox";
+import { cx } from "@/utils/cx";
+import { WALK_IN_NAME } from "@/lib/parties/walk-in";
 import { approveDocumentAction } from "./actions";
+import { InvoiceFigures, useInvoiceFigures } from "./invoice-figures-form";
 
 /** Which document types each slice 4 field applies to (others always show). */
 const ONLY_FOR: Partial<Record<string, readonly string[]>> = {
@@ -70,10 +74,19 @@ export interface Booking {
   taxCodes: TaxCode[];
   /** The invoice in the Books, once posted. */
   inBooks: string | null;
+  /** Approving again: the posted invoice's lines as account-title rows (amounts net of VAT). */
+  rows?: { accountId: string; portion: AllocationPortion; amount: string }[] | null;
+  /** Approving again: the posted invoice's withholding codes and line codes. */
+  postedCodes?: { withholding_code_id: string | null; vat_withholding_code_id: string | null; line_codes: string[] } | null;
 }
 
+/** Shown in the invoice-style Figures of a sale or purchase instead of the generic grid. */
+const FIGURE_KEYS = new Set(["vatable", "vat_exempt", "zero_rated", "vat", "total", "atc", "withholding", "discount", "vat_withheld", "other_deduction", "other_deduction_account", "slp_category", "no_tin"]);
+/** Greyed out when the document has no invoice or no TIN. */
+const PARTY_KEYS = new Set(["party_name", "party_kind", "party_last_name", "party_first_name", "party_middle_name", "party_tin", "party_address"]);
+
 /** The figures beside the image: low-confidence fields highlighted, check warnings inline. */
-export function ReviewForm(props: { documentId: string; docType: string; mode: "approve" | "edit"; fields: OcrFields; confidence: OcrConfidence; issues: Issue[]; canAct: boolean; canRead: boolean; model: string | null; directory?: DirectoryParty | null; booking?: Booking | null }) {
+export function ReviewForm(props: { documentId: string; docType: string; mode: "approve" | "edit"; fields: OcrFields; confidence: OcrConfidence; issues: Issue[]; canAct: boolean; canRead: boolean; model: string | null; directory?: DirectoryParty | null; booking?: Booking | null; vatRegistered?: boolean }) {
   const [state, approve, pending] = useActionState(approveDocumentAction.bind(null, props.documentId, props.mode), {} as DocActionState);
   const [retState, ret, retPending] = useActionState(reviewDocumentAction.bind(null, props.documentId, "return"), {} as DocActionState);
   const [readState, read, readPending] = useActionState(async () => runOcrAction(props.documentId), {} as DocActionState);
@@ -84,7 +97,11 @@ export function ReviewForm(props: { documentId: string; docType: string; mode: "
   const [usedDirectory, setUsedDirectory] = useState(false);
   // Last, first and middle name show only for an individual (the BIR lists need them).
   const [partyKind, setPartyKind] = useState(props.fields.party_kind ?? "");
-  const requiredKeys = new Set(missingForApproval(props.docType, { party_kind: partyKind || null }).map((m) => m.field));
+  // Sales and purchases: the invoice-style Figures (lines in invoice order, codes from the line).
+  const invoiceLayout = props.docType === "sales_invoice" || props.docType === "purchase_receipt";
+  const fig = useInvoiceFigures({ side: props.docType === "sales_invoice" ? "sales" : "purchase", vatRegistered: props.vatRegistered ?? true, fields: props.fields, booking: props.booking });
+  const noTin = invoiceLayout && fig.noTin;
+  const requiredKeys = new Set(missingForApproval(props.docType, { party_kind: partyKind || null, no_tin: noTin ? "1" : null }).map((m) => m.field));
   const dir = props.directory;
   /** Copies the directory's registered name, TIN and address into the party fields. */
   const applyDirectory = () => {
@@ -95,6 +112,17 @@ export function ReviewForm(props: { documentId: string; docType: string; mode: "
     }
     setUsedDirectory(true);
   };
+  /** A sale to walk-in customers: the walk-in name, no TIN, address or person's names (SLS: VARIOUS CUSTOMERS). */
+  const [walkIn, setWalkIn] = useState(false);
+  const applyWalkIn = () => {
+    if (!formRef.current) return;
+    for (const k of ["party_name", "party_tin", "party_address", "party_last_name", "party_first_name", "party_middle_name"]) {
+      const el = formRef.current.elements.namedItem(k);
+      if (el instanceof HTMLInputElement) el.value = k === "party_name" ? WALK_IN_NAME : "";
+    }
+    setPartyKind("");
+    setWalkIn(true);
+  };
 
   return (
     <div className="space-y-4">
@@ -103,8 +131,30 @@ export function ReviewForm(props: { documentId: string; docType: string; mode: "
           <h2 className="text-headline-semibold text-text-primary">Figures</h2>
           <p className="text-caption-1-regular text-text-tertiary">{lowCount ? `${lowCount} field(s) OCR was unsure of are highlighted.` : props.model ? `Read by ${props.model}.` : ""}</p>
         </div>
+        {invoiceLayout && (
+          <div className="space-y-1">
+            <Checkbox isSelected={fig.noTin} onChange={fig.setNoTin} isDisabled={!props.canAct}>
+              {props.docType === "sales_invoice" ? "Not a sale (e.g. acknowledgement receipt)" : "No invoice / no TIN"}
+            </Checkbox>
+            <input type="hidden" name="no_tin" value={fig.noTin ? "1" : ""} />
+            {props.docType === "sales_invoice" && !fig.noTin && (
+              <p className="text-caption-1-regular text-text-tertiary">Walk-in sales with no TIN: leave this unticked and choose Walk-in / Various customers below.</p>
+            )}
+            {fig.noTin && (
+              <p className="text-caption-1-regular text-text-tertiary">
+                {props.docType === "sales_invoice"
+                  ? "An acknowledgement or other receipt that is not a sale: the party is not named and nothing goes to the BIR."
+                  : "The supplier gave no invoice or has no TIN: the party is not named and it goes on no BIR list."}
+              </p>
+            )}
+          </div>
+        )}
         <div className="grid gap-3 sm:grid-cols-2">
           {OCR_FIELDS.map((f) => {
+            if (f.kind === "flag") return null;
+            if (invoiceLayout && FIGURE_KEYS.has(f.key)) return null;
+            // No invoice / no TIN: the party fields stay on screen, greyed out, and are not sent.
+            const off = !props.canAct || (noTin && PARTY_KEYS.has(f.key));
             // Fields the Books and the BIR lists always need for this document (marked *, required on approval).
             const required = props.mode === "approve" && requiredKeys.has(f.key);
             if (f.kind === "person" && partyKind !== "individual") return null;
@@ -122,32 +172,32 @@ export function ReviewForm(props: { documentId: string; docType: string; mode: "
             const id = `f-${f.key}`;
             const wide = f.key === "party_name" || f.key === "party_address";
             return (
-              <div key={f.key} className={`${wide ? "sm:col-span-2" : ""} ${low ? "rounded-lg bg-status-yellow-background p-2" : ""}`}>
+              <div key={f.key} className={cx(wide && "sm:col-span-2", low && "rounded-lg bg-status-yellow-background p-2")}>
                 <Field label={`${f.label}${required ? " *" : ""}${low ? ` · ${Math.round((conf ?? 0) * 100)}% sure` : ""}`} htmlFor={id} error={issue || undefined}>
                   {f.kind === "doc_type" ? (
-                    <Select id={id} name={f.key} defaultValue={props.fields[f.key] ?? ""} disabled={!props.canAct}>
+                    <Select id={id} name={f.key} defaultValue={props.fields[f.key] ?? ""} disabled={off}>
                       <option value="">—</option>
                       {OCR_DOC_TYPES.map((t) => <option key={t} value={t}>{typeLabel[t]}</option>)}
                     </Select>
                   ) : f.kind === "party_kind" ? (
-                    <Select id={id} name={f.key} value={partyKind} onChange={(e) => setPartyKind(e.target.value)} disabled={!props.canAct}>
+                    <Select id={id} name={f.key} value={partyKind} onChange={(e) => setPartyKind(e.target.value)} disabled={off}>
                       <option value="">Not stated (business)</option>
                       {Object.entries(PARTY_KINDS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
                     </Select>
                   ) : f.kind === "slp" ? (
-                    <Select id={id} name={f.key} defaultValue={props.fields[f.key] ?? ""} disabled={!props.canAct}>
+                    <Select id={id} name={f.key} defaultValue={props.fields[f.key] ?? ""} disabled={off}>
                       <option value="">From the account title</option>
                       {SLP_CATEGORY_KEYS.map((k) => <option key={k} value={k}>{SLP_CATEGORIES[k]}</option>)}
                     </Select>
                   ) : f.kind === "payment_account" ? (
-                    <Select id={id} name={f.key} defaultValue={props.fields[f.key] ?? ""} disabled={!props.canAct}>
+                    <Select id={id} name={f.key} defaultValue={props.fields[f.key] ?? ""} disabled={off}>
                       <option value="">Cash (default)</option>
                       {(props.booking?.cashAccounts ?? []).map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
                     </Select>
                   ) : f.kind === "account" ? (
-                    <PickInput id={id} ariaLabel={f.label} name={f.key} defaultValue={props.fields[f.key] ?? null} options={props.booking?.accounts ?? []} noneLabel="None" isDisabled={!props.canAct} />
+                    <PickInput id={id} ariaLabel={f.label} name={f.key} defaultValue={props.fields[f.key] ?? null} options={props.booking?.accounts ?? []} noneLabel="None" isDisabled={off} />
                   ) : f.kind === "terms" ? (
-                    <Select id={id} name={f.key} defaultValue={props.fields[f.key] ?? ""} disabled={!props.canAct}>
+                    <Select id={id} name={f.key} defaultValue={props.fields[f.key] ?? ""} disabled={off}>
                       <option value="">Not stated (cash)</option>
                       {Object.entries(PAYMENT_TERMS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
                     </Select>
@@ -158,7 +208,7 @@ export function ReviewForm(props: { documentId: string; docType: string; mode: "
                       type={f.kind === "date" ? "date" : "text"}
                       inputMode={f.kind === "amount" ? "decimal" : undefined}
                       defaultValue={props.fields[f.key] ?? ""}
-                      disabled={!props.canAct}
+                      disabled={off}
                       required={required}
                       className={f.kind === "amount" ? "text-end tabular-nums" : undefined}
                     />
@@ -168,7 +218,17 @@ export function ReviewForm(props: { documentId: string; docType: string; mode: "
             );
           })}
         </div>
-        {dir && (
+        {props.docType === "sales_invoice" && !noTin && props.canAct && (
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" variant="secondary" size="sm" onClick={applyWalkIn}>
+              {WALK_IN_NAME}
+            </Button>
+            <span className="text-caption-1-regular text-text-tertiary">
+              {walkIn ? "Filled in: no TIN, listed on the SLS as Various customers." : "A sale to customers with no TIN: fills in the customer and clears the TIN."}
+            </span>
+          </div>
+        )}
+        {dir && !noTin && (
           <div className={`rounded-xl p-3 text-body-regular ${dir.warning && !usedDirectory ? "bg-status-yellow-background text-status-yellow-text" : "bg-background-secondary-default text-text-primary"}`}>
             <p>
               <Link href={`/app/parties/${dir.partyId}`} className="font-medium hover:underline">{dir.name}</Link>
@@ -182,13 +242,27 @@ export function ReviewForm(props: { documentId: string; docType: string; mode: "
             )}
           </div>
         )}
-        {props.booking && <BookingFields booking={props.booking} canAct={props.canAct} mode={props.mode} terms={props.fields.payment_terms === "charge" ? "charge" : "cash"} cashAccountId={props.fields.payment_account ?? null} />}
+        {invoiceLayout ? (
+          <InvoiceFigures
+            fig={fig}
+            booking={props.booking}
+            canAct={props.canAct}
+            mode={props.mode}
+            confidence={props.confidence}
+            issueFor={issueFor}
+            terms={props.fields.payment_terms === "charge" ? "charge" : "cash"}
+            cashAccountId={props.fields.payment_account ?? null}
+            otherAccountId={props.fields.other_deduction_account ?? null}
+          />
+        ) : (
+          props.booking && <BookingFields booking={props.booking} canAct={props.canAct} mode={props.mode} terms={props.fields.payment_terms === "charge" ? "charge" : "cash"} cashAccountId={props.fields.payment_account ?? null} />
+        )}
         {props.issues.some((i) => !OCR_FIELDS.some((f) => f.key === i.field)) && (
           <Notice tone="waiting">{props.issues.filter((i) => !OCR_FIELDS.some((f) => f.key === i.field)).map((i) => i.message).join(" ")}</Notice>
         )}
         {props.canAct && (
           <div className="flex flex-wrap items-center gap-3">
-            <Button type="submit" disabled={pending}>{props.mode === "edit" ? (pending ? "Approving again…" : "Approve again") : pending ? "Approving…" : "Approve figures"}</Button>
+            <Button type="submit" disabled={pending || (invoiceLayout && fig.blocking.length > 0)}>{props.mode === "edit" ? (pending ? "Approving again…" : "Approve again") : pending ? "Approving…" : "Approve figures"}</Button>
             {state.error && <Notice tone="blocked">{state.error}</Notice>}
           </div>
         )}
@@ -202,7 +276,7 @@ export function ReviewForm(props: { documentId: string; docType: string; mode: "
               {/\b(0619-E|1601-C|1601-EQ)\b/.test(state.lockedMonth.message) && " The other way is to amend that return: ask for the amendment on the return's page, then approve this document in its own month."}
             </p>
             {state.lockedMonth.canRedate && (
-              <Button type="submit" name="redate" value="1" size="sm" disabled={pending}>
+              <Button type="submit" name="redate" value="1" size="sm" disabled={pending || (invoiceLayout && fig.blocking.length > 0)}>
                 {pending ? "Approving…" : `Approve dated ${fmtDay(state.lockedMonth.openMonth)}`}
               </Button>
             )}
