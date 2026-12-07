@@ -576,17 +576,39 @@ async function ApprovedTable({ ids, clientId, tab, range, canMove, fyeMonth, sho
     if (error) throw error;
     rows.push(...((part ?? []) as unknown as Row[]));
   }
+  // Moved out of this period to a later one (as the client asked): listed apart, below, and kept out
+  // of the totals; they are reported in the month they moved to.
+  let movedOut: Row[] = [];
+  if (range) {
+    const { data: moved, error: movedError } = await supabase
+      .from("documents")
+      .select(ROW_SELECT)
+      .eq("client_id", clientId)
+      .in("doc_type", [...types])
+      .eq("status", "posted")
+      .gte("deferred_from", range.from)
+      .lte("deferred_from", range.to)
+      .gt("document_month", range.to)
+      .order("document_month")
+      .limit(1000);
+    if (movedError) throw movedError;
+    movedOut = ((moved ?? []) as unknown as Row[]).filter((r) => {
+      const f = r.extractions?.approved_fields ?? {};
+      if (kindKey && r.doc_type !== kindKey) return false;
+      return !needle || registerSearchText(f).includes(needle);
+    });
+  }
   const { data } = await supabase
     .from("filing_instances")
     .select("id, client_id, form, period_label, period_start, period_end, status")
     .eq("client_id", clientId)
     .in("status", LOCKED_STATUSES);
   const filings = (data ?? []) as LockFiling[];
-  const inBundle = await bundleLabels(supabase, rows);
+  const inBundle = await bundleLabels(supabase, [...rows, ...movedOut]);
   const order = new Map(pageIds.map((id, i) => [id, i]));
   const sorted = [...rows].sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
   // The Books lock of each month shown: a reviewer's lock must be lifted before a document in it moves.
-  const years = [...new Set(rows.map((r) => Number(r.document_month.slice(0, 4))))];
+  const years = [...new Set([...rows, ...movedOut].map((r) => Number(r.document_month.slice(0, 4))))];
   const months = new Map<string, BooksMonthRow>();
   if (canMove) {
     const all = await Promise.all(years.map((y) => booksMonthStatus(clientId, y, supabase).catch(() => [] as BooksMonthRow[])));
@@ -598,7 +620,7 @@ async function ApprovedTable({ ids, clientId, tab, range, canMove, fyeMonth, sho
     if (m.status === "unlock_requested") return "requested";
     return m.status === "locked" && m.lock_source === "reviewer" ? "locked" : null;
   };
-  const approved: ApprovedRow[] = sorted.map((r) => {
+  const toRow = (r: Row): ApprovedRow => {
     const f = r.extractions?.approved_fields ?? {};
     const st = statusOf.get(r.id) ?? null;
     const lock = lockingFiling(r.client_id, r.document_month, filings, lockKind(r.doc_type, f));
@@ -628,8 +650,11 @@ async function ApprovedTable({ ids, clientId, tab, range, canMove, fyeMonth, sho
       lock: lock ? `${lock.form} ${lock.period_label}` : null,
       titled: r.doc_type === "sales_invoice" || r.doc_type === "purchase_receipt",
       books: booksOf(r.document_month),
+      movedTo: r.deferred_from ? { month: showMonth(r.document_month), reason: r.deferred_reason } : null,
     };
-  });
+  };
+  const approved = sorted.map(toRow);
+  const deferred = movedOut.map(toRow);
   // Every link keeps the other filters; a new filter starts again at page 1.
   const keep = { show: show === "all" ? "" : show, kind: kindKey, q: q.trim() };
   const to = (over: Record<string, string>) => link({ ...keep, ...over });
@@ -644,6 +669,8 @@ async function ApprovedTable({ ids, clientId, tab, range, canMove, fyeMonth, sho
       fyeMonth={fyeMonth}
       counts={counts}
       totals={totals}
+      deferred={deferred}
+      deferredTotals={registerTotals(movedOut.map((r) => registerFigures(r.doc_type, r.extractions?.approved_fields ?? {}, side)))}
       filters={SHOWS.map((k) => ({ key: k, href: to({ show: k === "all" ? "" : k }), current: k === show }))}
       kinds={[{ key: "", label: "All kinds", href: to({ kind: "" }), current: !kindKey }, ...kindsInStream.map((t) => ({ key: t, label: DOC_TYPES[t], href: to({ kind: t }), current: kindKey === t }))]}
       search={{ q: q.trim(), hidden, clear: q.trim() ? to({ q: "" }) : null }}

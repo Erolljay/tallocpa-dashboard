@@ -37,6 +37,8 @@ export interface ApprovedRow {
   figures: RegisterFigures;
   /** Its place in the Books (document_books_status); null when it could not be read. */
   inBooks: { status: BooksStatus; detail: string } | null;
+  /** Moved to a later period (deferred): the month it is now reported in, and why. */
+  movedTo: { month: string; reason: string | null } | null;
 }
 
 type Filter = "all" | "attention" | "agrees";
@@ -112,6 +114,8 @@ export function ApprovedReview({
   fyeMonth = 12,
   counts,
   totals,
+  deferred = [],
+  deferredTotals = {},
   filters,
   kinds,
   search,
@@ -127,6 +131,9 @@ export function ApprovedReview({
   counts: Counts;
   /** Each amount column's total, for everything the filters keep (every page). */
   totals: Record<string, number>;
+  /** Moved out of this period to a later one: listed below the register, out of its totals. */
+  deferred?: ApprovedRow[];
+  deferredTotals?: Record<string, number>;
   /** The Books-status filters as links, the current one marked. */
   filters: { key: Filter; href: string; current: boolean }[];
   /** The document kinds of the stream as links (all, Sales Invoices, 2307s…). */
@@ -161,8 +168,8 @@ export function ApprovedReview({
           <>
             <Link href={`/app/documents/${r.id}`} className="font-medium text-button-ghost-foreground hover:underline">{r.label}</Link>
             <p className="text-caption-1-regular text-text-tertiary">
-              {r.month}
-              {r.flags.map((x) => (
+              {r.movedTo ? `Moved to ${r.movedTo.month}${r.movedTo.reason ? `: ${r.movedTo.reason}` : ""}` : r.month}
+              {!r.movedTo && r.flags.map((x) => (
                 <span key={x.label} title={x.title} className={cx("ms-1", x.tone === "bad" ? "text-text-error-primary" : "text-status-yellow-text")}>{x.label}</span>
               ))}
             </p>
@@ -207,6 +214,77 @@ export function ApprovedReview({
         return amountText((f as unknown as Record<string, number>)[key] ?? 0);
     }
   };
+  const table = (list: ApprovedRow[], ticks: boolean, foot?: Record<string, number>) => (
+            <div className="-mx-2 overflow-x-auto px-2">
+              <table className="w-full text-body-regular">
+                <thead className="text-body-medium text-text-tertiary">
+                  <tr>
+                    {ticks && (
+                      <th scope="col" className="w-8 pb-2 text-start align-bottom">
+                        <input
+                          type="checkbox"
+                          aria-label="Select every open sale and purchase shown"
+                          checked={allOn}
+                          disabled={all.length === 0}
+                          onChange={(e) => setSelected(e.target.checked ? new Set(all.map((r) => r.id)) : new Set())}
+                          className="size-4 accent-accent-600"
+                        />
+                      </th>
+                    )}
+                    {visible.map((c) => (
+                      <th key={c.key} scope="col" className={cx("px-2 pb-2 align-bottom", c.amount || c.key === "open" ? "text-end" : "text-start", c.amount && "whitespace-nowrap")}>
+                        {c.key === "open" ? <span className="sr-only">Open</span> : c.label}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {list.map((r) => (
+                    <tr key={r.id} className="border-t border-separator-border align-top transition-colors duration-150 hover:bg-background-secondary-hover">
+                      {ticks && (
+                        <td className="py-2 pe-2">
+                          <input
+                            type="checkbox"
+                            aria-label={`Select ${r.label}`}
+                            checked={selected.has(r.id) && tickable(r)}
+                            disabled={!tickable(r)}
+                            onChange={(e) => toggleRow(r.id, e.target.checked)}
+                            className="size-4 accent-accent-600"
+                          />
+                        </td>
+                      )}
+                      {visible.map((c) => (
+                        <td
+                          key={c.key}
+                          className={cx(
+                            "px-2 py-2",
+                            c.amount ? "text-end whitespace-nowrap tabular-nums text-text-primary" : "text-text-secondary",
+                            (c.key === "date" || c.key === "tin" || c.key === "approved" || c.key === "atc" || c.key === "rate") && "whitespace-nowrap tabular-nums",
+                            c.key === "doc" && "min-w-40 text-text-primary",
+                            c.key === "open" && "text-end whitespace-nowrap",
+                          )}
+                        >
+                          {cell(r, c.key)}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+                {foot && (
+                  <tfoot>
+                    <tr className="border-t-2 border-separator-border text-body-medium text-text-primary">
+                      {ticks && <td />}
+                      {visible.map((c) => (
+                        <td key={c.key} className={cx("px-2 py-2", c.amount && "text-end whitespace-nowrap tabular-nums")}>
+                          {c.amount ? amountText(foot[c.key] ?? 0) : c.key === "doc" ? "Total" : null}
+                        </td>
+                      ))}
+                    </tr>
+                  </tfoot>
+                )}
+              </table>
+            </div>
+  );
   const chip = (current: boolean) =>
     cx(
       "inline-flex min-h-9 items-center rounded-full border px-3 text-caption-1-medium whitespace-nowrap transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring",
@@ -254,63 +332,7 @@ export function ApprovedReview({
         ) : (
           <>
             {canMove && <MoveBar clientId={clientId} selected={picked.map((r) => ({ id: r.id, month: r.documentMonth, label: r.label, books: r.books }))} approved fyeMonth={fyeMonth} />}
-            <div className="-mx-2 overflow-x-auto px-2">
-              <table className="w-full text-body-regular">
-                <thead className="text-body-medium text-text-tertiary">
-                  <tr>
-                    {canMove && (
-                      <th scope="col" className="w-8 pb-2 text-start align-bottom">
-                        <input
-                          type="checkbox"
-                          aria-label="Select every open sale and purchase shown"
-                          checked={allOn}
-                          disabled={all.length === 0}
-                          onChange={(e) => setSelected(e.target.checked ? new Set(all.map((r) => r.id)) : new Set())}
-                          className="size-4 accent-accent-600"
-                        />
-                      </th>
-                    )}
-                    {visible.map((c) => (
-                      <th key={c.key} scope="col" className={cx("px-2 pb-2 align-bottom", c.amount || c.key === "open" ? "text-end" : "text-start", c.amount && "whitespace-nowrap")}>
-                        {c.key === "open" ? <span className="sr-only">Open</span> : c.label}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((r) => (
-                    <tr key={r.id} className="border-t border-separator-border align-top transition-colors duration-150 hover:bg-background-secondary-hover">
-                      {canMove && (
-                        <td className="py-2 pe-2">
-                          <input
-                            type="checkbox"
-                            aria-label={`Select ${r.label}`}
-                            checked={selected.has(r.id) && tickable(r)}
-                            disabled={!tickable(r)}
-                            onChange={(e) => toggleRow(r.id, e.target.checked)}
-                            className="size-4 accent-accent-600"
-                          />
-                        </td>
-                      )}
-                      {visible.map((c) => (
-                        <td
-                          key={c.key}
-                          className={cx(
-                            "px-2 py-2",
-                            c.amount ? "text-end whitespace-nowrap tabular-nums text-text-primary" : "text-text-secondary",
-                            (c.key === "date" || c.key === "tin" || c.key === "approved" || c.key === "atc" || c.key === "rate") && "whitespace-nowrap tabular-nums",
-                            c.key === "doc" && "min-w-40 text-text-primary",
-                            c.key === "open" && "text-end whitespace-nowrap",
-                          )}
-                        >
-                          {cell(r, c.key)}
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            {table(rows, canMove)}
             {paging.pages > 1 && (
               <nav aria-label="Pages" className="mt-3 flex flex-wrap items-center gap-3">
                 {paging.prev ? <Link href={paging.prev} className="text-body-medium text-button-ghost-foreground hover:underline">Previous</Link> : <span className="text-body-regular text-text-tertiary">Previous</span>}
@@ -324,6 +346,14 @@ export function ApprovedReview({
           </>
         )}
       </Card>
+      {deferred.length > 0 && (
+        <Card title={`Deferred to a later period (${deferred.length})`}>
+          <p className="mb-3 text-body-regular text-text-secondary">
+            Moved out of this period as the client asked. They are not in the totals above: each is reported in the month it moved to.
+          </p>
+          {table(deferred, false, deferredTotals)}
+        </Card>
+      )}
     </div>
   );
 }
