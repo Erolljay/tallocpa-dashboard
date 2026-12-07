@@ -15,6 +15,7 @@ import { formatAmount } from "@/lib/returns/money";
 import { missingForApproval } from "@/lib/documents/required";
 import { Checkbox } from "@/components/base/checkbox/checkbox";
 import { cx } from "@/utils/cx";
+import { WALK_IN_NAME } from "@/lib/parties/walk-in";
 import { approveDocumentAction } from "./actions";
 import { InvoiceFigures, useInvoiceFigures } from "./invoice-figures-form";
 
@@ -111,6 +112,17 @@ export function ReviewForm(props: { documentId: string; docType: string; mode: "
     }
     setUsedDirectory(true);
   };
+  /** A sale to walk-in customers: the walk-in name, no TIN, address or person's names (SLS: VARIOUS CUSTOMERS). */
+  const [walkIn, setWalkIn] = useState(false);
+  const applyWalkIn = () => {
+    if (!formRef.current) return;
+    for (const k of ["party_name", "party_tin", "party_address", "party_last_name", "party_first_name", "party_middle_name"]) {
+      const el = formRef.current.elements.namedItem(k);
+      if (el instanceof HTMLInputElement) el.value = k === "party_name" ? WALK_IN_NAME : "";
+    }
+    setPartyKind("");
+    setWalkIn(true);
+  };
 
   return (
     <div className="space-y-4">
@@ -122,9 +134,12 @@ export function ReviewForm(props: { documentId: string; docType: string; mode: "
         {invoiceLayout && (
           <div className="space-y-1">
             <Checkbox isSelected={fig.noTin} onChange={fig.setNoTin} isDisabled={!props.canAct}>
-              No invoice / no TIN
+              {props.docType === "sales_invoice" ? "Not a sale (e.g. acknowledgement receipt)" : "No invoice / no TIN"}
             </Checkbox>
             <input type="hidden" name="no_tin" value={fig.noTin ? "1" : ""} />
+            {props.docType === "sales_invoice" && !fig.noTin && (
+              <p className="text-caption-1-regular text-text-tertiary">Walk-in sales with no TIN: leave this unticked and choose Walk-in / Various customers below.</p>
+            )}
             {fig.noTin && (
               <p className="text-caption-1-regular text-text-tertiary">
                 {props.docType === "sales_invoice"
@@ -203,6 +218,16 @@ export function ReviewForm(props: { documentId: string; docType: string; mode: "
             );
           })}
         </div>
+        {props.docType === "sales_invoice" && !noTin && props.canAct && (
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" variant="secondary" size="sm" onClick={applyWalkIn}>
+              {WALK_IN_NAME}
+            </Button>
+            <span className="text-caption-1-regular text-text-tertiary">
+              {walkIn ? "Filled in: no TIN, listed on the SLS as Various customers." : "A sale to customers with no TIN: fills in the customer and clears the TIN."}
+            </span>
+          </div>
+        )}
         {dir && !noTin && (
           <div className={`rounded-xl p-3 text-body-regular ${dir.warning && !usedDirectory ? "bg-status-yellow-background text-status-yellow-text" : "bg-background-secondary-default text-text-primary"}`}>
             <p>
