@@ -93,8 +93,8 @@ async function Documents({ searchParams }: Pick<PageProps<"/app/documents">, "se
   const me = await requireStaff();
   const owner = me.staff.role === "owner";
   const sp = await searchParams;
-  // Inbox tabs: one per intake stream (Sales, Purchases & Expenses, Payroll, Other), each
-  // with "Waiting approval" and "Approved". The old ?tab=approved opens Sales, Approved.
+  // Inbox tabs: one per intake stream (Sales, Purchases & Expenses, Payroll, Other). Pending
+  // or Approved is picked in the sidebar, under Inbox (?view). The old ?tab=approved opens Sales, Approved.
   const tabParam = one(sp.tab);
   const tab: Tab = STREAM_KEYS.find((k) => k === tabParam) ?? "sales";
   const view: View = tabParam === "approved" || one(sp.view) === "approved" ? "approved" : "waiting";
@@ -154,9 +154,6 @@ async function Documents({ searchParams }: Pick<PageProps<"/app/documents">, "se
   const waitingRows = pendingAll.filter((r) => streamOf(r.doc_type) === tab);
   const approvedRows = ((approvedRes.data ?? []) as { id: string; client_id: string }[]).filter((r) => ids.has(r.client_id));
   const rows = waitingRows;
-  const inClient = (list: { client_id: string }[]) => (clientId ? list.filter((r) => r.client_id === clientId) : list).length;
-  const subs = tab === "payroll" ? inClient(submissions) : 0;
-  const viewCounts: Record<View, number> = { waiting: inClient(waitingRows) + subs + inClient(filesInTab), approved: inClient(approvedRows) };
 
   // Waiting per stream (the tab counts) and per client in the open tab (the client list).
   const streamCounts = new Map<Stream, number>(STREAM_KEYS.map((k) => [k, 0]));
@@ -189,8 +186,14 @@ async function Documents({ searchParams }: Pick<PageProps<"/app/documents">, "se
   return (
     <>
       <PageHeader
-        title="Inbox"
-        description={client ? `${client.name}: what came in, waiting for approval or approved.` : "Everything clients sent, by kind. OCR reads each receipt; check the figures, then approve it into the Books or return it to the client."}
+        title={view === "approved" ? "Inbox · Approved" : "Inbox · Pending"}
+        description={
+          view === "approved"
+            ? `${client ? `${client.name}: w` : "W"}hat was approved into the Books, by kind.`
+            : client
+              ? `${client.name}: what came in and waits for approval, by kind.`
+              : "Everything clients sent, by kind. OCR reads each receipt; check the figures, then approve it into the Books or return it to the client."
+        }
         actions={
           <>
             <ClientSelect form={FORM_ID} value={clientId} clients={clients} />
@@ -207,7 +210,7 @@ async function Documents({ searchParams }: Pick<PageProps<"/app/documents">, "se
         {STREAM_KEYS.map((k) => [k, STREAMS[k].label, streamCounts.get(k) ?? 0] as const).map(([t, label, count]) => (
           <Link
             key={t}
-            href={link({ tab: t, view: "waiting" })}
+            href={link({ tab: t, page: "", show: "" })}
             aria-current={tab === t ? "page" : undefined}
             className={cx(
               "-mb-px inline-flex items-center gap-2.5 border-b-2 px-2.5 py-2 whitespace-nowrap transition-colors duration-150",
@@ -222,8 +225,6 @@ async function Documents({ searchParams }: Pick<PageProps<"/app/documents">, "se
           </Link>
         ))}
       </nav>
-
-      <ViewSwitch view={view} counts={viewCounts} link={link} />
 
       <form id={FORM_ID} role="search" className="mb-6">
         {tab !== "sales" && <input type="hidden" name="tab" value={tab} />}
@@ -261,30 +262,6 @@ async function Documents({ searchParams }: Pick<PageProps<"/app/documents">, "se
   );
 }
 
-/** "Waiting approval" and "Approved" inside a stream tab: BoardUI's segmented control, as links. */
-function ViewSwitch({ view, counts, link }: { view: View; counts: Record<View, number>; link: (o: Record<string, string>) => string }) {
-  const items: [View, string][] = [["waiting", "Waiting approval"], ["approved", "Approved"]];
-  return (
-    <nav aria-label="Approval" className="mb-4 inline-flex items-start gap-0.5 rounded-2lg bg-segmented-control-background p-1">
-      {items.map(([v, label]) => (
-        <Link
-          key={v}
-          href={link({ view: v })}
-          aria-current={view === v ? "page" : undefined}
-          className={cx(
-            "inline-flex items-center gap-2 rounded-md px-2.5 py-1 whitespace-nowrap transition-colors duration-200 ease",
-            "outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring",
-            view === v ? "bg-segmented-control-selected-background text-body-medium text-text-primary shadow-2xs" : "text-body-regular text-text-secondary hover:text-text-primary",
-          )}
-        >
-          {label}
-          <span className="text-caption-1-medium tabular-nums text-text-tertiary">{counts[v]}</span>
-        </Link>
-      ))}
-    </nav>
-  );
-}
-
 /** Open months each client confirmed as complete in the portal (P1): staff can start before the cutoff. */
 async function confirmedMonths(supabase: Awaited<ReturnType<typeof supabaseServer>>, ids: string[]): Promise<Map<string, string[]>> {
   if (ids.length === 0) return new Map();
@@ -306,7 +283,7 @@ function ClientList({ clients, view, sort, link, counts, waiting: byClient, comp
   });
   const waiting = view === "waiting";
   const countLabel = waiting ? "Waiting" : "Approved";
-  // Waiting approval: clients with something waiting first, on their own; the rest listed apart below.
+  // Pending: clients with something waiting first, on their own; the rest listed apart below.
   const pending = waiting ? sorted.filter((c) => n(c.id) > 0) : sorted;
   const clear = waiting ? sorted.filter((c) => n(c.id) === 0) : [];
 
