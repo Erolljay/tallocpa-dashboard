@@ -1,18 +1,47 @@
 "use client";
 
 import { useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Pick } from "@/components/books/pick";
 import { Button, Input, Select } from "@/components/ui";
 import { PERIODS, type PeriodKey } from "./period";
 
-/** Header client picker. It belongs to the filter form below (by `form` id) and applies on change. */
+/**
+ * Header client picker: type part of a name and the list narrows to the matching
+ * clients; "All clients" is the first row. Picking one opens the Inbox for that
+ * client only, keeping the stream tab, view, period and sort; the page number goes.
+ *
+ * It follows the URL (`value` comes from ?client), so opening a client from the
+ * client list shows that client here too. The old dropdown kept its first value, so
+ * after such a click it still read "All clients", and the period filter then sent
+ * an empty client and showed every client's documents again.
+ *
+ * The hidden input keeps the client in the period filter form (by `form` id).
+ */
 export function ClientSelect({ form, value, clients }: { form: string; value: string; clients: { id: string; name: string }[] }) {
+  const router = useRouter();
+  const path = usePathname();
+  const search = useSearchParams();
+  const open = (id: string | null) => {
+    if ((id ?? "") === value) return;
+    const p = new URLSearchParams(search.toString());
+    for (const k of ["client", "page", "show"]) p.delete(k);
+    if (id) p.set("client", id);
+    const q = p.toString();
+    router.push(q ? `${path}?${q}` : path);
+  };
   return (
-    <div className="w-64 max-w-full">
-      <label htmlFor="doc-client" className="sr-only">Client</label>
-      <Select id="doc-client" name="client" form={form} defaultValue={value} onChange={(e) => e.currentTarget.form?.requestSubmit()}>
-        <option value="">All clients</option>
-        {clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-      </Select>
+    <div className="w-72 max-w-full">
+      <Pick
+        id="doc-client"
+        ariaLabel="Client"
+        value={value || null}
+        onChange={open}
+        options={clients.map((c) => ({ id: c.id, label: c.name }))}
+        noneLabel="All clients"
+        placeholder="Search clients…"
+      />
+      <input type="hidden" name="client" form={form} value={value} />
     </div>
   );
 }
