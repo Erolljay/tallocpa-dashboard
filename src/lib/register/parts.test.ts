@@ -108,6 +108,20 @@ describe("taxPart", () => {
     ]);
   });
 
+  it("puts a receipt with goods and services in each SLP column (Part 2)", () => {
+    const l = line({ kind: "purchase", slp_category: null, vatable: "1500.00", vat_exempt: "10.00", vat: "180.00", total: "1690.00", net: "1690.00", vatable_capital: null, vatable_goods: "500.00", vatable_services: "1000.00", ledger_accounts: { name: "Supplies", fs_line: "operating_expenses", bir_line: null } });
+    expect(l).toMatchObject({ vatableCapital: 0, vatableGoods: 50000, vatableServices: 100000 });
+    expect(taxPart(l).filter((x) => x.form === "2550Q").map((x) => [x.item, x.amount])).toEqual([
+      ["Purchases: goods other than capital goods", 50000],
+      ["Purchases: services", 100000],
+      ["Purchases: zero-rated and exempt", 1000],
+      ["Input tax", 18000],
+    ]);
+    // A split with one category reads as before.
+    const one = line({ kind: "purchase", slp_category: "services", vatable: "1000.00", vat: "120.00", total: "1120.00", net: "1120.00", vatable_services: "1000.00", vatable_goods: null, vatable_capital: null });
+    expect(taxPart(one).find((x) => x.form === "2550Q")).toEqual({ form: "2550Q", item: "Purchases: services", amount: 100000 });
+  });
+
   it("deducts an expense on its account's BIR line and lists the EWT for the QAP", () => {
     const t = taxPart(line({ kind: "purchase", party_name: "Sta. Barbara Realty", vatable: "45000.00", vat: "5400.00", total: "50400.00", withholding: "2250.00", atc: "WC100", net: "48150.00", ledger_accounts: { name: "Rent", fs_line: "operating_expenses", bir_line: "ded_rental" } }));
     expect(t.find((x) => x.form === "QAP / 1601-EQ")).toEqual({ form: "QAP / 1601-EQ", item: "WC100 withheld from Sta. Barbara Realty", amount: 225000 });

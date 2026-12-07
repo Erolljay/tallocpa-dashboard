@@ -13,17 +13,17 @@ import {
   figureWarnings,
   fromStoredFields,
   invoiceTotalFromStored,
-  ONE_CATEGORY_ERROR,
-  oneCategoryError,
   parseAllocations,
   portionCodes,
   portionOfCode,
+  splitInclusive,
   taxLineOptions,
   toAllocations,
   toStoredFields,
   vatFromInclusive,
   type FigureInputs,
 } from "./invoice-figures";
+import { prorateVat } from "@/lib/returns/money";
 
 const sale = (o: Partial<FigureInputs> = {}): FigureInputs => ({ ...blankInputs("sales", true), ...o });
 const purchase = (o: Partial<FigureInputs> = {}): FigureInputs => ({ ...blankInputs("purchase", true), ...o });
@@ -105,29 +105,127 @@ describe("computeFigures", () => {
   });
 });
 
-describe("oneCategoryError", () => {
-  it("blocks more than one of capital goods, other goods and services", () => {
-    expect(oneCategoryError(purchase({ vatable: { capital_goods: 100, services: 200 } }))).toBe(ONE_CATEGORY_ERROR);
-    expect(oneCategoryError(purchase({ vatable: { capital_goods: 100, other_goods: 0, services: null } }))).toBeNull();
-    expect(oneCategoryError(purchase({ vatable: { other_goods: 100 }, exempt: 50, zero: 50 }))).toBeNull();
+describe("mixed purchase categories (Part 2)", () => {
+  it("splits the VAT over the categories, net amounts adding up to the VATable", () => {
+    const t = computeFigures(purchase({ vatable: { other_goods: 56000, services: 112000 } }));
+    expect(t).toMatchObject({ vatableIncl: 168000, vat: 18000, vatableNet: 150000, categories: ["other_goods", "services"] });
+    expect(t.byCategory).toEqual([
+      { category: "other_goods", incl: 56000, vat: 6000, net: 50000 },
+      { category: "services", incl: 112000, vat: 12000, net: 100000 },
+    ]);
   });
 
-  it("does not apply without the VAT lines", () => {
-    expect(oneCategoryError(purchase({ noTin: true, vatable: { capital_goods: 100, services: 200 } }))).toBeNull();
-    expect(oneCategoryError(purchase({ vatRegistered: false, vatable: { capital_goods: 100, services: 200 } }))).toBeNull();
+  it("lets the last category take the rounding, so the shares add up to the VAT", () => {
+    // ₱1.00 + ₱1.00 + ₱1.01 inclusive: VAT 32 centavos, 11 / 11 / 10 by the net amounts.
+    const t = computeFigures(purchase({ vatable: { capital_goods: 100, other_goods: 100, services: 101 } }));
+    expect(t.vat).toBe(32);
+    expect(t.byCategory.map((k) => k.vat)).toEqual([11, 11, 10]);
+    expect(t.byCategory.reduce((a, k) => a + k.vat, 0)).toBe(32);
+    expect(t.byCategory.reduce((a, k) => a + k.net, 0)).toBe(t.vatableNet);
+    // A typed VAT is shared the same way.
+    const o = computeFigures(purchase({ vatable: { other_goods: 56000, services: 112000 }, vatOverride: 17999 }));
+    expect(o.byCategory.map((k) => k.vat)).toEqual([6000, 11999]);
+  });
+
+  it("stores each category's net amount, the sum as VATable, and no single SLP category", () => {
+    const f = toStoredFields(purchase({ vatable: { other_goods: 56000, services: 112000 }, exempt: 1000 }));
+    expect(f).toEqual({ vatable: "1500.00", vat: "180.00", vat_exempt: "10.00", zero_rated: null, total: "1690.00", slp_category: null, vatable_capital: null, vatable_goods: "500.00", vatable_services: "1000.00" });
+    expect(Number(f.vatable_goods) + Number(f.vatable_services)).toBe(Number(f.vatable));
+  });
+
+  it("gives each category its own tax line, code and account row", () => {
+    const i = purchase({ vatable: { capital_goods: 224000, services: 11200 }, zero: 300 });
+    expect(documentPortions(i)).toEqual([
+      { portion: "vatable_capital", label: "Purchases – capital goods", amount: 200000 },
+      { portion: "vatable_services", label: "Purchases – services", amount: 10000 },
+      { portion: "zero_rated", label: "Zero-rated purchases", amount: 300 },
+    ]);
+    expect(taxLineOptions(i).map((o) => o.portion)).toEqual(["vatable_capital", "vatable_services", "zero_rated", "books_only"]);
+    const { codes, missing } = buildBooksCodes(i, lookup, { withholdingCodeId: null, vatWithholdingCodeId: null, rows: defaultRows(i, A) });
+    expect(missing).toEqual([]);
+    expect(codes).toEqual({
+      lines: [
+        { portion: "vatable_capital", tax_code_id: "id-cg" },
+        { portion: "vatable_services", tax_code_id: "id-s" },
+        { portion: "zero_rated", tax_code_id: "id-zrp" },
+      ],
+      withholding_code_id: null,
+      allocations: [
+        { account_id: A, portion: "vatable_capital", amount: "2000.00" },
+        { account_id: A, portion: "vatable_services", amount: "100.00" },
+        { account_id: A, portion: "zero_rated", amount: "3.00" },
+      ],
+    });
+    expect(allocationTies(i, defaultRows(i, A)).every((r) => r.ties)).toBe(true);
+    expect(parseAllocations([{ account_id: A, portion: "vatable_services", amount: "100" }])).toEqual({ allocations: [{ account_id: A, portion: "vatable_services", amount: "100.00" }] });
+  });
+
+  it("prefills each category VAT inclusive (net + its share of the VAT) and round-trips", () => {
+    const stored = { vatable: "1500.00", vat: "180.00", vat_exempt: null, zero_rated: null, total: "1680.00", slp_category: null, vatable_capital: null, vatable_goods: "500.00", vatable_services: "1000.00" };
+    const i = fromStoredFields(stored, "purchase", true);
+    expect(i.vatable).toEqual({ other_goods: 56000, services: 112000 });
+    expect(i.vatOverride).toBeNull();
+    expect(toStoredFields(i)).toEqual(stored);
+  });
+
+  it("keeps the stored figures through any number of edits; a category comes back at most two centavos off", () => {
+    let seed = 7;
+    const rnd = (m: number) => (seed = (seed * 48271) % 2147483647) % m;
+    let moved = 0;
+    for (let k = 0; k < 2000; k++) {
+      const base = purchase({ vatable: { capital_goods: rnd(3) ? rnd(5000000) + 1 : null, other_goods: rnd(4000) + 1, services: rnd(2) ? rnd(999999) + 1 : null } });
+      const i = { ...base, vatOverride: rnd(3) === 0 ? computeFigures(base).vat + rnd(201) - 100 : null };
+      const f = toStoredFields(i);
+      const back = fromStoredFields({ ...f }, "purchase", true);
+      expect(toStoredFields(back)).toEqual(f);
+      const typed = computeFigures(i).byCategory.map((x) => x.incl);
+      const shown = computeFigures(back).byCategory.map((x) => x.incl);
+      expect(shown.reduce((a, x) => a + x, 0)).toBe(typed.reduce((a, x) => a + x, 0));
+      shown.forEach((x, j) => expect(Math.abs(x - typed[j])).toBeLessThanOrEqual(2));
+      if (shown.some((x, j) => x !== typed[j])) moved++;
+    }
+    // net + its share skips about one value in nine: most receipts come back exactly as typed.
+    expect(moved).toBeLessThan(400);
+  });
+
+  it("brings back a split it cannot reproduce with the same total", () => {
+    const i = purchase({ vatable: { capital_goods: 3240559, other_goods: 1615, services: 783071 } });
+    const back = fromStoredFields({ ...toStoredFields(i) }, "purchase", true);
+    expect(back.vatable).toEqual({ capital_goods: 3240558, other_goods: 1615, services: 783072 });
+    expect(toStoredFields(back)).toEqual(toStoredFields(i));
+  });
+
+  it("splitInclusive takes off shares that prorateVat gives back from the net amounts", () => {
+    const { vat, net } = splitInclusive(32, [100, 100, 101]);
+    expect(vat).toEqual(prorateVat(32, net));
+    expect(net).toEqual([89, 89, 91]);
+  });
+
+  it("keeps one category as before, with its split field and SLP category", () => {
+    expect(toStoredFields(purchase({ vatable: { capital_goods: 224000 } }))).toMatchObject({ vatable: "2000.00", vat: "240.00", slp_category: "capital_goods", vatable_capital: "2000.00", vatable_goods: null, vatable_services: null });
+  });
+
+  it("prefills an older document (no split fields) from vatable and its SLP category", () => {
+    const i = fromStoredFields({ vatable: "1000.00", vat: "120.00", slp_category: "services" }, "purchase", true);
+    expect(i.vatable).toEqual({ services: 112000 });
+  });
+
+  it("does not split without the VAT lines", () => {
+    expect(toStoredFields(purchase({ noTin: true, gross: 100, vatable: { capital_goods: 100, services: 200 } }))).toMatchObject({ slp_category: null, vatable_capital: null, vatable_goods: null, vatable_services: null });
+    expect(toStoredFields(purchase({ vatRegistered: false, gross: 300, vatable: { capital_goods: 100, services: 200 } }))).toMatchObject({ vatable: null, vatable_capital: null, vatable_services: null });
   });
 });
 
 describe("toStoredFields", () => {
   it("stores VATable net of VAT, so the parts add to total − VAT", () => {
     const f = toStoredFields(sale({ vatable: { sales: 112000 }, exempt: 5000, zero: 3000 }));
-    expect(f).toEqual({ vatable: "1000.00", vat: "120.00", vat_exempt: "50.00", zero_rated: "30.00", total: "1200.00", slp_category: null });
+    expect(f).toEqual({ vatable: "1000.00", vat: "120.00", vat_exempt: "50.00", zero_rated: "30.00", total: "1200.00", slp_category: null, vatable_capital: null, vatable_goods: null, vatable_services: null });
     expect(Number(f.vatable) + Number(f.vat_exempt) + Number(f.zero_rated)).toBe(Number(f.total) - Number(f.vat));
   });
 
   it("stores the total after the SC/PWD discount, as the database reads it", () => {
     const f = toStoredFields(sale({ vatable: { sales: 112000 }, exempt: 50000, zero: 3000, discount: 10000 }));
-    expect(f).toEqual({ vatable: "1000.00", vat: "120.00", vat_exempt: "500.00", zero_rated: "30.00", total: "1550.00", slp_category: null });
+    expect(f).toEqual({ vatable: "1000.00", vat: "120.00", vat_exempt: "500.00", zero_rated: "30.00", total: "1550.00", slp_category: null, vatable_capital: null, vatable_goods: null, vatable_services: null });
     // private.document_tax_suggestion: vatable + exempt + zero = total − vat + discount.
     expect(Number(f.vatable) + Number(f.vat_exempt) + Number(f.zero_rated)).toBe(Number(f.total) - Number(f.vat) + 100);
     // The form still shows the invoice's total before the discount, and the net receipt after it.
@@ -146,7 +244,7 @@ describe("toStoredFields", () => {
   });
 
   it("leaves blank lines null", () => {
-    expect(toStoredFields(sale({ exempt: 5000 }))).toEqual({ vatable: null, vat: null, vat_exempt: "50.00", zero_rated: null, total: "50.00", slp_category: null });
+    expect(toStoredFields(sale({ exempt: 5000 }))).toEqual({ vatable: null, vat: null, vat_exempt: "50.00", zero_rated: null, total: "50.00", slp_category: null, vatable_capital: null, vatable_goods: null, vatable_services: null });
   });
 
   it("keeps a typed VAT even with no VATable line (so the warning shows)", () => {
@@ -154,8 +252,8 @@ describe("toStoredFields", () => {
   });
 
   it("stores only the total for a non-VAT client and a purchase without an invoice", () => {
-    expect(toStoredFields(sale({ vatRegistered: false, gross: 50000 }))).toEqual({ vatable: null, vat: null, vat_exempt: null, zero_rated: null, total: "500.00", slp_category: null });
-    expect(toStoredFields(purchase({ noTin: true, gross: 30050 }))).toEqual({ vatable: null, vat: null, vat_exempt: null, zero_rated: null, total: "300.50", slp_category: null });
+    expect(toStoredFields(sale({ vatRegistered: false, gross: 50000 }))).toEqual({ vatable: null, vat: null, vat_exempt: null, zero_rated: null, total: "500.00", slp_category: null, vatable_capital: null, vatable_goods: null, vatable_services: null });
+    expect(toStoredFields(purchase({ noTin: true, gross: 30050 }))).toEqual({ vatable: null, vat: null, vat_exempt: null, zero_rated: null, total: "300.50", slp_category: null, vatable_capital: null, vatable_goods: null, vatable_services: null });
   });
 
   it("stores no total for a sale without an invoice", () => {
@@ -188,7 +286,8 @@ describe("fromStoredFields", () => {
 
   it("round-trips through toStoredFields", () => {
     const stored = { vatable: "1000.00", vat: "120.00", vat_exempt: "50.00", zero_rated: null, total: "1170.00", slp_category: "services" };
-    expect(toStoredFields(fromStoredFields(stored, "purchase", true))).toEqual(stored);
+    // An older document gains its split field on approval.
+    expect(toStoredFields(fromStoredFields(stored, "purchase", true))).toEqual({ ...stored, vatable_capital: null, vatable_goods: null, vatable_services: "1000.00" });
   });
 
   it("prefills one gross amount for a non-VAT client and for no invoice", () => {
@@ -230,7 +329,7 @@ describe("documentPortions and taxLineOptions", () => {
       { portion: "zero_rated", label: "Zero-rated sales", amount: 3000 },
     ]);
     expect(documentPortions(purchase({ vatable: { other_goods: 11200 }, exempt: 500 }))).toEqual([
-      { portion: "vatable", label: "Purchases – other goods", amount: 10000 },
+      { portion: "vatable_goods", label: "Purchases – other goods", amount: 10000 },
       { portion: "vat_exempt", label: "VAT-exempt purchases", amount: 500 },
     ]);
   });
@@ -262,13 +361,18 @@ describe("portionCodes", () => {
   });
 
   it("fixes the purchase codes by category", () => {
-    expect(portionCodes(purchase({ vatable: { capital_goods: 100 } }))).toEqual([{ portion: "vatable", code: "IVAT12-CG" }]);
+    expect(portionCodes(purchase({ vatable: { capital_goods: 100 } }))).toEqual([{ portion: "vatable_capital", code: "IVAT12-CG" }]);
     expect(portionCodes(purchase({ vatable: { other_goods: 100 }, exempt: 1, zero: 1 }))).toEqual([
-      { portion: "vatable", code: "IVAT12-OG" },
+      { portion: "vatable_goods", code: "IVAT12-OG" },
       { portion: "vat_exempt", code: "VEP" },
       { portion: "zero_rated", code: "ZRP" },
     ]);
     expect(portionCodes(purchase({ vatable: { services: 100 } }))[0].code).toBe("IVAT12-S");
+    // Goods and services on one receipt: one line each.
+    expect(portionCodes(purchase({ vatable: { other_goods: 100, services: 100 } }))).toEqual([
+      { portion: "vatable_goods", code: "IVAT12-OG" },
+      { portion: "vatable_services", code: "IVAT12-S" },
+    ]);
     expect(portionCodes(purchase({ vatRegistered: false, gross: 100 }))).toEqual([{ portion: "total", code: "NVP" }]);
     expect(portionCodes(purchase({ noTin: true, gross: 100 }))).toEqual([{ portion: "total", code: "NR" }]);
     expect(portionCodes(purchase({ noTin: true, gross: 100, noTinTreatment: "ND" }))).toEqual([{ portion: "total", code: "ND" }]);
@@ -299,19 +403,22 @@ describe("defaultRows and allocationTies", () => {
 
   it("gives one empty row when there are no figures yet", () => {
     expect(defaultRows(sale(), A)).toEqual([{ accountId: A, portion: "vatable", amount: null }]);
+    expect(defaultRows(purchase(), A)).toEqual([{ accountId: A, portion: "vatable_goods", amount: null }]);
   });
 
   it("flags a line its rows do not add up to, and rows on a line the document does not have", () => {
     const i = purchase({ vatable: { other_goods: 112000 } });
     const ties = allocationTies(i, [
-      { accountId: A, portion: "vatable", amount: 60000 },
-      { accountId: B, portion: "vatable", amount: 30000 },
+      { accountId: A, portion: "vatable_goods", amount: 60000 },
+      { accountId: B, portion: "vatable_goods", amount: 30000 },
       { accountId: B, portion: "vat_exempt", amount: 500 },
+      { accountId: B, portion: "vatable_services", amount: 100 },
       { accountId: B, portion: "books_only", amount: 700 },
     ]);
     expect(ties).toEqual([
-      { portion: "vatable", label: "Purchases – other goods", expected: 100000, allocated: 90000, ties: false },
-      { portion: "vat_exempt", label: "Not on this document (vat-exempt)", expected: 0, allocated: 500, ties: false },
+      { portion: "vatable_goods", label: "Purchases – other goods", expected: 100000, allocated: 90000, ties: false },
+      { portion: "vatable_services", label: "Not on this document (services)", expected: 0, allocated: 100, ties: false },
+      { portion: "vat_exempt", label: "Not on this document (VAT-exempt)", expected: 0, allocated: 500, ties: false },
       { portion: "books_only", label: BOOKS_ONLY_LABEL, expected: null, allocated: 700, ties: true },
     ]);
   });
@@ -368,7 +475,7 @@ describe("buildBooksCodes", () => {
 
   it("sends no VAT-withheld code on a purchase", () => {
     const { codes } = buildBooksCodes(purchase({ vatable: { services: 100 } }), lookup, { withholdingCodeId: null, vatWithholdingCodeId: "wv010" });
-    expect(codes).toEqual({ lines: [{ portion: "vatable", tax_code_id: "id-s" }], withholding_code_id: null });
+    expect(codes).toEqual({ lines: [{ portion: "vatable_services", tax_code_id: "id-s" }], withholding_code_id: null });
   });
 
   it("sends a receipt that is not a sale with no tax line, only its Books-only rows", () => {
@@ -425,7 +532,9 @@ describe("parseAllocations", () => {
 describe("portionOfCode", () => {
   it("maps an invoice line's tax code to its tax line", () => {
     expect(portionOfCode({ code: "OVAT12", kind: "output_vat" })).toBe("vatable");
-    expect(portionOfCode({ code: "IVAT12-S", kind: "input_vat_services" })).toBe("vatable");
+    expect(portionOfCode({ code: "IVAT12-S", kind: "input_vat_services" })).toBe("vatable_services");
+    expect(portionOfCode({ code: "IVAT12-CG", kind: "input_vat_capital" })).toBe("vatable_capital");
+    expect(portionOfCode({ code: "IVAT12-OG", kind: "input_vat_goods" })).toBe("vatable_goods");
     expect(portionOfCode({ code: "VEP", kind: "vat_exempt_purchases" })).toBe("vat_exempt");
     expect(portionOfCode({ code: "ZRS", kind: "zero_rated_sales" })).toBe("zero_rated");
     expect(portionOfCode({ code: "NR", kind: "not_reported_purchases" })).toBe("total");
@@ -456,6 +565,11 @@ describe("figureInputsFromForm", () => {
 
   it("ends in the stored fields the action saves", () => {
     const r = figureInputsFromForm(form({ [FIG.services]: "1120" }), "purchase", true);
-    expect("inputs" in r && toStoredFields(r.inputs)).toEqual({ vatable: "1000.00", vat: "120.00", vat_exempt: null, zero_rated: null, total: "1120.00", slp_category: "services" });
+    expect("inputs" in r && toStoredFields(r.inputs)).toEqual({ vatable: "1000.00", vat: "120.00", vat_exempt: null, zero_rated: null, total: "1120.00", slp_category: "services", vatable_capital: null, vatable_goods: null, vatable_services: "1000.00" });
+  });
+
+  it("approves goods and services on one receipt (no one-category rule)", () => {
+    const r = figureInputsFromForm(form({ [FIG.other_goods]: "560", [FIG.services]: "1120" }), "purchase", true);
+    expect("inputs" in r && toStoredFields(r.inputs)).toMatchObject({ vatable: "1500.00", vat: "180.00", slp_category: null, vatable_goods: "500.00", vatable_services: "1000.00" });
   });
 });

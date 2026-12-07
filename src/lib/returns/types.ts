@@ -52,6 +52,15 @@ export interface SourceDocument {
   /** SLP purchase category from the register line, when known (capital goods for property and equipment). */
   slpCategory?: "capital_goods" | "other_goods" | "services" | "zero_rated" | "exempt" | null;
   /**
+   * A purchase's VATable amount per SLP category, net of VAT, when it was split (one
+   * receipt with capital goods, other goods and/or services; Part 2): they add up to
+   * `vatable`. Null (or absent) on older documents, which use `slpCategory` instead.
+   * See purchaseCategoryAmounts (source.ts).
+   */
+  vatableCapital?: Centavos | null;
+  vatableGoods?: Centavos | null;
+  vatableServices?: Centavos | null;
+  /**
    * Set when the figures come from the Books by tax code (books.ts): exact, so nothing is
    * inferred from a bare total. The id is then the Book invoice's.
    */

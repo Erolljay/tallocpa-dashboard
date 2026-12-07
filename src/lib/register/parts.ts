@@ -21,6 +21,7 @@
  */
 import { BIR_LINES, type BirLineKey } from "@/lib/ledger/bir-lines";
 import { toCentavos } from "@/lib/returns/money";
+import { categorySplit, purchaseCategoryAmounts } from "@/lib/returns/source";
 import type { Centavos } from "@/lib/returns/types";
 
 export type RegisterKind = "sale" | "purchase" | "cwt_received" | "ewt_issued";
@@ -65,6 +66,10 @@ export interface RegisterLine {
   withholding: Centavos;
   net: Centavos;
   slpCategory: SlpCategory | null;
+  /** A purchase's VATable amount per SLP category, net of VAT, when split (Part 2); absent on older lines. */
+  vatableCapital?: Centavos | null;
+  vatableGoods?: Centavos | null;
+  vatableServices?: Centavos | null;
   vatRegistered: boolean;
   account: { name: string; fsLine: string; birLine: string | null } | null;
   /** The cash or bank account chosen on review; null means the client's Cash (decision 11). */
@@ -97,6 +102,10 @@ export interface RegisterRow {
   withholding: string | number;
   net: string | number;
   slp_category: SlpCategory | null;
+  /** Net of VAT per SLP category (Part 2); null on older lines, absent when not selected. */
+  vatable_capital?: string | number | null;
+  vatable_goods?: string | number | null;
+  vatable_services?: string | number | null;
   vat_registered: boolean;
   /** ledger_accounts embedded by PostgREST (object, one-item array or null). */
   ledger_accounts?: { name: string; fs_line: string; bir_line: string | null } | { name: string; fs_line: string; bir_line: string | null }[] | null;
@@ -136,6 +145,7 @@ export function toRegisterLine(r: RegisterRow): RegisterLine {
     withholding: c(r.withholding),
     net: c(r.net),
     slpCategory: r.slp_category,
+    ...categorySplit(r),
     vatRegistered: r.vat_registered,
     account: a ? { name: a.name, fsLine: a.fs_line, birLine: a.bir_line } : null,
     paymentAccount: one(r.payment)?.name ?? null,
@@ -247,7 +257,16 @@ export function taxPart(l: RegisterLine): TaxLine[] {
   } else if (l.kind === "purchase") {
     const net = l.total - (l.vatRegistered ? l.vat : 0);
     if (l.vatRegistered) {
-      push("2550Q", l.slpCategory ? `Purchases: ${SLP_CATEGORIES[l.slpCategory].toLowerCase()}` : "Purchases (category not set)", net);
+      const cat = purchaseCategoryAmounts(l, l.vatable, l.vat);
+      if ([cat.capital, cat.goods, cat.services].filter((x) => x !== 0).length > 1) {
+        // Capital goods, other goods and services on one receipt: each in its own column.
+        push("2550Q", `Purchases: ${SLP_CATEGORIES.capital_goods.toLowerCase()}`, cat.capital);
+        push("2550Q", `Purchases: ${SLP_CATEGORIES.other_goods.toLowerCase()}`, cat.goods);
+        push("2550Q", `Purchases: ${SLP_CATEGORIES.services.toLowerCase()}`, cat.services);
+        push("2550Q", "Purchases: zero-rated and exempt", net - l.vatable);
+      } else {
+        push("2550Q", l.slpCategory ? `Purchases: ${SLP_CATEGORIES[l.slpCategory].toLowerCase()}` : "Purchases (category not set)", net);
+      }
       push("2550Q", "Input tax", l.vat);
       if (l.partyTin) push("SLSP", `Purchases from ${l.partyName ?? l.partyTin}`, net);
     }

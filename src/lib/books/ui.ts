@@ -369,6 +369,9 @@ export const CODE_SOURCE_LABELS: Record<"party" | "ocr", string> = { party: "Par
 
 export const PORTION_LABELS: Record<DocumentPortion, string> = {
   vatable: "VATable",
+  vatable_capital: "Purchases – capital goods",
+  vatable_goods: "Purchases – other goods",
+  vatable_services: "Purchases – services",
   vat_exempt: "VAT-exempt",
   zero_rated: "Zero-rated",
   total: "Whole amount",

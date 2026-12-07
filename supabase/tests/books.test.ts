@@ -162,7 +162,7 @@ describe.skipIf(!url)("books transactions", () => {
 
     it("codes a non-VAT client's documents Non-VAT Sales and Non-VAT Purchases", async () => {
       const sug = async (kind: string) =>
-        (await db.query(`select private.document_tax_suggestion($1, $2, null, false, null, 0, 0, 0, 0, 1000, 0, null, 0, 0) as s`, [client, kind])).rows[0].s;
+        (await db.query(`select private.document_tax_suggestion($1, $2, null, false, null, 0, null, null, null, 0, 0, 0, 1000, 0, null, 0, 0) as s`, [client, kind])).rows[0].s;
       const codeOf = async (id: string) => (await db.query(`select code from public.tax_codes where id = $1`, [id])).rows[0].code;
       expect(await codeOf((await sug("sale")).lines[0].tax_code_id)).toBe("NVS");
       expect(await codeOf((await sug("purchase")).lines[0].tax_code_id)).toBe("NVP");

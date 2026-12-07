@@ -20,8 +20,6 @@ import {
   invoiceTotalFromStored,
   lineInputName,
   NO_TIN_LABELS,
-  ONE_CATEGORY_ERROR,
-  oneCategoryError,
   PURCHASE_CATEGORY_LABELS,
   taxLineOptions,
   vatableLines,
@@ -121,7 +119,6 @@ export function useInvoiceFigures(opts: { side: InvoiceSide; vatRegistered: bool
   const byCode = new Map(taxCodes.filter((t) => t.active).map((t) => [t.code, t.id]));
   const built = kind ? buildBooksCodes(inputs, (code) => byCode.get(code) ?? null, { withholdingCodeId: wh, vatWithholdingCodeId: vw, rows: allocRows }) : null;
   const blocking = [
-    oneCategoryError(inputs),
     built?.missing.includes("BO") ? BOOKS_ONLY_MISSING : null,
     built && built.missing.some((c) => c !== "BO") ? `The tax code ${built.missing.filter((c) => c !== "BO").join(", ")} is not set up: ask the Owner.` : null,
   ].filter((x): x is string => Boolean(x));
@@ -262,12 +259,6 @@ export function InvoiceFigures({ fig, booking, canAct, mode, confidence, issueFo
                 {amount(l, lineInputName(l))}
               </Line>
             ))}
-            {fig.blocking.includes(ONE_CATEGORY_ERROR) && (
-              <p role="alert" className="flex items-start gap-1 px-2 text-caption-1-medium text-text-error-primary">
-                <RiErrorWarningLine aria-hidden className="size-4 shrink-0" />
-                {ONE_CATEGORY_ERROR}
-              </p>
-            )}
             <Line id="fig-exempt" label={sale ? "VAT-exempt sales" : "VAT-exempt purchases"} low={conf("vat_exempt")} issue={numberIssue("exempt", "vat_exempt")}>
               {amount("exempt", FIG.exempt)}
             </Line>
@@ -397,7 +388,7 @@ export function InvoiceFigures({ fig, booking, canAct, mode, confidence, issueFo
         <Computed id="fig-net" label={sale ? "Net receipt" : "Net payment"} value={t.net} strong />
       </section>
 
-      {fig.blocking.filter((b) => b !== ONE_CATEGORY_ERROR).map((b) => (
+      {fig.blocking.map((b) => (
         <Notice key={b} tone="blocked">{b}</Notice>
       ))}
       {fig.warnings.length > 0 && (

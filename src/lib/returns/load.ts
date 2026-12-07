@@ -145,7 +145,7 @@ export async function loadWorksheet(filingId: string, supabase?: Supabase): Prom
       : allRows((a, b) =>
           db
             .from("register_lines")
-            .select("document_id, kind, month, line_date, reference, party_name, party_tin, party_address, vatable, vat_exempt, zero_rated, vat, total, atc, withholding, slp_category, documents(file_name, created_at)")
+            .select("document_id, kind, month, line_date, reference, party_name, party_tin, party_address, vatable, vat_exempt, zero_rated, vat, total, atc, withholding, slp_category, vatable_capital, vatable_goods, vatable_services, documents(file_name, created_at)")
             .eq("client_id", f.client_id)
             .gte("month", docsFrom)
             .lte("month", booksFrom != null && monthOf(dayBefore(booksFrom)) < monthOf(f.period_end) ? monthOf(dayBefore(booksFrom)) : monthOf(f.period_end))
