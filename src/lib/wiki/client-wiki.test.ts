@@ -139,6 +139,11 @@ describe("buildClientWiki", () => {
     expect(byPath.get(at("Audit Risk"))).toContain("Price war with the mall store.");
   });
 
+  it("leaves no Obsidian comment (%%) from typed text", () => {
+    expect(byPath.get(at("Notes"))).toContain("Discount 10%\\% %\\%\\% if paid early.");
+    for (const p of pages) expect(p.markdown, p.path).not.toContain("%%");
+  });
+
   it("is deterministic, whatever order the rows come in", () => {
     const again = fixture();
     again.filings.reverse();
