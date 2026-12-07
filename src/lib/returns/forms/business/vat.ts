@@ -11,6 +11,7 @@
  */
 import type { AttachmentFile, Centavos, FormModule, ManualInput, SourceDocument, WorksheetContext, WorksheetResult } from "../../types";
 import { vatRate } from "../../rates";
+import { purchaseCategoryAmounts, type CategoryAmounts } from "../../source";
 import { buildSawt, sawtAttachments, sawtSchedule } from "./sawt";
 import {
   Inputs, MONTH_NAMES, amountInput, crlf, csv, datDate, docLabel, docsWithin, filerOf, filerWarnings, labelsOf, line, monthEnd, monthKeyOf, ownerNameInputs, pct, peso,
@@ -78,7 +79,12 @@ interface Split {
   vat: Centavos;
   exempt: Centavos;
   zeroRated: Centavos;
+  /** A purchase's VATable amount and VAT per SLP column (its split, else its category). */
+  cat: CategoryAmounts;
 }
+
+/** Whether a purchase's VATable amount is known to be (partly) capital goods or services: by its split, or its category. */
+const hasCategory = (s: Split) => s.cat.capital !== 0 || s.cat.services !== 0 || s.doc.slpCategory === "capital_goods" || s.doc.slpCategory === "services";
 
 /** The SLS line for sales to customers with no TIN (walk-in sales; Owner, 26 November 2026). */
 export const VARIOUS_CUSTOMERS = "VARIOUS CUSTOMERS";
@@ -99,9 +105,9 @@ function groupByPartyMonth(splits: Split[], various = false) {
     const doc = walkIn ? { ...s.doc, partyName: VARIOUS_CUSTOMERS, partyTin: null, partyAddress: null } : s.doc;
     const g = groups.get(key) ?? { monthKey: mk, doc, vatable: 0, vat: 0, exempt: 0, zeroRated: 0, txnCount: 0, cap: 0, svc: 0 };
     g.vatable += s.vatable;
-    // The register's SLP category of the line (capital goods, services), when known.
-    if (s.doc.slpCategory === "capital_goods") g.cap += s.vatable;
-    else if (s.doc.slpCategory === "services") g.svc += s.vatable;
+    // The line's split by SLP category (one receipt can carry several), else its category, when known.
+    g.cap += s.cat.capital;
+    g.svc += s.cat.services;
     g.vat += s.vat;
     g.exempt += s.exempt;
     g.zeroRated += s.zeroRated;
@@ -159,10 +165,23 @@ function computeAll(ctx: WorksheetContext): VatData {
     // A sale with no customer TIN goes on the SLS under VARIOUS CUSTOMERS; a purchase needs the supplier's TIN.
     if (side === "purchase" && (s.vatable > 0 || s.vat > 0) && tinDigits(d.partyTin).length < 9)
       errors.push(`${docLabel(d)} is VATable but has no supplier TIN; the SLP needs one. ${d.fromBooks ? "Add it to the invoice in the Books." : "Add it in review."}`);
-    return { doc: d, ...s };
+    return { doc: d, ...s, cat: purchaseCategoryAmounts(d, s.vatable, s.vat) };
   };
   const sales = docs.filter((d) => d.docType === "sales_invoice").map((d) => split(d, "sale"));
-  const purchases = docs.filter((d) => d.docType === "purchase_receipt").map((d) => split(d, "purchase"));
+  // A purchase with no supplier TIN and no VAT (no invoice: a receipt, a "No invoice / no TIN"
+  // document) cannot be reported: the SLP has no "various suppliers" line, so it is left off the
+  // SLP and the 2550Q (48A, 49A) and listed in a warning (Owner, 7 December 2026). A VATable one
+  // with no TIN stays an error above. In the Books such purchases are coded NR or ND.
+  const allPurchases = docs.filter((d) => d.docType === "purchase_receipt").map((d) => split(d, "purchase"));
+  const noTin = (s: Split) => tinDigits(s.doc.partyTin).length < 9 && s.vatable === 0 && s.vat === 0 && s.exempt + s.zeroRated > 0;
+  const unreported = allPurchases.filter(noTin);
+  const purchases = allPurchases.filter((s) => !noTin(s));
+  if (unreported.length > 0) {
+    const total = sum(unreported.map((s) => s.exempt + s.zeroRated));
+    warnings.push(
+      `${unreported.length} purchase(s) with no supplier TIN (₱${peso(total)}) are left off the SLP and the 2550Q (48A, 49A): ${unreported.map((s) => docLabel(s.doc)).join("; ")}. ${books ? "Code them NR (no invoice – not reported) or ND in the Books, or add the supplier's TIN." : "Tick “No invoice / no TIN” on them, or add the supplier's TIN."}`,
+    );
+  }
   const nonVatSales = sum(docs.filter((d) => d.docType === "sales_invoice").map((d) => d.nonVat ?? 0));
   if (nonVatSales > 0) warnings.push(`Sales Invoices carry ₱${peso(nonVatSales)} of Non-VAT Sales (NVS), which is on no VAT return; a VAT-registered client codes its sales VATable, exempt or zero-rated.`);
 
@@ -184,9 +203,10 @@ function computeAll(ctx: WorksheetContext): VatData {
   const purExempt = sum(purchases.map((s) => s.exempt));
   const capEntered = inp.optionalAmount("purchases_capital_goods");
   const svcEntered = inp.optionalAmount("purchases_services");
-  const catTotal = (cat: "capital_goods" | "services") => sum(purchases.filter((s) => s.doc.slpCategory === cat).map((s) => s.vatable));
-  // From the Books every purchase line has its SLP column by its tax code.
-  const fromLines = capEntered == null && svcEntered == null && (books || purchases.some((s) => s.doc.slpCategory === "capital_goods" || s.doc.slpCategory === "services"));
+  const catTotal = (cat: "capital_goods" | "services") => sum(purchases.map((s) => (cat === "capital_goods" ? s.cat.capital : s.cat.services)));
+  // From the Books every purchase line has its SLP column by its tax code; a receipt split by
+  // category (goods and services on one receipt) puts each part in its own column.
+  const fromLines = capEntered == null && svcEntered == null && (books || purchases.some(hasCategory));
   let capGoods = capEntered ?? (fromLines ? catTotal("capital_goods") : 0);
   let services = svcEntered ?? (fromLines ? catTotal("services") : 0);
   if (capEntered == null && svcEntered == null && vatablePurch > 0 && !fromLines)
@@ -197,8 +217,11 @@ function computeAll(ctx: WorksheetContext): VatData {
     services = 0;
   }
   const otherGoods = vatablePurch - capGoods - services;
-  // Input tax follows the same proportions as the purchases.
-  const [capInput, svcInput, otherInput] = allocate(inputTax, [capGoods, services, otherGoods]);
+  // Input tax: from the lines, each receipt's VAT by its categories (prorated on a split
+  // receipt); typed-in amounts take the same proportions as the purchases.
+  const [capInput, svcInput, otherInput] = fromLines && capGoods === catTotal("capital_goods") && services === catTotal("services")
+    ? [sum(purchases.map((s) => s.cat.vatCapital)), sum(purchases.map((s) => s.cat.vatServices)), sum(purchases.map((s) => s.cat.vatGoods))]
+    : allocate(inputTax, [capGoods, services, otherGoods]);
   const totalCurInTax = inputTax;
   const totalCurPurch = vatablePurch + purZero + purExempt;
 

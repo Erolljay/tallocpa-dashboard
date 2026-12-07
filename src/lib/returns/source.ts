@@ -3,7 +3,7 @@
  * the querying). Kept free of server-only imports so they can be tested.
  */
 import { normalizeAtc } from "./atc";
-import { toCentavos } from "./money";
+import { prorateVat, toCentavos } from "./money";
 import type { Centavos, SourceDocument, WorksheetResult } from "./types";
 import { displayName, fullAddress, partyTinLabel, type Party } from "@/lib/parties/format";
 import { partyKey } from "@/lib/parties/tin";
@@ -41,6 +41,52 @@ const text = (v: string | number | null | undefined): string | null => {
 };
 const amount = (v: string | number | null | undefined): Centavos => toCentavos(v ?? null) ?? 0;
 
+/** The per-category split columns (net of VAT) a register line or Books row may carry. */
+export interface CategorySplitColumns {
+  vatable_capital?: string | number | null;
+  vatable_goods?: string | number | null;
+  vatable_services?: string | number | null;
+}
+
+/** The split columns → SourceDocument fields; nothing when none is there (an older document keeps its slpCategory). */
+export function categorySplit(r: CategorySplitColumns): Pick<SourceDocument, "vatableCapital" | "vatableGoods" | "vatableServices"> {
+  const [cap, goods, svc] = [r.vatable_capital, r.vatable_goods, r.vatable_services].map((v) => toCentavos(v ?? null));
+  if (cap == null && goods == null && svc == null) return {};
+  return { vatableCapital: cap ?? 0, vatableGoods: goods ?? 0, vatableServices: svc ?? 0 };
+}
+
+/** A purchase's VATable amount (net of VAT) and VAT per SLP column. */
+export interface CategoryAmounts {
+  capital: Centavos;
+  goods: Centavos;
+  services: Centavos;
+  vatCapital: Centavos;
+  vatGoods: Centavos;
+  vatServices: Centavos;
+}
+
+/**
+ * Where a purchase's VATable amount `vatable` (and its VAT `vat`) goes on the SLP and in
+ * 44A/44B: the document's split when it has one that adds up to `vatable`, else all of
+ * it in its SLP category (other goods when none, or zero-rated / exempt), as before.
+ * A split that does not add up (e.g. a Books row that is already one category of its
+ * invoice, carrying the whole invoice's split) is not used: the row's category is.
+ * VAT is shared with prorateVat.
+ */
+export function purchaseCategoryAmounts(d: Pick<SourceDocument, "slpCategory" | "vatableCapital" | "vatableGoods" | "vatableServices">, vatable: Centavos, vat: Centavos): CategoryAmounts {
+  const split = [d.vatableCapital ?? 0, d.vatableGoods ?? 0, d.vatableServices ?? 0];
+  // The database accepts a split up to a centavo off `vatable` (register_lines_vatable_split_check);
+  // that centavo goes to the last non-zero category, as the Books posting does.
+  const off = vatable - (split[0] + split[1] + split[2]);
+  const last = split.findLastIndex((x) => x !== 0);
+  const hasSplit = (d.vatableCapital != null || d.vatableGoods != null || d.vatableServices != null) && Math.abs(off) <= 1 && last >= 0;
+  if (hasSplit) split[last] += off;
+  const parts = hasSplit ? split : [0, 0, 0];
+  if (!hasSplit) parts[d.slpCategory === "capital_goods" ? 0 : d.slpCategory === "services" ? 2 : 1] = vatable;
+  const [vc, vg, vs] = prorateVat(vat, parts);
+  return { capital: parts[0], goods: parts[1], services: parts[2], vatCapital: vc, vatGoods: vg, vatServices: vs };
+}
+
 /** An approved document row → SourceDocument (amounts in centavos), or null if it is not one a return reads. */
 export function toSourceDocument(row: DocumentRow): SourceDocument | null {
   if (!isApproved(row)) return null;
@@ -62,6 +108,7 @@ export function toSourceDocument(row: DocumentRow): SourceDocument | null {
     total: amount(f.total),
     atc: normalizeAtc(text(f.atc)),
     withholding: amount(f.withholding),
+    ...categorySplit(f),
   };
 }
 
@@ -83,6 +130,10 @@ export interface RegisterSourceRow {
   atc: string | null;
   withholding: string | number;
   slp_category: SourceDocument["slpCategory"];
+  /** Net of VAT per SLP category (Part 2), null on older lines; absent before the migration. */
+  vatable_capital?: string | number | null;
+  vatable_goods?: string | number | null;
+  vatable_services?: string | number | null;
 }
 
 const DOC_TYPE_OF_KIND = { sale: "sales_invoice", purchase: "purchase_receipt", cwt_received: "bir_2307_received", ewt_issued: "bir_2307_issued" } as const;
@@ -110,6 +161,7 @@ export function fromRegisterLine(r: RegisterSourceRow): SourceDocument {
     atc: normalizeAtc(text(r.atc)),
     withholding: amount(r.withholding),
     slpCategory: r.slp_category ?? null,
+    ...categorySplit(r),
   };
 }
 
@@ -125,6 +177,10 @@ export interface BooksSourceRow {
   party_tin: string | null;
   slp_category: SourceDocument["slpCategory"];
   vatable: string | number;
+  /** Net of VAT per SLP category (Part 2), from the invoice's IVAT12-CG / -OG / -S lines; may be absent or null. */
+  vatable_capital?: string | number | null;
+  vatable_goods?: string | number | null;
+  vatable_services?: string | number | null;
   vat_exempt: string | number;
   zero_rated: string | number;
   non_vat: string | number;
@@ -161,6 +217,7 @@ export function fromBooksRow(r: BooksSourceRow): SourceDocument {
     atc: normalizeAtc(text(r.atc)),
     withholding: amount(r.withholding),
     slpCategory: r.slp_category ?? null,
+    ...categorySplit(r),
     fromBooks: true,
     nonVat: amount(r.non_vat),
     uncoded: amount(r.uncoded),

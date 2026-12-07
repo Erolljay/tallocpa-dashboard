@@ -62,13 +62,40 @@ async function rpc<T>(fn: string, args: Record<string, unknown>, db?: Db): Promi
 // ---------------------------------------------------------------------------
 
 /** Portions of a document's amounts, one invoice line each. */
-export type DocumentPortion = "vatable" | "vat_exempt" | "zero_rated" | "total";
+/**
+ * Portions of a document's amounts, one invoice line each. A purchase whose VATable
+ * amount is split by SLP category (Part 2: fields vatable_capital / vatable_goods /
+ * vatable_services) has one portion per non-zero category (IVAT12-CG / -OG / -S)
+ * instead of "vatable"; every other document keeps "vatable".
+ */
+export type DocumentPortion = "vatable" | "vatable_capital" | "vatable_goods" | "vatable_services" | "vat_exempt" | "zero_rated" | "total";
+
+/**
+ * Where an account-title row of the review form belongs: one of the document's tax
+ * portions, or "books_only" (posted to the Books with the Not for BIR code BO and kept
+ * out of every return and list, e.g. Due to Guards on a security agency's receipt).
+ */
+export type AllocationPortion = DocumentPortion | "books_only";
+
+/** One account-title row: part of a portion (net of VAT) posted to its own account. */
+export interface DocumentAllocation {
+  account_id: string;
+  portion: AllocationPortion;
+  /** Net of VAT, as "1000.00". */
+  amount: string;
+}
 
 /** Tax codes confirmed on an Inbox row; anything left out takes the suggestion, null clears it. */
 export interface DocumentCodes {
   lines?: { portion: DocumentPortion; tax_code_id: string | null }[];
   withholding_code_id?: string | null;
   vat_withholding_code_id?: string | null;
+  /**
+   * Account-title rows. Absent or empty: one line per portion on the document's account
+   * (as before). Rows of a portion that fall short of it leave the rest on the document's
+   * account; books_only rows are added on top of the document's figures.
+   */
+  allocations?: DocumentAllocation[];
 }
 
 export type DocumentPosting = { invoice_id: string; settlement_id: string | null } | { cwt_marked: number };

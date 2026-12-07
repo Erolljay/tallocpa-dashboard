@@ -31,8 +31,15 @@ export const OCR_FIELDS = [
   { key: "other_deduction", label: "Other deduction (bank or card charges)", kind: "amount" },
   { key: "other_deduction_account", label: "Account for the other deduction", kind: "account", ocr: false },
   { key: "slp_category", label: "Purchase category (SLP)", kind: "slp", ocr: false },
+  // A purchase's VATable amount per SLP category, net of VAT (one receipt can carry several; Part 2).
+  // Worked out from the review form's purchase lines, never read by OCR.
+  { key: "vatable_capital", label: "VATable purchases – capital goods (net)", kind: "amount", ocr: false },
+  { key: "vatable_goods", label: "VATable purchases – other goods (net)", kind: "amount", ocr: false },
+  { key: "vatable_services", label: "VATable purchases – services (net)", kind: "amount", ocr: false },
   { key: "payment_terms", label: "Cash or charge", kind: "terms" },
   { key: "payment_account", label: "Paid from / deposited to", kind: "payment_account", ocr: false },
+  // No invoice or no TIN (an acknowledgement receipt, a purchase without an invoice): "1" when ticked.
+  { key: "no_tin", label: "No invoice / no TIN", kind: "flag", ocr: false },
 ] as const;
 
 /** Fields OCR is asked to read; the rest are chosen on review. */
@@ -115,6 +122,7 @@ export function normalizeFields(f: OcrFields): OcrFields {
     if (def.kind === "slp") out[def.key] = v && (SLP_CATEGORY_KEYS as readonly string[]).includes(v) ? v : null;
     if (def.kind === "account" || def.kind === "payment_account") out[def.key] = v && UUID.test(v.trim()) ? v.trim().toLowerCase() : null;
     if (def.kind === "person") out[def.key] = v?.replace(/\s+/g, " ").trim() || null;
+    if (def.kind === "flag") out[def.key] = v != null && ["1", "true", "on", "yes"].includes(String(v).trim().toLowerCase()) ? "1" : null;
   }
   // An individual named in one line only: split it so the BIR lists get last, first and middle name.
   if (out.party_kind === "individual" && !out.party_last_name && !out.party_first_name && out.party_name) {

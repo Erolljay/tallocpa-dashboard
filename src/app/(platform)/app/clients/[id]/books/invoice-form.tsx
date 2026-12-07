@@ -8,6 +8,7 @@ import type { InvoiceInput } from "@/lib/books/actions";
 import type { TaxCode } from "@/lib/books/tax-codes";
 import { codesFor, invoicePreview } from "@/lib/books/ui";
 import { formatAmount } from "@/lib/returns/money";
+import { isWalkIn, WALK_IN_NAME } from "@/lib/parties/walk-in";
 import { saveInvoiceAction } from "./transactions-actions";
 
 export interface InvoiceFormValue {
@@ -28,6 +29,7 @@ export interface InvoiceFormValue {
 }
 
 const OTHER = "__other__";
+const WALK_IN = "__walk_in__";
 const blankLine = () => ({ accountId: null, description: "", amount: "", taxCodeId: null });
 
 /**
@@ -53,8 +55,13 @@ export function InvoiceForm({
   taxCodes: TaxCode[];
   minDate: string;
 }) {
-  const [v, setV] = useState<InvoiceFormValue>(() => ({ ...value, partyId: value.partyId ?? (value.partyName || parties.length === 0 ? OTHER : null) }));
+  const [v, setV] = useState<InvoiceFormValue>(() => ({
+    ...value,
+    partyId: value.partyId ?? (kind === "sales" && isWalkIn(value.partyName, value.partyTin) ? WALK_IN : value.partyName || parties.length === 0 ? OTHER : null),
+  }));
   const typed = v.partyId === OTHER;
+  // Walk-in / various customers: no directory party, the walk-in name and no TIN (SLS: VARIOUS CUSTOMERS).
+  const walkIn = v.partyId === WALK_IN;
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const set = <K extends keyof InvoiceFormValue>(k: K, x: InvoiceFormValue[K]) => setV((s) => ({ ...s, [k]: x }));
@@ -79,8 +86,8 @@ export function InvoiceForm({
     const input: InvoiceInput = {
       id: v.id,
       kind,
-      party_id: typed ? null : v.partyId,
-      party_name: typed ? v.partyName.trim() || null : null,
+      party_id: typed || walkIn ? null : v.partyId,
+      party_name: walkIn ? WALK_IN_NAME : typed ? v.partyName.trim() || null : null,
       party_tin: typed ? v.partyTin.trim() || null : null,
       reference: v.reference.trim() || null,
       issue_date: v.issueDate,
@@ -112,7 +119,11 @@ export function InvoiceForm({
           label={who}
           value={v.partyId}
           onChange={(x) => set("partyId", x)}
-          options={[...parties.map((p) => ({ id: p.id, label: p.tin ? `${p.name} · ${p.tin}` : p.name })), { id: OTHER, label: `Another ${who.toLowerCase()} (type the name)` }]}
+          options={[
+            ...(kind === "sales" ? [{ id: WALK_IN, label: `${WALK_IN_NAME} (no TIN)` }] : []),
+            ...parties.map((p) => ({ id: p.id, label: p.tin ? `${p.name} · ${p.tin}` : p.name })),
+            { id: OTHER, label: `Another ${who.toLowerCase()} (type the name)` },
+          ]}
         />
         {typed && (
           <>

@@ -19,7 +19,9 @@ import { formatAmount } from "@/lib/returns/money";
 import { cx } from "@/utils/cx";
 import { ACCOUNT_TYPES } from "@/lib/ledger/types";
 import { attachAccounts, COA_RULE_COLUMNS, matchRule, ruleFromRow } from "@/lib/ledger/coa-rules";
-import { pendingDocumentTaxCodes } from "@/lib/books/actions";
+import { pendingDocumentTaxCodes, type AllocationPortion } from "@/lib/books/actions";
+import { portionOfCode } from "@/lib/documents/invoice-figures";
+import { vatRegisteredOn } from "@/lib/documents/vat-registered";
 import { loadTaxCodes } from "@/lib/books/data";
 import { loadEmployees, loadItems } from "@/lib/payroll/data";
 import { sortItems } from "@/lib/payroll/items";
@@ -53,7 +55,7 @@ async function Review({ params }: { params: PageProps<"/app/documents/[id]">["pa
   const supabase = await supabaseServer();
   const { data: doc } = await supabase
     .from("documents")
-    .select("id, client_id, doc_type, period, document_month, late, prior_year, file_name, mime_type, status, source, uploaded_by, sender_name, return_reason, client_reply, created_at, ledger_account_id, bundle_id, bundle_page, bundle_index, bundle_count, bundle_pages, storage_path, image_attached_at, image_attached_by, clients(name)")
+    .select("id, client_id, doc_type, period, document_month, late, prior_year, file_name, mime_type, status, source, uploaded_by, sender_name, return_reason, client_reply, created_at, ledger_account_id, bundle_id, bundle_page, bundle_index, bundle_count, bundle_pages, storage_path, image_attached_at, image_attached_by, replaces_document_id, withdrawn_at, withdrawn_by, withdrawn_reason, clients(name)")
     .eq("id", id)
     .maybeSingle();
   if (!doc) notFound();
@@ -76,9 +78,11 @@ async function Review({ params }: { params: PageProps<"/app/documents/[id]">["pa
   // An upload link's files are sent by whoever has the link: show the name they typed, not the link's maker.
   const sender = doc.source === "link" ? (doc.sender_name ?? "sender not named") : (staffName?.full_name ?? clientName?.full_name);
   const via = `via ${[SOURCE_LABELS[doc.source] ?? doc.source, sender].filter(Boolean).join(" · ")}`;
-  if (doc.doc_type === "payroll") return <PayrollDocument doc={doc} canAct={canAct} via={via} />;
-  if (doc.doc_type === "z_reading") return <ZReadingDocument doc={doc} canAct={canAct} via={via} />;
-  if (doc.status === "split") return <BundleDocument doc={doc} canAct={canAct} via={via} />;
+  // Replaced a returned file, or withdrawn by the client (migration 20270124000002).
+  const history = await historyNotes(supabase, doc);
+  if (doc.doc_type === "payroll") return <>{history}<PayrollDocument doc={doc} canAct={canAct} via={via} /></>;
+  if (doc.doc_type === "z_reading") return <>{history}<ZReadingDocument doc={doc} canAct={canAct} via={via} /></>;
+  if (doc.status === "split") return <>{history}<BundleDocument doc={doc} canAct={canAct} via={via} /></>;
   // An invoice of a bundled PDF: its place in the bundle, and the bundle's file at its page.
   const bundle = doc.bundle_id ? await loadBundle(supabase, doc.bundle_id) : null;
   const at = bundle ? bundle.children.findIndex((c) => c.id === doc.id) : -1;
@@ -95,8 +99,10 @@ async function Review({ params }: { params: PageProps<"/app/documents/[id]">["pa
   if (fields.party_tin && fields.number) {
     const { data: dup } = await supabase
       .from("extractions")
-      .select("document_id, documents!inner(client_id)")
+      .select("document_id, documents!inner(client_id, status)")
       .eq("documents.client_id", doc.client_id)
+      // A file the client withdrew is not a duplicate of its replacement.
+      .neq("documents.status", "withdrawn")
       .eq("approved_fields->>party_tin", fields.party_tin)
       .eq("approved_fields->>number", fields.number)
       .neq("document_id", id)
@@ -110,11 +116,14 @@ async function Review({ params }: { params: PageProps<"/app/documents/[id]">["pa
   const resolved = entry ? resolveParty(fields.party_name, fields.party_tin, fields.party_address, entry) : null;
   const issues = checkFields(fields, { today: manilaToday(), duplicateOf, priorYear: doc.prior_year, documentMonth: doc.document_month });
   const client = doc.clients as unknown as { name: string } | null;
-  const [booking, inBooks] = await Promise.all([
+  const invoiceDoc = doc.doc_type === "sales_invoice" || doc.doc_type === "purchase_receipt";
+  const [booking, inBooks, vatRegistered] = await Promise.all([
     loadBooking(supabase, doc, entry?.id ?? null, fields),
     posted && BOOKED_TYPES.includes(doc.doc_type)
       ? supabase.rpc("document_books_status", { p_documents: [doc.id] }).then(({ data }) => ((data ?? []) as BooksStatusRow[])[0] ?? null)
       : Promise.resolve(null),
+    // Sales and purchases show the VAT lines only for a VAT-registered client (a 2550Q obligation on the date).
+    invoiceDoc ? vatRegisteredOn(supabase, doc.client_id, fields.date ?? doc.document_month) : Promise.resolve(true),
   ]);
   const isPdf = doc.mime_type === "application/pdf";
   const maxPage = bundle?.pages ?? MAX_BUNDLE_PAGES;
@@ -141,6 +150,7 @@ async function Review({ params }: { params: PageProps<"/app/documents/[id]">["pa
         }
         actions={<Badge tone={docStatusTone[doc.status as keyof typeof docStatusTone]}>{docStatusLabel[doc.status]}</Badge>}
       />
+      {history}
       {canChangeType && <div className="mb-4"><DocumentTypeChanger documentId={doc.id} current={doc.doc_type as LinkDocType} /></div>}
       <div className="grid gap-6 lg:grid-cols-2">
         <Card title={doc.file_name}>
@@ -231,6 +241,7 @@ async function Review({ params }: { params: PageProps<"/app/documents/[id]">["pa
             model={ext?.model ?? null}
             directory={resolved && { partyId: resolved.party!.id, name: resolved.name, tin: resolved.tin, address: resolved.address, verified: Boolean(resolved.party!.verified_at), warning: resolved.warning }}
             booking={booking}
+            vatRegistered={vatRegistered}
           />
           {canSplit && (
             <details className="rounded-3xl border border-border-button-default bg-background-primary-default p-4">
@@ -253,6 +264,55 @@ async function Review({ params }: { params: PageProps<"/app/documents/[id]">["pa
 const BOOKED_TYPES = ["sales_invoice", "purchase_receipt", "bir_2307_received", "bir_2307_issued"];
 
 type Supabase = Awaited<ReturnType<typeof supabaseServer>>;
+
+const onDay = (iso: string) => new Intl.DateTimeFormat("en-PH", { month: "long", day: "numeric", year: "numeric", timeZone: "Asia/Manila" }).format(new Date(iso));
+
+/**
+ * The client's Replace file and Delete in the portal (migration 20270124000002): a
+ * replacement links to the returned file it replaced; a withdrawn file says when and how,
+ * and links to its replacement. Withdrawn files are kept on record, out of the Inbox.
+ */
+async function historyNotes(
+  supabase: Supabase,
+  doc: { id: string; client_id: string; status: string; replaces_document_id: string | null; withdrawn_at: string | null; withdrawn_by: string | null; withdrawn_reason: string | null },
+): Promise<ReactNode> {
+  if (!doc.replaces_document_id && doc.status !== "withdrawn") return null;
+  const [{ data: old }, { data: replacement }, { data: who }] = await Promise.all([
+    doc.replaces_document_id
+      ? supabase.from("documents").select("id, file_name").eq("id", doc.replaces_document_id).maybeSingle()
+      : Promise.resolve({ data: null }),
+    doc.withdrawn_reason === "replaced"
+      ? supabase.from("documents").select("id, file_name").eq("replaces_document_id", doc.id).neq("status", "uploading").order("created_at", { ascending: false }).limit(1).maybeSingle()
+      : Promise.resolve({ data: null }),
+    doc.withdrawn_by
+      ? supabase.from("client_users").select("full_name").eq("user_id", doc.withdrawn_by).eq("client_id", doc.client_id).maybeSingle()
+      : Promise.resolve({ data: null }),
+  ]);
+  return (
+    <div className="mb-4 space-y-2">
+      {doc.replaces_document_id && (
+        <Notice tone="waiting">
+          Replaced a returned file
+          {old ? <>: <Link href={`/app/documents/${old.id}`} className="text-button-ghost-foreground hover:underline">{old.file_name}</Link></> : "."}
+        </Notice>
+      )}
+      {doc.status === "withdrawn" && doc.withdrawn_at && (
+        <Notice>
+          Withdrawn by {who?.full_name ?? "the client"} on {onDay(doc.withdrawn_at)} (
+          {doc.withdrawn_reason === "replaced" ? (
+            <>
+              replaced
+              {replacement ? <> by <Link href={`/app/documents/${replacement.id}`} className="text-button-ghost-foreground hover:underline">{replacement.file_name}</Link></> : null}
+            </>
+          ) : (
+            "deleted"
+          )}
+          ). Kept on record; it is no longer in the Inbox.
+        </Notice>
+      )}
+    </div>
+  );
+}
 interface BundleChild {
   id: string;
   bundle_index: number;
@@ -478,8 +538,16 @@ async function loadBooking(
       ? pendingDocumentTaxCodes(doc.client_id, supabase).then((all) => all.find((x) => x.document_id === doc.id) ?? null).catch(() => null)
       : Promise.resolve(null),
     invoiceKind ? loadTaxCodes(supabase) : Promise.resolve([]),
-    supabase.from("book_invoices").select("id, kind").eq("document_id", doc.id).is("voided_at", null).maybeSingle(),
+    supabase.from("book_invoices").select("id, kind, withholding_code_id, vat_withholding_code_id").eq("document_id", doc.id).is("voided_at", null).maybeSingle(),
   ]);
+  // Approving again: the account-title rows start from the invoice's lines (tax code → tax line).
+  const { data: postedLines } = posted
+    ? await supabase.from("book_invoice_lines").select("account_id, amount, tax_code_id, line_no").eq("invoice_id", posted.id).order("line_no")
+    : { data: null };
+  const codeById = new Map(taxCodes.map((t) => [t.id, t]));
+  const rows = (postedLines ?? [])
+    .map((l) => ({ accountId: l.account_id as string, portion: portionOfCode(l.tax_code_id ? codeById.get(l.tax_code_id) : null), amount: String(l.amount) }))
+    .filter((r): r is { accountId: string; portion: AllocationPortion; amount: string } => r.portion != null);
   const source = doc.ledger_account_id
     ? "Chosen for this document."
     : ruleAccount
@@ -502,6 +570,14 @@ async function loadBooking(
     invoiceKind,
     codes,
     taxCodes,
+    rows: rows.length ? rows : null,
+    postedCodes: posted
+      ? {
+          withholding_code_id: posted.withholding_code_id ?? null,
+          vat_withholding_code_id: posted.vat_withholding_code_id ?? null,
+          line_codes: (postedLines ?? []).map((l) => (l.tax_code_id ? codeById.get(l.tax_code_id)?.code : null)).filter((c): c is string => Boolean(c)),
+        }
+      : null,
     inBooks: posted ? `/app/clients/${doc.client_id}/books/${posted.kind === "sales" ? "sales-invoices" : "purchase-invoices"}/${posted.id}` : null,
   };
 }

@@ -4,7 +4,7 @@ import type { LedgerMovement, SourceDocument, WorksheetContext, WorksheetResult 
 let seq = 0;
 const P = (pesos: number) => Math.round(pesos * 100);
 
-type DocInput = Partial<Omit<SourceDocument, "vatable" | "vatExempt" | "zeroRated" | "vat" | "total" | "withholding">> & {
+type DocInput = Partial<Omit<SourceDocument, "vatable" | "vatExempt" | "zeroRated" | "vat" | "total" | "withholding" | "vatableCapital" | "vatableGoods" | "vatableServices">> & {
   month: string;
   vatable?: number;
   vatExempt?: number;
@@ -12,6 +12,10 @@ type DocInput = Partial<Omit<SourceDocument, "vatable" | "vatExempt" | "zeroRate
   vat?: number;
   total?: number;
   withholding?: number;
+  /** A purchase split by SLP category, in pesos (net of VAT). */
+  vatableCapital?: number | null;
+  vatableGoods?: number | null;
+  vatableServices?: number | null;
 };
 
 /** A document; amounts in pesos for readability, stored in centavos. `month` is "YYYY-MM". */
@@ -35,6 +39,9 @@ export function doc(docType: SourceDocument["docType"], d: DocInput): SourceDocu
     atc: d.atc ?? null,
     withholding: P(d.withholding ?? 0),
     ...(d.slpCategory !== undefined ? { slpCategory: d.slpCategory } : {}),
+    ...(d.vatableCapital != null || d.vatableGoods != null || d.vatableServices != null
+      ? { vatableCapital: d.vatableCapital == null ? null : P(d.vatableCapital), vatableGoods: d.vatableGoods == null ? null : P(d.vatableGoods), vatableServices: d.vatableServices == null ? null : P(d.vatableServices) }
+      : {}),
   };
 }
 

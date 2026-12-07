@@ -82,14 +82,14 @@ async function Cycle({ searchParams }: { searchParams: PageProps<"/app/cycle">["
       .select("client_id, status, late, carried_from")
       .eq("period", period)
       .not("doc_type", "in", "(filed_return,payment_proof,cor,meeting_minutes)")
-      .not("status", "in", "(uploading,split)")
+      .not("status", "in", "(uploading,split,withdrawn)")
       .limit(5000),
     supabase
       .from("documents")
       .select("id, doc_type, period, document_month, exception_reason, file_name, client_id, clients!inner(name)")
       .in("clients.status", currentClientStatuses)
       .eq("exception_status", "open")
-      .neq("status", "split")
+      .not("status", "in", "(split,withdrawn)")
       .order("created_at")
       .limit(200),
     supabase.from("staff_assignments").select("client_id, role").eq("user_id", me.userId),

@@ -8,6 +8,7 @@ import { cx } from "@/utils/cx";
 import { canAct } from "@/lib/contacts/access";
 import { accessFor, portalContext } from "../client-context";
 import { ReplyForm } from "./reply-form";
+import { ReturnedActions } from "./returned-actions";
 import { YearSelect } from "./year-select";
 
 export default function PortalDocuments(props: PageProps<"/portal/documents">) {
@@ -86,7 +87,7 @@ async function Documents({ searchParams }: Pick<PageProps<"/portal/documents">, 
 
   // Earliest month anything was sent, so the year list starts there.
   const [{ data: firstDoc }, { data: firstPayroll }] = await Promise.all([
-    supabase.from("documents").select("document_month").in("client_id", ids).not("doc_type", "in", "(filed_return,payment_proof)").order("document_month").limit(1).maybeSingle(),
+    supabase.from("documents").select("document_month").in("client_id", ids).not("doc_type", "in", "(filed_return,payment_proof)").neq("status", "withdrawn").order("document_month").limit(1).maybeSingle(),
     supabase.from("payroll_submissions").select("pay_month").in("client_id", ids).order("pay_month").limit(1).maybeSingle(),
   ]);
   const firstYear = Math.min(
@@ -106,7 +107,8 @@ async function Documents({ searchParams }: Pick<PageProps<"/portal/documents">, 
       .select("id, client_id, doc_type, period, document_month, late, file_name, status, bundle_count, bundle_pages, bundle_index, bundle_page, return_reason, client_reply, created_at")
       .in("client_id", ids)
       .not("doc_type", "in", "(filed_return,payment_proof)")
-      .neq("status", "uploading")
+      // Withdrawn: a returned document the client deleted or replaced; Tallo keeps it, the list does not show it.
+      .not("status", "in", "(uploading,withdrawn)")
       // A bundled PDF is one file sent: it shows once, with how many invoices were found in it.
       .is("bundle_id", null)
       .gte("document_month", from)
@@ -198,8 +200,13 @@ async function Documents({ searchParams }: Pick<PageProps<"/portal/documents">, 
                 <Badge tone="blocked">Returned</Badge>
               </div>
               <p className="text-body-regular text-text-primary">Reason: “{d.return_reason}”</p>
-              <p className="text-caption-1-regular text-text-secondary">Upload a new copy from the Upload tab if needed, then tell us here.</p>
-              {canAct(accessFor(clients, d.client_id)) && <ReplyForm documentId={d.id} />}
+              {canAct(accessFor(clients, d.client_id)) && (
+                <>
+                  <p className="text-caption-1-regular text-text-secondary">Replace the file with a new copy, delete it if it should not have been sent, or tell us here.</p>
+                  <ReturnedActions documentId={d.id} payroll={d.doc_type === "payroll"} />
+                  <ReplyForm documentId={d.id} />
+                </>
+              )}
             </article>
           ))}
         </section>
