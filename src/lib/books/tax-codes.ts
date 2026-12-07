@@ -21,6 +21,7 @@ export const TAX_CODE_KINDS = [
   "non_vat_purchases",
   "not_reported_purchases",
   "non_deductible",
+  "books_only",
   "withholding",
   "govt_vat_withheld",
 ] as const;
@@ -39,6 +40,7 @@ export const TAX_CODE_KIND_LABELS: Record<TaxCodeKind, string> = {
   non_vat_purchases: "Non-VAT purchases (no input VAT; deductible)",
   non_deductible: "Non-deductible expense (added back for income tax)",
   not_reported_purchases: "No invoice – not reported (deductible expense)",
+  books_only: "Not for BIR (Books only)",
   withholding: "Withholding tax (EWT on purchases, CWT on sales)",
   govt_vat_withheld: "VAT withheld by a government customer",
 };
@@ -62,7 +64,7 @@ export interface TaxCode {
 
 /** The invoices a kind goes on (as tax_codes.applies_to). */
 export function appliesTo(kind: TaxCodeKind): InvoiceKind[] {
-  if (kind === "withholding") return ["sales", "purchase"];
+  if (kind === "withholding" || kind === "books_only") return ["sales", "purchase"];
   if (kind === "output_vat" || kind === "vat_exempt_sales" || kind === "zero_rated_sales" || kind === "non_vat_sales" || kind === "govt_vat_withheld") return ["sales"];
   return ["purchase"];
 }
@@ -116,6 +118,10 @@ export const RETURN_LINES: Record<TaxCodeKind, Partial<Record<InvoiceKind, Retur
   non_deductible: { purchase: [L("1702Q", "non_deductible", "Not a deduction (added back)"), L("1701Q", "non_deductible", "Not a deduction (added back)")] },
   // Purchases with no invoice: in the income statement and deductible, but on no BIR list or return.
   not_reported_purchases: { purchase: [] },
+  // Not for BIR (Books only): pass-throughs on balance-sheet accounts (Due to Guards, a
+  // billable expense receivable). In the Books, on no return or list, not income or a
+  // deduction (migration 20270124000001).
+  books_only: { sales: [], purchase: [] },
   withholding: {
     purchase: [
       L("0619-E", "14", "Amount of remittance (by ATC)"),

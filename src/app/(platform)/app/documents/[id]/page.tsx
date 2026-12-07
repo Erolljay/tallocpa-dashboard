@@ -19,7 +19,9 @@ import { formatAmount } from "@/lib/returns/money";
 import { cx } from "@/utils/cx";
 import { ACCOUNT_TYPES } from "@/lib/ledger/types";
 import { attachAccounts, COA_RULE_COLUMNS, matchRule, ruleFromRow } from "@/lib/ledger/coa-rules";
-import { pendingDocumentTaxCodes } from "@/lib/books/actions";
+import { pendingDocumentTaxCodes, type AllocationPortion } from "@/lib/books/actions";
+import { portionOfCode } from "@/lib/documents/invoice-figures";
+import { vatRegisteredOn } from "@/lib/documents/vat-registered";
 import { loadTaxCodes } from "@/lib/books/data";
 import { loadEmployees, loadItems } from "@/lib/payroll/data";
 import { sortItems } from "@/lib/payroll/items";
@@ -110,11 +112,14 @@ async function Review({ params }: { params: PageProps<"/app/documents/[id]">["pa
   const resolved = entry ? resolveParty(fields.party_name, fields.party_tin, fields.party_address, entry) : null;
   const issues = checkFields(fields, { today: manilaToday(), duplicateOf, priorYear: doc.prior_year, documentMonth: doc.document_month });
   const client = doc.clients as unknown as { name: string } | null;
-  const [booking, inBooks] = await Promise.all([
+  const invoiceDoc = doc.doc_type === "sales_invoice" || doc.doc_type === "purchase_receipt";
+  const [booking, inBooks, vatRegistered] = await Promise.all([
     loadBooking(supabase, doc, entry?.id ?? null, fields),
     posted && BOOKED_TYPES.includes(doc.doc_type)
       ? supabase.rpc("document_books_status", { p_documents: [doc.id] }).then(({ data }) => ((data ?? []) as BooksStatusRow[])[0] ?? null)
       : Promise.resolve(null),
+    // Sales and purchases show the VAT lines only for a VAT-registered client (a 2550Q obligation on the date).
+    invoiceDoc ? vatRegisteredOn(supabase, doc.client_id, fields.date ?? doc.document_month) : Promise.resolve(true),
   ]);
   const isPdf = doc.mime_type === "application/pdf";
   const maxPage = bundle?.pages ?? MAX_BUNDLE_PAGES;
@@ -231,6 +236,7 @@ async function Review({ params }: { params: PageProps<"/app/documents/[id]">["pa
             model={ext?.model ?? null}
             directory={resolved && { partyId: resolved.party!.id, name: resolved.name, tin: resolved.tin, address: resolved.address, verified: Boolean(resolved.party!.verified_at), warning: resolved.warning }}
             booking={booking}
+            vatRegistered={vatRegistered}
           />
           {canSplit && (
             <details className="rounded-3xl border border-border-button-default bg-background-primary-default p-4">
@@ -478,8 +484,16 @@ async function loadBooking(
       ? pendingDocumentTaxCodes(doc.client_id, supabase).then((all) => all.find((x) => x.document_id === doc.id) ?? null).catch(() => null)
       : Promise.resolve(null),
     invoiceKind ? loadTaxCodes(supabase) : Promise.resolve([]),
-    supabase.from("book_invoices").select("id, kind").eq("document_id", doc.id).is("voided_at", null).maybeSingle(),
+    supabase.from("book_invoices").select("id, kind, withholding_code_id, vat_withholding_code_id").eq("document_id", doc.id).is("voided_at", null).maybeSingle(),
   ]);
+  // Approving again: the account-title rows start from the invoice's lines (tax code → tax line).
+  const { data: postedLines } = posted
+    ? await supabase.from("book_invoice_lines").select("account_id, amount, tax_code_id, line_no").eq("invoice_id", posted.id).order("line_no")
+    : { data: null };
+  const codeById = new Map(taxCodes.map((t) => [t.id, t]));
+  const rows = (postedLines ?? [])
+    .map((l) => ({ accountId: l.account_id as string, portion: portionOfCode(l.tax_code_id ? codeById.get(l.tax_code_id) : null), amount: String(l.amount) }))
+    .filter((r): r is { accountId: string; portion: AllocationPortion; amount: string } => r.portion != null);
   const source = doc.ledger_account_id
     ? "Chosen for this document."
     : ruleAccount
@@ -502,6 +516,14 @@ async function loadBooking(
     invoiceKind,
     codes,
     taxCodes,
+    rows: rows.length ? rows : null,
+    postedCodes: posted
+      ? {
+          withholding_code_id: posted.withholding_code_id ?? null,
+          vat_withholding_code_id: posted.vat_withholding_code_id ?? null,
+          line_codes: (postedLines ?? []).map((l) => (l.tax_code_id ? codeById.get(l.tax_code_id)?.code : null)).filter((c): c is string => Boolean(c)),
+        }
+      : null,
     inBooks: posted ? `/app/clients/${doc.client_id}/books/${posted.kind === "sales" ? "sales-invoices" : "purchase-invoices"}/${posted.id}` : null,
   };
 }
