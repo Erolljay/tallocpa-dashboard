@@ -18,6 +18,8 @@ export interface PendingRow {
   fileName: string;
   /** An invoice of a bundled PDF: "Invoice 3 of 25 · page 4". */
   bundle: string | null;
+  /** The returned document this one replaced (the client used Replace file in the portal). */
+  replaces: string | null;
   /** How it came in and who sent it, e.g. "Telegram · Maria Molo". */
   via: string;
   telegram: boolean;
@@ -200,6 +202,11 @@ export function PendingReview({ clientId, rows, accounts, cashAccounts = [], tax
                           {r.telegram && <RiTelegram2Line aria-hidden className="size-3.5 shrink-0 text-foreground-icon-tertiary" />}
                           <span className="truncate">via {r.via}</span>
                         </p>
+                        {r.replaces && (
+                          <Link href={`/app/documents/${r.replaces}`} className="mt-0.5 inline-block text-caption-1-medium text-button-ghost-foreground hover:underline">
+                            Replaced a returned file
+                          </Link>
+                        )}
                       </td>
                       <td className="py-2 pe-4 text-text-secondary">
                         {r.month}

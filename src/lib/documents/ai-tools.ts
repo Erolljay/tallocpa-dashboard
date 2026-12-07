@@ -177,7 +177,7 @@ export const readDocument = defineTool({
                         and coalesce(x.approved_fields, x.fields)->>'party_tin' = $3 and coalesce(x.approved_fields, x.fields)->>'number' = $4
                    then 'same supplier TIN and document number' else 'same total and date' end as reason
        from public.documents d join public.extractions x on x.document_id = d.id
-       where d.client_id = $1 and d.id <> $2 and d.status <> 'split'
+       where d.client_id = $1 and d.id <> $2 and d.status not in ('split', 'withdrawn')
          and (
            ($3::text is not null and $4::text is not null
              and coalesce(x.approved_fields, x.fields)->>'party_tin' = $3 and coalesce(x.approved_fields, x.fields)->>'number' = $4)
