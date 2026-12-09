@@ -91,10 +91,10 @@ async function Batch({ params, searchParams }: Pick<PageProps<"/app/clients/[id]
       <Card title={BATCH_KINDS[kind]}>
         <div className="space-y-4">
           <ol className="list-decimal space-y-1 ps-5 text-body-regular text-text-secondary">
-            <li>Download the template. It lists this client&apos;s chart in the account dropdowns.</li>
-            <li>Fill one row per invoice. VATable amounts include VAT; individuals need last, first and middle name.</li>
-            <li>Check the rows. Every problem is listed by row; nothing posts until all rows are clean. At most {MAX_ROWS} rows a file: a larger register goes in several files.</li>
-            <li>Send it for review. The Batch Reviewer checks the totals, each party&apos;s TIN and name against the directory, and the account titles; then you post it from its review page.</li>
+            <li>Download the template. It lists this client&apos;s {kind === "sales" ? "customers" : "suppliers"} on a Parties sheet and its chart in the account dropdowns; a non-VAT client gets one Amount column instead of the VAT columns.</li>
+            <li>Fill one row per invoice. Pick the TIN and the name fills in; a new {kind === "sales" ? "customer" : "supplier"} is added once on the Parties sheet. The account title is optional. The Check column shows OK or the row&apos;s first problem.</li>
+            <li>Check the rows here. Every problem is listed by row; nothing goes for review until all rows are clean. At most {MAX_ROWS} rows a file: a larger register goes in several files.</li>
+            <li>Send it for review. The Batch Reviewer checks the totals, each party&apos;s TIN and name against the directory, and suggests the account titles; a reviewer chooses any title left blank and posts it from its review page.</li>
           </ol>
           <LinkButton href={`/app/clients/${id}/batch/template?kind=${kind}`} variant="secondary" prefetch={false}>
             <RiDownloadLine aria-hidden className="size-4" /> Download the {kind} template
