@@ -107,7 +107,8 @@ export function SettlementForm({
       }}
       className="space-y-5"
     >
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      {/* The heading fields keep a readable width; the invoices table takes the full width of the Books. */}
+      <div className="grid max-w-5xl gap-3 sm:grid-cols-2 xl:grid-cols-3">
         <Field label="Date" htmlFor="settle_date"><Input id="settle_date" type="date" min={minDate} value={v.date} onChange={(e) => set("date", e.target.value)} required /></Field>
         <Pick label={kind === "receipt" ? "Received in" : "Paid from"} value={v.cashAccountId} onChange={(x) => set("cashAccountId", x)} options={cashAccounts} />
         <Field label="Reference" htmlFor="reference"><Input id="reference" value={v.reference} onChange={(e) => set("reference", e.target.value)} placeholder={kind === "receipt" ? "OR 0123" : "Check no."} /></Field>
@@ -163,7 +164,7 @@ export function SettlementForm({
         </div>
       )}
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid max-w-5xl gap-3 sm:grid-cols-2">
         <Field label={kind === "receipt" ? "Bank or card charges deducted" : "Deduction taken"} htmlFor="deduction"><Input id="deduction" inputMode="decimal" value={v.deduction} onChange={(e) => set("deduction", e.target.value)} className="text-end tabular-nums" /></Field>
         {ded > 0 && <Pick label="Account for the deduction" value={v.deductionAccountId} onChange={(x) => set("deductionAccountId", x)} options={deductionAccounts} />}
       </div>

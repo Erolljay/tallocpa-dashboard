@@ -22,7 +22,7 @@ export const SECTIONS = {
     { key: "contacts", label: "Contacts", href: "/app/contacts" },
     { key: "parties", label: "Customers & suppliers", href: "/app/parties" },
     { key: "requests", label: "Requests", href: "/app/requests" },
-    { key: "registrations", label: "Registrations", href: "/app/registrations" },
+    { key: "registrations", label: "Registrations & ad hoc jobs", href: "/app/registrations" },
   ],
   filings: [
     { key: "deadlines", label: "Deadlines", href: "/app/deadlines" },

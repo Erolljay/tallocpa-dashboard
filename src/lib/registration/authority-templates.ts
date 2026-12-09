@@ -185,6 +185,8 @@ export const TRANSACTIONS: Record<CaseKind, string> = {
   certificate: "application for a BIR certificate or clearance",
   employer: "registration as an employer",
   closure: "cancellation of its registration and closure of the business",
+  // Only a CAS job has a government step (its BIR registration); the others need no authority.
+  ad_hoc: "registration of its computerized accounting system",
 };
 
 const OFFICE_NAMES: Record<Agency, string> = {
@@ -202,7 +204,8 @@ const OFFICE_NAMES: Record<Agency, string> = {
 /** The offices named in the authority, in the order the case visits them (BIR always included). */
 export function officesFor(agencies: readonly Agency[], lgu: string | null): string {
   const seen: Agency[] = [];
-  for (const a of agencies) if (!seen.includes(a)) seen.push(a);
+  // The firm's own steps are not an office the client authorizes us before.
+  for (const a of agencies) if (a !== "firm" && !seen.includes(a)) seen.push(a);
   if (!seen.includes("bir")) seen.unshift("bir");
   const names = seen.map((a) => (a === "lgu" && lgu ? `the City / Municipal Government of ${lgu}` : OFFICE_NAMES[a] ?? AGENCIES[a] ?? a));
   return names.length <= 1 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;

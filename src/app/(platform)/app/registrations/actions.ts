@@ -4,8 +4,9 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireOwner, requireStaff } from "@/lib/auth";
 import { formToObject } from "@/lib/clients/schema";
-import { branchSchema, certificateSchema, closureSchema, employerSchema, newRegistrationSchema, renewalSchema, secFilingSchema, stepUpdateSchema, updateSchema } from "@/lib/registration/schema";
+import { adHocSchema, branchSchema, certificateSchema, closureSchema, employerSchema, newRegistrationSchema, renewalSchema, secFilingSchema, stepUpdateSchema, updateSchema } from "@/lib/registration/schema";
 import {
+  adHocStepsFor,
   branchStepsFor,
   certificateStepsFor,
   closureStepsFor,
@@ -125,7 +126,7 @@ export async function deleteRegistrationAction(caseId: string): Promise<FormStat
 
 export type ClientCaseKind = Exclude<CaseKind, "new_business">;
 
-/** The Owner opens a renewal, BIR update, branch or closure for an existing client. */
+/** The Owner opens a renewal, BIR update, branch, SEC filings, certificate, employer registration, closure or ad hoc job for an existing client. */
 export async function openClientCaseAction(clientId: string, kind: ClientCaseKind, _: FormState, form: FormData): Promise<FormState> {
   await requireOwner();
   const supabase = await supabaseServer();
@@ -175,6 +176,12 @@ export async function openClientCaseAction(clientId: string, kind: ClientCaseKin
     const v = parsed.data;
     caseData = { target_date: v.target_date ?? "", notes: v.notes ?? "" };
     steps = employerStepsFor({ sss: v.sss, philhealth: v.philhealth, pagibig: v.pagibig });
+  } else if (kind === "ad_hoc") {
+    const parsed = adHocSchema.safeParse(formToObject(form));
+    if (!parsed.success) return { error: "Check the highlighted fields.", fieldErrors: fieldErrors(parsed.error.issues) };
+    const v = parsed.data;
+    caseData = { job: v.job, description: v.description ?? "", target_date: v.target_date ?? "", notes: v.notes ?? "" };
+    steps = adHocStepsFor(v.job);
   } else {
     const parsed = closureSchema.safeParse(formToObject(form));
     if (!parsed.success) return { error: "Check the highlighted fields.", fieldErrors: fieldErrors(parsed.error.issues) };

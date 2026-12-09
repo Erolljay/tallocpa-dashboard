@@ -21,8 +21,13 @@ export const AGENCIES = {
   sss: "SSS",
   philhealth: "PhilHealth (PHIC)",
   pagibig: "Pag-IBIG (HDMF)",
+  /** Not a government office: a step the firm itself does (an ad hoc job's engagement, work and report). */
+  firm: "Tallo CPA",
 } as const;
 export type Agency = keyof typeof AGENCIES;
+
+/** The firm's own steps: nobody outside to wait on, and no authority needed to do them. */
+export const isFirmStep = (s: { agency: string }) => s.agency === "firm";
 
 export const STEP_STATUSES = {
   pending: "Not started",
@@ -115,8 +120,9 @@ export function stepsFor(t: TaxpayerType, options: RegistrationOptions): Planned
 /* ----------------------------------------------- Renewals and closures */
 
 /**
- * The kinds of case. Each is one ad hoc job on the fee schedule (component I),
- * billed when the case is completed: see feeJobsFor.
+ * The kinds of case. Each is an ad hoc job on the fee schedule (component I, or a
+ * custom-quote one-time job of component K for `ad_hoc`), billed when the case is
+ * completed: see feeJobsFor.
  */
 export const CASE_KINDS = {
   new_business: "New business",
@@ -127,6 +133,7 @@ export const CASE_KINDS = {
   certificate: "BIR certificate or clearance",
   employer: "Employer registration",
   closure: "Closing the business",
+  ad_hoc: "Ad hoc job",
 } as const;
 export type CaseKind = keyof typeof CASE_KINDS;
 
@@ -468,9 +475,69 @@ export function employerStepsFor(options: EmployerOptions): PlannedStep[] {
   });
 }
 
+/* ---------------------------------------------------------- Ad hoc jobs */
+
+/**
+ * The fee schedule's one-time custom-quote jobs (component K) tracked as a case,
+ * one job per case (details.job); several can be open at once. The fee job is
+ * `K.<job>`. BIR audit / LOA support (K.bir_audit_support) is not one of them: it
+ * stays in the client's Audit tab, where the analysis and research live (Owner).
+ */
+export const AD_HOC_JOBS = {
+  aup: "Agreed-upon procedures",
+  cas: "CAS implementation",
+  systems_implementation: "Systems implementation",
+  ai_automation: "AI and business automation",
+} as const;
+export type AdHocJob = keyof typeof AD_HOC_JOBS;
+
+export const isAdHocJob = (j: unknown): j is AdHocJob => typeof j === "string" && Object.hasOwn(AD_HOC_JOBS, j);
+
+const engagementLetter = (scope: string): StepTemplate => ({ code: "engagement_letter", agency: "firm", label: `Engagement letter signed (${scope})`, referenceLabel: "Date signed" });
+
+const adHocTemplates: Record<AdHocJob, StepTemplate[]> = {
+  // PSRS 4400 (Revised) / ISRS 4400 (Revised), Agreed-Upon Procedures Engagements.
+  aup: [
+    engagementLetter("procedures, subject matter, intended users and use of the report agreed"),
+    { code: "client_requirements", agency: "firm", label: "Records and information for the procedures received from the client", referenceLabel: "Reference" },
+    { code: "procedures_performed", agency: "firm", label: "Agreed-upon procedures performed and documented", referenceLabel: "Workpaper reference" },
+    { code: "report_review", agency: "firm", label: "Agreed-upon procedures report drafted and reviewed", referenceLabel: "Reference" },
+    { code: "report_issued", agency: "firm", label: "Agreed-upon procedures report issued (PSRS 4400 (Revised) / ISRS 4400 (Revised))", referenceLabel: "Report date" },
+  ],
+  cas: [
+    engagementLetter("system, modules and books covered agreed"),
+    { code: "client_requirements", agency: "firm", label: "Client requirements received (chart of accounts, forms, opening balances, users)", referenceLabel: "Reference" },
+    { code: "system_setup", agency: "firm", label: "CAS set up: books, invoices and reports configured; opening balances loaded", referenceLabel: "Reference" },
+    { code: "testing_training", agency: "firm", label: "Testing, parallel run and user training", referenceLabel: "Reference" },
+    { code: "bir_cas_application", agency: "bir", label: "CAS registration filed with the BIR (sworn statement, system description and sample printouts)", referenceLabel: "Application reference" },
+    { code: "bir_cas_acknowledgement", agency: "bir", label: "BIR Acknowledgement Certificate for the CAS released", referenceLabel: "Acknowledgement certificate no." },
+    { code: "client_acceptance", agency: "firm", label: "Turnover and client acceptance signed", referenceLabel: "Date accepted" },
+  ],
+  systems_implementation: [
+    engagementLetter("scope, milestones and timeline agreed"),
+    { code: "client_requirements", agency: "firm", label: "Client requirements and current processes documented", referenceLabel: "Reference" },
+    { code: "system_setup", agency: "firm", label: "System configured; master data and balances migrated", referenceLabel: "Reference" },
+    { code: "testing_training", agency: "firm", label: "User acceptance testing and training", referenceLabel: "Reference" },
+    { code: "go_live", agency: "firm", label: "Go-live and handover documentation", referenceLabel: "Go-live date" },
+    { code: "client_acceptance", agency: "firm", label: "Client acceptance signed", referenceLabel: "Date accepted" },
+  ],
+  ai_automation: [
+    engagementLetter("workflows to automate and data privacy terms (RA 10173) agreed"),
+    { code: "client_requirements", agency: "firm", label: "Workflows mapped; access to the client's tools and sample data received", referenceLabel: "Reference" },
+    { code: "automation_built", agency: "firm", label: "Automation built and tested on the client's data", referenceLabel: "Reference" },
+    { code: "testing_training", agency: "firm", label: "Client review, training and go-live", referenceLabel: "Go-live date" },
+    { code: "client_acceptance", agency: "firm", label: "Client acceptance signed", referenceLabel: "Date accepted" },
+  ],
+};
+
+/** An ad hoc job's steps: the firm's own (engagement, work, report or turnover); a CAS also registers with the BIR. */
+export function adHocStepsFor(job: AdHocJob): PlannedStep[] {
+  return adHocTemplates[job].map((s, i) => ({ ...s, sortOrder: i + 1, status: "pending" as const, notes: null }));
+}
+
 /* ------------------------------------------- Billing from the fee schedule */
 
-/** The fee schedule jobs (component I, src/lib/fees/template.ts) a case can bill. */
+/** The fee schedule jobs (component I, and K's custom quotes for ad hoc jobs; src/lib/fees/template.ts) a case can bill. */
 export const FEE_JOBS = {
   "I.registration_individual": "New business registration (individual)",
   "I.registration_non_individual": "New business registration (non-individual)",
@@ -483,6 +550,10 @@ export const FEE_JOBS = {
   "I.sss_registration": "SSS registration",
   "I.philhealth_registration": "PhilHealth registration",
   "I.pagibig_registration": "Pag-IBIG (HDMF) registration",
+  "K.aup": "Agreed-upon procedures",
+  "K.cas": "CAS implementation",
+  "K.systems_implementation": "Systems implementation",
+  "K.ai_automation": "AI and business automation",
 } as const;
 export type FeeJob = keyof typeof FEE_JOBS;
 
@@ -495,6 +566,8 @@ export interface BillingFacts {
   changes?: readonly string[];
   /** Codes of the case's steps marked not needed. */
   notNeeded?: readonly string[];
+  /** An ad hoc job's job (details.job). */
+  job?: string | null;
 }
 
 /**
@@ -503,7 +576,9 @@ export interface BillingFacts {
  * left out. The business permit (new business or renewal) is billed only where
  * the firm handles the permits, which it does for Iloilo City clients only; a BIR
  * update bills ORUS for Form 1905 and the SEC amendment for an SEC amendment; and
- * employer registration is billed per agency done.
+ * employer registration is billed per agency done. An ad hoc job bills its own
+ * component K job, which the schedule quotes per job (no price): the Owner gets a
+ * task to price and bill it.
  */
 export function feeJobsFor(kind: CaseKind, t: TaxpayerType, f: BillingFacts): FeeJob[] {
   const skip = new Set(f.notNeeded ?? []);
@@ -533,6 +608,8 @@ export function feeJobsFor(kind: CaseKind, t: TaxpayerType, f: BillingFacts): Fe
       return employer;
     case "closure":
       return ["I.closure"];
+    case "ad_hoc":
+      return isAdHocJob(f.job) ? [`K.${f.job}`] : [];
   }
 }
 

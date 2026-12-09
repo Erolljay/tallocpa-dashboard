@@ -16,9 +16,11 @@ import { SetupForm } from "./forms";
 
 export default function BooksSummaryPage(props: PageProps<"/app/clients/[id]/books">) {
   return (
-    <Suspense fallback={<Skeleton rows={10} />}>
-      <Summary params={props.params} searchParams={props.searchParams} />
-    </Suspense>
+    <div data-wide>
+      <Suspense fallback={<Skeleton rows={10} />}>
+        <Summary params={props.params} searchParams={props.searchParams} />
+      </Suspense>
+    </div>
   );
 }
 
@@ -59,7 +61,7 @@ async function Summary({ params, searchParams }: Pick<PageProps<"/app/clients/[i
               <Link href={`/app/clients/${id}/books/tools`} className="font-medium underline">Confirm them</Link>
             </Notice>
           )}
-          <div className="grid gap-6 2xl:grid-cols-2">
+          <div className="grid gap-6 @4xl:grid-cols-2">
             <SummaryCard title="Balance Sheet" subtitle={`As of the end of ${fmtMonth(range.endMonth)}`} statement={result.fs.position} clientId={id} month={month} />
             <SummaryCard title="Profit and Loss" subtitle={range.label} statement={result.fs.income} clientId={id} month={month} />
           </div>

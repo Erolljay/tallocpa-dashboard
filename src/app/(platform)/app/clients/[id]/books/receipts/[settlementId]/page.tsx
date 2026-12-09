@@ -4,8 +4,10 @@ import { SettlementView } from "../../settlement-pages";
 
 export default function ReceiptsViewPage(props: PageProps<"/app/clients/[id]/books/receipts/[settlementId]">) {
   return (
-    <Suspense fallback={<Skeleton rows={10} />}>
-      <SettlementView kind="receipt" params={props.params} searchParams={props.searchParams} />
-    </Suspense>
+    <div data-wide>
+      <Suspense fallback={<Skeleton rows={10} />}>
+        <SettlementView kind="receipt" params={props.params} searchParams={props.searchParams} />
+      </Suspense>
+    </div>
   );
 }

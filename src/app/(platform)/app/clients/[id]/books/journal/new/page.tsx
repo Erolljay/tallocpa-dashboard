@@ -6,9 +6,11 @@ import { EntryForm } from "../../forms";
 
 export default function NewEntryPage(props: PageProps<"/app/clients/[id]/books/journal/new">) {
   return (
-    <Suspense fallback={<Skeleton rows={8} />}>
-      <NewEntry params={props.params} />
-    </Suspense>
+    <div data-wide>
+      <Suspense fallback={<Skeleton rows={8} />}>
+        <NewEntry params={props.params} />
+      </Suspense>
+    </div>
   );
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isIloiloCity, birForm, branchStepsFor, certificateStepsFor, closureStepsFor, employerStepsFor, feeJobsFor, secFilingStepsFor, updateChangesFor, updateStepsFor, daysBetween, dtiRenewalDue, renewalStepsFor, daysOpen, nextStep, progress, routingSlip, stepsFor, stepsPayload, waitingOn } from "./steps";
+import { AD_HOC_JOBS, adHocStepsFor, AGENCIES, CASE_KINDS, FEE_JOBS, isFirmStep, isIloiloCity, birForm, branchStepsFor, certificateStepsFor, closureStepsFor, employerStepsFor, feeJobsFor, secFilingStepsFor, updateChangesFor, updateStepsFor, daysBetween, dtiRenewalDue, renewalStepsFor, daysOpen, nextStep, progress, routingSlip, stepsFor, stepsPayload, waitingOn } from "./steps";
 import { FEE_TEMPLATE } from "../fees/template";
 
 const codes = (...args: Parameters<typeof stepsFor>) => stepsFor(...args).map((s) => s.code);
@@ -280,11 +280,61 @@ describe("feeJobsFor", () => {
     expect(feeJobsFor("closure", "individual", facts)).toEqual(["I.closure"]);
     expect(feeJobsFor("employer", "individual", { ...facts, notNeeded: ["sss_employer"] })).toEqual(["I.philhealth_registration", "I.pagibig_registration"]);
   });
+  it("bills an ad hoc job as its own custom-quote component K job", () => {
+    expect(feeJobsFor("ad_hoc", "corporation", { ...facts, job: "aup" })).toEqual(["K.aup"]);
+    expect(feeJobsFor("ad_hoc", "individual", { ...facts, job: "cas" })).toEqual(["K.cas"]);
+    expect(feeJobsFor("ad_hoc", "corporation", { ...facts, job: "systems_implementation" })).toEqual(["K.systems_implementation"]);
+    expect(feeJobsFor("ad_hoc", "corporation", { ...facts, job: "ai_automation" })).toEqual(["K.ai_automation"]);
+    expect(feeJobsFor("ad_hoc", "corporation", { ...facts, job: "bir_audit_support" })).toEqual([]);
+    expect(feeJobsFor("ad_hoc", "corporation", facts)).toEqual([]);
+  });
+  it("tracks every one-time custom quote of component K except BIR audit / LOA support, each quoted per job", () => {
+    const jobs = (Object.keys(AD_HOC_JOBS) as (keyof typeof AD_HOC_JOBS)[]).flatMap((job) => feeJobsFor("ad_hoc", "corporation", { lguServed: false, employer: false, job }));
+    const quoted = FEE_TEMPLATE.filter((i) => i.component === "K" && i.billing === "one_time" && i.isCustomQuote && i.code !== "K.bir_audit_support").map((i) => i.code);
+    expect(jobs.sort()).toEqual(quoted.sort());
+    for (const j of jobs) expect(FEE_JOBS[j]).toBe(FEE_TEMPLATE.find((i) => i.code === j)?.label);
+  });
   it("covers every ad hoc job on the fee schedule except the amended return, and only those", () => {
-    const kinds = ["new_business", "renewal", "bir_update", "branch", "sec_filing", "certificate", "employer", "closure"] as const;
+    const kinds = (Object.keys(CASE_KINDS) as (keyof typeof CASE_KINDS)[]).filter((k) => k !== "ad_hoc");
     const billed = new Set(kinds.flatMap((k) => ["individual", "corporation"].flatMap((t) =>
       feeJobsFor(k, t as "individual" | "corporation", { lguServed: true, lgu: "Iloilo City", employer: true, changes: ["name", "directors"] }))));
     const adHoc = FEE_TEMPLATE.filter((i) => i.component === "I" && i.code !== "I.amended_return" && i.code !== "I.backlog_month").map((i) => i.code);
     expect([...billed].sort()).toEqual([...adHoc].sort());
+  });
+});
+
+describe("adHocStepsFor", () => {
+  it("gives each job the firm's own steps, starting with the signed engagement letter", () => {
+    for (const job of Object.keys(AD_HOC_JOBS) as (keyof typeof AD_HOC_JOBS)[]) {
+      const steps = adHocStepsFor(job);
+      expect(steps[0]).toMatchObject({ code: "engagement_letter", agency: "firm", sortOrder: 1, status: "pending" });
+      expect(steps.map((s) => s.sortOrder)).toEqual(steps.map((_, i) => i + 1));
+      expect(new Set(steps.map((s) => s.code)).size).toBe(steps.length);
+      expect(steps.every((s) => s.status === "pending" && s.notes === null)).toBe(true);
+    }
+  });
+  it("ends an AUP with the agreed-upon procedures report under PSRS / ISRS 4400 (Revised), all firm steps", () => {
+    const steps = adHocStepsFor("aup");
+    expect(steps.every(isFirmStep)).toBe(true);
+    expect(steps.at(-1)).toMatchObject({ code: "report_issued", referenceLabel: "Report date" });
+    expect(steps.at(-1)!.label).toContain("PSRS 4400 (Revised)");
+    expect(steps.at(-1)!.label).toContain("ISRS 4400 (Revised)");
+  });
+  it("registers a CAS with the BIR before the client's acceptance", () => {
+    const steps = adHocStepsFor("cas");
+    expect(steps.filter((s) => s.agency === "bir").map((s) => s.code)).toEqual(["bir_cas_application", "bir_cas_acknowledgement"]);
+    expect(steps.at(-1)!.code).toBe("client_acceptance");
+  });
+  it("runs systems and AI automation as implementation projects ending with the client's acceptance", () => {
+    for (const job of ["systems_implementation", "ai_automation"] as const) {
+      const steps = adHocStepsFor(job);
+      expect(steps.every(isFirmStep)).toBe(true);
+      expect(steps.at(-1)!.code).toBe("client_acceptance");
+    }
+    expect(adHocStepsFor("ai_automation")[0].label).toContain("RA 10173");
+  });
+  it("names the firm as the office of its own steps", () => {
+    expect(AGENCIES.firm).toBe("Tallo CPA");
+    expect(stepsPayload(adHocStepsFor("aup"))[0]).toMatchObject({ agency: "firm", reference_label: "Date signed" });
   });
 });

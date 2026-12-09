@@ -229,7 +229,7 @@ it in the app.
 | Payment Proof Clerk | unmatched payment confirmations; candidate returns; propose a payment proof (staff attach) |
 | FS Preparer | statements and notes data for a period; notes library; save an FS draft; run the FS validator |
 | Annual Reviewer | the annual reconciliation for a client and year; the entries and filings behind a difference; filed-return files; draft figures for a return filed elsewhere; save the annual review memo; propose an amendment |
-| Registration Runner | a registration case; draft 1901 / 1903 / 1905 fields; create client requests |
+| Registration Runner | a registration case; draft 1901 / 1903 / 1905 fields; create client requests. Ad hoc jobs (AUP, CAS, systems, AI automation; migration `20270131000001_registration_ad_hoc_jobs.sql`) are cases too, read through the same functions: their steps are the firm's own (office "Tallo CPA"), so it follows them up and words client requests, but drafts no BIR form and no authority for them (a CAS job's BIR registration excepted) |
 | Collections Clerk | receivables aging; a client's payment history; jobs ready to bill; draft a reminder |
 | Chief of Staff | dashboard summary; scores; staff load |
 | Marketing | leads by channel; fee schedule; draft a proposal; website pages and FAQs |

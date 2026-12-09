@@ -16,9 +16,11 @@ import { CheckButtons, QuarterControl } from "./forms";
 /** The quarter close of one taxable year (quarterly close, step 1): each quarter's checklist and its close. */
 export default function BooksQuartersPage(props: PageProps<"/app/clients/[id]/books/quarters">) {
   return (
-    <Suspense fallback={<Skeleton rows={12} />}>
-      <Quarters params={props.params} searchParams={props.searchParams} />
-    </Suspense>
+    <div data-wide>
+      <Suspense fallback={<Skeleton rows={12} />}>
+        <Quarters params={props.params} searchParams={props.searchParams} />
+      </Suspense>
+    </div>
   );
 }
 

@@ -9,7 +9,7 @@ import { months, portalAccessEndsOn, statusLabel, statusTone, taxpayerTypeLabel 
 import { showDate } from "@/lib/filings/labels";
 import { manilaToday } from "@/lib/filings/run";
 import { TAX_TYPES, type TaxType } from "@/lib/clients/obligations";
-import { CASE_KINDS } from "@/lib/registration/steps";
+import { AD_HOC_JOBS, CASE_KINDS } from "@/lib/registration/steps";
 import { PARTY_ROLES, type PartyRole } from "@/lib/parties/format";
 import { supabaseServer } from "@/lib/supabase/server";
 import { telegramEnv } from "@/lib/env";
@@ -231,7 +231,7 @@ async function ClientDetail({ params, searchParams }: Pick<PageProps<"/app/clien
           {isOwner && <AssignForm clientId={id} staff={(staff.data ?? []) as { user_id: string; full_name: string; role: string; branch_id: string | null }[]} branches={branches} branch={client.branch_id} />}
         </Card>
 
-        <Card title="Registration & changes">
+        <Card title="Registrations & ad hoc jobs">
           {cases.length === 0 ? (
             <p className="text-body-regular text-text-secondary">No registration cases.</p>
           ) : (
@@ -239,7 +239,7 @@ async function ClientDetail({ params, searchParams }: Pick<PageProps<"/app/clien
               {cases.map((c) => (
                 <li key={c.id} className="flex items-center justify-between gap-4 py-2">
                   <Link href={`/app/registrations/${c.id}`} className="font-medium text-text-primary hover:underline">
-                    {CASE_KINDS[c.kind as keyof typeof CASE_KINDS]}{c.period_year ? ` ${c.period_year}` : ""}{c.kind === "branch" ? ` · ${(c.details as { branch_name?: string }).branch_name}` : ""}
+                    {CASE_KINDS[c.kind as keyof typeof CASE_KINDS]}{c.period_year ? ` ${c.period_year}` : ""}{c.kind === "branch" ? ` · ${(c.details as { branch_name?: string }).branch_name}` : ""}{c.kind === "ad_hoc" ? ` · ${AD_HOC_JOBS[(c.details as { job?: string }).job as keyof typeof AD_HOC_JOBS] ?? ""}` : ""}
                   </Link>
                   <Badge tone={c.status === "open" ? "progress" : c.status === "completed" ? "done" : "neutral"}>{c.status === "open" ? "Open" : c.status === "completed" ? "Completed" : "Cancelled"}</Badge>
                 </li>
@@ -255,6 +255,7 @@ async function ClientDetail({ params, searchParams }: Pick<PageProps<"/app/clien
               <LinkButton href={`/app/registrations/new?client=${id}&kind=certificate`} variant="secondary" size="sm">BIR certificate</LinkButton>
               <LinkButton href={`/app/registrations/new?client=${id}&kind=employer`} variant="secondary" size="sm">Employer registration</LinkButton>
               <LinkButton href={`/app/registrations/new?client=${id}&kind=closure`} variant="secondary" size="sm">Close the business</LinkButton>
+              <LinkButton href={`/app/registrations/new?client=${id}&kind=ad_hoc`} variant="secondary" size="sm">Ad hoc job (AUP, CAS, systems, AI)</LinkButton>
             </div>
           )}
         </Card>

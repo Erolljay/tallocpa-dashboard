@@ -4,6 +4,7 @@ import { RiBriefcase4Line, RiCalendarScheduleLine, RiGroupLine, RiHomeLine, RiIn
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Fragment, type ReactNode } from "react";
+import { CLIENT_SUB_HREF, CLIENT_SUB_LABEL, clientAreaOf, type ClientSub } from "@/lib/clients/switch";
 import { cx } from "@/utils/cx";
 
 /*
@@ -13,7 +14,7 @@ import { cx } from "@/utils/cx";
  */
 const items = {
   home: { href: "/app", label: "Home", icon: RiHomeLine, also: ["/app/work", "/app/tasks", "/app/calendar"] },
-  clients: { href: "/app/clients", label: "Clients", icon: RiGroupLine, also: ["/app/contacts", "/app/parties", "/app/requests", "/app/registrations", "/app/collections"] },
+  clients: { href: "/app/clients", label: "Clients", icon: RiGroupLine, also: ["/app/contacts", "/app/parties", "/app/requests", "/app/registrations", "/app/collections", "/app/books", "/app/returns", "/app/year-end"] },
   inbox: { href: "/app/documents", label: "Inbox", icon: RiInboxArchiveLine, also: ["/app/cycle"] },
   filings: { href: "/app/deadlines", label: "Filings", icon: RiCalendarScheduleLine, also: ["/app/review", "/app/filings", "/app/remittances", "/app/bir-mail", "/app/audit", "/app/settings/audit-rules"] },
   firm: { href: "/app/firm", label: "Firm", icon: RiBriefcase4Line, also: ["/app/leads", "/app/scores", "/app/staff", "/app/settings"] },
@@ -28,8 +29,8 @@ const under = (path: string, href: string) => path === href || path.startsWith(`
  * On the collapsed icon rail (md and up) the label becomes visually hidden, so the
  * link keeps its accessible name, and the title gives sighted users a tooltip.
  */
-export function NavLinks({ keys, hrefs, inboxCount, billing }: { keys: readonly NavKey[]; hrefs?: Partial<Record<NavKey, string>>; inboxCount?: ReactNode; /** Show Clients → Billing. */ billing?: boolean }) {
-  return <Links keys={keys} hrefs={hrefs} path={usePathname()} search={useSearchParams()} inboxCount={inboxCount} billing={billing} />;
+export function NavLinks({ keys, hrefs, inboxCount, clientSubs }: { keys: readonly NavKey[]; hrefs?: Partial<Record<NavKey, string>>; inboxCount?: ReactNode; /** The sub-items shown under Clients. */ clientSubs?: readonly ClientSub[] }) {
+  return <Links keys={keys} hrefs={hrefs} path={usePathname()} search={useSearchParams()} inboxCount={inboxCount} clientSubs={clientSubs} />;
 }
 
 /** Same rows with nothing selected: the Suspense fallback while the URL is read. */
@@ -37,7 +38,7 @@ export function NavLinksFallback({ keys }: { keys: readonly NavKey[] }) {
   return <Links keys={keys} path={null} search={null} />;
 }
 
-function Links({ keys, hrefs, path, search, inboxCount, billing }: { keys: readonly NavKey[]; hrefs?: Partial<Record<NavKey, string>>; path: string | null; search: URLSearchParams | null; inboxCount?: ReactNode; billing?: boolean }) {
+function Links({ keys, hrefs, path, search, inboxCount, clientSubs }: { keys: readonly NavKey[]; hrefs?: Partial<Record<NavKey, string>>; path: string | null; search: URLSearchParams | null; inboxCount?: ReactNode; clientSubs?: readonly ClientSub[] }) {
   const active = (key: NavKey) => {
     if (path === null) return false;
     const { href, also } = items[key];
@@ -69,7 +70,7 @@ function Links({ keys, hrefs, path, search, inboxCount, billing }: { keys: reado
         <span className={cx("text-body-medium whitespace-nowrap md:sidebar-collapsed:sr-only", current ? "text-text-white" : "text-text-secondary")}>{label}</span>
       </Link>
       {key === "inbox" && <InboxSubLinks path={path} search={search} count={inboxCount} />}
-      {key === "clients" && billing && <SubLinks label="Clients" rows={[{ key: "billing", href: BILLING, label: "Billing", current: path !== null && under(path, BILLING), badge: null }]} />}
+      {key === "clients" && clientSubs && clientSubs.length > 0 && <ClientSubLinks path={path} subs={clientSubs} />}
       </Fragment>
     );
   });
@@ -110,10 +111,21 @@ function InboxSubLinks({ path, search, count }: { path: string | null; search: U
 }
 
 /*
- * Clients → Billing (Owner, 9 December 2026): billing and collections sit under Clients,
- * shown to the Owner and to staff given Billing in Settings → Staff access.
+ * Clients → Books, Returns, Year-end, Registrations and Billing (Owner, 9 December 2026).
+ * Books, Returns and Year-end open the client last worked on (or the list of the person's
+ * clients) and stay current on any client's page of theirs. Billing and collections show
+ * to the Owner and to staff given Billing in Settings → Staff access. Which rows show is
+ * decided on the server (clientSubsFor in src/lib/clients/switch.ts).
  */
-const BILLING = "/app/collections";
+function ClientSubLinks({ path, subs }: { path: string | null; subs: readonly ClientSub[] }) {
+  const area = path === null ? null : clientAreaOf(path);
+  const current = (s: ClientSub) => {
+    if (path === null) return false;
+    if (s === "books" || s === "returns" || s === "year-end") return area === s;
+    return under(path, CLIENT_SUB_HREF[s]);
+  };
+  return <SubLinks label="Clients" rows={subs.map((s) => ({ key: s, href: CLIENT_SUB_HREF[s], label: CLIENT_SUB_LABEL[s], current: current(s), badge: null }))} />;
+}
 
 /** Sub-items under a sidebar place, indented with a rule, as Inbox → Pending and Approved. */
 function SubLinks({ label, rows }: { label: string; rows: readonly { key: string; href: string; label: string; current: boolean; badge: ReactNode }[] }) {

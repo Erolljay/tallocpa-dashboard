@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { ClientPicker } from "@/components/clients/client-picker";
 import { loadModuleCounts } from "@/lib/books/data";
 import { BOOKS_MODULES, booksHref, COUNTED, shiftMonth, type BooksModule, type BooksRange } from "@/lib/books/ui";
 import { cx } from "@/utils/cx";
@@ -57,7 +58,7 @@ export async function BooksFrame({
       <div className="mb-4 flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
           <h1 className="text-title-1-medium text-text-primary">Books</h1>
-          <p className="mt-1 text-body-regular text-text-secondary">{clientName}</p>
+          <ClientPicker clientId={clientId} clientName={clientName} alone="name" className="mt-1" />
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <MonthSelect
@@ -74,7 +75,8 @@ export async function BooksFrame({
         </div>
       </div>
       <ClientTabs clientId={clientId} active="books" work />
-      <div className="grid gap-6 lg:grid-cols-[15rem_minmax(0,1fr)]">
+      {/* data-wide: the Books take the full width of the page (as the Inbox registers do), so they grow when the sidebar collapses. */}
+      <div data-wide className="grid gap-6 lg:grid-cols-[15rem_minmax(0,1fr)]">
         <nav aria-label="Books modules" className="min-w-0">
           <ul className="flex gap-1 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible lg:pb-0">
             {BOOKS_MODULES.map((m) => {
@@ -99,7 +101,8 @@ export async function BooksFrame({
             })}
           </ul>
         </nav>
-        <div className="min-w-0 space-y-6">{children}</div>
+        {/* A size container: a page lays itself out by the room it has, which changes with the sidebar, not only the screen. */}
+        <div className="@container min-w-0 space-y-6">{children}</div>
       </div>
     </>
   );

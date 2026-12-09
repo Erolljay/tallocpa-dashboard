@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { Badge, Skeleton } from "@/components/ui";
 import { statusFor, type Direction, type RequestStatus } from "@/lib/requests/labels";
 import { RiFileTextLine, RiImageLine } from "@remixicon/react";
-import { AGENCIES, CASE_KINDS, CERTIFICATES, daysOpen, progress, routingSlip, type CaseKind, type StepStatus } from "@/lib/registration/steps";
+import { AD_HOC_JOBS, AGENCIES, CASE_KINDS, CERTIFICATES, daysOpen, progress, routingSlip, type CaseKind, type StepStatus } from "@/lib/registration/steps";
 import { cx } from "@/utils/cx";
 import { daysTone, manilaDate } from "@/lib/registration/slip";
 import { portalContext } from "../client-context";
@@ -33,7 +33,7 @@ interface CaseRow {
   client_id: string;
   kind: CaseKind;
   period_year: number | null;
-  details: { branch_name?: string; certificate?: string };
+  details: { branch_name?: string; certificate?: string; job?: string };
   status: "open" | "completed" | "cancelled";
   opened_at: string;
   closed_at: string | null;
@@ -93,10 +93,10 @@ async function Registration() {
             <header className="flex flex-wrap items-start justify-between gap-3 border-b border-separator-border bg-background-secondary-default px-4 py-3">
               <div className="min-w-0">
                 <p className="text-caption-1-semibold text-text-tertiary">
-                  {CASE_KINDS[k.kind]}{k.period_year ? ` ${k.period_year}` : ""}{k.details.branch_name ? ` · ${k.details.branch_name}` : ""}{k.details.certificate ? ` · ${CERTIFICATES[k.details.certificate as keyof typeof CERTIFICATES] ?? k.details.certificate}` : ""}{clients.length > 1 ? ` · ${nameOf.get(k.client_id)}` : ""}
+                  {CASE_KINDS[k.kind]}{k.period_year ? ` ${k.period_year}` : ""}{k.details.branch_name ? ` · ${k.details.branch_name}` : ""}{k.details.certificate ? ` · ${CERTIFICATES[k.details.certificate as keyof typeof CERTIFICATES] ?? k.details.certificate}` : ""}{k.kind === "ad_hoc" && k.details.job ? ` · ${AD_HOC_JOBS[k.details.job as keyof typeof AD_HOC_JOBS] ?? k.details.job}` : ""}{clients.length > 1 ? ` · ${nameOf.get(k.client_id)}` : ""}
                 </p>
                 {here ? (
-                  <p className="text-headline-medium text-text-primary">Now at {AGENCIES[here.step.agency]}: {here.step.label}</p>
+                  <p className="text-headline-medium text-text-primary">{here.step.agency === "firm" ? "With us" : `Now at ${AGENCIES[here.step.agency]}`}: {here.step.label}</p>
                 ) : (
                   <p className="text-headline-medium text-text-primary">{k.status === "completed" ? "Completed" : "All steps done"}</p>
                 )}

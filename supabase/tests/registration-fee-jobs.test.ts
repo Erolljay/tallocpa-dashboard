@@ -4,6 +4,8 @@
  * SEC filings, BIR certificates and employer registration as cases; SEC amendments;
  * each completed case billed from the active fee schedule (feeJobsFor), unpriced jobs
  * as a task for the Owner; staff attach proof files to steps, the client sees them.
+ * Ad hoc jobs (20270131000001_registration_ad_hoc_jobs.sql): component K custom quotes as
+ * cases with the firm's own steps, billed as a task for the Owner to price.
  *
  * Runs in its own database. `pnpm test:db`.
  */
@@ -12,6 +14,7 @@ import path from "node:path";
 import { Client } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
+  adHocStepsFor,
   branchStepsFor,
   certificateStepsFor,
   employerStepsFor,
@@ -109,7 +112,9 @@ describe.skipIf(!url)("registration fee jobs and proof files", () => {
          ($1, 'I.certificate', 'I', 'BIR certificate or clearance', 'e.g. tax clearance', 'one_time', null),
          ($1, 'I.sss_registration', 'I', 'SSS registration', 'Employer', 'one_time', 1000),
          ($1, 'I.philhealth_registration', 'I', 'PhilHealth registration', 'Employer', 'one_time', 1100),
-         ($1, 'I.pagibig_registration', 'I', 'Pag-IBIG (HDMF) registration', 'Employer', 'one_time', 1200)`,
+         ($1, 'I.pagibig_registration', 'I', 'Pag-IBIG (HDMF) registration', 'Employer', 'one_time', 1200),
+         ($1, 'K.aup', 'K', 'Agreed-upon procedures', null, 'one_time', null),
+         ($1, 'K.cas', 'K', 'CAS implementation', 'Computerized accounting system', 'one_time', null)`,
       [sid],
     );
     await db.query(`update public.fee_schedules set status = 'active' where id = $1`, [sid]);
@@ -262,8 +267,48 @@ describe.skipIf(!url)("registration fee jobs and proof files", () => {
     expect(await tasks(client)).toEqual([{ title: "Price and bill: BIR certificate or clearance (e.g. tax clearance) (BIR certificate)", job_code: "I.certificate" }]);
   });
 
+  /* ----------------------------------------------------------- Ad hoc jobs */
+
+  it("opens several ad hoc jobs at once, each naming its job; BIR audit / LOA support is not one", async () => {
+    const client = await activeClient("Adhoc Corp");
+    await expect(openCase(client, "ad_hoc", { job: "bir_audit_support" }, adHocStepsFor("aup"))).rejects.toThrow(/Choose the job .*Audit tab/);
+    await expect(openCase(client, "ad_hoc", {}, adHocStepsFor("aup"))).rejects.toThrow(/Choose the job/);
+    const a = await openCase(client, "ad_hoc", { job: "aup", description: " Cash receipts for the bank ", lgu_served: true, lgu: "Iloilo City", employer: true }, adHocStepsFor("aup"));
+    expect(a).toMatchObject({ kind: "ad_hoc", lgu_served: false, employer: false, details: { job: "aup", description: "Cash receipts for the bank" } });
+    const b = await openCase(client, "ad_hoc", { job: "aup" }, adHocStepsFor("aup"));
+    expect(b.details).toEqual({ job: "aup" });
+    const steps = (await db.query(`select agency, count(*)::int as n from public.registration_steps where case_id = $1 group by agency`, [a.id])).rows;
+    expect(steps).toEqual([{ agency: "firm", n: adHocStepsFor("aup").length }]);
+    // Only through open_client_case's checks, and the table refuses an ad hoc case without its job.
+    await expect(db.query(`insert into public.registration_cases (client_id, kind, lgu_served, employer) values ($1, 'ad_hoc', false, false)`, [client])).rejects.toThrow(/registration_cases_ad_hoc_check/);
+    await expect(openCase(client, "ad_hoc", { job: "cas" }, adHocStepsFor("cas"), STAFF)).rejects.toThrow(/Only the Owner/);
+  });
+
+  it("never leaves a firm step waiting on an agency", async () => {
+    const client = await activeClient("Firm Step Corp");
+    const k = await openCase(client, "ad_hoc", { job: "systems_implementation" }, adHocStepsFor("systems_implementation"));
+    const step = (await db.query(`select id from public.registration_steps where case_id = $1 and code = 'engagement_letter'`, [k.id])).rows[0].id;
+    await expect(as(STAFF, `select public.update_registration_step($1, 'waiting_agency', null, null, null, null)`, [step])).rejects.toThrow(/registration_steps_firm_waiting_check/);
+    await as(STAFF, `select public.update_registration_step($1, 'waiting_client', null, null, null, null)`, [step]);
+    // A CAS job's BIR step can wait on the BIR.
+    const cas = await openCase(client, "ad_hoc", { job: "cas" }, adHocStepsFor("cas"));
+    const bir = (await db.query(`select id from public.registration_steps where case_id = $1 and code = 'bir_cas_acknowledgement'`, [cas.id])).rows[0].id;
+    await as(STAFF, `select public.update_registration_step($1, 'waiting_agency', null, null, null, null)`, [bir]);
+  });
+
+  it("gives the Owner a task to price and bill a completed ad hoc job, quoted per job", async () => {
+    const client = await activeClient("AUP Corp");
+    const k = await openCase(client, "ad_hoc", { job: "aup" }, adHocStepsFor("aup"));
+    await finishAndComplete(k.id);
+    expect((await db.query(`select status from public.registration_cases where id = $1`, [k.id])).rows[0].status).toBe("completed");
+    expect((await db.query(`select status from public.clients where id = $1`, [client])).rows[0].status).toBe("active");
+    expect(await dues(client)).toEqual([]);
+    expect(await tasks(client)).toEqual([{ title: "Price and bill: Agreed-upon procedures (ad hoc job)", job_code: "K.aup" }]);
+  });
+
   it("bills what feeJobsFor says for each kind", async () => {
     const cases: [CaseKind, "individual" | "corporation", object, PlannedStep[]][] = [
+      ["ad_hoc", "corporation", { job: "cas" }, adHocStepsFor("cas")],
       ["renewal", "corporation", { period_year: 2029, lgu_served: true, lgu: "Iloilo City" }, renewalStepsFor("corporation", { lguServed: true, dtiDue: false }).map((s) => (s.code === "mayors_permit" ? { ...s, status: "not_applicable" as const } : s))],
       ["bir_update", "corporation", { effective_date: "2027-03-01", changes: ["capital_increase", "fiscal_year"] }, updateStepsFor("corporation", ["capital_increase", "fiscal_year"], { lguServed: true, employer: false })],
       ["employer", "individual", {}, employerStepsFor({ sss: true, philhealth: true, pagibig: true })],
@@ -278,6 +323,7 @@ describe.skipIf(!url)("registration fee jobs and proof files", () => {
         employer: row.employer,
         changes: row.details.changes,
         notNeeded: steps.filter((s) => s.status === "not_applicable").map((s) => s.code),
+        job: row.details.job,
       });
       expect(row.codes).toEqual(expected);
     }

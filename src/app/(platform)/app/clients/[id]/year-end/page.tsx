@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { ClientPicker } from "@/components/clients/client-picker";
 import { Badge, Card, Notice, PageHeader, Skeleton } from "@/components/ui";
 import { booksMonthStatus } from "@/lib/books/actions";
 import { manilaToday } from "@/lib/filings/run";
@@ -134,7 +135,11 @@ async function YearEnd({ params, searchParams }: Pick<PageProps<"/app/clients/[i
 
   return (
     <>
-      <PageHeader title={client.name} description={<span className="tabular-nums">{client2?.code} · Year-end {fmtYear(yearEnd)}</span>} />
+      <PageHeader
+        title={client.name}
+        description={<span className="tabular-nums">{client2?.code} · Year-end {fmtYear(yearEnd)}</span>}
+        actions={<ClientPicker clientId={id} clientName={client.name} clientCode={client2?.code ?? ""} />}
+      />
       <ClientTabs clientId={id} active="year-end" work={work} />
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { ClientPicker } from "@/components/clients/client-picker";
 import { Badge, Card, PageHeader, peso, Skeleton } from "@/components/ui";
 import { requireStaff } from "@/lib/auth";
 import { booksStillOpen, filingsNeedingAmendment } from "@/lib/books/actions";
@@ -59,7 +60,11 @@ async function Returns({ params }: Pick<PageProps<"/app/clients/[id]/returns">, 
 
   return (
     <>
-      <PageHeader title={client.name} description={<span className="tabular-nums">{client.code} · Returns for locked months</span>} />
+      <PageHeader
+        title={client.name}
+        description={<span className="tabular-nums">{client.code} · Returns for locked months</span>}
+        actions={<ClientPicker clientId={id} clientName={client.name} clientCode={client.code} />}
+      />
       <ClientTabs
         clientId={id}
         active="returns"

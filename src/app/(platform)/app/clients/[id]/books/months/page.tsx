@@ -12,9 +12,11 @@ import { loadLockContext } from "../lock-data";
 /** The Books month locks of one year (docs/REWORK.md, decision 9), with each month's action. */
 export default function BooksMonthsPage(props: PageProps<"/app/clients/[id]/books/months">) {
   return (
-    <Suspense fallback={<Skeleton rows={12} />}>
-      <Months params={props.params} searchParams={props.searchParams} />
-    </Suspense>
+    <div data-wide>
+      <Suspense fallback={<Skeleton rows={12} />}>
+        <Months params={props.params} searchParams={props.searchParams} />
+      </Suspense>
+    </div>
   );
 }
 

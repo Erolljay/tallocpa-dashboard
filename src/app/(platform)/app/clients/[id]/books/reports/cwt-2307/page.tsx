@@ -11,9 +11,11 @@ import { booksContext, one } from "../../books-context";
 
 export default function Cwt2307TrackerPage(props: PageProps<"/app/clients/[id]/books/reports/cwt-2307">) {
   return (
-    <Suspense fallback={<Skeleton rows={10} />}>
-      <Tracker params={props.params} searchParams={props.searchParams} />
-    </Suspense>
+    <div data-wide>
+      <Suspense fallback={<Skeleton rows={10} />}>
+        <Tracker params={props.params} searchParams={props.searchParams} />
+      </Suspense>
+    </div>
   );
 }
 
