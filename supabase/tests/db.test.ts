@@ -394,7 +394,7 @@ describe.skipIf(!url)("database", () => {
         ]);
         expect(await as(OWNER, `select public.run_billing('2027-02-10') as n`)).toEqual([{ n: 1 }]);
         const soas = await as(OWNER, `select reference, billing_date::text, due_on::text from public.soas where client_id = $1`, [clientA]);
-        expect(soas).toEqual([{ reference: "TC-9001-2027-02-10", billing_date: "2027-02-10", due_on: "2027-02-15" }]);
+        expect(soas).toEqual([{ reference: "TC-9001-2027-02", billing_date: "2027-02-10", due_on: "2027-02-15" }]);
         expect(await as(OWNER, open, [clientA])).toEqual([
           { kind: "tax", description: "Tax due, 1601-C Jan 2027", amount: "5000.00", open_amount: "5000.00" },
           { kind: "retainer", description: "Monthly retainer, February 2027", amount: "3000.00", open_amount: "3000.00" },
@@ -412,8 +412,10 @@ describe.skipIf(!url)("database", () => {
           { kind: "tax", description: "Tax due, 2550Q Jan 2027", amount: "8000.00", reason: "due_soon", days_to_due: 2 },
         ]);
         expect(await as(OWNER, `select public.run_billing('2027-02-23') as n`)).toEqual([{ n: 1 }]);
-        const second = await as(OWNER, `select d.kind, d.amount::text from public.client_dues d join public.soas s on s.id = d.soa_id where s.reference = 'TC-9001-2027-02-23'`);
-        expect(second).toEqual([{ kind: "tax", amount: "8000.00" }]);
+        // One statement a month: the VAT joins February's statement, which is now paid by the 28th.
+        const february = await as(OWNER, `select d.kind, d.amount::text from public.client_dues d join public.soas s on s.id = d.soa_id where s.reference = 'TC-9001-2027-02' order by d.kind, d.amount`);
+        expect(february).toEqual([{ kind: "retainer", amount: "3000.00" }, { kind: "tax", amount: "5000.00" }, { kind: "tax", amount: "8000.00" }]);
+        expect(await as(OWNER, `select reference, due_on::text from public.soas where client_id = $1`, [clientA])).toEqual([{ reference: "TC-9001-2027-02", due_on: "2027-02-28" }]);
 
         // From the 1st of the month a client with only the retainer to bill is listed; a charge joins it.
         expect(await as(OWNER, ready, ["2027-03-01", clientA])).toEqual([
@@ -422,7 +424,7 @@ describe.skipIf(!url)("database", () => {
         await as(OWNER, `select public.add_client_charge($1, 'contribution', 'SSS contributions, January 2027', 1450, '2027-02-28')`, [clientA]);
         expect((await as(OWNER, ready, ["2027-03-01", clientA])).map((r) => r.reason)).toEqual(["retainer", "charge"]);
         expect(await as(OWNER, `select public.run_billing('2027-03-01', $1) as n`, [clientA])).toEqual([{ n: 1 }]);
-        const march = await as(OWNER, `select d.kind, d.amount::text from public.client_dues d join public.soas s on s.id = d.soa_id where s.reference = 'TC-9001-2027-03-01' order by d.kind`);
+        const march = await as(OWNER, `select d.kind, d.amount::text from public.client_dues d join public.soas s on s.id = d.soa_id where s.reference = 'TC-9001-2027-03' order by d.kind`);
         expect(march).toEqual([{ kind: "contribution", amount: "1450.00" }, { kind: "retainer", amount: "3000.00" }]);
         expect(await as(OWNER, ready, ["2027-03-01", clientA])).toEqual([]);
 
@@ -471,7 +473,7 @@ describe.skipIf(!url)("database", () => {
           { description: "Monthly retainer, April 2027", amount: "3000.00", period_month: "2027-04-01", open_amount: "3000.00", waived: false },
         ]);
         expect(
-          await as(OWNER, `select count(*)::int as n from public.client_dues d join public.soas s on s.id = d.soa_id where s.reference = 'TC-9001-2027-04-05' and d.kind = 'retainer'`),
+          await as(OWNER, `select count(*)::int as n from public.client_dues d join public.soas s on s.id = d.soa_id where s.reference = 'TC-9001-2027-04' and d.kind = 'retainer'`),
         ).toEqual([{ n: 3 }]);
         expect(await as(OWNER, retainers, ["2027-04-05", clientA])).toEqual([]);
         expect(await as(OWNER, `select public.run_billing('2027-04-05', $1) as n`, [clientA])).toEqual([{ n: 0 }]);
@@ -488,7 +490,7 @@ describe.skipIf(!url)("database", () => {
           { kind: "tax", description: "Tax due, 2550Q Jan 2027", amount: "8000.00", reason: "client_approved", days_to_due: 24 },
         ]);
         expect(await as(OWNER, `select public.run_billing('2027-02-01') as n`)).toEqual([{ n: 1 }]);
-        const items = await as(OWNER, `select d.kind, d.amount::text from public.client_dues d join public.soas s on s.id = d.soa_id where s.reference = 'TC-9001-2027-02-01' order by d.kind`);
+        const items = await as(OWNER, `select d.kind, d.amount::text from public.client_dues d join public.soas s on s.id = d.soa_id where s.reference = 'TC-9001-2027-02' order by d.kind`);
         expect(items).toEqual([{ kind: "retainer", amount: "3000.00" }, { kind: "tax", amount: "8000.00" }]);
         // The nil return stays unbilled, even past its deadline and once filed.
         await admin(`update public.filing_instances set status = 'filed' where id = $1`, [withholding]);
@@ -547,7 +549,7 @@ describe.skipIf(!url)("database", () => {
     it("keeps money to the Owner and the client's own users", async () => {
       await money(async ({ as }) => {
         await as(OWNER, `select public.run_billing('2027-02-10')`);
-        expect(await as(CLIENT_USER, `select reference from public.soas`)).toEqual([{ reference: "TC-9001-2027-02-10" }]);
+        expect(await as(CLIENT_USER, `select reference from public.soas`)).toEqual([{ reference: "TC-9001-2027-02" }]);
         expect(await as(CLIENT_USER, `select count(*)::int as n from public.due_balances`)).toEqual([{ n: 2 }]);
         expect(await as(STAFF, `select count(*)::int as n from public.client_dues`)).toEqual([{ n: 0 }]);
         expect(await as(REVIEWER, `select count(*)::int as n from public.soas`)).toEqual([{ n: 0 }]);

@@ -48,7 +48,7 @@ export function RunBillingForm({ clientId, today }: { clientId: string | null; t
         {clientId ? "Bill this client now" : "Run billing"}
       </summary>
       <form action={run} className="absolute right-0 z-10 mt-2 w-80 space-y-3 rounded-3xl border border-border-button-default bg-background-primary-default p-4 shadow-lift">
-        <Field label="Billing date" htmlFor="billing_date" hint={clientId ? "Issues a statement with everything ready to bill on this date, the month's retainer included." : "Bills every client ready to bill on this date."}>
+        <Field label="Billing date" htmlFor="billing_date" hint={clientId ? "Puts everything ready to bill on this date on the client's statement for that month (issued on the first billing, added to after), the month's retainer included." : "Bills every client ready to bill on this date, onto each client's statement for that month."}>
           <Input id="billing_date" name="billing_date" type="date" defaultValue={today} required />
         </Field>
         <Button type="submit" disabled={pending} className="w-full">{pending ? "Billing…" : "Issue Statements"}</Button>

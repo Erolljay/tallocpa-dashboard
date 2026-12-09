@@ -35,7 +35,7 @@ export async function runBillingAction(clientId: string | null, _: MoneyState, f
   if (error) return { error: error.message };
   refresh(clientId ?? undefined);
   const n = Number(data ?? 0);
-  if (clientId) return { ok: n ? "Statement issued." : "Nothing ready to bill." };
+  if (clientId) return { ok: n ? "This month's statement was issued or updated." : "Nothing ready to bill." };
   return { ok: n === 0 ? "Nothing ready to bill." : `${n} statement${n === 1 ? "" : "s"} issued or updated.` };
 }
 
@@ -105,7 +105,8 @@ export async function addChargeAction(clientId: string, _: MoneyState, form: For
   const today = manilaToday();
   const billed = await supabase.rpc("run_billing", { p_billing_date: today, p_client: clientId });
   if (billed.error) return { error: `Added, but billing did not run: ${billed.error.message}` };
-  const { data: soa } = await supabase.from("soas").select("id").eq("client_id", clientId).eq("billing_date", today).maybeSingle();
+  // The month's statement (one per client per month); the latest, for months billed before monthly statements.
+  const { data: soa } = await supabase.from("soas").select("id").eq("client_id", clientId).eq("billing_month", `${today.slice(0, 7)}-01`).order("billing_date", { ascending: false }).limit(1).maybeSingle();
   if (!soa) return { error: "Added, but no statement was issued. Use Bill this client now." };
   redirect(`/app/collections/statements/${soa.id}`);
 }

@@ -5,6 +5,7 @@ import { Badge, Card, peso, Skeleton } from "@/components/ui";
 import { PaymentsList } from "@/components/statement/payments-list";
 import { StatementView } from "@/components/statement/statement-view";
 import { loadPayments, loadStatement } from "@/lib/collections/statement";
+import { showMonth } from "@/lib/documents/labels";
 import { showDate } from "@/lib/filings/labels";
 import { manilaToday } from "@/lib/filings/run";
 import { accessNote, canApprove } from "@/lib/contacts/access";
@@ -32,7 +33,7 @@ async function Billing() {
   const today = manilaToday();
   const ids = clients.map((c) => c.id);
   const { data: soas } = ids.length
-    ? await supabase.from("soas").select("id, reference, billing_date, due_on, client_id").in("client_id", ids).order("billing_date", { ascending: false }).limit(60)
+    ? await supabase.from("soas").select("id, reference, billing_date, billing_month, due_on, client_id").in("client_id", ids).order("billing_date", { ascending: false }).limit(60)
     : { data: [] };
   const rows = soas ?? [];
   if (rows.length === 0) {
@@ -96,7 +97,7 @@ async function Billing() {
                       >
                         <span className="min-w-0 flex-1">
                           <span className="block text-body-medium tabular-nums text-text-primary">{r.reference}</span>
-                          <span className="block text-caption-1-regular text-text-secondary">{showDate(r.billing_date)}</span>
+                          <span className="block text-caption-1-regular text-text-secondary">{showMonth(r.billing_month)}</span>
                         </span>
                         {open <= 0 ? (
                           <Badge tone="done">Paid</Badge>
