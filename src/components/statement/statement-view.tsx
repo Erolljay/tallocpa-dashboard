@@ -3,6 +3,7 @@ import { Lockup } from "@/components/brand/lockup";
 import { Badge, Card, peso } from "@/components/ui";
 import { firmBlockLines } from "@/lib/brand/profile";
 import { showDate } from "@/lib/filings/labels";
+import { showMonth } from "@/lib/documents/labels";
 import { statementStatus, type Statement, type StatementStatus } from "@/lib/collections/statement";
 import { PayNow } from "./pay-now";
 import { PrintButton } from "./print-button";
@@ -61,8 +62,8 @@ export function StatementView({ s, today, owner = false, payments = true, payBlo
             {s.client.registered_address && <dd className="text-text-secondary">{s.client.registered_address}</dd>}
           </div>
           <div>
-            <dt className="text-caption-1-regular text-text-secondary">Statement date</dt>
-            <dd className="tabular-nums text-text-primary">{showDate(s.soa.billing_date)}</dd>
+            <dt className="text-caption-1-regular text-text-secondary">Statement for</dt>
+            <dd className="text-text-primary">{showMonth(s.soa.billing_month)}</dd>
           </div>
           <div>
             <dt className="text-caption-1-regular text-text-secondary">Pay by</dt>

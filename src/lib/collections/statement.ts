@@ -86,12 +86,13 @@ export interface OpenStatementItem {
 }
 
 export interface Statement {
-  soa: { id: string; reference: string; billing_date: string; due_on: string };
+  /** One statement per client per month: billing_month is its first day, billing_date the day it was first issued. */
+  soa: { id: string; reference: string; billing_date: string; billing_month: string; due_on: string };
   client: { id: string; name: string; code: string; tin: string | null; registered_address: string | null };
   /** The firm block in the header (spec §3.1); blanks are left out when printed. */
   brand: FirmBlock & { logoUrl: string | null; paymentDays: number };
   lines: StatementLine[];
-  /** Still open on earlier statements. */
+  /** Still open on statements issued before this one (later statements are left out). */
   earlierOpen: number;
   /** Unused overpayments. */
   credit: number;
@@ -108,12 +109,13 @@ export interface Statement {
 
 /** Everything a statement shows. RLS decides who may read it (Owner, the client's own users). */
 export async function loadStatement(supabase: SupabaseClient, soaId: string): Promise<Statement | null> {
-  const { data: soa } = await supabase.from("soas").select("id, reference, billing_date, due_on, client_id").eq("id", soaId).maybeSingle();
+  const { data: soa } = await supabase.from("soas").select("id, reference, billing_date, billing_month, due_on, client_id").eq("id", soaId).maybeSingle();
   if (!soa) return null;
-  const [{ data: client }, { data: dues }, { data: credits }] = await Promise.all([
+  const [{ data: client }, { data: dues }, { data: credits }, { data: statements }] = await Promise.all([
     supabase.from("clients").select("id, name, code, tin, registered_address, brand_id").eq("id", soa.client_id).single(),
     supabase.from("due_balances").select("id, soa_id, kind, description, due_on, amount, paid, open_amount, waived_at").eq("client_id", soa.client_id).order("due_on"),
     supabase.from("deposit_balances").select("unallocated").eq("client_id", soa.client_id).gt("unallocated", 0),
+    supabase.from("soas").select("id, billing_date, created_at").eq("client_id", soa.client_id),
   ]);
   if (!client) return null;
   const [{ data: brand }, { data: accounts }, proofs] = await Promise.all([
@@ -130,10 +132,18 @@ export async function loadStatement(supabase: SupabaseClient, soaId: string): Pr
   const lines: StatementLine[] = all
     .filter((d) => d.soa_id === soa.id)
     .map((d) => ({ id: d.id, kind: d.kind, description: d.description, due_on: d.due_on, amount: Number(d.amount), paid: Number(d.paid), open: Number(d.open_amount), waived: Boolean(d.waived_at) }));
-  const earlierOpen = all.filter((d) => d.soa_id && d.soa_id !== soa.id && Number(d.open_amount) > 0).reduce((s, d) => s + Number(d.open_amount), 0);
+  // Earlier = issued before this statement; a share link to an old statement never shows later months.
+  const self = (statements ?? []).find((x) => x.id === soa.id);
+  const earlierIds = new Set(
+    (statements ?? [])
+      .filter((x) => x.id !== soa.id && self && (x.billing_date < self.billing_date || (x.billing_date === self.billing_date && x.created_at < self.created_at)))
+      .map((x) => x.id),
+  );
+  const earlier = all.filter((d) => d.soa_id && earlierIds.has(d.soa_id) && Number(d.open_amount) > 0);
+  const earlierOpen = earlier.reduce((s, d) => s + Number(d.open_amount), 0);
   const thisOpen = lines.reduce((s, l) => s + l.open, 0);
   const credit = (credits ?? []).reduce((s, c) => s + Number(c.unallocated), 0);
-  const hasTax = all.some((d) => d.soa_id && d.kind === "tax" && Number(d.open_amount) > 0);
+  const hasTax = [...lines.filter((l) => l.open > 0), ...earlier].some((d) => d.kind === "tax");
 
   const rows = accounts ?? [];
   const paths = rows.map((a) => a.qr_path).filter((p): p is string => Boolean(p));
@@ -145,7 +155,7 @@ export async function loadStatement(supabase: SupabaseClient, soaId: string): Pr
   for (const s of qr?.data ?? []) if (s.path && s.signedUrl) signed.set(s.path, s.signedUrl);
 
   return {
-    soa: { id: soa.id, reference: soa.reference, billing_date: soa.billing_date, due_on: soa.due_on },
+    soa: { id: soa.id, reference: soa.reference, billing_date: soa.billing_date, billing_month: soa.billing_month, due_on: soa.due_on },
     client: { id: client.id, name: client.name, code: client.code, tin: client.tin, registered_address: client.registered_address },
     brand: {
       display_name: brand?.display_name ?? "Tallo CPA",

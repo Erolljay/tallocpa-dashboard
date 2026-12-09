@@ -8,6 +8,7 @@ import { shareMessage } from "@/lib/collections/share-message";
 import { requireOwner } from "@/lib/auth";
 import { REMINDER_KIND } from "@/lib/collections/ai-tools";
 import { ageOpenItems, dueKindLabel, methodLabel, readyReasonLabel, toCents, totalHeld, type DepositMethod, type DueKind, type ReadyItem, type RemittanceItem } from "@/lib/collections/collections";
+import { showMonth } from "@/lib/documents/labels";
 import { showDate } from "@/lib/filings/labels";
 import { manilaToday } from "@/lib/filings/run";
 import { supabaseServer } from "@/lib/supabase/server";
@@ -63,7 +64,7 @@ async function Detail({ params }: Pick<PageProps<"/app/collections/[clientId]">,
     supabase.rpc("ready_to_bill", { p_date: today }).eq("client_id", clientId),
     supabase.from("due_balances").select("id, soa_id, kind, description, due_on, amount, paid, open_amount, waived_at, waive_reason").eq("client_id", clientId).order("due_on").order("created_at"),
     supabase.from("deposit_balances").select("id, received_on, amount, allocated, unallocated, method, reference, bir_invoice_number, note, voided_at, void_reason, payment_account_id, deposited_by").eq("client_id", clientId).order("received_on", { ascending: false }),
-    supabase.from("soas").select("id, reference, billing_date, due_on").eq("client_id", clientId).order("billing_date", { ascending: false }),
+    supabase.from("soas").select("id, reference, billing_date, billing_month, due_on").eq("client_id", clientId).order("billing_date", { ascending: false }),
     supabase.from("brand_payment_accounts").select("id, institution, account_number, purpose, active").eq("brand_id", client.brand_id).order("sort_order").order("institution"),
     supabase.from("staff_profiles").select("user_id, full_name").eq("active", true).order("full_name"),
     supabase
@@ -301,7 +302,7 @@ async function Detail({ params }: Pick<PageProps<"/app/collections/[clientId]">,
                   <li key={s.id} className="flex flex-col gap-2 py-2.5">
                     <div className="flex items-center justify-between gap-4">
                       <Link href={`/app/collections/statements/${s.id}`} className="font-medium tabular-nums text-button-ghost-foreground hover:underline">{s.reference}</Link>
-                      <span className="tabular-nums text-text-secondary">{showDate(s.billing_date)}</span>
+                      <span className="text-text-secondary">{showMonth(s.billing_month)}</span>
                     </div>
                     {/* The latest statement carries everything still open: the one to send the client. */}
                     {i === 0 && (

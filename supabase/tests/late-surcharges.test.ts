@@ -139,7 +139,7 @@ describe.skipIf(!url)("late-submission surcharge", () => {
       `select d.description, d.amount::text, s.reference from public.client_dues d join public.soas s on s.id = d.soa_id where d.client_id = $1 and d.kind = 'other'`,
       [client],
     )).rows;
-    expect(lines).toEqual([{ description: "Late-submission surcharge — October 2026", amount: "500.00", reference: "TC-9961-2026-11-27" }]);
+    expect(lines).toEqual([{ description: "Late-submission surcharge — October 2026", amount: "500.00", reference: "TC-9961-2026-11" }]);
     // The client sees it on their statement.
     expect(await as(CLIENT_USER, `select description from public.client_dues where kind = 'other'`)).toEqual([{ description: "Late-submission surcharge — October 2026" }]);
     // More late documents for October add nothing.

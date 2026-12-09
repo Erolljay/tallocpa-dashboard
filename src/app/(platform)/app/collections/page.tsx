@@ -54,7 +54,7 @@ async function Overview() {
       .gte("due_date", today)
       .lte("due_date", addDays(today, 20))
       .order("due_date"),
-    supabase.from("soas").select("id, reference, billing_date, due_on, client_id, clients!inner(name)").in("clients.status", currentClientStatuses).order("billing_date", { ascending: false }).order("reference").limit(15),
+    supabase.from("soas").select("id, reference, billing_date, billing_month, due_on, client_id, clients!inner(name)").in("clients.status", currentClientStatuses).order("billing_date", { ascending: false }).order("reference").limit(15),
     supabase
       .from("payment_proofs")
       .select("id, soa_id, amount, paid_on, method, submitted_at, soas(reference), clients(name), brand_payment_accounts(institution)")
@@ -108,7 +108,7 @@ async function Overview() {
   const readyClients = groupReady(current((ready.data ?? []) as ReadyItem[]));
   const readyTotal = readyClients.reduce((sum, c) => sum + Math.round(c.total * 100), 0) / 100;
 
-  const soaRows = (soas.data ?? []) as unknown as { id: string; reference: string; billing_date: string; due_on: string; client_id: string; clients: { name: string } | null }[];
+  const soaRows = (soas.data ?? []) as unknown as { id: string; reference: string; billing_date: string; billing_month: string; due_on: string; client_id: string; clients: { name: string } | null }[];
   const soaIds = soaRows.map((s) => s.id);
   const { data: soaDues } = soaIds.length
     ? await supabase.from("due_balances").select("soa_id, amount, open_amount").in("soa_id", soaIds)
@@ -342,7 +342,7 @@ async function Overview() {
                 <tr>
                   <th scope="col" className="text-start px-4 py-3">Reference</th>
                   <th scope="col" className="text-start px-4 py-3">Client</th>
-                  <th scope="col" className="text-start px-4 py-3">Billed</th>
+                  <th scope="col" className="text-start px-4 py-3">Month</th>
                   <th scope="col" className="px-4 py-3 text-end">Amount</th>
                   <th scope="col" className="text-start px-4 py-3">Status</th>
                 </tr>
@@ -354,7 +354,7 @@ async function Overview() {
                     <tr key={s.id} className="border-t border-separator-border transition-colors duration-150 hover:bg-background-secondary-hover first:border-t-0">
                       <td className="px-4 py-3"><Link href={`/app/collections/statements/${s.id}`} className="font-medium tabular-nums text-button-ghost-foreground hover:underline">{s.reference}</Link></td>
                       <td className="px-4 py-3 text-text-primary">{s.clients?.name}</td>
-                      <td className="px-4 py-3 tabular-nums text-text-secondary">{showDate(s.billing_date)}</td>
+                      <td className="px-4 py-3 text-text-secondary">{showMonth(s.billing_month)}</td>
                       <td className="amount px-4 py-3 text-text-primary">{peso.format(t.total)}</td>
                       <td className="px-4 py-3">
                         {t.open <= 0 ? <Badge tone="done">Paid</Badge> : verifying.has(s.id) ? <Badge tone="waiting">Pending verification</Badge> : t.open < t.total ? <Badge tone="waiting">Partly paid</Badge> : s.due_on < today ? <Badge tone="blocked">Overdue</Badge> : <Badge tone="neutral">Due {showDate(s.due_on)}</Badge>}
