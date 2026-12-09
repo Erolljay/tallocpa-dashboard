@@ -133,6 +133,19 @@ describe.skipIf(!url)("returns: the monthly returns in the quarterly close", () 
     expect(await step(REVIEWER, filing["0619-E"], "review")).toBe("reviewed");
   });
 
+  it("locks the purchases with EWT of its month from the Owner's approval; the Owner's send-back reopens them", async () => {
+    await db.query(`update public.filing_instances set status = 'owner_approved' where id = $1`, [filing["0619-E"]]);
+    await expect(as(PREPARER, `select public.void_book_invoice($1, 'Wrong supplier')`, [declared])).rejects.toThrow(/declared on the 0619-E 2026-04 return: ask the Owner to send that return back/);
+    await expect(ewtPurchase("2026-04-28")).rejects.toThrow(/0619-E 2026-04 return is already approved by the Owner or filed/);
+    // Sales and purchases without EWT stay open.
+    expect(await invoice({ kind: "purchase", party_name: "No EWT Store", issue_date: "2026-04-27", lines: [{ account_id: acct.office_supplies, amount: "25" }] })).toBeTruthy();
+    // Only the Owner sends an approved return back.
+    await expect(as(REVIEWER, `select public.advance_filing($1, 'kick_back', 'Wrong ATC', '{}'::jsonb)`, [filing["0619-E"]])).rejects.toThrow(/only the Owner can send it back/);
+    expect((await as(OWNER, `select (x).status from public.advance_filing($1, 'kick_back', 'Wrong ATC', '{}'::jsonb) as x`, [filing["0619-E"]])).rows[0].status).toBe("not_started");
+    const reopened = await ewtPurchase("2026-04-29", "200");
+    await as(PREPARER, `select public.void_book_invoice($1, 'Entered twice')`, [reopened]);
+  });
+
   it("locks the purchases with EWT of its month once filed, and nothing else", async () => {
     await db.query(`update public.filing_instances set status = 'filed' where id = $1`, [filing["0619-E"]]);
     // Other entries of April stay open until the quarter is closed.
@@ -142,8 +155,8 @@ describe.skipIf(!url)("returns: the monthly returns in the quarterly close", () 
     const april = (await as(PREPARER, `select status from public.books_month_status($1, 2026) where month = '2026-04-01'`, [client])).rows[0];
     expect(april.status).toBe("open");
     // What it declared, and a new purchase with EWT in its month.
-    await expect(as(PREPARER, `select public.void_book_invoice($1, 'Wrong supplier')`, [declared])).rejects.toThrow(/declared on the 0619-E 2026-04 return: amend that return/);
-    await expect(ewtPurchase("2026-04-28")).rejects.toThrow(/0619-E 2026-04 return is already filed: date this purchase in the next month, or amend that return/);
+    await expect(as(PREPARER, `select public.void_book_invoice($1, 'Wrong supplier')`, [declared])).rejects.toThrow(/declared on the 0619-E 2026-04 return: ask the Owner to send that return back, or amend it once filed/);
+    await expect(ewtPurchase("2026-04-28")).rejects.toThrow(/0619-E 2026-04 return is already approved by the Owner or filed: date this purchase in the next month/);
     expect(await ewtPurchase("2026-05-02")).toBeTruthy();
     expect(await items(filing["0619-E"])).toHaveLength(1);
   });

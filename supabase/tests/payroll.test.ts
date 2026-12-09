@@ -161,7 +161,7 @@ describe.skipIf(!url)("payroll database", () => {
     });
   });
 
-  it("locks a month once its 1601-C is filed", async () => {
+  it("locks a month once its 1601-C is approved by the Owner", async () => {
     await db.query("begin");
     try {
       await db.query(`select set_config('request.jwt.claim.sub', $1, true)`, [OWNER]);
@@ -178,11 +178,21 @@ describe.skipIf(!url)("payroll database", () => {
       // Reviewed but not filed: still editable.
       await db.query(`select public.save_payroll_month($1, '2026-02-01', $2::jsonb)`, [clientA, entry(juan, { overtime: "1" })]);
       await db.query("reset role");
+      await db.query(`update public.filing_instances set status = 'client_approved' where id = $1`, [filing]);
+      await db.query("set local role authenticated");
+      // Client approved, not yet the Owner: still editable.
+      await db.query(`select public.save_payroll_month($1, '2026-02-01', $2::jsonb)`, [clientA, entry(juan, { overtime: "1.5" })]);
+      await db.query("reset role");
+      await db.query(`update public.filing_instances set status = 'owner_approved' where id = $1`, [filing]);
+      await db.query("set local role authenticated");
+      // Approved by the Owner: locked, though not filed yet.
+      await fails(`select public.save_payroll_month($1, '2026-02-01', $2::jsonb)`, [clientA, entry(juan, { overtime: "2" })], /approved by the Owner or filed: its payroll is locked/);
+      await fails(`delete from public.payroll_entries where pay_month = '2026-02-01'`, [], /approved by the Owner or filed/);
+      await fails(`update public.payroll_entry_lines set amount = 1 where entry_id in (select id from public.payroll_entries where pay_month = '2026-02-01')`, [], /approved by the Owner or filed/);
+      await db.query("reset role");
       await db.query(`update public.filing_instances set status = 'filed' where id = $1`, [filing]);
       await db.query("set local role authenticated");
-      await fails(`select public.save_payroll_month($1, '2026-02-01', $2::jsonb)`, [clientA, entry(juan, { overtime: "2" })], /already filed: its payroll is locked/);
-      await fails(`delete from public.payroll_entries where pay_month = '2026-02-01'`, [], /already filed/);
-      await fails(`update public.payroll_entry_lines set amount = 1 where entry_id in (select id from public.payroll_entries where pay_month = '2026-02-01')`, [], /already filed/);
+      await fails(`select public.save_payroll_month($1, '2026-02-01', $2::jsonb)`, [clientA, entry(juan, { overtime: "2" })], /approved by the Owner or filed: its payroll is locked/);
       // Other months stay open.
       await db.query(`select public.save_payroll_month($1, '2026-03-01', $2::jsonb)`, [clientA, entry(juan)]);
     } finally {

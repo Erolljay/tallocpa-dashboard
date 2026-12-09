@@ -33,6 +33,8 @@ async function Payroll({ params, searchParams }: Pick<PageProps<"/app/clients/[i
   const paid = new Map<string, number>();
   for (const e of entries.data ?? []) paid.set(String(e.pay_month).slice(0, 7), (paid.get(String(e.pay_month).slice(0, 7)) ?? 0) + 1);
   const filed = new Set((filings.data ?? []).filter((f) => ["filed", "paid", "proof_uploaded"].includes(f.status)).map((f) => String(f.period_start).slice(0, 7)));
+  // Approved by the Owner, not filed yet: the payroll is already locked.
+  const approved = new Set((filings.data ?? []).filter((f) => f.status === "owner_approved").map((f) => String(f.period_start).slice(0, 7)));
   const months = Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, "0")}`).filter((m) => m <= today.slice(0, 7) || paid.has(m));
   const list = [...employees].sort(byName);
   const active = list.filter((e) => e.active);
@@ -88,6 +90,7 @@ async function Payroll({ params, searchParams }: Pick<PageProps<"/app/clients/[i
                     <span className="flex items-center gap-2">
                       <span className="text-text-secondary">{paid.get(m) ?? 0} paid</span>
                       {filed.has(m) && <Badge tone="done">Filed</Badge>}
+                      {approved.has(m) && <Badge tone="progress">Approved · locked</Badge>}
                     </span>
                   </Link>
                 </li>

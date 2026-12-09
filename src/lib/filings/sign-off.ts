@@ -97,6 +97,8 @@ export function availableActions(f: FilingState, v: Viewer): SignOffAction[] {
       break;
     case "owner_approved":
       if (owner || assigned) out.push("file");
+      // Approval locks the return's payroll or purchases with EWT: only the Owner reopens them.
+      if (owner) out.push("kick_back");
       break;
   }
   return out;

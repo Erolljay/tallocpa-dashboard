@@ -28,6 +28,9 @@ describe("availableActions", () => {
   it("keeps final approval with the Owner; the reviewer can still send it back", () => {
     expect(availableActions(at("client_approved"), owner)).toEqual(["owner_approve", "kick_back"]);
     expect(availableActions(at("client_approved"), reviewer)).toEqual(["kick_back"]);
+    // Once approved, only the Owner sends it back (it unlocks the payroll or purchases with EWT).
+    expect(availableActions(at("owner_approved"), owner)).toEqual(["file", "kick_back"]);
+    expect(availableActions(at("owner_approved"), reviewer)).toEqual(["file"]);
     expect(availableActions(at("client_approved"), preparer)).toEqual([]);
   });
   it("lets the acting approver give it within the limit, not on their own work", () => {

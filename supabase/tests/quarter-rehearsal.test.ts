@@ -447,18 +447,18 @@ describe.skipIf(!url)("Quarter rehearsal: one client's quarter under the quarter
     });
 
     it("refuses a new purchase with EWT dated in July: already filed", async () => {
-      await expect(ewtPurchase("2026-07-28", "INV-80", "1000")).rejects.toThrow(/0619-E 2026-07 return is already filed: date this purchase in the next month, or amend that return/);
+      await expect(ewtPurchase("2026-07-28", "INV-80", "1000")).rejects.toThrow(/0619-E 2026-07 return is already approved by the Owner or filed: date this purchase in the next month/);
     });
 
     it("does not let the declared purchase be voided", async () => {
-      await expect(as(PREPARER, `select public.void_book_invoice($1, 'Wrong supplier')`, [inv.jul_purchase])).rejects.toThrow(/declared on the 0619-E 2026-07 return: amend that return/);
+      await expect(as(PREPARER, `select public.void_book_invoice($1, 'Wrong supplier')`, [inv.jul_purchase])).rejects.toThrow(/declared on the 0619-E 2026-07 return: ask the Owner to send that return back, or amend it once filed/);
       expect(await declared(filing["0619-E 2026-07-31"])).toHaveLength(2);
     });
 
     it("does not take more payroll into July: its 1601-C is filed", async () => {
       await expect(as(PREPARER, `select public.save_payroll_month($1, $2, $3::jsonb)`, [client, JUL, JSON.stringify([
         { employee_id: emp.ben, pay_period_end: "2026-07-31", lines: line({ basic: "5000" }) },
-      ])])).rejects.toThrow(/The 1601-C for July 2026 is already filed: its payroll is locked/);
+      ])])).rejects.toThrow(/The 1601-C for July 2026 is approved by the Owner or filed: its payroll is locked/);
     });
 
     it("does not lock July on its own: it locks with its quarter", async () => {

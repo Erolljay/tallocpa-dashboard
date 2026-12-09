@@ -38,6 +38,20 @@ describe("lockingFiling", () => {
     // VAT locks both.
     expect(lockingFiling("c1", "2026-08-01", [f({})], "sales_invoice")?.id).toBe("f1");
   });
+  it("a monthly withholding return locks its own items from the Owner's approval", () => {
+    const c = f({ id: "c", form: "1601-C", period_label: "2026-11", period_start: "2026-11-01", period_end: "2026-11-30", status: "owner_approved" });
+    const e = f({ id: "e", form: "0619-E", period_label: "2026-11", period_start: "2026-11-01", period_end: "2026-11-30", status: "owner_approved" });
+    const v = f({ id: "v", form: "2550Q", period_label: "Q4 2026", period_start: "2026-10-01", period_end: "2026-12-31", status: "owner_approved" });
+    expect(lockingFiling("c1", "2026-11-01", [c], "payroll")?.id).toBe("c");
+    expect(lockingFiling("c1", "2026-11-01", [e], "purchase_receipt_ewt")?.id).toBe("e");
+    expect(lockingFiling("c1", "2026-11-01", [e], "bir_2307_issued")?.id).toBe("e");
+    // Not the other purchases or sales, nor the whole month.
+    expect(lockingFiling("c1", "2026-11-01", [e], "purchase_receipt")).toBeNull();
+    expect(lockingFiling("c1", "2026-11-01", [c, e], null)).toBeNull();
+    // Any other return still locks only once filed.
+    expect(lockingFiling("c1", "2026-11-01", [v], "sales_invoice")).toBeNull();
+    expect(lockingFiling("c1", "2026-11-01", [f({ ...c, status: "client_approved" })], "payroll")).toBeNull();
+  });
   it("a purchase with EWT withheld is its own lock kind", () => {
     expect(lockKind("purchase_receipt", { withholding: "800.00" })).toBe("purchase_receipt_ewt");
     expect(lockKind("purchase_receipt", { withholding: "0.00" })).toBe("purchase_receipt");

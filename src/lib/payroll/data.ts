@@ -96,7 +96,7 @@ export async function loadEntries(supabase: SupabaseClient, clientId: string, it
   return toEntries(await loadStored(supabase, clientId, from, to), items);
 }
 
-/** Is the month's 1601-C filed (payroll locked)? */
+/** Is the month's 1601-C approved by the Owner or filed (payroll locked)? */
 export async function monthLocked(supabase: SupabaseClient, clientId: string, month: string): Promise<boolean> {
   const { data } = await supabase
     .from("filing_instances")
@@ -105,7 +105,7 @@ export async function monthLocked(supabase: SupabaseClient, clientId: string, mo
     .eq("form", "1601-C")
     .lte("period_start", month)
     .gte("period_end", month)
-    .in("status", ["filed", "paid", "proof_uploaded"])
+    .in("status", ["owner_approved", "filed", "paid", "proof_uploaded"])
     .limit(1);
   return (data ?? []).length > 0;
 }
