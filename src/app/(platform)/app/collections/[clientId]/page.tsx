@@ -24,6 +24,7 @@ export default function ClientCollectionsPage(props: PageProps<"/app/collections
 
 interface Due {
   id: string;
+  filing_instance_id: string | null;
   soa_id: string | null;
   kind: DueKind;
   description: string;
@@ -59,10 +60,10 @@ async function Detail({ params }: Pick<PageProps<"/app/collections/[clientId]">,
   const { data: client } = await supabase.from("clients").select("id, name, code, payment_mode, brand_id").eq("id", clientId).maybeSingle();
   if (!client) notFound();
 
-  const [ready, dues, deposits, soas, accounts, staff, remittance, brand] = await Promise.all([
+  const [ready, dues, deposits, soas, accounts, staff, remittance, brand, advanced] = await Promise.all([
     // Decision 16c: what a billing run would bill for this client today.
     supabase.rpc("ready_to_bill", { p_date: today }).eq("client_id", clientId),
-    supabase.from("due_balances").select("id, soa_id, kind, description, due_on, amount, paid, open_amount, waived_at, waive_reason").eq("client_id", clientId).order("due_on").order("created_at"),
+    supabase.from("due_balances").select("id, soa_id, kind, description, due_on, amount, paid, open_amount, waived_at, waive_reason, filing_instance_id").eq("client_id", clientId).order("due_on").order("created_at"),
     supabase.from("deposit_balances").select("id, received_on, amount, allocated, unallocated, method, reference, bir_invoice_number, note, voided_at, void_reason, payment_account_id, deposited_by").eq("client_id", clientId).order("received_on", { ascending: false }),
     supabase.from("soas").select("id, reference, billing_date, billing_month, due_on").eq("client_id", clientId).order("billing_date", { ascending: false }),
     supabase.from("brand_payment_accounts").select("id, institution, account_number, purpose, active").eq("brand_id", client.brand_id).order("sort_order").order("institution"),
@@ -73,9 +74,12 @@ async function Detail({ params }: Pick<PageProps<"/app/collections/[clientId]">,
       .eq("client_id", clientId)
       .order("due_on", { ascending: false }),
     supabase.from("brands").select("display_name").eq("id", client.brand_id).maybeSingle(),
+    // Returns whose tax we advance to the BIR for the client (migration 20270129000001).
+    supabase.from("filing_instances").select("id").eq("client_id", clientId).eq("bir_payment", "firm_advances"),
   ]);
 
   const allDues = (dues.data ?? []) as Due[];
+  const advancedFilings = new Set((advanced.data ?? []).map((r) => r.id as string));
   const open = allDues.filter((d) => Number(d.open_amount) > 0);
   const unbilled = open.filter((d) => !d.soa_id);
   // What a statement's "Total amount due" shows: everything open on any statement.
@@ -186,7 +190,7 @@ async function Detail({ params }: Pick<PageProps<"/app/collections/[clientId]">,
                       <tr key={d.id} className="border-t border-separator-border transition-colors duration-150 hover:bg-background-secondary-hover align-top first:border-t-0">
                         <td className="px-4 py-3">
                           <p className="text-text-primary">{d.description}</p>
-                          <p className="text-caption-1-regular text-text-tertiary">{dueKindLabel[d.kind]}{d.waive_reason ? ` · waived: ${d.waive_reason}` : ""}</p>
+                          <p className="text-caption-1-regular text-text-tertiary">{dueKindLabel[d.kind]}{d.filing_instance_id && advancedFilings.has(d.filing_instance_id) ? " · we advanced it to the BIR" : ""}{d.waive_reason ? ` · waived: ${d.waive_reason}` : ""}</p>
                         </td>
                         <td className="px-4 py-3 tabular-nums text-text-secondary">{showDate(d.due_on)}</td>
                         <td className="amount px-4 py-3 text-text-primary">{peso.format(Number(d.amount))}</td>

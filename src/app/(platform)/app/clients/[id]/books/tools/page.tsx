@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { Badge, Card, LinkButton, Notice, Skeleton } from "@/components/ui";
+import { AnchorButton, Badge, Card, LinkButton, Notice, Skeleton } from "@/components/ui";
 import { AGING, aging } from "@/lib/ledger/arap";
 import { booksAccess, loadAccounts, loadAmendments, loadBooksMonths, loadEntries, loadOpenItems, loadOpening, loadTrialBalance, monthState, type AmendmentStatus } from "@/lib/ledger/data";
 import { BOOK_LOCK_FORMS, BOOKS, ENTRY_SOURCES, TEMPLATES } from "@/lib/ledger/types";
@@ -346,7 +346,7 @@ async function Books({ params, searchParams }: Pick<PageProps<"/app/clients/[id]
             <p className="text-body-regular text-text-secondary">
               Download the workbook (the chart is listed{opening.entry ? ", with the balances already saved" : ""}), enter each account&rsquo;s balance as of {fmtDate(openingAsOf)} from the previous books or working papers (for a mid-year cut-off, income and expenses for the year to date too), list the unpaid customer and supplier invoices behind Accounts Receivable and Accounts Payable, then upload it. Uploading again replaces the opening balances.
             </p>
-            <LinkButton href={`/app/clients/${id}/books/export?kind=opening`} variant="secondary" size="sm" prefetch={false}>Download workbook</LinkButton>
+            <AnchorButton href={`/app/clients/${id}/books/export?kind=opening`} variant="secondary" size="sm" download>Download workbook</AnchorButton>
             <OpeningUpload clientId={id} />
           </div>
         </Card>

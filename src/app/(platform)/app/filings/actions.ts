@@ -6,6 +6,7 @@ import { z } from "zod";
 import { getIdentity, requireOwner } from "@/lib/auth";
 import { removeStoredFiles, type StoredFile } from "@/lib/owner-delete";
 import type { SignOffAction } from "@/lib/filings/sign-off";
+import { isBirPayment } from "@/lib/filings/bir-payment";
 import { showMonth } from "@/lib/documents/labels";
 import { datFiles } from "@/lib/esubmission/dat";
 import { moduleForForm } from "@/lib/returns/registry";
@@ -100,6 +101,25 @@ export async function advanceFilingAction(filingId: string, action: SignOffActio
   revalidatePath("/app");
   revalidatePath("/portal");
   revalidatePath("/app/collections");
+  return { ok: "Saved." };
+}
+
+/**
+ * The Owner chooses who pays the BIR for this return (migration 20270129000001): the
+ * client pays us, we advance the tax, or the client pays the BIR directly.
+ */
+export async function setBirPaymentAction(filingId: string, _: SignOffState, form: FormData): Promise<SignOffState> {
+  await requireOwner();
+  const route = text(form.get("bir_payment"));
+  if (!isBirPayment(route)) return { error: "Choose who pays the BIR for this return." };
+  const reason = text(form.get("reason"));
+  if (reason.length > 500) return { error: "Keep the reason under 500 characters." };
+  const supabase = await supabaseServer();
+  const { error } = await supabase.rpc("set_filing_bir_payment", { p_filing: filingId, p_route: route, p_reason: reason || null });
+  if (error) return { error: error.message };
+  revalidatePath(`/app/filings/${filingId}`);
+  revalidatePath("/app/collections", "layout");
+  revalidatePath("/app/review");
   return { ok: "Saved." };
 }
 

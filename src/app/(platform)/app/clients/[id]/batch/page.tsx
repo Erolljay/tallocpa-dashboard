@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { RiDownloadLine } from "@remixicon/react";
-import { Badge, Card, LinkButton, Notice, PageHeader, Skeleton } from "@/components/ui";
+import { AnchorButton, Badge, Card, LinkButton, Notice, PageHeader, Skeleton } from "@/components/ui";
 import { BATCH_KINDS, type BatchKind } from "@/lib/batch/register";
 import { MAX_ROWS } from "@/lib/batch/xlsx";
 import { payrollAccess } from "@/lib/payroll/data";
@@ -96,9 +96,9 @@ async function Batch({ params, searchParams }: Pick<PageProps<"/app/clients/[id]
             <li>Check the rows here. Every problem is listed by row; nothing goes for review until all rows are clean. At most {MAX_ROWS} rows a file: a larger register goes in several files.</li>
             <li>Send it for review. The Batch Reviewer checks the totals, each party&apos;s TIN and name against the directory, and suggests the account titles; a reviewer chooses any title left blank and posts it from its review page.</li>
           </ol>
-          <LinkButton href={`/app/clients/${id}/batch/template?kind=${kind}`} variant="secondary" prefetch={false}>
+          <AnchorButton href={`/app/clients/${id}/batch/template?kind=${kind}`} variant="secondary" download>
             <RiDownloadLine aria-hidden className="size-4" /> Download the {kind} template
-          </LinkButton>
+          </AnchorButton>
           {books && <BatchUpload key={kind} clientId={id} kind={kind} />}
         </div>
       </Card>

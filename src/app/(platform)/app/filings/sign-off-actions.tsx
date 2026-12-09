@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useActionState } from "react";
 import { Badge, Button, Field, Input, Notice, peso, Textarea } from "@/components/ui";
 import { ACTION_LABEL, type SignOffAction } from "@/lib/filings/sign-off";
+import type { BirPayment } from "@/lib/filings/bir-payment";
 import { advanceFilingAction, type SignOffState } from "./actions";
 
 /** From filing_payment_check(): what the client has paid, worked out from Collections. */
@@ -15,6 +16,9 @@ export interface PaymentCheck {
   /** The tax due is on a statement (it has an item in Collections). */
   billed?: boolean;
   other_open: number;
+  /** Who pays the BIR for this return (migration 20270129000001), and the client's usual. */
+  route?: BirPayment;
+  usual_route?: BirPayment;
 }
 
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date());
@@ -110,12 +114,17 @@ function StepForm({ filingId, action, taxDue, paymentMode, audience = "staff", p
 
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" variant={secondary ? "secondary" : "primary"} disabled={pending || (action === "prepare" && worksheetTaxDue === "missing")}>
-          {pending ? "Saving…" : audience === "client" && action === "client_approve" ? "Approve this return" : ACTION_LABEL[action]}
+          {pending ? "Saving…" : audience === "client" && action === "client_approve" ? "Approve this return" : action === "owner_approve" && advancing(paymentCheck, actingLimit) ? "Give final approval and advance the tax" : ACTION_LABEL[action]}
         </Button>
         {state.error && <Notice tone="blocked">{state.error}</Notice>}
       </div>
     </form>
   );
+}
+
+/** The Owner approves a return the firm advances while the client's payment is short. */
+function advancing(check: PaymentCheck | null | undefined, actingLimit: number | null | undefined) {
+  return actingLimit == null && check?.route === "firm_advances" && (check.status === "partial" || check.status === "unpaid");
 }
 
 function needsNote(action: SignOffAction, audience: "staff" | "client") {
@@ -147,23 +156,27 @@ const checkWord = { paid: "Paid", partial: "Partly paid", unpaid: "Unpaid", not_
 
 /**
  * The payment check at the final approval (decision 13): the client's payment for this
- * return's own statement item. The approval waits until it is verified; other balances
+ * return's own statement item. The approval waits until it is verified, unless the Owner
+ * chose on the return that we advance the tax (migration 20270129000001); other balances
  * (the retainer) are shown, not checked.
  */
 function PaymentCheckView({ check, taxDue, paymentMode, clientId, actingLimit }: { check: PaymentCheck | null; taxDue: number | null; paymentMode: string; clientId?: string; actingLimit: number | null }) {
   const short = check && (check.status === "partial" || check.status === "unpaid");
   const acting = actingLimit != null;
+  const route: BirPayment = check?.route ?? (paymentMode === "firm_remits" ? "client_pays_us" : "client_pays_bir");
+  const advance = short && route === "firm_advances";
+  const differs = check?.usual_route != null && route !== check.usual_route;
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-body-medium text-text-primary">Payment for this return</span>
-        {check && <Badge tone={checkTone[check.status]}>{checkWord[check.status]}</Badge>}
+        {check && <Badge tone={advance && !acting ? "waiting" : checkTone[check.status]}>{advance && !acting ? "We advance it" : checkWord[check.status]}</Badge>}
       </div>
       <dl className="grid gap-x-6 gap-y-1 text-body-regular sm:grid-cols-2">
         <dt className="text-text-secondary">This return&rsquo;s item</dt>
         <dd className="tabular-nums text-text-primary">
-          {paymentMode !== "firm_remits"
-            ? `${taxDue ? peso.format(taxDue) : "—"} · client pays BIR directly`
+          {route === "client_pays_bir"
+            ? `${taxDue ? peso.format(taxDue) : "—"} · client pays the BIR directly${differs ? " (this return only)" : ""}`
             : check
               ? check.tax_due > 0
                 ? check.billed === false
@@ -178,11 +191,22 @@ function PaymentCheckView({ check, taxDue, paymentMode, clientId, actingLimit }:
       {clientId && (
         <Link href={`/app/collections/${clientId}`} className="text-body-regular text-button-ghost-foreground hover:underline">Open the client in Collections</Link>
       )}
-      {short && (
+      {advance && !acting && check && (
+        <Notice tone="waiting">
+          {`We advance ${peso.format(check.tax_due - check.tax_paid)} to the BIR for the client. Its item stays open in Collections until the client pays us back.`}
+        </Notice>
+      )}
+      {advance && acting && <Notice tone="blocked">We advance the tax on this return and the client has not paid it yet: it waits for the Owner.</Notice>}
+      {short && !advance && (
         <Notice tone="blocked">
           {check?.billed === false
             ? "The tax due is not on the client's statement yet: run billing for the client in Collections. Approve once its payment is verified."
             : "The client's payment for this return is not verified yet. Approve once its item in Collections is paid."}
+          {!acting && (
+            <>
+              {" "}To pay the BIR before the client pays us, choose <a href="#bir-payment" className="underline outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring">We advance the tax</a> under BIR payment.
+            </>
+          )}
         </Notice>
       )}
       {acting && !short && (
