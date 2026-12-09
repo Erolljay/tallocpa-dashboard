@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { RiArrowDownLine, RiArrowUpLine, RiCheckLine } from "@remixicon/react";
 import { Badge, Card, LinkButton, PageHeader, peso, Skeleton } from "@/components/ui";
 import { requireStaff } from "@/lib/auth";
-import { LOCKED_STATUSES, lockKind, lockingFiling, type LockFiling } from "@/lib/documents/lock";
+import { ITEM_LOCK_STATUSES, lockKind, lockingFiling, type LockFiling } from "@/lib/documents/lock";
 import { bundleLabel, DOC_TYPES, docStatusTone, showMonth, SOURCE_LABELS, STREAMS, streamOf, type DocType, type Stream } from "@/lib/documents/labels";
 import { manilaToday } from "@/lib/filings/run";
 import { BOOKS_STATUS, booksSummary, statusCounts, type BooksStatusRow } from "@/lib/documents/books-status";
@@ -613,7 +613,7 @@ async function ApprovedTable({ ids, clientId, tab, range, canMove, fyeMonth, sho
     .from("filing_instances")
     .select("id, client_id, form, period_label, period_start, period_end, status")
     .eq("client_id", clientId)
-    .in("status", LOCKED_STATUSES);
+    .in("status", ITEM_LOCK_STATUSES);
   const filings = (data ?? []) as LockFiling[];
   const inBundle = await bundleLabels(supabase, [...rows, ...movedOut]);
   const order = new Map(pageIds.map((id, i) => [id, i]));

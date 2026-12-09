@@ -80,7 +80,7 @@ async function PayrollMonth({ params }: Pick<PageProps<"/app/clients/[id]/payrol
       <div className="space-y-6">
         {locked && (
           <Notice tone="done">
-            The 1601-C for {showMonth(month)} is filed: this month&rsquo;s payroll is locked. A payroll that arrives late for it is loaded in a later month of the same year as &ldquo;Late payroll of {showMonth(month)}&rdquo;, or the 1601-C is amended.
+            The 1601-C for {showMonth(month)} is approved by the Owner or filed: this month&rsquo;s payroll is locked. To correct it before filing, the Owner sends the 1601-C back. A payroll that arrives late for it is loaded in a later month of the same year as &ldquo;Late payroll of {showMonth(month)}&rdquo;, or the 1601-C is amended once filed.
           </Notice>
         )}
 
@@ -88,7 +88,7 @@ async function PayrollMonth({ params }: Pick<PageProps<"/app/clients/[id]/payrol
           <Card key={s.id} title={`Waiting for review · ${periodLabel(month, s.pay_period_end ? String(s.pay_period_end).slice(0, 10) : null)} · ${when(s.created_at)}${s.late ? " · late" : ""}`}>
             <p className="mb-3 text-body-regular text-text-secondary">
               {s.file_name} · <a href={`/app/clients/${id}/payroll/export?kind=submission&id=${s.id}`} className="text-button-ghost-foreground underline">download the file</a>. {locked
-                ? `The 1601-C for ${showMonth(month)} is filed, so this register cannot be posted here.`
+                ? `The 1601-C for ${showMonth(month)} is approved by the Owner or filed, so this register cannot be posted here.`
                 : "Posting replaces the figures of this pay period for the employees in it (a whole-month register replaces their month); tax adjustments and notes are kept."}
             </p>
             <SubmissionReview clientId={id} submissionId={s.id} late={locked ? { month: showMonth(month), into: carryInto } : undefined} preview={previewOf(checkRegister(s.rows as RegisterRow[], employees, items, month), employees, items)} />

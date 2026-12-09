@@ -6,7 +6,7 @@ import { Badge, Card, LinkButton, Notice, PageHeader, peso, Skeleton } from "@/c
 import { requireStaff } from "@/lib/auth";
 import { bundleLabel, bundleSummary, DOC_TYPES, docStatusLabel, docStatusTone, showMonth, SOURCE_LABELS, SPREADSHEET_TYPES, type DocType } from "@/lib/documents/labels";
 import { isSplittable, MAX_BUNDLE_PAGES } from "@/lib/ocr/bundle";
-import { LOCKED_STATUSES, lockKind, lockingFiling, type LockFiling } from "@/lib/documents/lock";
+import { ITEM_LOCK_STATUSES, lockKind, lockingFiling, type LockFiling } from "@/lib/documents/lock";
 import { checkFields } from "@/lib/ocr/checks";
 import type { OcrConfidence, OcrFields } from "@/lib/ocr/fields";
 import { manilaToday } from "@/lib/filings/run";
@@ -65,7 +65,7 @@ async function Review({ params }: { params: PageProps<"/app/documents/[id]">["pa
     supabase.from("extractions").select("status, model, fields, confidence, error, approved_fields, approved_at").eq("document_id", id).maybeSingle(),
     supabase.from("staff_assignments").select("user_id").eq("client_id", doc.client_id).eq("user_id", me.userId),
     posted
-      ? supabase.from("filing_instances").select("id, client_id, form, period_label, period_start, period_end, status").eq("client_id", doc.client_id).in("status", LOCKED_STATUSES)
+      ? supabase.from("filing_instances").select("id, client_id, form, period_label, period_start, period_end, status").eq("client_id", doc.client_id).in("status", ITEM_LOCK_STATUSES)
       : Promise.resolve({ data: [] as LockFiling[] }),
     // Waiting for the night's OCR batch (migration 20270112000002).
     supabase.from("ocr_queue").select("submitted_at").eq("document_id", id).maybeSingle(),
