@@ -14,9 +14,11 @@ import { manilaToday } from "@/lib/filings/run";
 
 export default function ReportsPage(props: PageProps<"/app/clients/[id]/books/reports/statements">) {
   return (
-    <Suspense fallback={<Skeleton rows={12} />}>
-      <Reports params={props.params} searchParams={props.searchParams} />
-    </Suspense>
+    <div data-wide>
+      <Suspense fallback={<Skeleton rows={12} />}>
+        <Reports params={props.params} searchParams={props.searchParams} />
+      </Suspense>
+    </div>
   );
 }
 

@@ -8,9 +8,11 @@ import { load2307Staff, print2307Href } from "./scope";
 
 export default function Staff2307Page(props: PageProps<"/app/clients/[id]/books/reports/2307">) {
   return (
-    <Suspense fallback={<Skeleton rows={10} />}>
-      <Certificates params={props.params} searchParams={props.searchParams} />
-    </Suspense>
+    <div data-wide>
+      <Suspense fallback={<Skeleton rows={10} />}>
+        <Certificates params={props.params} searchParams={props.searchParams} />
+      </Suspense>
+    </div>
   );
 }
 

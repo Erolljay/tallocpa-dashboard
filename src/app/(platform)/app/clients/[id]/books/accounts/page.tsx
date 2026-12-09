@@ -8,9 +8,11 @@ import { loadMappingRules, MappingRules } from "./mapping-rules";
 
 export default function AccountsPage(props: PageProps<"/app/clients/[id]/books/accounts">) {
   return (
-    <Suspense fallback={<Skeleton rows={12} />}>
-      <Accounts params={props.params} />
-    </Suspense>
+    <div data-wide>
+      <Suspense fallback={<Skeleton rows={12} />}>
+        <Accounts params={props.params} />
+      </Suspense>
+    </div>
   );
 }
 

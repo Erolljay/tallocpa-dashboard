@@ -15,9 +15,11 @@ import { AmendmentDecision, AmendmentRequestForm, ArapDecision, ArapUpload, Book
 
 export default function BooksToolsPage(props: PageProps<"/app/clients/[id]/books/tools">) {
   return (
-    <Suspense fallback={<Skeleton rows={10} />}>
-      <Books params={props.params} searchParams={props.searchParams} />
-    </Suspense>
+    <div data-wide>
+      <Suspense fallback={<Skeleton rows={10} />}>
+        <Books params={props.params} searchParams={props.searchParams} />
+      </Suspense>
+    </div>
   );
 }
 

@@ -4,8 +4,10 @@ import { SettlementEdit } from "../../../settlement-pages";
 
 export default function PaymentsEditPage(props: PageProps<"/app/clients/[id]/books/payments/[settlementId]/edit">) {
   return (
-    <Suspense fallback={<Skeleton rows={10} />}>
-      <SettlementEdit kind="payment" params={props.params} searchParams={props.searchParams} />
-    </Suspense>
+    <div data-wide>
+      <Suspense fallback={<Skeleton rows={10} />}>
+        <SettlementEdit kind="payment" params={props.params} searchParams={props.searchParams} />
+      </Suspense>
+    </div>
   );
 }

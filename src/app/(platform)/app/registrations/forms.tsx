@@ -5,7 +5,10 @@ import { Badge, Button, Card, Field, Input, Notice, Select, Textarea } from "@/c
 import type { Branch } from "@/lib/branches";
 import { months, taxpayerTypeLabel } from "@/lib/clients/labels";
 import { TAXPAYER_TYPES, type TaxpayerType } from "@/lib/clients/obligations";
+import Link from "next/link";
 import {
+  AD_HOC_JOBS,
+  adHocStepsFor,
   AGENCIES,
   branchStepsFor,
   certificateStepsFor,
@@ -19,6 +22,7 @@ import {
   UPDATE_CHANGES,
   updateChangesFor,
   updateStepsFor,
+  type AdHocJob,
   type Certificate,
   isIloiloCity,
   type PlannedStep,
@@ -164,7 +168,10 @@ export function StepForm({ caseId, step, editable }: { caseId: string; step: Ste
       </div>
       <Field label="Status" htmlFor={id("status")} error={e.status}>
         <Select id={id("status")} name="status" value={status} onChange={(ev) => setStatus(ev.target.value as StepStatus)}>
-          {Object.entries(STEP_STATUSES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          {Object.entries(STEP_STATUSES)
+            // The firm's own steps have no agency to wait on.
+            .filter(([k]) => k !== "waiting_agency" || step.agency !== "firm" || status === "waiting_agency")
+            .map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </Select>
       </Field>
       <div className="grid gap-3 sm:col-span-2 sm:grid-cols-[1fr_10rem_9rem]">
@@ -260,6 +267,7 @@ const caseTitle: Record<ClientCaseKind, string> = {
   certificate: "The certificate",
   employer: "Employer registration",
   closure: "Closing the business",
+  ad_hoc: "The job",
 };
 const caseNote: Record<ClientCaseKind, string> = {
   renewal: "Completing the renewal only closes this case.",
@@ -269,6 +277,7 @@ const caseNote: Record<ClientCaseKind, string> = {
   certificate: "Completing the certificate only closes this case.",
   employer: "Completing the employer registration only closes this case. Enter the employer numbers on the client page.",
   closure: "Completing the closure ends the client's filing obligations after the closing date, ends its engagements and makes it inactive.",
+  ad_hoc: "Completing the job only closes this case. The fee schedule quotes it per job, so you get a task to price and bill it.",
 };
 const submitLabel: Record<ClientCaseKind, string> = {
   renewal: "Open renewal",
@@ -278,6 +287,7 @@ const submitLabel: Record<ClientCaseKind, string> = {
   certificate: "Open certificate",
   employer: "Open employer registration",
   closure: "Open closure",
+  ad_hoc: "Open job",
 };
 
 /** Renewal, BIR update or SEC amendment, branch, SEC filings, certificate, employer registration or closure for an existing client. */
@@ -292,6 +302,7 @@ export function ClientCaseForm({ clientId, taxpayerType, kind, year, dtiDue, cit
   const [filings, setFilings] = useState({ gis: true, afs: true });
   const [certificate, setCertificate] = useState<Certificate>("tax_clearance");
   const [agencies, setAgencies] = useState({ sss: true, philhealth: true, pagibig: true });
+  const [job, setJob] = useState<AdHocJob>("aup");
   const e = state.fieldErrors ?? {};
   const preview =
     kind === "renewal" ? renewalStepsFor(taxpayerType, { lguServed, dtiDue: dti })
@@ -300,8 +311,9 @@ export function ClientCaseForm({ clientId, taxpayerType, kind, year, dtiDue, cit
     : kind === "sec_filing" ? secFilingStepsFor(taxpayerType, filings)
     : kind === "certificate" ? certificateStepsFor(certificate)
     : kind === "employer" ? employerStepsFor(agencies)
+    : kind === "ad_hoc" ? adHocStepsFor(job)
     : closureStepsFor(taxpayerType, { lguServed, employer });
-  const servesLgu = kind !== "sec_filing" && kind !== "certificate" && kind !== "employer";
+  const servesLgu = kind !== "sec_filing" && kind !== "certificate" && kind !== "employer" && kind !== "ad_hoc";
   const toggle = (c: UpdateChange) => setChanges((cur) => (cur.includes(c) ? cur.filter((x) => x !== c) : [...cur, c]));
 
   return (
@@ -385,6 +397,21 @@ export function ClientCaseForm({ clientId, taxpayerType, kind, year, dtiDue, cit
                 {e.sss && <p className="text-caption-1-medium text-text-error-primary">{e.sss}</p>}
               </div>
             )}
+            {kind === "ad_hoc" && (
+              <>
+                <Field label="Job" htmlFor="job" error={e.job} hint="One-time work quoted per job (fee schedule, component K).">
+                  <Select id="job" name="job" value={job} onChange={(ev) => setJob(ev.target.value as AdHocJob)}>
+                    {(Object.keys(AD_HOC_JOBS) as AdHocJob[]).map((j) => <option key={j} value={j}>{AD_HOC_JOBS[j]}</option>)}
+                  </Select>
+                </Field>
+                <Field label="What it covers" htmlFor="description" error={e.description} hint="Optional: shown with the job in the list.">
+                  <Input id="description" name="description" placeholder={job === "aup" ? "Cash receipts, Jan–Jun 2027, for the bank" : undefined} />
+                </Field>
+                <div className="sm:col-span-2">
+                  <LoaNote clientId={clientId} />
+                </div>
+              </>
+            )}
             {kind === "closure" && (
               <>
                 <Field label="Stopped operating on" htmlFor="effective_date" error={e.effective_date} hint="Filing obligations end on this day once the closure is completed.">
@@ -453,5 +480,15 @@ function CityField({ value, error, onChange }: { value: string; error?: string; 
     <Field label="City / municipality" htmlFor="lgu" error={error} hint="We handle permits only for Iloilo City clients.">
       <Input id="lgu" name="lgu" value={value} onChange={(ev) => onChange(ev.target.value)} placeholder="Iloilo City" />
     </Field>
+  );
+}
+
+/** BIR audit / LOA support is not an ad hoc job here: it needs analysis and research, kept in the client's Audit tab (Owner). */
+export function LoaNote({ clientId }: { clientId?: string }) {
+  return (
+    <p className="text-caption-1-regular text-text-tertiary">
+      BIR audit or LOA support is not opened here: work it in{" "}
+      {clientId ? <Link href={`/app/clients/${clientId}/audit`} className="font-medium text-text-secondary underline">the client&rsquo;s Audit tab</Link> : <>the client&rsquo;s Audit tab</>}, where the BIR audit cases, letters and research are kept.
+    </p>
   );
 }

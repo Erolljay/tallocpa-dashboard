@@ -8,6 +8,8 @@ import { Skeleton } from "@/components/base/skeleton/skeleton";
 import { Lockup } from "@/components/brand/lockup";
 import { moduleForPath } from "@/lib/access/modules";
 import { getIdentity, getModuleAccess } from "@/lib/auth";
+import { CLIENT_SUB_HREF, clientSubsFor } from "@/lib/clients/switch";
+import { worksOnClients } from "@/lib/clients/work-clients";
 import { inboxPendingCount } from "@/lib/documents/pending-count";
 import { InboxCountBadge, NavLinks, NavLinksFallback, type NavKey } from "./nav/app-nav";
 import { SECTIONS } from "./nav/section-tabs";
@@ -88,16 +90,18 @@ export default function AppLayout({ children }: LayoutProps<"/app">) {
  * Staff access); a place whose first page is closed opens on the first one they may see.
  */
 async function StaffNavLinks() {
-  const access = await getModuleAccess();
+  const [access, id] = await Promise.all([getModuleAccess(), getIdentity()]);
+  // Clients → Books, Returns, Year-end (the Owner and staff on a client), Registrations and Billing.
+  const owner = id.staff?.role === "owner";
+  const assigned = !owner && id.staff ? await worksOnClients() : false;
+  const clientSubs = clientSubsFor({ owner, assigned, levels: access?.levels ?? null });
   // Inbox → Pending's count loads on its own, so the menu never waits for it.
   const inboxCount = (
     <Suspense fallback={null}>
       <InboxCount />
     </Suspense>
   );
-  if (!access) return <NavLinks keys={nav} inboxCount={inboxCount} />;
-  // Clients → Billing: the Owner, and staff given Billing (migration 20270130000001).
-  const billing = access.levels.billing !== "none";
+  if (!access) return <NavLinks keys={nav} inboxCount={inboxCount} clientSubs={clientSubs} />;
   const keys: NavKey[] = [];
   const hrefs: Partial<Record<NavKey, string>> = {};
   for (const key of nav) {
@@ -111,17 +115,18 @@ async function StaffNavLinks() {
       return m === null || access.levels[m] !== "none";
     });
     if (open.length === 0) {
-      // Clients' own pages closed, Billing open: Clients opens on Billing.
-      if (key === "clients" && billing) {
+      // Clients' own pages closed, a sub-item open (Billing, Books…): Clients opens on the first.
+      const sub = key === "clients" ? clientSubs.find((s) => s !== "registrations") : undefined;
+      if (sub) {
         keys.push(key);
-        hrefs[key] = "/app/collections";
+        hrefs[key] = CLIENT_SUB_HREF[sub];
       }
       continue;
     }
     keys.push(key);
     if (open[0] !== tabs[0]) hrefs[key] = open[0].href;
   }
-  return <NavLinks keys={keys} hrefs={hrefs} inboxCount={inboxCount} billing={billing} />;
+  return <NavLinks keys={keys} hrefs={hrefs} inboxCount={inboxCount} clientSubs={keys.includes("clients") ? clientSubs : []} />;
 }
 
 async function InboxCount() {

@@ -135,9 +135,10 @@ export function InvoiceForm({
         e.preventDefault();
         submit();
       }}
-      className="space-y-5"
+      className="@container space-y-5"
     >
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      {/* The heading fields keep a readable width; the lines take the full width of the Books. */}
+      <div className="grid max-w-5xl gap-3 sm:grid-cols-2 xl:grid-cols-3">
         <Pick
           label={who}
           value={v.partyId}
@@ -168,7 +169,7 @@ export function InvoiceForm({
           {v.lines.map((l, i) => {
             const code = taxCodes.find((c) => c.id === l.taxCodeId);
             return (
-              <div key={i} className="grid items-end gap-2 rounded-2xl bg-background-secondary-default p-3 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_8rem_minmax(0,1fr)_auto]">
+              <div key={i} className="grid items-end gap-2 rounded-2xl bg-background-secondary-default p-3 @3xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_8rem_minmax(0,1fr)_auto]">
                 <Pick label={i === 0 ? "Account" : undefined} ariaLabel={`Line ${i + 1} account`} value={l.accountId} onChange={(x) => setLine(i, { accountId: x })} options={accounts} />
                 <Field label={i === 0 ? "Description" : ""} htmlFor={`line_desc_${i}`}><Input id={`line_desc_${i}`} aria-label={i === 0 ? undefined : `Line ${i + 1} description`} value={l.description} onChange={(e) => setLine(i, { description: e.target.value })} /></Field>
                 <Field label={i === 0 ? "Amount (net of VAT)" : ""} htmlFor={`line_amt_${i}`}>
@@ -190,7 +191,7 @@ export function InvoiceForm({
         </Button>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid max-w-5xl gap-3 sm:grid-cols-2">
         <div className="space-y-2">
           <h3 className="text-body-medium text-text-primary">{kind === "sales" ? "Withholding tax (CWT the customer withholds)" : "Withholding tax (EWT you withhold)"}</h3>
           <ul className="space-y-2">

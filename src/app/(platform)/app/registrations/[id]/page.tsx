@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { Badge, Card, LinkButton, Notice, PageHeader, peso, Skeleton } from "@/components/ui";
 import { requireStaff } from "@/lib/auth";
 import { taxpayerTypeLabel } from "@/lib/clients/labels";
-import { AGENCIES, CASE_KINDS, CERTIFICATES, UPDATE_CHANGES, daysBetween, daysOpen, feeJobsFor, FEE_JOBS, progress, routingSlip, STEP_STATUSES, waitingOn, type CaseKind, type StepStatus } from "@/lib/registration/steps";
+import { AD_HOC_JOBS, AGENCIES, CASE_KINDS, CERTIFICATES, UPDATE_CHANGES, daysBetween, daysOpen, feeJobsFor, FEE_JOBS, progress, routingSlip, STEP_STATUSES, waitingOn, type CaseKind, type StepStatus } from "@/lib/registration/steps";
 import type { TaxpayerType } from "@/lib/clients/obligations";
 import { supabaseServer } from "@/lib/supabase/server";
 import { cx } from "@/utils/cx";
@@ -72,6 +72,7 @@ async function Registration({ params, searchParams }: Pick<PageProps<"/app/regis
     employer: k.employer,
     changes: (k.details as { changes?: string[] }).changes,
     notNeeded: steps.filter((s) => s.status === "not_applicable").map((s) => s.code),
+    job: (k.details as { job?: string }).job,
   });
   const { data: priced } = jobs.length && isOwner
     ? await supabase.from("fee_items").select("code, label, band_label, price, fee_schedules!inner(brand_id, status)").in("code", jobs).eq("fee_schedules.brand_id", client.brand_id).eq("fee_schedules.status", "active")
@@ -93,7 +94,7 @@ async function Registration({ params, searchParams }: Pick<PageProps<"/app/regis
     <>
       <PageHeader
         title={client.name}
-        description={<span className="tabular-nums">{CASE_KINDS[k.kind as keyof typeof CASE_KINDS]}{k.period_year ? ` ${k.period_year}` : ""}{k.kind === "closure" ? ` · closed ${fmt(k.effective_date)}` : k.kind === "bir_update" ? ` · effective ${fmt(k.effective_date)}` : ""}{k.kind === "branch" ? ` · ${(k.details as { branch_name?: string }).branch_name}` : ""}{k.kind === "certificate" ? ` · ${certificateLabel(k.details as CertificateDetails)}` : ""} · {client.code} · {taxpayerTypeLabel[client.taxpayer_type]}{k.lgu ? ` · ${k.lgu}` : ""}</span>}
+        description={<span className="tabular-nums">{CASE_KINDS[k.kind as keyof typeof CASE_KINDS]}{k.period_year ? ` ${k.period_year}` : ""}{k.kind === "closure" ? ` · closed ${fmt(k.effective_date)}` : k.kind === "bir_update" ? ` · effective ${fmt(k.effective_date)}` : ""}{k.kind === "branch" ? ` · ${(k.details as { branch_name?: string }).branch_name}` : ""}{k.kind === "certificate" ? ` · ${certificateLabel(k.details as CertificateDetails)}` : ""}{k.kind === "ad_hoc" ? ` · ${adHocLabel(k.details as AdHocDetails)}` : ""} · {client.code} · {taxpayerTypeLabel[client.taxpayer_type]}{k.lgu ? ` · ${k.lgu}` : ""}</span>}
         actions={
           <div className="flex items-center gap-3">
             <Badge tone={statusTone}>{statusLabel}</Badge>
@@ -244,6 +245,8 @@ async function Registration({ params, searchParams }: Pick<PageProps<"/app/regis
               <p className="text-body-regular text-text-secondary">Completing closes this year&rsquo;s SEC filings.</p>
             ) : k.kind === "certificate" ? (
               <p className="text-body-regular text-text-secondary">Completing closes the certificate. Attach the released certificate to its step so the client has a copy.</p>
+            ) : k.kind === "ad_hoc" ? (
+              <p className="text-body-regular text-text-secondary">Completing closes the job. Attach the signed report or acceptance to its step so the client has a copy.</p>
             ) : k.kind === "employer" ? (
               <Notice>
                 Completing puts each employer number from its step on <Link href={`/app/clients/${client.id}`} className="font-medium underline">the client</Link>, with the month the step was done as the first month with employees (a number the client already has is kept). Switch on &ldquo;We handle this client&rsquo;s SSS, PhilHealth and Pag-IBIG&rdquo; there if we remit them.
@@ -301,6 +304,10 @@ async function Registration({ params, searchParams }: Pick<PageProps<"/app/regis
 type CertificateDetails = { certificate?: string; purpose?: string };
 const certificateLabel = (d: CertificateDetails) =>
   `${CERTIFICATES[d.certificate as keyof typeof CERTIFICATES] ?? d.certificate ?? ""}${d.purpose ? ` (${d.purpose})` : ""}`;
+
+type AdHocDetails = { job?: string; description?: string };
+const adHocLabel = (d: AdHocDetails) =>
+  `${AD_HOC_JOBS[d.job as keyof typeof AD_HOC_JOBS] ?? d.job ?? ""}${d.description ? ` (${d.description})` : ""}`;
 
 function SlipCell({ label, value }: { label: string; value: string }) {
   return (
