@@ -2184,9 +2184,9 @@
     "semantic_hash": ""
   },
   "docs/REWORK.md": {
-    "mtime": 1796821707.033306,
-    "seen": 1796822222.0901282,
-    "ast_hash": "ed02fba7288e933a9f3d69b381f9da63",
+    "mtime": 1796825680.8012583,
+    "seen": 1796825693.0245206,
+    "ast_hash": "2c791d94b5c19a5efab5647275156566",
     "semantic_hash": ""
   },
   "src/lib/books/actions.ts": {
@@ -3582,9 +3582,9 @@
     "semantic_hash": ""
   },
   "src/app/(platform)/app/clients/[id]/forms.tsx": {
-    "mtime": 1796779114.9411128,
-    "seen": 1796818897.046043,
-    "ast_hash": "ecc3bfb4e51770e26e8ffb25687ce96f",
+    "mtime": 1796824942.6232433,
+    "seen": 1796825692.975764,
+    "ast_hash": "4f72a9aa192580203a0f3f15b2a477d5",
     "semantic_hash": ""
   },
   "src/app/(platform)/app/clients/[id]/notes-card.tsx": {
@@ -3612,9 +3612,9 @@
     "semantic_hash": ""
   },
   "src/app/(platform)/app/clients/[id]/page.tsx": {
-    "mtime": 1796779114.9415996,
-    "seen": 1796818897.0460687,
-    "ast_hash": "c80d4a35ab04d97ef8d7cf769638dba9",
+    "mtime": 1796824942.624346,
+    "seen": 1796825692.9762862,
+    "ast_hash": "f3fd90a4cfa305c84c646403a57e0bd7",
     "semantic_hash": ""
   },
   "src/app/(platform)/app/clients/[id]/payroll/actions.ts": {
@@ -3768,9 +3768,9 @@
     "semantic_hash": ""
   },
   "src/app/(platform)/app/clients/actions.ts": {
-    "mtime": 1796779114.9434211,
-    "seen": 1796818897.0461283,
-    "ast_hash": "cd72e0d71718fef7bf6a6c0dab187655",
+    "mtime": 1796824942.6226368,
+    "seen": 1796825692.9778318,
+    "ast_hash": "e21373b6cb3e19ee5fc95ada9072ca09",
     "semantic_hash": ""
   },
   "src/app/(platform)/app/clients/client-form.tsx": {
@@ -8211,6 +8211,12 @@
     "mtime": 1796821659.758934,
     "seen": 1796822222.089116,
     "ast_hash": "d1d3c159c85cd9826df39c191ebbb5f6",
+    "semantic_hash": ""
+  },
+  "supabase/tests/retainer-billing.test.ts": {
+    "mtime": 1796825011.755303,
+    "seen": 1796825693.022669,
+    "ast_hash": "68938714df4ba7d512663d87352a7582",
     "semantic_hash": ""
   },
   "pnpm-lock.yaml": {

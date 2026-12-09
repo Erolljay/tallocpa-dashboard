@@ -25,7 +25,7 @@ import { EmployerCard } from "./employer-card";
 import { NotesCard } from "./notes-card";
 import { DeleteDialog } from "@/components/delete-dialog";
 import { deleteClientAction } from "../actions";
-import { AssignForm, CatchUpForm, ClientUserForm, EngagementForm, IncomeTaxMethodForm, PortalNetIncomeSwitch, RemoveAssignmentButton, RemoveClientUserButton, StatusButton } from "./forms";
+import { AssignForm, CatchUpForm, ClientUserForm, EngagementForm, RetainerBillingForm, IncomeTaxMethodForm, PortalNetIncomeSwitch, RemoveAssignmentButton, RemoveClientUserButton, StatusButton } from "./forms";
 
 export default function ClientPage(props: PageProps<"/app/clients/[id]">) {
   return (
@@ -208,6 +208,7 @@ async function ClientDetail({ params, searchParams }: Pick<PageProps<"/app/clien
               ))}
             </ul>
           )}
+          <RetainerBillingForm clientId={id} value={client.retainer_billing === "arrears" ? "arrears" : "advance"} canEdit={isOwner} />
           {isOwner && <EngagementForm clientId={id} serviceLines={serviceLines.data ?? []} />}
         </Card>
 
