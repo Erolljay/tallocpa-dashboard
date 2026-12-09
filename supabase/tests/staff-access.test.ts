@@ -95,13 +95,15 @@ describe.skipIf(!url)("staff access by module", () => {
     await admin.end();
   });
 
-  it("starts every role at today's access: Edit everywhere, Staff without Leads", async () => {
+  it("starts every role at today's access: Edit everywhere, Staff without Leads, Billing closed (20270130000001)", async () => {
     const staff = await as(PREPARER, access);
     expect(staff?.client_scope).toBe("assigned");
     expect(staff?.levels.leads).toBe("none");
-    expect(Object.entries(staff!.levels).filter(([k]) => k !== "leads").every(([, v]) => v === "edit")).toBe(true);
+    expect(staff?.levels.billing).toBe("none");
+    expect(Object.entries(staff!.levels).filter(([k]) => k !== "leads" && k !== "billing").every(([, v]) => v === "edit")).toBe(true);
     const reviewer = await as(REVIEWER, access);
-    expect(Object.values(reviewer!.levels).every((v) => v === "edit")).toBe(true);
+    expect(reviewer?.levels.billing).toBe("none");
+    expect(Object.entries(reviewer!.levels).filter(([k]) => k !== "billing").every(([, v]) => v === "edit")).toBe(true);
     const owner = await as(OWNER, access);
     expect(owner?.client_scope).toBe("all");
     expect(Object.values(owner!.levels).every((v) => v === "edit")).toBe(true);

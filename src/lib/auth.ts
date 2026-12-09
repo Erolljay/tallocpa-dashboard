@@ -81,6 +81,23 @@ export const getModuleAccess = cache(async (): Promise<ModuleAccess | null> => {
   return parseModuleAccess(data);
 });
 
+/**
+ * Collections (migration 20270130000001_staff_billing.sql): the Owner, or a Reviewer or
+ * Staff member whose Billing level allows `need`. Staff bill only the clients assigned to
+ * them (`clientIds`); the database refuses any other. Payments, waivers and billing all
+ * clients stay with the Owner (requireOwner).
+ */
+export async function requireBilling(need: "view" | "edit" = "view") {
+  const id = await requireStaff();
+  if (id.staff.role === "owner") return { ...id, owner: true as const, canBill: true, clientIds: null };
+  const level = (await getModuleAccess())?.levels.billing ?? "none";
+  if (level === "none" || (need === "edit" && level !== "edit")) redirect("/app?denied=billing");
+  const supabase = await supabaseServer();
+  const { data } = await supabase.from("staff_assignments").select("client_id").eq("user_id", id.userId);
+  const clientIds = new Set((data ?? []).map((r) => r.client_id as string));
+  return { ...id, owner: false as const, canBill: level === "edit", clientIds };
+}
+
 /** Where a person lands after signing in. */
 export function homeFor(id: Identity): string {
   if (id.staff) return "/app";

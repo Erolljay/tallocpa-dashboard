@@ -13,10 +13,10 @@ import { cx } from "@/utils/cx";
  */
 const items = {
   home: { href: "/app", label: "Home", icon: RiHomeLine, also: ["/app/work", "/app/tasks", "/app/calendar"] },
-  clients: { href: "/app/clients", label: "Clients", icon: RiGroupLine, also: ["/app/contacts", "/app/parties", "/app/requests", "/app/registrations"] },
+  clients: { href: "/app/clients", label: "Clients", icon: RiGroupLine, also: ["/app/contacts", "/app/parties", "/app/requests", "/app/registrations", "/app/collections"] },
   inbox: { href: "/app/documents", label: "Inbox", icon: RiInboxArchiveLine, also: ["/app/cycle"] },
   filings: { href: "/app/deadlines", label: "Filings", icon: RiCalendarScheduleLine, also: ["/app/review", "/app/filings", "/app/remittances", "/app/bir-mail", "/app/audit", "/app/settings/audit-rules"] },
-  firm: { href: "/app/firm", label: "Firm", icon: RiBriefcase4Line, also: ["/app/leads", "/app/collections", "/app/scores", "/app/staff", "/app/settings"] },
+  firm: { href: "/app/firm", label: "Firm", icon: RiBriefcase4Line, also: ["/app/leads", "/app/scores", "/app/staff", "/app/settings"] },
 } as const;
 
 export type NavKey = keyof typeof items;
@@ -28,8 +28,8 @@ const under = (path: string, href: string) => path === href || path.startsWith(`
  * On the collapsed icon rail (md and up) the label becomes visually hidden, so the
  * link keeps its accessible name, and the title gives sighted users a tooltip.
  */
-export function NavLinks({ keys, hrefs, inboxCount }: { keys: readonly NavKey[]; hrefs?: Partial<Record<NavKey, string>>; inboxCount?: ReactNode }) {
-  return <Links keys={keys} hrefs={hrefs} path={usePathname()} search={useSearchParams()} inboxCount={inboxCount} />;
+export function NavLinks({ keys, hrefs, inboxCount, billing }: { keys: readonly NavKey[]; hrefs?: Partial<Record<NavKey, string>>; inboxCount?: ReactNode; /** Show Clients → Billing. */ billing?: boolean }) {
+  return <Links keys={keys} hrefs={hrefs} path={usePathname()} search={useSearchParams()} inboxCount={inboxCount} billing={billing} />;
 }
 
 /** Same rows with nothing selected: the Suspense fallback while the URL is read. */
@@ -37,7 +37,7 @@ export function NavLinksFallback({ keys }: { keys: readonly NavKey[] }) {
   return <Links keys={keys} path={null} search={null} />;
 }
 
-function Links({ keys, hrefs, path, search, inboxCount }: { keys: readonly NavKey[]; hrefs?: Partial<Record<NavKey, string>>; path: string | null; search: URLSearchParams | null; inboxCount?: ReactNode }) {
+function Links({ keys, hrefs, path, search, inboxCount, billing }: { keys: readonly NavKey[]; hrefs?: Partial<Record<NavKey, string>>; path: string | null; search: URLSearchParams | null; inboxCount?: ReactNode; billing?: boolean }) {
   const active = (key: NavKey) => {
     if (path === null) return false;
     const { href, also } = items[key];
@@ -69,6 +69,7 @@ function Links({ keys, hrefs, path, search, inboxCount }: { keys: readonly NavKe
         <span className={cx("text-body-medium whitespace-nowrap md:sidebar-collapsed:sr-only", current ? "text-text-white" : "text-text-secondary")}>{label}</span>
       </Link>
       {key === "inbox" && <InboxSubLinks path={path} search={search} count={inboxCount} />}
+      {key === "clients" && billing && <SubLinks label="Clients" rows={[{ key: "billing", href: BILLING, label: "Billing", current: path !== null && under(path, BILLING), badge: null }]} />}
       </Fragment>
     );
   });
@@ -97,16 +98,31 @@ function InboxSubLinks({ path, search, count }: { path: string | null; search: U
     const q = p.toString();
     return q ? `${INBOX}?${q}` : INBOX;
   };
-  const rows = [
-    { view: "pending", label: "Pending", current: onInbox && !approved, badge: count },
-    { view: "approved", label: "Approved", current: approved, badge: null },
-  ] as const;
   return (
-    <ul aria-label="Inbox" className="flex shrink-0 gap-1 md:ms-[18px] md:flex-col md:gap-0.5 md:border-s md:border-separator-border md:ps-2 md:sidebar-collapsed:hidden">
+    <SubLinks
+      label="Inbox"
+      rows={[
+        { key: "pending", href: href("pending"), label: "Pending", current: onInbox && !approved, badge: count },
+        { key: "approved", href: href("approved"), label: "Approved", current: approved, badge: null },
+      ]}
+    />
+  );
+}
+
+/*
+ * Clients → Billing (Owner, 9 December 2026): billing and collections sit under Clients,
+ * shown to the Owner and to staff given Billing in Settings → Staff access.
+ */
+const BILLING = "/app/collections";
+
+/** Sub-items under a sidebar place, indented with a rule, as Inbox → Pending and Approved. */
+function SubLinks({ label, rows }: { label: string; rows: readonly { key: string; href: string; label: string; current: boolean; badge: ReactNode }[] }) {
+  return (
+    <ul aria-label={label} className="flex shrink-0 gap-1 md:ms-[18px] md:flex-col md:gap-0.5 md:border-s md:border-separator-border md:ps-2 md:sidebar-collapsed:hidden">
       {rows.map((r) => (
-        <li key={r.view}>
+        <li key={r.key}>
           <Link
-            href={href(r.view)}
+            href={r.href}
             aria-current={r.current ? "page" : undefined}
             className={cx(
               "flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 transition-colors duration-150 pointer-coarse:min-h-11",

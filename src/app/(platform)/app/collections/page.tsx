@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { AiDraftsPanel } from "@/components/ai/ai-drafts-panel";
 import { Badge, Card, LinkButton, Notice, PageHeader, peso, Skeleton } from "@/components/ui";
-import { requireOwner } from "@/lib/auth";
+import { requireBilling } from "@/lib/auth";
 import { currentClientStatuses } from "@/lib/clients/labels";
 import { REMINDER_KIND } from "@/lib/collections/ai-tools";
 import { ageOpenItems, AGING_BUCKETS, agingLabel, groupReady, readyReasonLabel, totalHeld, type ReadyItem } from "@/lib/collections/collections";
@@ -16,34 +16,31 @@ import { LateSurchargeActions, RunReadyButton } from "./forms";
 
 export default function CollectionsPage() {
   return (
-    <>
-      <PageHeader
-        title="Collections"
-        description="What is ready to bill, what each client owes, and what they have paid."
-        actions={<LinkButton href="/app/collections/new">New Bill</LinkButton>}
-      />
-      <Suspense fallback={<Skeleton rows={8} />}>
-        <Overview />
-      </Suspense>
-    </>
+    <Suspense fallback={<><PageHeader title="Billing" /><Skeleton rows={8} /></>}>
+      <Overview />
+    </Suspense>
   );
 }
 
 interface OpenDue { client_id: string; due_on: string; open_amount: string; kind: string; soa_id: string | null }
 interface Client { id: string; name: string; code: string; payment_mode: string; status: string }
+interface UnbilledTax { client_id: string; client_name: string; filing_instance_id: string; form: string; period_label: string; status: string; due_date: string; days_to_due: number; amount: string; urgent: boolean }
 
 async function Overview() {
-  await requireOwner();
+  // The Owner sees every client; staff with Billing access their assigned clients only
+  // (migration 20270130000001), without the Owner's money actions.
+  const me = await requireBilling("view");
   const supabase = await supabaseServer();
   const today = manilaToday();
-  const [ready, dues, credits, clients, remittance, notReady, soas, proofs, surcharges] = await Promise.all([
+  const none = Promise.resolve({ data: [] as never[], error: null });
+  const [ready, dues, credits, clients, remittance, notReady, soas, proofs, unbilledTax, surcharges] = await Promise.all([
     // Decision 16c: the Owner runs billing; this is what a run would bill today.
     supabase.rpc("ready_to_bill", { p_date: today }),
     supabase.from("due_balances").select("client_id, due_on, open_amount, kind, soa_id").gt("open_amount", 0),
     supabase.from("deposit_balances").select("client_id, unallocated").gt("unallocated", 0),
     // Every client, so balances left by inactive and archived ones can be noted below.
     supabase.from("clients").select("id, name, code, payment_mode, status").order("name"),
-    supabase.rpc("cash_for_remittance"),
+    me.owner ? supabase.rpc("cash_for_remittance") : none,
     supabase
       .from("filing_instances")
       .select("id, form, period_label, due_date, status, clients!inner(id, name, payment_mode)")
@@ -54,23 +51,33 @@ async function Overview() {
       .gte("due_date", today)
       .lte("due_date", addDays(today, 20))
       .order("due_date"),
-    supabase.from("soas").select("id, reference, billing_date, billing_month, due_on, client_id, clients!inner(name)").in("clients.status", currentClientStatuses).order("billing_date", { ascending: false }).order("reference").limit(15),
+    (() => {
+      const q = supabase.from("soas").select("id, reference, billing_date, billing_month, due_on, client_id, clients!inner(name)").in("clients.status", currentClientStatuses);
+      return me.clientIds ? q.in("client_id", [...me.clientIds]) : q;
+    })()
+      .order("billing_date", { ascending: false })
+      .order("reference")
+      .limit(15),
     supabase
       .from("payment_proofs")
-      .select("id, soa_id, amount, paid_on, method, submitted_at, soas(reference), clients(name), brand_payment_accounts(institution)")
+      .select("id, soa_id, client_id, amount, paid_on, method, submitted_at, soas(reference), clients(name), brand_payment_accounts(institution)")
       .eq("status", "for_verification")
       .order("submitted_at"),
     // Late-submission surcharges waiting for the Owner (fee schedule's late_surcharge_auto off).
-    supabase.from("late_surcharges").select("id, client_id, month, amount, clients(name, code)").eq("status", "pending").order("month").order("created_at"),
+    // Tax not billed (20270130000002): filed or approved, or due within a day, and not on a statement.
+    supabase.rpc("unbilled_taxes", { p_date: today }),
+    me.owner ? supabase.from("late_surcharges").select("id, client_id, month, amount, clients(name, code)").eq("status", "pending").order("month").order("created_at") : none,
   ]);
   // Inactive and archived clients are left out of this page, as on Home, Filings and
   // Documents, except: payments they sent still wait here for verification, and cash
   // held for remittance stays in its total (it is owed to the BIR either way).
   const everyClient = (clients.data ?? []) as Client[];
-  const isCurrent = new Set(everyClient.filter((c) => currentClientStatuses.includes(c.status)).map((c) => c.id));
+  const isCurrent = new Set(everyClient.filter((c) => currentClientStatuses.includes(c.status) && (!me.clientIds || me.clientIds.has(c.id))).map((c) => c.id));
   const current = <T extends { client_id: string }>(rows: T[]) => rows.filter((r) => isCurrent.has(r.client_id));
+  const mine = (clientId: string) => !me.clientIds || me.clientIds.has(clientId);
   const pendingSurcharges = current((surcharges.data ?? []) as unknown as { id: string; client_id: string; month: string; amount: string; clients: { name: string; code: string } | null }[]);
-  const toVerify = (proofs.data ?? []) as unknown as {
+  const toVerify = ((proofs.data ?? []) as unknown as {
+    client_id: string;
     id: string;
     soa_id: string;
     amount: string;
@@ -79,7 +86,7 @@ async function Overview() {
     soas: { reference: string } | null;
     clients: { name: string } | null;
     brand_payment_accounts: { institution: string } | null;
-  }[];
+  }[]).filter((p) => mine(p.client_id));
   const verifying = new Set(toVerify.map((p) => p.soa_id));
 
   const everyDue = (dues.data ?? []) as OpenDue[];
@@ -87,7 +94,7 @@ async function Overview() {
   const all = ageOpenItems(open, today);
   // What inactive and archived clients still owe, so it is not lost from sight.
   const formerOwing = everyClient
-    .filter((c) => !isCurrent.has(c.id))
+    .filter((c) => !isCurrent.has(c.id) && mine(c.id))
     .map((c) => ({ client: c, owed: everyDue.filter((d) => d.client_id === c.id).reduce((sum, d) => sum + Number(d.open_amount), 0) }))
     .filter((r) => r.owed > 0);
   const creditByClient = new Map<string, number>();
@@ -104,6 +111,8 @@ async function Overview() {
     .map((c) => ({ client: c, aging: ageOpenItems(open.filter((d) => d.client_id === c.id), today), credit: creditByClient.get(c.id) ?? 0 }))
     .filter((r) => r.aging.total > 0 || r.credit > 0)
     .sort((a, b) => b.aging.overdue - a.aging.overdue || b.aging.total - a.aging.total);
+
+  const urgentTax = ((unbilledTax.data ?? []) as UnbilledTax[]).filter((t) => t.urgent);
 
   const readyClients = groupReady(current((ready.data ?? []) as ReadyItem[]));
   const readyTotal = readyClients.reduce((sum, c) => sum + Math.round(c.total * 100), 0) / 100;
@@ -124,16 +133,26 @@ async function Overview() {
   // A reviewed return two days or less from its deadline is in Ready to bill instead.
   const readySoon = addDays(today, 2);
   const notReadyRows = ((notReady.data ?? []) as unknown as { id: string; form: string; period_label: string; due_date: string; status: keyof typeof filingStatusTone; clients: { id: string; name: string } }[]).filter(
-    (f) => !(f.status === "reviewed" && f.due_date <= readySoon),
+    (f) => !(f.status === "reviewed" && f.due_date <= readySoon) && mine(f.clients.id),
   );
 
   return (
+    <>
+    <PageHeader
+      title="Billing"
+      description={
+        me.owner
+          ? "What is ready to bill, what each client owes, and what they have paid."
+          : "Bill the clients assigned to you and send them the statement link. Payments are recorded by the Owner."
+      }
+      actions={me.canBill ? <LinkButton href="/app/collections/new">New Bill</LinkButton> : undefined}
+    />
     <div className="space-y-8">
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label="Receivable" value={all.total} note="Everything clients owe now." />
+      <div className={cx("grid gap-4 sm:grid-cols-2", me.owner ? "lg:grid-cols-4" : "lg:grid-cols-3")}>
+        <Stat label="Receivable" value={all.total} note={me.owner ? "Everything clients owe now." : "Everything your clients owe now."} />
         <Stat label="Overdue" value={all.overdue} note="Past its due date." tone={all.overdue > 0 ? "blocked" : undefined} />
         <Stat label="Client credits" value={totalCredit} note="Overpayments, used on the next statement." />
-        <Stat label="Cash for remittance" value={held.total} note="Tax and contribution money received, not yet remitted." />
+        {me.owner && <Stat label="Cash for remittance" value={held.total} note="Tax and contribution money received, not yet remitted." />}
       </div>
 
       {formerOwing.length > 0 && (
@@ -149,11 +168,30 @@ async function Overview() {
         </Notice>
       )}
 
-      <AiDraftsPanel kinds={[REMINDER_KIND]} path="/app/collections" title="Suggested by the Collections Clerk" />
+      {urgentTax.length > 0 && (
+        <Notice tone="blocked">
+          <p className="text-body-medium">Tax not billed</p>
+          <p className="mt-1 text-text-secondary">These returns are approved or filed, or due within a day, and their tax is not on a statement. Bill them so the client pays before the BIR deadline.</p>
+          <ul className="mt-2 space-y-1">
+            {urgentTax.map((t) => (
+              <li key={t.filing_instance_id} className="flex flex-wrap items-baseline justify-between gap-x-4">
+                <span>
+                  <Link href={`/app/collections/${t.client_id}#tax-${t.filing_instance_id}`} className="text-body-medium underline">{t.client_name}</Link>{" "}
+                  {t.form} {t.period_label} ·{" "}
+                  {t.status === "filed" ? "filed" : t.status === "owner_approved" ? "approved" : t.days_to_due < 0 ? `BIR deadline was ${showDate(t.due_date)}` : `BIR deadline ${showDate(t.due_date)}`}
+                </span>
+                <span className="amount">{peso.format(Number(t.amount))}</span>
+              </li>
+            ))}
+          </ul>
+        </Notice>
+      )}
+
+      {me.owner && <AiDraftsPanel kinds={[REMINDER_KIND]} path="/app/collections" title="Suggested by the Collections Clerk" />}
 
       <Card
         title="Ready to bill"
-        actions={readyClients.length > 1 ? <RunReadyButton clientId={null} label="Run Billing for All Ready" variant="primary" /> : undefined}
+        actions={me.owner && readyClients.length > 1 ? <RunReadyButton clientId={null} label="Run Billing for All Ready" variant="primary" /> : undefined}
       >
         {ready.error ? (
           <p className="text-body-regular text-text-error-primary">Could not load Ready to bill: {ready.error.message}</p>
@@ -162,7 +200,7 @@ async function Overview() {
         ) : (
           <>
             <p className="mb-3 text-body-regular text-text-secondary">
-              {readyClients.length} client{readyClients.length === 1 ? "" : "s"}, {peso.format(readyTotal)} in all. Nothing is billed until you run billing; each run issues one statement per client, with every month&apos;s retainer not yet billed, each as its own item.
+              {readyClients.length} client{readyClients.length === 1 ? "" : "s"}, {peso.format(readyTotal)} in all. Nothing is billed until {me.owner ? "you run" : "someone runs"} billing; each run issues one statement per client, with every month&apos;s retainer not yet billed, each as its own item.
             </p>
             <ul className="divide-y divide-separator-border">
               {readyClients.map((c) => (
@@ -187,7 +225,7 @@ async function Overview() {
                   </div>
                   <div className="flex shrink-0 flex-col items-end gap-2 sm:w-44">
                     <span className="amount text-body-medium text-text-primary">{peso.format(c.total)}</span>
-                    <RunReadyButton clientId={c.id} label="Run Billing" variant={readyClients.length === 1 ? "primary" : "secondary"} />
+                    {me.canBill && <RunReadyButton clientId={c.id} label="Run Billing" variant={readyClients.length === 1 ? "primary" : "secondary"} />}
                   </div>
                 </li>
               ))}
@@ -218,7 +256,7 @@ async function Overview() {
       )}
 
       {toVerify.length > 0 && (
-        <Card title="Payments to verify" actions={<span className="text-caption-1-regular text-text-tertiary">Proofs of payment uploaded by clients</span>}>
+        <Card title="Payments to verify" actions={<span className="text-caption-1-regular text-text-tertiary">{me.owner ? "Proofs of payment uploaded by clients" : "Uploaded by your clients; the Owner verifies them"}</span>}>
           <ul className="divide-y divide-separator-border text-body-regular">
             {toVerify.map((p) => (
               <li key={p.id}>
@@ -261,7 +299,7 @@ async function Overview() {
         )}
       </Card>
 
-      {held.total > 0 && (
+      {me.owner && held.total > 0 && (
         <Card title="Cash for remittance" actions={<span className="text-caption-1-regular text-text-tertiary">Held until the return is Filed &amp; paid or the contribution is remitted</span>}>
           <ul className="divide-y divide-separator-border text-body-regular">
             {clientList
@@ -368,6 +406,7 @@ async function Overview() {
         )}
       </section>
     </div>
+    </>
   );
 }
 

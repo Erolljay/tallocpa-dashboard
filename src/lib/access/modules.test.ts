@@ -1,14 +1,25 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { allows, MODULE_KEYS, moduleForPath, parseModuleAccess, requestAllowed } from "./modules";
+import { allows, CLOSED_MODULES, MODULE_KEYS, moduleForPath, parseModuleAccess, requestAllowed } from "./modules";
 
 describe("staff access modules", () => {
+  // The latest migration that defines a function is the one the database runs.
+  const latest = (fn: string) => {
+    const dir = path.resolve(import.meta.dirname, "../../../supabase/migrations");
+    const pattern = new RegExp(`function private\\.${fn}\\(\\)[\\s\\S]*?array\\[([\\s\\S]*?)\\]`);
+    const file = readdirSync(dir).sort().reverse().find((f) => pattern.test(readFileSync(path.join(dir, f), "utf8")))!;
+    const body = readFileSync(path.join(dir, file), "utf8").match(pattern)![1];
+    return [...body.matchAll(/'([a-z_]+)'/g)].map((m) => m[1]).sort();
+  };
+
   it("lists the same modules as private.access_modules()", () => {
-    const sql = readFileSync(path.resolve(import.meta.dirname, "../../../supabase/migrations/20270123000001_staff_module_access.sql"), "utf8");
-    const body = sql.match(/function private\.access_modules\(\)[\s\S]*?array\[([\s\S]*?)\]/)![1];
-    const inDb = [...body.matchAll(/'([a-z_]+)'/g)].map((m) => m[1]);
-    expect([...MODULE_KEYS].sort()).toEqual(inDb.sort());
+    expect([...MODULE_KEYS].sort()).toEqual(latest("access_modules"));
+  });
+
+  it("closes the same modules as private.closed_modules()", () => {
+    expect([...CLOSED_MODULES].sort()).toEqual(latest("closed_modules"));
+    expect(CLOSED_MODULES).toEqual(["billing"]);
   });
 
   it("maps pages to their module, the most specific path first", () => {
@@ -21,6 +32,8 @@ describe("staff access modules", () => {
     expect(moduleForPath("/app/settings/audit-rules")).toBe("audit");
     expect(moduleForPath("/app/bir-mail")).toBe("bir_mail");
     expect(moduleForPath("/app/leads/xyz")).toBe("leads");
+    expect(moduleForPath("/app/collections")).toBe("billing");
+    expect(moduleForPath("/app/collections/statements/abc")).toBe("billing");
     // Not modules: open to every staff member, or the Owner's own pages.
     expect(moduleForPath("/app")).toBeNull();
     expect(moduleForPath("/app/work")).toBeNull();
@@ -40,8 +53,12 @@ describe("staff access modules", () => {
     const a = parseModuleAccess({ role: "staff", client_scope: "all", levels: { books: "none", leads: "view" } })!;
     expect(a.clientScope).toBe("all");
     expect([a.levels.books, a.levels.leads, a.levels.filings]).toEqual(["none", "view", "edit"]);
+    // Billing is closed until the Owner opens it.
+    expect(a.levels.billing).toBe("none");
+    expect(parseModuleAccess({ role: "staff", client_scope: "assigned", levels: { billing: "edit" } })!.levels.billing).toBe("edit");
     const owner = parseModuleAccess({ role: "owner", client_scope: "all", levels: { books: "none" } })!;
     expect(owner.levels.books).toBe("edit");
+    expect(owner.levels.billing).toBe("edit");
   });
 
   it("lets a request through by level: View reads, Edit changes", () => {

@@ -42,6 +42,7 @@ export const NOTIFICATION_KINDS = {
   payment_verified: { group: "payments", audience: "client", label: "My payment was verified", action: "See billing" },
   payment_rejected: { group: "payments", audience: "client", label: "My payment could not be verified", action: "See billing" },
   statement_issued: { group: "payments", audience: "client", label: "A new statement of account", action: "View the statement" },
+  tax_unbilled: { group: "payments", audience: "staff", label: "A return's tax is not billed a day before its BIR deadline, or after it is approved or filed", action: "Bill the client", ownerOnly: true },
 
   request_from_client: { group: "requests", audience: "staff", label: "A client opened a request or replied", action: "Open the request" },
   document_withdrawn: { group: "requests", audience: "staff", label: "A client replaced or deleted a file we returned", action: "Open the document" },

@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { requireOwner } from "@/lib/auth";
+import { requireBilling, requireOwner } from "@/lib/auth";
 import { contributionDescription, isContribution, type Contribution } from "@/lib/collections/collections";
 import { manilaToday } from "@/lib/filings/run";
 import { supabaseServer } from "@/lib/supabase/server";
@@ -23,11 +23,13 @@ function refresh(clientId?: string) {
 }
 
 /**
- * Runs billing (decision 16c: only the Owner bills, nothing runs by itself): one
- * client, or every client in Ready to bill. The date defaults to today in Manila.
+ * Runs billing (decision 16c: nothing runs by itself): one client, by the Owner or by
+ * staff with Billing Edit assigned to it (20270130000001), or every client in Ready to
+ * bill, by the Owner only. The date defaults to today in Manila.
  */
 export async function runBillingAction(clientId: string | null, _: MoneyState, form: FormData): Promise<MoneyState> {
-  await requireOwner();
+  if (clientId) await requireBilling("edit");
+  else await requireOwner();
   const d = date.safeParse(text(form.get("billing_date")) || manilaToday());
   if (!d.success) return { error: d.error.issues[0].message };
   const supabase = await supabaseServer();
@@ -76,8 +78,9 @@ export async function recordDepositAction(clientId: string, _: MoneyState, form:
   return { ok: "Payment recorded." };
 }
 
+/** A fee or charge: the Owner, or staff with Billing Edit for a client assigned to them (the database checks the client). */
 export async function addChargeAction(clientId: string, _: MoneyState, form: FormData): Promise<MoneyState> {
-  await requireOwner();
+  await requireBilling("edit");
   const kind = text(form.get("kind")) === "contribution" ? "contribution" : "other";
   const amount = peso.safeParse(text(form.get("amount")) || undefined);
   if (!amount.success) return { error: amount.error.issues[0].message };
@@ -101,7 +104,7 @@ export async function addChargeAction(clientId: string, _: MoneyState, form: For
   if (text(form.get("then")) !== "bill") return { ok: "Added. It goes on the next statement." };
 
   // "Add and bill now": an ad hoc job done today is billed at once, on today's statement,
-  // then the Owner lands on it to copy the link for the client.
+  // then whoever billed lands on it to copy the link for the client.
   const today = manilaToday();
   const billed = await supabase.rpc("run_billing", { p_billing_date: today, p_client: clientId });
   if (billed.error) return { error: `Added, but billing did not run: ${billed.error.message}` };
@@ -183,9 +186,12 @@ export async function clearRemittedAction(clientId: string, dueId: string): Prom
 
 export type ShareLinkState = { error?: string; path?: string };
 
-/** The statement's share link (migration 20270105000001): the client sees it and how to pay without signing in. `renew` stops the old link. */
+/**
+ * The statement's share link (migration 20270105000001): the client sees it and how to pay without signing in. `renew` stops the old link.
+ * The Owner, or staff with Billing View or Edit for the statement's client (20270130000002): they send it to the client.
+ */
 export async function statementLinkAction(soaId: string, renew: boolean): Promise<ShareLinkState> {
-  await requireOwner();
+  await requireBilling("view");
   const supabase = await supabaseServer();
   const { data, error } = await supabase.rpc("soa_share_token", { p_soa: soaId, p_renew: renew });
   if (error) return { error: error.message };
