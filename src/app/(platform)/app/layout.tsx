@@ -15,7 +15,7 @@ import { SidebarToggle } from "./nav/sidebar-toggle";
 import { CommandSearch } from "@/components/application/search/command-search";
 
 const nav = ["home", "clients", "inbox", "filings"] as const satisfies readonly NavKey[];
-/** Leads, collections, scores, staff and settings: the Owner's; reviewers see Firm for their leads. */
+/** Leads, scores, staff and settings: the Owner's; reviewers see Firm for their leads. Billing sits under Clients. */
 const ownerNav = ["firm"] as const satisfies readonly NavKey[];
 
 const roleLabel = { owner: "Owner", reviewer: "Reviewer", staff: "Staff" } as const;
@@ -96,6 +96,8 @@ async function StaffNavLinks() {
     </Suspense>
   );
   if (!access) return <NavLinks keys={nav} inboxCount={inboxCount} />;
+  // Clients → Billing: the Owner, and staff given Billing (migration 20270130000001).
+  const billing = access.levels.billing !== "none";
   const keys: NavKey[] = [];
   const hrefs: Partial<Record<NavKey, string>> = {};
   for (const key of nav) {
@@ -108,11 +110,18 @@ async function StaffNavLinks() {
       const m = moduleForPath(t.href);
       return m === null || access.levels[m] !== "none";
     });
-    if (open.length === 0) continue;
+    if (open.length === 0) {
+      // Clients' own pages closed, Billing open: Clients opens on Billing.
+      if (key === "clients" && billing) {
+        keys.push(key);
+        hrefs[key] = "/app/collections";
+      }
+      continue;
+    }
     keys.push(key);
     if (open[0] !== tabs[0]) hrefs[key] = open[0].href;
   }
-  return <NavLinks keys={keys} hrefs={hrefs} inboxCount={inboxCount} />;
+  return <NavLinks keys={keys} hrefs={hrefs} inboxCount={inboxCount} billing={billing} />;
 }
 
 async function InboxCount() {

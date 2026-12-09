@@ -428,8 +428,9 @@ describe.skipIf(!url)("database", () => {
         expect(march).toEqual([{ kind: "contribution", amount: "1450.00" }, { kind: "retainer", amount: "3000.00" }]);
         expect(await as(OWNER, ready, ["2027-03-01", clientA])).toEqual([]);
 
-        await expect(as(STAFF, `select * from public.ready_to_bill()`)).rejects.toThrow(/Only the Owner/);
-        await expect(as(CLIENT_USER, `select * from public.ready_to_bill()`)).rejects.toThrow(/Only the Owner/);
+        // Staff need Billing access (closed by default, 20270130000001); client contacts never get it.
+        await expect(as(STAFF, `select * from public.ready_to_bill()`)).rejects.toThrow(/Ask the Owner for Billing access/);
+        await expect(as(CLIENT_USER, `select * from public.ready_to_bill()`)).rejects.toThrow(/Ask the Owner for Billing access/);
       });
     });
 

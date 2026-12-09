@@ -29,6 +29,8 @@ export interface AccessModule {
   description: string;
   /** URL prefixes under /app that belong to the module; `[id]` stands for one path segment. */
   paths: readonly string[];
+  /** Starts at No access for Reviewers and Staff until the Owner opens it (private.closed_modules()). */
+  closed?: boolean;
 }
 
 export interface AccessGroup {
@@ -101,7 +103,17 @@ export const ACCESS_GROUPS = [
   {
     key: "firm",
     label: "Firm",
-    modules: [{ key: "leads", label: "Leads", description: "New business leads and proposals.", paths: ["/app/leads"] }],
+    modules: [
+      { key: "leads", label: "Leads", description: "New business leads and proposals.", paths: ["/app/leads"] },
+      {
+        key: "billing",
+        label: "Billing",
+        description:
+          "Bill the clients assigned to them and send the statement link; see those clients' statements and payments. Recording payments, waivers and billing all clients stay with you.",
+        paths: ["/app/collections"],
+        closed: true,
+      },
+    ],
   },
 ] as const satisfies readonly AccessGroup[];
 
@@ -111,7 +123,21 @@ export const MODULES: readonly AccessModule[] = ACCESS_GROUPS.flatMap((g) => g.m
 export const MODULE_KEYS = MODULES.map((m) => m.key) as ModuleKey[];
 
 /** What stays with the Owner whatever the levels say. */
-export const OWNER_ONLY = ["Collections", "Scores", "Staff", "Settings", "Staff access"] as const;
+export const OWNER_ONLY = [
+  "Recording payments and waivers in Collections",
+  "Scores",
+  "Staff",
+  "Settings",
+  "Staff access",
+] as const;
+
+/** Modules that start at No access (Billing); every other module starts at Edit, as before. */
+export const CLOSED_MODULES = MODULES.filter((m) => m.closed).map((m) => m.key as ModuleKey);
+
+/** A module's level when nothing is set for it: No access for a closed module, else Edit. */
+export function defaultLevel(key: ModuleKey): AccessLevel {
+  return CLOSED_MODULES.includes(key) ? "none" : "edit";
+}
 
 export function isModuleKey(v: unknown): v is ModuleKey {
   return typeof v === "string" && (MODULE_KEYS as string[]).includes(v);
@@ -147,13 +173,13 @@ export interface ModuleAccess {
   levels: Record<ModuleKey, AccessLevel>;
 }
 
-/** Reads public.my_module_access(); a module the database does not list keeps Edit, as before. */
+/** Reads public.my_module_access(); a module the database does not list keeps its default (Edit, or No access for Billing). */
 export function parseModuleAccess(raw: unknown): ModuleAccess | null {
   if (!raw || typeof raw !== "object") return null;
   const r = raw as { role?: unknown; client_scope?: unknown; levels?: unknown };
   if (r.role !== "owner" && r.role !== "reviewer" && r.role !== "staff") return null;
   const given = (r.levels && typeof r.levels === "object" ? r.levels : {}) as Record<string, unknown>;
-  const levels = Object.fromEntries(MODULE_KEYS.map((k) => [k, r.role === "owner" ? "edit" : isLevel(given[k]) ? given[k] : "edit"])) as Record<ModuleKey, AccessLevel>;
+  const levels = Object.fromEntries(MODULE_KEYS.map((k) => [k, r.role === "owner" ? "edit" : isLevel(given[k]) ? given[k] : defaultLevel(k)])) as Record<ModuleKey, AccessLevel>;
   return { role: r.role, clientScope: r.client_scope === "all" ? "all" : "assigned", levels };
 }
 

@@ -5,7 +5,7 @@ import { AiDraftsPanel } from "@/components/ai/ai-drafts-panel";
 import { ShareLink } from "@/components/statement/share-link";
 import { Badge, Card, PageHeader, peso, Skeleton } from "@/components/ui";
 import { shareMessage } from "@/lib/collections/share-message";
-import { requireOwner } from "@/lib/auth";
+import { requireBilling } from "@/lib/auth";
 import { REMINDER_KIND } from "@/lib/collections/ai-tools";
 import { ageOpenItems, dueKindLabel, methodLabel, readyReasonLabel, toCents, totalHeld, type DepositMethod, type DueKind, type ReadyItem, type RemittanceItem } from "@/lib/collections/collections";
 import { showMonth } from "@/lib/documents/labels";
@@ -54,7 +54,9 @@ interface Deposit {
 
 async function Detail({ params }: Pick<PageProps<"/app/collections/[clientId]">, "params">) {
   const { clientId } = await params;
-  await requireOwner();
+  // The Owner, or staff with Billing access for a client assigned to them (20270130000001).
+  const me = await requireBilling("view");
+  if (me.clientIds && !me.clientIds.has(clientId)) notFound();
   const supabase = await supabaseServer();
   const today = manilaToday();
   const { data: client } = await supabase.from("clients").select("id, name, code, payment_mode, brand_id").eq("id", clientId).maybeSingle();
@@ -105,10 +107,10 @@ async function Detail({ params }: Pick<PageProps<"/app/collections/[clientId]">,
             <Link href={`/app/clients/${client.id}`} className="text-button-ghost-foreground hover:underline">Client details</Link>
           </>
         }
-        actions={<RunBillingForm clientId={client.id} today={today} />}
+        actions={me.canBill ? <RunBillingForm clientId={client.id} today={today} /> : undefined}
       />
       <div className="space-y-6">
-        <AiDraftsPanel subject={{ table: "clients", id: client.id }} kinds={[REMINDER_KIND]} path={`/app/collections/${client.id}`} title="Suggested by the Collections Clerk" />
+        {me.owner && <AiDraftsPanel subject={{ table: "clients", id: client.id }} kinds={[REMINDER_KIND]} path={`/app/collections/${client.id}`} title="Suggested by the Collections Clerk" />}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Card>
             <p className="text-body-medium text-text-secondary">Owes now</p>
@@ -118,7 +120,7 @@ async function Detail({ params }: Pick<PageProps<"/app/collections/[clientId]">,
           <Card>
             <p className="text-body-medium text-text-secondary">Credit</p>
             <p className="mt-2 text-title-1-semibold tabular-nums text-text-primary">{peso.format(credit)}</p>
-            <div className="mt-2">{credit > 0 && open.length > 0 ? <ApplyCreditButton clientId={client.id} /> : <p className="text-body-regular text-text-secondary">Overpayments are used on the next statement.</p>}</div>
+            <div className="mt-2">{me.owner && credit > 0 && open.length > 0 ? <ApplyCreditButton clientId={client.id} /> : <p className="text-body-regular text-text-secondary">Overpayments are used on the next statement.</p>}</div>
           </Card>
           <Card>
             <p className="text-body-medium text-text-secondary">Cash for remittance</p>
@@ -143,7 +145,8 @@ async function Detail({ params }: Pick<PageProps<"/app/collections/[clientId]">,
           </Card>
         </div>
 
-        <div className="grid gap-6 lg:grid-cols-[1.3fr_1fr]">
+        <div className={me.owner ? "grid gap-6 lg:grid-cols-[1.3fr_1fr]" : "grid gap-6"}>
+          {me.owner && (
           <Card title="Record a Payment">
             <RecordDepositForm
               clientId={client.id}
@@ -153,9 +156,10 @@ async function Detail({ params }: Pick<PageProps<"/app/collections/[clientId]">,
               staff={(staff.data ?? []).map((s) => ({ id: s.user_id, name: s.full_name }))}
             />
           </Card>
+          )}
           <div className="space-y-6">
             <Card title="Add a Fee or Charge">
-              <AddChargeForm clientId={client.id} today={today} />
+              {me.canBill ? <AddChargeForm clientId={client.id} today={today} /> : <p className="text-body-regular text-text-secondary">Your Billing access is view only. Ask the Owner for Edit access to bill this client.</p>}
               {unbilled.length > 0 && (
                 <p className="mt-4 text-body-regular text-text-secondary">
                   Waiting for the next statement: {unbilled.map((d) => d.description).join("; ")}.
@@ -199,7 +203,7 @@ async function Detail({ params }: Pick<PageProps<"/app/collections/[clientId]">,
                         <td className="px-4 py-3">
                           {d.waived_at ? <Badge tone="neutral">Waived</Badge> : openAmt <= 0 ? <Badge tone="done">Paid</Badge> : d.due_on < today ? <Badge tone="blocked">Overdue</Badge> : Number(d.paid) > 0 ? <Badge tone="waiting">Partly paid</Badge> : <Badge tone="neutral">{d.soa_id ? "Billed" : "Not billed yet"}</Badge>}
                         </td>
-                        <td className="px-4 py-3 text-end">{openAmt > 0 && <WaiveDueForm clientId={client.id} dueId={d.id} />}</td>
+                        <td className="px-4 py-3 text-end">{me.owner && openAmt > 0 && <WaiveDueForm clientId={client.id} dueId={d.id} />}</td>
                       </tr>
                     );
                   })}
@@ -246,7 +250,7 @@ async function Detail({ params }: Pick<PageProps<"/app/collections/[clientId]">,
                         ) : r.kind === "tax" ? (
                           <p className="text-text-secondary">When the return is Filed &amp; paid</p>
                         ) : null}
-                        {r.kind === "contribution" && <RemittedForm clientId={client.id} dueId={r.due_id} today={today} remitted={r.remitted} />}
+                        {me.owner && r.kind === "contribution" && <RemittedForm clientId={client.id} dueId={r.due_id} today={today} remitted={r.remitted} />}
                       </td>
                     </tr>
                   ))}
@@ -289,7 +293,7 @@ async function Detail({ params }: Pick<PageProps<"/app/collections/[clientId]">,
                     ) : (
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         {Number(d.unallocated) > 0 ? <Badge tone="progress">{peso.format(Number(d.unallocated))} unused credit</Badge> : <span />}
-                        <VoidDepositForm clientId={client.id} depositId={d.id} />
+                        {me.owner && <VoidDepositForm clientId={client.id} depositId={d.id} />}
                       </div>
                     )}
                   </li>
@@ -309,7 +313,7 @@ async function Detail({ params }: Pick<PageProps<"/app/collections/[clientId]">,
                       <span className="text-text-secondary">{showMonth(s.billing_month)}</span>
                     </div>
                     {/* The latest statement carries everything still open: the one to send the client. */}
-                    {i === 0 && (
+                    {i === 0 && me.canBill && (
                       <ShareLink
                         soaId={s.id}
                         message={shareMessage({ soa: s, client, brand: { display_name: brand.data?.display_name ?? "" }, totalDue: statementDue })}

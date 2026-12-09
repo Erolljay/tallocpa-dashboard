@@ -249,8 +249,8 @@ describe.skipIf(!url)("AI Collections Clerk: receivables, payment habits, ready 
     expect(changed).toEqual([0, 0, 0]);
     await expect(as(CLERK, `insert into public.client_dues (client_id, kind, description, amount, due_on) values ($1, 'other', 'x', 1, '2026-03-10')`, [jaro])).rejects.toThrow(/row-level security|permission denied/);
     const due = (await db.query(`select id from public.client_dues where soa_id = $1`, [soa.jan])).rows[0].id;
-    await expect(as(CLERK, `select public.run_billing('2026-03-10', $1)`, [jaro])).rejects.toThrow(/Owner/);
-    await expect(as(CLERK, `select public.add_client_charge($1, 'other', 'x', 1, '2026-03-10')`, [jaro])).rejects.toThrow(/Owner/);
+    await expect(as(CLERK, `select public.run_billing('2026-03-10', $1)`, [jaro])).rejects.toThrow(/assigned to you, with Billing access/);
+    await expect(as(CLERK, `select public.add_client_charge($1, 'other', 'x', 1, '2026-03-10')`, [jaro])).rejects.toThrow(/assigned to you, with Billing access/);
     await expect(as(CLERK, `select public.waive_due($1, 'x')`, [due])).rejects.toThrow(/Owner/);
     expect((await db.query(`select count(*)::int as n from public.client_dues where client_id = $1`, [jaro])).rows[0].n).toBe(4);
   });

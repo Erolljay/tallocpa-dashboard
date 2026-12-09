@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { Badge, Card, Notice, PageHeader, Skeleton } from "@/components/ui";
-import { isLevel, isModuleKey, LEVEL_LABEL, MODULE_KEYS, moduleLabel, OWNER_ONLY, SCOPE_LABEL, type AccessLevel, type ClientScope, type ModuleKey } from "@/lib/access/modules";
+import { defaultLevel, isLevel, isModuleKey, LEVEL_LABEL, MODULE_KEYS, moduleLabel, OWNER_ONLY, SCOPE_LABEL, type AccessLevel, type ClientScope, type ModuleKey } from "@/lib/access/modules";
 import { requireOwner } from "@/lib/auth";
 import { supabaseServer } from "@/lib/supabase/server";
 import { PersonAccessForm, RoleDefaultsForm } from "./forms";
@@ -45,7 +45,7 @@ async function Access() {
   const [{ data: roleRows }, { data: ownRows }, { data: people }] = results;
 
   const defaults = (role: string) => {
-    const out = Object.fromEntries(MODULE_KEYS.map((k) => [k, "edit"])) as Record<ModuleKey, AccessLevel>;
+    const out = Object.fromEntries(MODULE_KEYS.map((k) => [k, defaultLevel(k)])) as Record<ModuleKey, AccessLevel>;
     for (const r of roleRows ?? []) if (r.role === role && isModuleKey(r.module) && isLevel(r.level)) out[r.module] = r.level;
     return out;
   };
