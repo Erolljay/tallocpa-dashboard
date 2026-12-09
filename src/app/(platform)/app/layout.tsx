@@ -16,7 +16,9 @@ import { SECTIONS } from "./nav/section-tabs";
 import { SidebarToggle } from "./nav/sidebar-toggle";
 import { CommandSearch } from "@/components/application/search/command-search";
 
-const nav = ["home", "clients", "inbox", "filings"] as const satisfies readonly NavKey[];
+const nav = ["home", "clients", "inbox", "filings", "registrations"] as const satisfies readonly NavKey[];
+/** A place without section tabs, and its one page (Registrations is its own place: Owner, 9 December 2026). */
+const PLACE_PAGE: Partial<Record<NavKey, string>> = { registrations: "/app/registrations" };
 /** Leads, scores, staff and settings: the Owner's; reviewers see Firm for their leads. Billing sits under Clients. */
 const ownerNav = ["firm"] as const satisfies readonly NavKey[];
 
@@ -91,7 +93,7 @@ export default function AppLayout({ children }: LayoutProps<"/app">) {
  */
 async function StaffNavLinks() {
   const [access, id] = await Promise.all([getModuleAccess(), getIdentity()]);
-  // Clients → Books, Returns, Year-end (the Owner and staff on a client), Registrations and Billing.
+  // Clients → Books, Returns, Year-end (the Owner and staff on a client) and Billing.
   const owner = id.staff?.role === "owner";
   const assigned = !owner && id.staff ? await worksOnClients() : false;
   const clientSubs = clientSubsFor({ owner, assigned, levels: access?.levels ?? null });
@@ -105,7 +107,8 @@ async function StaffNavLinks() {
   const keys: NavKey[] = [];
   const hrefs: Partial<Record<NavKey, string>> = {};
   for (const key of nav) {
-    const tabs = key in SECTIONS ? SECTIONS[key as keyof typeof SECTIONS] : null;
+    const page = PLACE_PAGE[key];
+    const tabs = key in SECTIONS ? SECTIONS[key as keyof typeof SECTIONS] : page ? [{ href: page }] : null;
     if (!tabs) {
       keys.push(key);
       continue;
@@ -116,7 +119,7 @@ async function StaffNavLinks() {
     });
     if (open.length === 0) {
       // Clients' own pages closed, a sub-item open (Billing, Books…): Clients opens on the first.
-      const sub = key === "clients" ? clientSubs.find((s) => s !== "registrations") : undefined;
+      const sub = key === "clients" ? clientSubs[0] : undefined;
       if (sub) {
         keys.push(key);
         hrefs[key] = CLIENT_SUB_HREF[sub];

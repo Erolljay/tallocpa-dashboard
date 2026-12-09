@@ -7,7 +7,7 @@ import { cx } from "@/utils/cx";
 
 /*
  * The pages that sit under one sidebar place (rework, 25 November 2026): Home has
- * My work, tasks and the team calendar, Clients has customers and suppliers, requests and registrations,
+ * My work, tasks and the team calendar, Clients has contacts, customers and suppliers and requests (Registrations is its own place, without tabs),
  * Filings has Review, the SSS, PhilHealth and Pag-IBIG remittances, BIR mail, the Audit page (audit risk and audit cases, step 10) and the BIR audit rules (read by all staff; the Owner approves and sets thresholds). BoardUI underline tabs, as links so each page keeps its URL.
  */
 export const SECTIONS = {
@@ -22,7 +22,6 @@ export const SECTIONS = {
     { key: "contacts", label: "Contacts", href: "/app/contacts" },
     { key: "parties", label: "Customers & suppliers", href: "/app/parties" },
     { key: "requests", label: "Requests", href: "/app/requests" },
-    { key: "registrations", label: "Registrations & ad hoc jobs", href: "/app/registrations" },
   ],
   filings: [
     { key: "deadlines", label: "Deadlines", href: "/app/deadlines" },
@@ -67,7 +66,10 @@ async function closedTabs<S extends Section>(section: S): Promise<TabKey<S>[]> {
 }
 
 function Tabs<S extends Section>({ section, active, hide = [] }: { section: S; active: TabKey<S>; hide?: TabKey<S>[] }) {
-  const tabs = (SECTIONS[section] as readonly { key: string; label: string; href: string }[]).filter((t) => !(hide as string[]).includes(t.key));
+  const all = SECTIONS[section] as readonly { key: string; label: string; href: string }[] | undefined;
+  // A section or tab that no longer exists (a page left behind by a move) shows no tab row.
+  if (!all?.some((t) => t.key === active)) return null;
+  const tabs = all.filter((t) => !(hide as string[]).includes(t.key));
   return (
     <nav aria-label="Section" className="-mt-2 mb-6 flex gap-1 overflow-x-auto border-b border-separator-border">
       {tabs.map((t) => {

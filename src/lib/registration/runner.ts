@@ -8,10 +8,9 @@ import { taxpayerTypeLabel } from "@/lib/clients/labels";
 import type { TaxpayerType } from "@/lib/clients/obligations";
 import { daysTone } from "./slip";
 import {
-  AD_HOC_JOBS,
-  AGENCIES,
+  agencyLabel,
   birForm,
-  CASE_KINDS,
+  caseKindLabel,
   daysOpen,
   progress,
   routingSlip,
@@ -56,7 +55,7 @@ export function whereIsTheFile(steps: readonly RunnerStep[], openedOn: string, t
     current: here
       ? {
           code: here.step.code,
-          office: AGENCIES[here.step.agency],
+          office: agencyLabel(here.step.agency),
           label: here.step.label,
           status: STEP_STATUSES[here.step.status],
           days_held: here.days ?? 0,
@@ -74,7 +73,8 @@ export type BirRegistrationForm = "1901" | "1903" | "1905";
 /**
  * The BIR registration form a case files: a new business or a branch registers on 1901
  * (individuals) or 1903 (everyone else); a BIR update or a closure files 1905. Other
- * kinds (renewal, SEC filings, certificates, employer registration, ad hoc jobs) file none.
+ * kinds (renewal, SEC filings, certificates, ATP (applied for in ORUS itself), employer
+ * registration) file none.
  */
 export function formsFor(kind: CaseKind, t: TaxpayerType): BirRegistrationForm[] {
   // A new business or a new branch: Form 1901 for an individual, 1903 for a corporation
@@ -194,8 +194,7 @@ export function birFormFields(form: BirRegistrationForm, f: FormFacts): FormFiel
   return fields;
 }
 
-/** The case's name for people: kind, year, branch, an ad hoc job's job. */
-export function caseTitle(kind: CaseKind, periodYear: number | null, details: { branch_name?: string; job?: string }) {
-  const job = kind === "ad_hoc" && details.job ? `: ${AD_HOC_JOBS[details.job as keyof typeof AD_HOC_JOBS] ?? details.job}` : "";
-  return `${CASE_KINDS[kind]}${job}${periodYear ? ` ${periodYear}` : ""}${kind === "branch" && details.branch_name ? ` (${details.branch_name})` : ""}`;
+/** The case's name for people: kind, year, branch. */
+export function caseTitle(kind: CaseKind, periodYear: number | null, details: { branch_name?: string }) {
+  return `${caseKindLabel(kind)}${periodYear ? ` ${periodYear}` : ""}${kind === "branch" && details.branch_name ? ` (${details.branch_name})` : ""}`;
 }

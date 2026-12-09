@@ -93,9 +93,10 @@ The flow as amended on 1 December 2026 (decisions 9a and 10a). For months before
 | Sidebar | Holds |
 |---|---|
 | Home | Overview · My work · Team calendar |
-| Clients | Clients · Customers & suppliers · Requests · Registrations & ad hoc jobs (registrations, renewals, updates, closures, and one-off component K jobs: AUP, CAS, systems, AI automation; BIR audit / LOA support stays in the client's Audit tab); each client: Overview · Inbox · Books · Returns · Year-end |
+| Clients | Clients · Contacts · Customers & suppliers · Requests; each client: Overview · Inbox · Books · Returns · Year-end. Below it: Books · Returns · Year-end · Billing |
 | Inbox | Waiting for approval, by stream · Month status. From 1 December 2026: clients with documents waiting apart from those with none, with what waits by quarter (4a) |
 | Filings | By due date: overdue, this week, later; books still open (quarterly returns only from October 2026, 10a) |
+| Registrations | Business registration cases: registrations, renewals, updates, closures (its own place since 9 December 2026, Owner's decision) |
 | Firm (Owner; reviewers see their leads) | Leads · Collections · Staff · Scores · Settings |
 
 ## What changes underneath

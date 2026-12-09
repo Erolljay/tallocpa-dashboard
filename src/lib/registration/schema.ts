@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { TAXPAYER_TYPES } from "@/lib/clients/obligations";
-import { AD_HOC_JOBS, CERTIFICATES, isIloiloCity, STEP_STATUSES, UPDATE_CHANGES, type AdHocJob, type Certificate, type StepStatus, type UpdateChange } from "./steps";
+import { CERTIFICATES, isIloiloCity, STEP_STATUSES, UPDATE_CHANGES, type Certificate, type StepStatus, type UpdateChange } from "./steps";
 
 const optional = <T extends z.ZodType>(s: T) => z.preprocess((v) => (v === "" || v == null ? undefined : v), s.optional());
 const checkbox = z.preprocess((v) => v === "on" || v === "true" || v === true, z.boolean());
@@ -124,10 +124,10 @@ export const branchSchema = z.object({
   notes: optional(z.string().trim().max(1000)),
 }).superRefine(iloiloPermits(false));
 
-/** An ad hoc job (component K, quoted per job): AUP, CAS, systems implementation or AI automation. */
-export const adHocSchema = z.object({
-  job: z.enum(Object.keys(AD_HOC_JOBS) as [AdHocJob, ...AdHocJob[]], "Choose the job."),
-  description: optional(z.string().trim().max(200)),
+/** ATP / printing of invoices for a registered client. */
+export const atpSchema = z.object({
+  invoices: optional(z.string().trim().max(200)),
+  surrender: checkbox,
   target_date: optional(z.iso.date("Enter a valid date.")),
   notes: optional(z.string().trim().max(1000)),
 });

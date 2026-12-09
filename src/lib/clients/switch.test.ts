@@ -68,20 +68,20 @@ describe("clientIdOfPath and isClientId", () => {
 
 describe("clientSubsFor", () => {
   it("gives the Owner everything", () => {
-    expect(clientSubsFor({ owner: true, assigned: false, levels: null })).toEqual(["books", "returns", "year-end", "registrations", "billing"]);
+    expect(clientSubsFor({ owner: true, assigned: false, levels: null })).toEqual(["books", "returns", "year-end", "billing"]);
   });
 
   it("gives work areas only to staff assigned to a client", () => {
-    expect(clientSubsFor({ owner: false, assigned: true, levels: { billing: "none" } })).toEqual(["books", "returns", "year-end", "registrations"]);
-    expect(clientSubsFor({ owner: false, assigned: false, levels: { billing: "none" } })).toEqual(["registrations"]);
+    expect(clientSubsFor({ owner: false, assigned: true, levels: { billing: "none" } })).toEqual(["books", "returns", "year-end"]);
+    expect(clientSubsFor({ owner: false, assigned: false, levels: { billing: "none" } })).toEqual([]);
   });
 
   it("follows Settings → Staff access", () => {
     expect(clientSubsFor({ owner: false, assigned: true, levels: { books: "none", filings: "view", registrations: "none", billing: "view" } })).toEqual(["returns", "billing"]);
-    expect(clientSubsFor({ owner: false, assigned: true, levels: { filings: "none" } })).toEqual(["books", "year-end", "registrations"]);
+    expect(clientSubsFor({ owner: false, assigned: true, levels: { filings: "none" } })).toEqual(["books", "year-end"]);
   });
 
   it("keeps Billing closed when the access cannot be read", () => {
-    expect(clientSubsFor({ owner: false, assigned: true, levels: null })).toEqual(["books", "returns", "year-end", "registrations"]);
+    expect(clientSubsFor({ owner: false, assigned: true, levels: null })).toEqual(["books", "returns", "year-end"]);
   });
 });

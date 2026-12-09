@@ -11,7 +11,7 @@ import { notesTimeline, type NoteRow } from "@/lib/leads/notes";
 import { BECOMES_LABEL, CONSENT_LABEL, SOURCE_LABEL, type ActionItem, type Becomes, type Consent, type MeetingSource } from "@/lib/meetings/minutes";
 import { NOTE_KIND_LABEL } from "@/lib/notes/notes";
 import { caseTitle } from "@/lib/registration/runner";
-import { AD_HOC_JOBS, AGENCIES, CASE_KINDS, CERTIFICATES, UPDATE_CHANGES, type Agency, type CaseKind, type StepStatus } from "@/lib/registration/steps";
+import { AGENCIES, CASE_KINDS, CERTIFICATES, UPDATE_CHANGES, type Agency, type CaseKind, type StepStatus } from "@/lib/registration/steps";
 import type { ClientWikiIndexEntry, ClientWikiInput, WikiBooksMonth, WikiBooksTotals, WikiFiling, WikiMeeting, WikiRegistrationCase, WikiRiskRow } from "./client-wiki";
 
 /**
@@ -77,7 +77,7 @@ export function booksTotals(rows: { type: string; debit: unknown; credit: unknow
 interface RegistrationCaseRow {
   id: string;
   kind: CaseKind;
-  details: { changes?: string[]; branch_name?: string; certificate?: string; purpose?: string; job?: string; description?: string } | null;
+  details: { changes?: string[]; branch_name?: string; certificate?: string; purpose?: string; invoices?: string } | null;
   period_year: number | null;
   effective_date: string | null;
   lgu: string | null;
@@ -115,7 +115,7 @@ function caseDetails(k: RegistrationCaseRow): string[] {
   if (k.kind === "bir_update" && k.effective_date) out.push(`Effective ${k.effective_date}`);
   if (k.kind === "bir_update" && d.changes?.length) out.push(`Changes: ${d.changes.map((c) => UPDATE_CHANGES[c as keyof typeof UPDATE_CHANGES] ?? c).join("; ")}`);
   if (k.kind === "certificate") out.push(`${CERTIFICATES[d.certificate as keyof typeof CERTIFICATES] ?? d.certificate ?? "Certificate"}${d.purpose ? ` (${d.purpose})` : ""}`);
-  if (k.kind === "ad_hoc") out.push(`${AD_HOC_JOBS[d.job as keyof typeof AD_HOC_JOBS] ?? d.job ?? "Ad hoc job"}${d.description ? ` (${d.description})` : ""}`);
+  if (k.kind === "atp" && d.invoices) out.push(`Invoices: ${d.invoices}`);
   if (k.lgu) out.push(`City / municipality: ${k.lgu}`);
   return out;
 }

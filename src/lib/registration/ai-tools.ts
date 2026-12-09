@@ -16,7 +16,7 @@ import type { TaxpayerType } from "@/lib/clients/obligations";
 import { defineTool, ToolRefusal } from "@/lib/mcp/tool";
 import type { Queryable } from "@/lib/mcp/types";
 import { manilaDate } from "./slip";
-import { AGENCIES, CASE_KINDS, isFirmStep, STEP_STATUSES, type Agency, type CaseKind, type StepStatus } from "./steps";
+import { agencyLabel, caseKindLabel, STEP_STATUSES, type Agency, type CaseKind, type StepStatus } from "./steps";
 import { birFormFields, caseTitle, formsFor, whereIsTheFile, type BirRegistrationForm, type FormFacts, type RunnerStep } from "./runner";
 import { AUTHORITY_DOCUMENTS, authorityRequirement, buildAuthority, type AuthorityFacts } from "./authority-templates";
 
@@ -117,12 +117,11 @@ const AUTHORITY_FILE = /secretar|special.?power|\bspa\b|power.?of.?attorney|part
 /**
  * What the case still needs from the client before the firm can file: the BIR form(s) the
  * case files and the notarized authority (Secretary's Certificate, Partners' Certificate
- * or SPA) whenever the firm still has steps to do for the client before a government
- * office (the firm's own steps of an ad hoc job need none). `step_code` is the step to
- * attach a request for it to (the first BIR step still needed, else the first step).
+ * or SPA) whenever the firm still has steps to do for the client. `step_code` is the step
+ * to attach a request for it to (the first BIR step still needed, else the first step).
  */
 function requirementsOf(k: CaseDetail) {
-  const needed = k.steps.filter(stillNeeded).filter((s) => !isFirmStep(s));
+  const needed = k.steps.filter(stillNeeded);
   const forms = formsFor(k.kind, k.client.taxpayer_type);
   const auth = authorityRequirement(k.client.taxpayer_type);
   const onFile = k.steps.flatMap((s) => s.files).find((f) => AUTHORITY_FILE.test(f.file_name)) ?? null;
@@ -151,7 +150,7 @@ export const registrationCases = defineTool({
   name: "registration_cases",
   title: "Open registration cases",
   description:
-    "Your clients' open registration cases and ad hoc jobs (new business, renewal, BIR update, branch, SEC filings, certificate, employer registration, closure; ad hoc jobs such as AUP, CAS, systems or AI automation, whose steps are mostly the firm's own, office 'Tallo CPA'), the file held longest at its current step first: where the file is now (step and office), how many days it has sat there, days open, progress, who it waits on, and a flag: 'late' over 14 days at one step, 'follow_up' over 7. An SEC filings case also gives its GIS and AFS due dates (sec_deadlines). Optionally for one client.",
+    "Your clients' open registration cases (new business, renewal, BIR update, branch, SEC filings (GIS / AFS), certificate, ATP / printing of invoices, employer registration, closure), the file held longest at its current step first: where the file is now (step and office), how many days it has sat there, days open, progress, who it waits on, and a flag: 'late' over 14 days at one step, 'follow_up' over 7. An SEC filings case also gives its GIS and AFS due dates (sec_deadlines). Optionally for one client.",
   input: z.object({ client: clientRef.optional().describe("Only this client (id or code)") }),
   employees: RUNNER,
   effect: "read",
@@ -229,7 +228,7 @@ export const registrationCase = defineTool({
       ...where,
       steps: k.steps.map((s) => ({
         code: s.code,
-        office: AGENCIES[s.agency as Agency],
+        office: agencyLabel(s.agency),
         step: s.label,
         status: STEP_STATUSES[s.status],
         reference: s.reference_no ? `${s.reference_label}: ${s.reference_no}` : null,
@@ -238,7 +237,7 @@ export const registrationCase = defineTool({
         files_on_hand: s.files.map((f) => f.file_name),
         requests_to_client: s.requests.filter((r) => r.direction === "to_client").map((r) => ({ subject: r.subject, status: r.status })),
       })),
-      still_needed: k.steps.filter(stillNeeded).map((s) => ({ code: s.code, office: AGENCIES[s.agency as Agency], step: s.label, status: STEP_STATUSES[s.status], files_on_hand: s.files.length })),
+      still_needed: k.steps.filter(stillNeeded).map((s) => ({ code: s.code, office: agencyLabel(s.agency), step: s.label, status: STEP_STATUSES[s.status], files_on_hand: s.files.length })),
       ...requirementsOf(k),
     };
   },
@@ -261,7 +260,7 @@ export const draftBirRegistrationForm = defineTool({
     noteClient(k.client.id);
     if (k.status !== "open") throw new ToolRefusal(`This case is ${k.status}; only open cases take drafts.`);
     const allowed = formsFor(k.kind, k.client.taxpayer_type);
-    if (allowed.length === 0) throw new ToolRefusal(`A ${CASE_KINDS[k.kind]} case files no BIR registration form.`);
+    if (allowed.length === 0) throw new ToolRefusal(`A ${caseKindLabel(k.kind)} case files no BIR registration form.`);
     const chosen: BirRegistrationForm = form ?? allowed[0];
     if (!allowed.includes(chosen)) throw new ToolRefusal(`This case files Form ${allowed.join(" or ")}, not ${chosen}.`);
     const fields = birFormFields(chosen, k);
@@ -314,7 +313,7 @@ export const draftClientRequests = defineTool({
       if (r.due_date && r.due_date < today) throw new ToolRefusal(`The due date ${r.due_date} has passed.`);
       const already = s.requests.find((q) => q.direction === "to_client" && q.status !== "closed" && q.subject.trim().toLowerCase() === r.subject.toLowerCase());
       if (already) throw new ToolRefusal(`The client already has an open request "${already.subject}" on step "${s.code}".`);
-      return { step_code: s.code, step: s.label, office: AGENCIES[s.agency as Agency], subject: r.subject, message: r.message, due_date: r.due_date ?? null };
+      return { step_code: s.code, step: s.label, office: agencyLabel(s.agency), subject: r.subject, message: r.message, due_date: r.due_date ?? null };
     });
     const draft = await saveDraft(db, {
       kind: "registration_requests",
@@ -349,16 +348,13 @@ export const draftAuthorityDocument = defineTool({
     // Owner's instruction: a partnership's authority document is left to staff (no template).
     if (k.client.taxpayer_type === "partnership")
       throw new ToolRefusal("For a partnership the firm prepares the authority document itself; nothing to draft. Mention it in your report so the preparer prepares it.");
-    const offices = k.steps.filter((s) => !isFirmStep(s));
-    if (offices.length === 0)
-      throw new ToolRefusal(`This ${CASE_KINDS[k.kind]} has no step before a government office, so the firm needs no authority from the client; nothing to draft.`);
-    const needed = offices.filter(stillNeeded);
+    const needed = k.steps.filter(stillNeeded);
     const ref = (code: string) => k.steps.find((s) => s.code === code && s.status === "done")?.reference_no ?? null;
     const doc = buildAuthority({
       kind: k.kind,
       branch_name: (k.details as { branch_name?: string }).branch_name ?? null,
       lgu: k.lgu,
-      agencies: (needed.length ? needed : offices).map((s) => s.agency as Agency),
+      agencies: (needed.length ? needed : k.steps).map((s) => s.agency as Agency),
       client: { name: k.client.name, taxpayer_type: k.client.taxpayer_type, tin: k.client.tin, rdo_code: k.client.rdo_code, registered_address: k.client.registered_address },
       sec_no: ref("sec_registration"),
       dti_no: ref("dti_business_name"),

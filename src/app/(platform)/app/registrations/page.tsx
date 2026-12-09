@@ -3,19 +3,18 @@ import { Suspense } from "react";
 import { RiAddLine } from "@remixicon/react";
 import { Badge, LinkButton, PageHeader, Skeleton } from "@/components/ui";
 import { requireStaff } from "@/lib/auth";
-import { AD_HOC_JOBS, AGENCIES, CASE_KINDS, daysOpen, progress, routingSlip, STEP_STATUSES, waitingOn, type StepStatus } from "@/lib/registration/steps";
+import { AGENCIES, agencyLabel, CASE_KINDS, caseKindLabel, daysOpen, progress, routingSlip, STEP_STATUSES, waitingOn, type StepStatus } from "@/lib/registration/steps";
 import { currentClientStatuses } from "@/lib/clients/labels";
 import { supabaseServer } from "@/lib/supabase/server";
 import { cx } from "@/utils/cx";
-import { LoaNote, YearRenewalsForm } from "./forms";
+import { YearRenewalsForm } from "./forms";
 import { daysTone, manilaDate } from "@/lib/registration/slip";
-import { SectionTabs } from "@/app/(platform)/app/nav/section-tabs";
 import { ListToolbar } from "@/components/application/search/list-search";
 import { byText, matchesSearch, pickParam, searchParam } from "@/lib/search/match";
 
 export default function RegistrationsPage(props: PageProps<"/app/registrations">) {
   return (
-    <Suspense fallback={<><PageHeader title="Registrations & ad hoc jobs" /><Skeleton rows={6} /></>}>
+    <Suspense fallback={<><PageHeader title="Registrations" /><Skeleton rows={6} /></>}>
       <RegistrationList searchParams={props.searchParams} />
     </Suspense>
   );
@@ -33,7 +32,7 @@ interface Row {
   id: string;
   kind: keyof typeof CASE_KINDS;
   period_year: number | null;
-  details: { branch_name?: string; job?: string; description?: string };
+  details: { branch_name?: string };
   status: "open" | "completed" | "cancelled";
   opened_at: string;
   closed_at: string | null;
@@ -41,8 +40,6 @@ interface Row {
   clients: { name: string; code: string; status: string } | null;
   registration_steps: { code: string; agency: keyof typeof AGENCIES; label: string; status: StepStatus; sort_order: number; done_on: string | null }[];
 }
-
-const jobLabel = (d: { job?: string }) => (d.job ? (AD_HOC_JOBS[d.job as keyof typeof AD_HOC_JOBS] ?? d.job) : "");
 
 async function RegistrationList({ searchParams }: Pick<PageProps<"/app/registrations">, "searchParams">) {
   const sp = await searchParams;
@@ -77,7 +74,7 @@ async function RegistrationList({ searchParams }: Pick<PageProps<"/app/registrat
   const rows = ((data ?? []) as unknown as Row[])
     // Open cases of inactive and archived clients are hidden; the closed list keeps history.
     .filter((r) => closed || !r.clients || currentClientStatuses.includes(r.clients.status))
-    .filter((r) => matchesSearch(search, [r.clients?.name, r.clients?.code, CASE_KINDS[r.kind], r.period_year ? String(r.period_year) : null, r.details.branch_name, jobLabel(r.details), r.details.description]))
+    .filter((r) => matchesSearch(search, [r.clients?.name, r.clients?.code, caseKindLabel(r.kind), r.period_year ? String(r.period_year) : null, r.details.branch_name]))
     .map((r) => {
     const steps = r.registration_steps.map((s) => ({ ...s, sortOrder: s.sort_order, doneOn: s.done_on }));
     const openedOn = manilaDate(new Date(r.opened_at));
@@ -103,19 +100,17 @@ async function RegistrationList({ searchParams }: Pick<PageProps<"/app/registrat
   return (
     <>
       <PageHeader
-        title="Registrations & ad hoc jobs"
-        description="New businesses, renewals, updates and closures, and one-off jobs such as AUP, CAS or systems work: where each file is now and how long it has been there."
+        title="Registrations"
+        description="New businesses, renewals, BIR updates, branches, SEC filings (GIS / AFS), certificates, ATP, employer registration and closures: where each file is now and how long it has been there."
         actions={
           isOwner && (
             <div className="flex flex-wrap items-center gap-3">
               <YearRenewalsForm year={renewalYear} />
-              <LinkButton href="/app/registrations/new?kind=ad_hoc" variant="secondary"><RiAddLine aria-hidden className="size-4" />Ad hoc job</LinkButton>
               <LinkButton href="/app/registrations/new"><RiAddLine aria-hidden className="size-4" />New business</LinkButton>
             </div>
           )
         }
       />
-      <SectionTabs section="clients" active="registrations" />
       <div className="mb-4 flex flex-wrap items-center gap-x-6 gap-y-2 text-body-medium">
         <div className="flex gap-1">
           <Link href={href({ kind: kindFilter })} aria-current={!closed ? "page" : undefined} className={pill(!closed)}>Open</Link>
@@ -128,10 +123,9 @@ async function RegistrationList({ searchParams }: Pick<PageProps<"/app/registrat
           ))}
         </div>
       </div>
-      {kindFilter === "ad_hoc" && <div className="mb-4"><LoaNote /></div>}
       <ListToolbar
-        label="Search registrations and ad hoc jobs"
-        placeholder="Search business, code, kind or job"
+        label="Search registrations"
+        placeholder="Search business, code or kind"
         filters={[
           { param: "agency", label: "Now at", anyLabel: "At any office", options: Object.entries(AGENCIES).map(([value, label]) => ({ value, label: `At ${label}` })) },
           { param: "waiting", label: "Waiting on", anyLabel: "Waiting on anyone", options: [{ value: "client", label: "Waiting on client" }, { value: "agency", label: "Waiting on agency" }, { value: "us", label: "With us" }] },
@@ -141,7 +135,7 @@ async function RegistrationList({ searchParams }: Pick<PageProps<"/app/registrat
       {shown.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-border-button-default bg-background-primary-default p-10 text-center">
           <p className="font-medium text-text-primary">{narrowed ? "Nothing matches" : closed ? "Nothing closed yet" : "Nothing open"}</p>
-          <p className="mt-1 text-body-regular text-text-secondary">{isOwner && !closed ? "Open a new business or an ad hoc job here, a renewal or closure from the client's page, or this year's renewals for every client above." : "Cases for clients assigned to you show here."}</p>
+          <p className="mt-1 text-body-regular text-text-secondary">{isOwner && !closed ? "Open a new business here (it need not be a client yet), any other case from the client's page, or this year's renewals for every client above." : "Cases for clients assigned to you show here."}</p>
         </div>
       ) : (
         <div className="overflow-x-auto rounded-3xl border border-border-button-default bg-background-primary-default shadow-xs">
@@ -162,13 +156,13 @@ async function RegistrationList({ searchParams }: Pick<PageProps<"/app/registrat
                   <td className="px-4 py-3">
                     <Link href={`/app/registrations/${r.id}`} className="font-medium text-text-primary hover:underline">{r.clients?.name}</Link>
                     <p className="text-caption-1-regular tabular-nums text-text-tertiary">
-                      {CASE_KINDS[r.kind]}{r.period_year ? ` ${r.period_year}` : ""}{r.details.branch_name ? ` (${r.details.branch_name})` : ""}{r.kind === "ad_hoc" ? `: ${jobLabel(r.details)}${r.details.description ? ` (${r.details.description})` : ""}` : ""} · {r.clients?.code}{r.target_date ? ` · target ${r.target_date}` : ""}
+                      {caseKindLabel(r.kind)}{r.period_year ? ` ${r.period_year}` : ""}{r.details.branch_name ? ` (${r.details.branch_name})` : ""} · {r.clients?.code}{r.target_date ? ` · target ${r.target_date}` : ""}
                     </p>
                   </td>
                   <td className="px-4 py-3">
                     {r.here ? (
                       <>
-                        <p className="text-text-primary">{AGENCIES[r.here.step.agency]}</p>
+                        <p className="text-text-primary">{agencyLabel(r.here.step.agency)}</p>
                         <p className="text-caption-1-regular text-text-tertiary">{r.here.step.label}</p>
                       </>
                     ) : (
