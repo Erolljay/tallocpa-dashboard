@@ -270,7 +270,7 @@ export function MonthGrid({ clientId, month, locked, rows, items }: { clientId: 
 // ---------------------------------------------------------------------------
 // Register upload (staff) and the review of a client's submission.
 // ---------------------------------------------------------------------------
-function PreviewTable({ preview }: { preview: RegisterPreview }) {
+export function PreviewTable({ preview }: { preview: RegisterPreview }) {
   return (
     <div className="space-y-3">
       {preview.errors.length > 0 && (
