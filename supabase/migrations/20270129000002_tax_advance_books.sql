@@ -14,8 +14,9 @@
 --          Cr Cash
 --   What the client paid before Filed & paid still pays the BIR payable, as before.
 --
--- A new account in every client's Books: Due to Tallo CPA (2016, trade and other
--- payables), added to existing Books here and to the templates for new ones; made at
+-- A new account in every client's Books: Due to Tallo CPA (2021, under Accrued
+-- Expenses, so it is part of accrued liabilities and not its own line on the face of
+-- the financial statements), added to existing Books here and to the templates for new ones; made at
 -- once if a client's chart lacks it. Like the other entries from returns, posting never
 -- blocks the filing: the return shows why an entry could not be posted, and staff post
 -- it again with retry_return_book_entry().
@@ -31,7 +32,7 @@ alter table public.return_book_entries add constraint return_book_entries_kind_c
 -- ---------------------------------------------------------------------------
 -- Chart of accounts: Due to Tallo CPA.
 -- ---------------------------------------------------------------------------
-/** The client's Due to Tallo CPA account, made after Other Payables when the chart lacks it. */
+/** The client's Due to Tallo CPA account, made after Accrued Expenses when the chart lacks it. */
 create or replace function private.due_to_firm_account(p_client uuid) returns uuid
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -42,10 +43,10 @@ begin
   insert into public.ledger_accounts (client_id, template_key, code, name, type, normal_side, fs_line, bir_line, control, sort_order)
   values (
     p_client, 'due_to_tallo_cpa',
-    case when exists (select 1 from public.ledger_accounts x where x.client_id = p_client and x.code = '2016') then '2016-R' else '2016' end,
-    'Due to Tallo CPA', 'liability', 'credit', 'accounts_payable', null, null,
-    coalesce((select x.sort_order from public.ledger_accounts x where x.client_id = p_client and x.template_key = 'other_payables'),
-             (select x.sort_order from public.ledger_accounts x where x.client_id = p_client and x.template_key = 'accounts_payable'), 0) + 1)
+    case when exists (select 1 from public.ledger_accounts x where x.client_id = p_client and x.code = '2021') then '2021-R' else '2021' end,
+    'Due to Tallo CPA', 'liability', 'credit', 'accrued_liabilities', null, null,
+    coalesce((select x.sort_order from public.ledger_accounts x where x.client_id = p_client and x.template_key = 'accrued_expenses'),
+             (select x.sort_order from public.ledger_accounts x where x.client_id = p_client and x.template_key = 'other_payables'), 0) + 1)
   returning id into a;
   return a;
 end;

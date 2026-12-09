@@ -241,7 +241,7 @@ describe.skipIf(!url)("who pays the BIR, chosen on the return", () => {
     await as(PREPARER, `select public.setup_books($1, 'stock_corporation', '2026-01-01', $2)`, [direct, JSON.stringify(templatePayload("stock_corporation").filter((a) => a.key !== "due_to_tallo_cpa"))]);
     expect((await db.query(`select count(*)::int as n from public.ledger_accounts where client_id = $1 and template_key = 'due_to_tallo_cpa'`, [direct])).rows[0].n).toBe(0);
     const made = (await db.query(`select private.due_to_firm_account($1) as id`, [direct])).rows[0].id;
-    expect((await db.query(`select code, name, type from public.ledger_accounts where id = $1`, [made])).rows[0]).toEqual({ code: "2016", name: "Due to Tallo CPA", type: "liability" });
+    expect((await db.query(`select code, name, type, fs_line from public.ledger_accounts where id = $1`, [made])).rows[0]).toEqual({ code: "2021", name: "Due to Tallo CPA", type: "liability", fs_line: "accrued_liabilities" });
   });
 
   it("refuses client pays the BIR once the client paid part of the item to us", async () => {

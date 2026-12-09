@@ -300,9 +300,9 @@
     "semantic_hash": ""
   },
   "docs/SPEC.md": {
-    "mtime": 1796817593.2688024,
-    "seen": 1796817598.4485264,
-    "ast_hash": "777185de106b3560bd24a962d5d39c77",
+    "mtime": 1796817615.717649,
+    "seen": 1796817876.5348835,
+    "ast_hash": "d986cb2de5251563331524b0253082bd",
     "semantic_hash": ""
   },
   "supabase/migrations/20261123000005_calendar_year_rules_and_2026_holidays.sql": {
@@ -1530,9 +1530,9 @@
     "semantic_hash": ""
   },
   "src/lib/ledger/coa/index.ts": {
-    "mtime": 1796817295.626281,
-    "seen": 1796817598.4404347,
-    "ast_hash": "41fa483149ba866d4b886011f33bf552",
+    "mtime": 1796817615.7165926,
+    "seen": 1796817876.5270782,
+    "ast_hash": "07de2dccaf625ba331080b8d6566d549",
     "semantic_hash": ""
   },
   "src/lib/ledger/data.ts": {
@@ -8190,9 +8190,9 @@
     "semantic_hash": ""
   },
   "supabase/tests/return-bir-payment.test.ts": {
-    "mtime": 1796817316.5165129,
-    "seen": 1796817598.4476988,
-    "ast_hash": "8e757159308ddc2e86c5bc4aa9cfed1d",
+    "mtime": 1796817615.7169209,
+    "seen": 1796817876.5340462,
+    "ast_hash": "342534881fbdde19a9b0d2f27b9bcf92",
     "semantic_hash": ""
   },
   "pnpm-lock.yaml": {
