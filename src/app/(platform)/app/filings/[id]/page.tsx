@@ -18,6 +18,8 @@ import { REMITTANCE_KINDS, remittanceBadge, type RemittanceKind, type Remittance
 import { filingsBooksReady, filingsNeedingAmendment } from "@/lib/books/actions";
 import { DOC_TYPES, type DocType } from "@/lib/documents/labels";
 import { SignOffActions, type PaymentCheck } from "../sign-off-actions";
+import { BirPaymentForm } from "../bir-payment-form";
+import { BIR_PAYMENT_LABEL, BIR_PAYMENT_OPEN_STATUSES, birPaymentOf, isBirPayment, usualBirPayment } from "@/lib/filings/bir-payment";
 import { CatchUpConfirmForms, CatchUpRecordForm } from "../catch-up-forms";
 import { AmendFilingForm } from "../amend-form";
 import { DeleteDialog } from "@/components/delete-dialog";
@@ -58,6 +60,7 @@ const eventText: Record<string, string> = {
   answer_query: "answered the client",
   owner_approve: "gave the final approval",
   file: "recorded it filed & paid",
+  set_bir_payment: "changed who pays the BIR",
   pay: "recorded the payment",
   send_proof: "marked the proof sent",
   amend: "started this amended return",
@@ -84,7 +87,7 @@ async function Filing({ params }: { params: PageProps<"/app/filings/[id]">["para
 
   const { data: f } = await supabase
     .from("filing_instances")
-    .select("id, client_id, obligation_id, amendment_no, form, period_label, period_start, period_end, due_date, statutory_due_date, status, tax_due, filing_reference, filed_on, payment_reference, paid_on, open_query, esubmission_required, esubmission_files, catch_up, catch_up_recorded_by, catch_up_recorded_at, clients(id, name, code, payment_mode, catch_up_through)")
+    .select("id, client_id, obligation_id, amendment_no, form, period_label, period_start, period_end, due_date, statutory_due_date, status, tax_due, filing_reference, filed_on, payment_reference, paid_on, open_query, esubmission_required, esubmission_files, bir_payment, catch_up, catch_up_recorded_by, catch_up_recorded_at, clients(id, name, code, payment_mode, catch_up_through)")
     .eq("id", id)
     .maybeSingle();
   if (!f) notFound();
@@ -171,6 +174,11 @@ async function Filing({ params }: { params: PageProps<"/app/filings/[id]">["para
   );
 
   // The payment check the Owner sees before the final approval (spec §3.8), from Collections.
+  // Who pays the BIR for this return (migration 20270129000001): its own choice, else the client's.
+  const usualRoute = usualBirPayment(client.payment_mode);
+  const birRoute = birPaymentOf(f.bir_payment as string | null, client.payment_mode);
+  const canChooseRoute = isOwnerViewer && (BIR_PAYMENT_OPEN_STATUSES as readonly string[]).includes(status) && !catchUpPeriod;
+
   const paymentCheck = actions.includes("owner_approve")
     ? (((await supabase.rpc("filing_payment_check", { p_filing: f.id })).data as PaymentCheck | null) ?? null)
     : null;
@@ -394,7 +402,8 @@ async function Filing({ params }: { params: PageProps<"/app/filings/[id]">["para
                     <p className="text-text-primary">
                       <span className="font-medium">{(e.actor && nameOf.get(e.actor)) ?? "Someone"}</span> {eventText[e.action ?? ""] ?? `moved it to ${filingStatusLabel[e.to_status] ?? e.to_status}`}
                       {e.action === "owner_approve" && e.data.acting_approver === true ? " as acting approver" : ""}
-                      {e.action === "owner_approve" && typeof e.data.payment_status === "string" ? ` · payment: ${paymentText[e.data.payment_status] ?? e.data.payment_status}${e.data.approve_unpaid ? " (approved unpaid)" : ""}` : ""}
+                      {e.action === "owner_approve" && typeof e.data.payment_status === "string" ? ` · payment: ${paymentText[e.data.payment_status] ?? e.data.payment_status}${typeof e.data.advanced === "number" ? ` (we advanced ${peso.format(e.data.advanced)})` : e.data.approve_unpaid ? " (approved unpaid)" : ""}` : ""}
+                      {e.action === "set_bir_payment" && isBirPayment(e.data.route) ? `: ${BIR_PAYMENT_LABEL[e.data.route]}` : ""}
                     </p>
                     {e.note && <p className="text-text-secondary">“{e.note}”</p>}
                     <p className="text-caption-1-regular text-text-tertiary">{when(e.created_at)}</p>
@@ -409,10 +418,15 @@ async function Filing({ params }: { params: PageProps<"/app/filings/[id]">["para
           <dl className="grid grid-cols-[8rem_1fr] gap-x-3 gap-y-2 text-body-regular">
             <dt className="text-text-tertiary">Period</dt><dd className="tabular-nums text-text-primary">{showDate(f.period_start)} – {showDate(f.period_end)}</dd>
             <dt className="text-text-tertiary">Tax due</dt><dd className="amount tabular-nums text-text-primary">{f.tax_due == null ? "—" : peso.format(Number(f.tax_due))}</dd>
-            <dt className="text-text-tertiary">BIR payment</dt><dd className="text-text-primary">{client.payment_mode === "firm_remits" ? "We remit" : "Client pays directly"}</dd>
+            <dt className="text-text-tertiary">BIR payment</dt><dd className="text-text-primary">{BIR_PAYMENT_LABEL[birRoute]}{birRoute !== usualRoute ? " (this return only)" : ""}</dd>
             <dt className="text-text-tertiary">Filing ref.</dt><dd className="text-text-primary">{f.filing_reference ?? "—"}{f.filed_on ? ` · ${showDate(f.filed_on)}` : ""}</dd>
             <dt className="text-text-tertiary">Payment ref.</dt><dd className="text-text-primary">{f.payment_reference ?? "—"}{f.paid_on ? ` · ${showDate(f.paid_on)}` : ""}</dd>
           </dl>
+          {canChooseRoute && (
+            <div id="bir-payment" className="mt-4 scroll-mt-24 border-t border-separator-border pt-4">
+              <BirPaymentForm filingId={f.id} current={birRoute} usual={usualRoute} />
+            </div>
+          )}
           {(versions ?? []).length > 1 && (
             <div className="mt-4 space-y-2 border-t border-separator-border pt-4">
               <p className="text-body-medium text-text-primary">Returns for this period</p>

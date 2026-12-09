@@ -222,10 +222,12 @@ Prepared (Staff)
 **Payment check at Owner approval (Q25, Q31):**
 
 - The approval screen shows **Paid / Partially paid / Unpaid** for (a) the tax due on this return and (b) the client's retainer balance.
-- The **Owner may approve even if it is unpaid.** The unpaid amount becomes a receivable:
-  - Client who lets the firm remit (firm-remits): the firm pays BIR from its own funds and records **"Advances to clients – taxes"** (Q32).
-  - Client who pays BIR directly (client-pays-direct): the dues stay as **"BIR payment pending (client)"** with reminders (Q32).
-- The Acting Approver **cannot** approve an unpaid return (Q58).
+- **Who pays the BIR is chosen on each return** (Owner, 9 Dec 2026; migration 20270129000001). The client's payment mode is the usual arrangement; until the final approval the Owner can choose, with a reason when it differs from the usual:
+  - **Client pays us, we remit:** the tax is billed on the statement and the final approval waits until its item in Collections is paid (decision 13).
+  - **We advance the tax:** billed the same way, but the Owner approves unpaid; the unpaid part is recorded with the approval and the item stays open in Collections as the client's advance (**"Advances to clients – taxes"**, Q32).
+  - **Client pays the BIR directly:** nothing is billed (an unpaid item already billed is waived, and comes back if the Owner changes it again; refused once the client paid part of it to us). Filed & paid books the client's own payment in their Books.
+  - Each change is a step in the return's history.
+- The Acting Approver **cannot** approve an unpaid return, advanced or not (Q58).
 
 **Acting approver (Q58), built:** the Owner names one active **Reviewer** at a time in Settings → Acting approver, for whole Manila days, with a limit on the tax due per return and a reason, and can end it early. While named, the Reviewer sees every client-approved return on the Review page and gives the final approval only if the tax due is within the limit, the return is **fully paid** (payment check), and they **did not prepare it**; everything else waits for the Owner. The step is recorded as "as acting approver" with the appointment and limit. The Owner gets a **daily email digest** (nightly job, for the day before) and sees a notice on the Dashboard; Settings → Acting approver lists the last 30 days of such approvals.
 

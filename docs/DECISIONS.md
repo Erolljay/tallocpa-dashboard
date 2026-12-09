@@ -28,7 +28,7 @@ Decisions from the design interview (2026-11-23) that the specification rests on
 | Q22 | Monthly cycle | Standard pipeline per client. **Added by Owner:** client submission deadline; unapproved items stay pending and roll to the next cycle within the same year |
 | Q23 | Who pays BIR | Both modes per client: firm-remits and client-pays-direct |
 | Q24 | Bank matching | **Owner matches deposits manually** against the firm's bank accounts; no statement import |
-| Q25 | Strictness | Owner is the only user of the check; **may approve without payment** — the unpaid amount becomes a client receivable |
+| Q25 | Strictness | Owner is the only user of the check; **may approve without payment** — the unpaid amount becomes a client receivable. **Restored on 9 Dec 2026 as a choice on each return** (migration 20270129000001): the Owner picks who pays the BIR for the return — the client pays us (the approval waits for the payment), **we advance the tax** (approved unpaid; the item stays open in Collections as the client's advance; reason required; never the acting approver), or the client pays the BIR directly (nothing billed) |
 | Q26 | Client tax money | Liability "Client funds held for tax remittance"; separate bank account recommended |
 | Q27 | Firm billing in Phase 1 | **SOA only**; BIR invoices stay manual |
 | Q28 | Client cutoff | 5th of the following month, configurable; ~~late uploads go to the next cycle~~ **Changed by Q102, Q107 and Q108 (1 Dec 2026):** from the quarterly close the 5th is a soft reminder for every document and the required date for payroll and purchases with withholding tax; a quarter's documents are due on the 10th of the month after it; a late document keeps its own month while its quarter is open |
