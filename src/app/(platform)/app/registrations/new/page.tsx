@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { Button, Card, Field, PageHeader, Select, Skeleton } from "@/components/ui";
+import { PageHeader, Skeleton } from "@/components/ui";
 import { requireOwner } from "@/lib/auth";
 import type { Branch } from "@/lib/branches";
 import type { TaxpayerType } from "@/lib/clients/obligations";
@@ -14,17 +14,14 @@ const clientCase: Record<ClientCaseKind, { title: string; description: string }>
   renewal: { title: "Annual renewal", description: "barangay, fire, sanitary and mayor's permits, and the DTI business name when due." },
   bir_update: { title: "BIR update / SEC amendment", description: "change of address or RDO, tax types, name or line of business (Form 1905), and SEC amendments such as primary purpose, capital stock, directors or fiscal year, with the DTI/SEC and City Hall changes that go with them." },
   branch: { title: "New branch", description: "the branch's barangay clearance and mayor's permit, and BIR registration with a branch code, COR, books and invoices." },
-  sec_filing: { title: "SEC annual filings", description: "the General Information Sheet and annual financial statements through eFAST." },
+  sec_filing: { title: "SEC filings (GIS / AFS)", description: "the General Information Sheet, the annual financial statements, or both, through eFAST." },
   certificate: { title: "BIR certificate or clearance", description: "e.g. a tax clearance: the application, requirements, fees and the BIR's release." },
+  atp: { title: "ATP / printing of invoices", description: "new invoices for a registered client: the Authority to Print through ORUS, the accredited printer's printing and delivery, the printer's report to the BIR, and old unused invoices surrendered when they are replaced." },
   employer: { title: "Employer registration", description: "SSS, PhilHealth and Pag-IBIG employer registration and the first employees reported." },
   closure: { title: "Close the business", description: "barangay and City Hall retirement, BIR cancellation, DTI or SEC, and the employer numbers." },
-  ad_hoc: { title: "Ad hoc job", description: "agreed-upon procedures, CAS implementation, systems implementation or AI automation: the engagement letter, the work, the report or turnover, and the client's acceptance." },
 };
 
-/**
- * /app/registrations/new — a new business; ?client=…&kind=renewal|bir_update|branch|sec_filing|certificate|employer|closure|ad_hoc
- * — a case for an existing client; ?kind=ad_hoc without a client — choose the client first.
- */
+/** /app/registrations/new — a new business; ?client=…&kind=renewal|bir_update|branch|sec_filing|certificate|atp|employer|closure — a case for an existing client. */
 export default function NewRegistrationPage(props: PageProps<"/app/registrations/new">) {
   return (
     <Suspense fallback={<><PageHeader title="New registration" /><Skeleton rows={8} /></>}>
@@ -37,28 +34,6 @@ async function OwnerOnly({ searchParams }: Pick<PageProps<"/app/registrations/ne
   await requireOwner();
   const { client: clientId, kind } = await searchParams;
   const supabase = await supabaseServer();
-
-  if (kind === "ad_hoc" && typeof clientId !== "string") {
-    const { data: clients } = await supabase.from("clients").select("id, code, name").in("status", ["active", "onboarding"]).order("name");
-    return (
-      <>
-        <PageHeader title={clientCase.ad_hoc.title} description={`Choose the client: ${clientCase.ad_hoc.description}`} />
-        <Card title="The client">
-          <form method="get" action="/app/registrations/new" className="grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
-            <input type="hidden" name="kind" value="ad_hoc" />
-            <Field label="Client" htmlFor="client">
-              <Select id="client" name="client" required defaultValue="">
-                <option value="" disabled>Choose…</option>
-                {(clients ?? []).map((c) => <option key={c.id} value={c.id}>{c.name} ({c.code})</option>)}
-              </Select>
-            </Field>
-            <Button type="submit">Continue</Button>
-          </form>
-          <div className="mt-4 border-t border-separator-border pt-4"><LoaNote /></div>
-        </Card>
-      </>
-    );
-  }
 
   if (typeof clientId === "string" && typeof kind === "string" && kind in clientCase) {
     const k = kind as ClientCaseKind;
@@ -89,6 +64,7 @@ async function OwnerOnly({ searchParams }: Pick<PageProps<"/app/registrations/ne
       <>
         <PageHeader title={clientCase[k].title} description={`${client.name}: ${clientCase[k].description}`} />
         <ClientCaseForm clientId={client.id} taxpayerType={client.taxpayer_type as TaxpayerType} kind={k} year={year} dtiDue={dtiRenewalDue(dti?.done_on ?? null, year)} city={(last?.lgu as string | null) ?? null} />
+        <div className="mt-6"><LoaNote clientId={client.id} /></div>
       </>
     );
   }
@@ -99,7 +75,7 @@ async function OwnerOnly({ searchParams }: Pick<PageProps<"/app/registrations/ne
   ]);
   return (
     <>
-      <PageHeader title="New registration" description="Register a new business: DTI or SEC, barangay, City Hall, BIR, and SSS, PhilHealth and Pag-IBIG." />
+      <PageHeader title="New registration" description="Register a new business, also one that is not a client yet (it is added to Clients in Onboarding): DTI or SEC, barangay, City Hall, BIR, and SSS, PhilHealth and Pag-IBIG. Add its monthly engagements on the client page when it signs on as a retainer client." />
       <NewRegistrationForm staff={staff ?? []} branches={(branches ?? []) as Branch[]} />
     </>
   );

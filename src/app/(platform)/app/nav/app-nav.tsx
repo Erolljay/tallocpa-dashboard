@@ -1,6 +1,6 @@
 "use client";
 
-import { RiBriefcase4Line, RiCalendarScheduleLine, RiGroupLine, RiHomeLine, RiInboxArchiveLine } from "@remixicon/react";
+import { RiBriefcase4Line, RiCalendarScheduleLine, RiFileList3Line, RiGroupLine, RiHomeLine, RiInboxArchiveLine } from "@remixicon/react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Fragment, type ReactNode } from "react";
@@ -8,15 +8,17 @@ import { CLIENT_SUB_HREF, CLIENT_SUB_LABEL, clientAreaOf, type ClientSub } from 
 import { cx } from "@/utils/cx";
 
 /*
- * Five places (rework, 25 November 2026): Home, Clients, Inbox, Filings, Firm.
- * Each owns the older pages that now sit under it as section tabs, so the row
- * stays selected on any of them.
+ * Six places: Home, Clients, Inbox, Filings, Registrations, Firm (rework, 25 November
+ * 2026; Registrations became its own place, like Filings, on the Owner's decision of
+ * 9 December 2026). Each owns the older pages that now sit under it as section tabs,
+ * so the row stays selected on any of them.
  */
 const items = {
   home: { href: "/app", label: "Home", icon: RiHomeLine, also: ["/app/work", "/app/tasks", "/app/calendar"] },
-  clients: { href: "/app/clients", label: "Clients", icon: RiGroupLine, also: ["/app/contacts", "/app/parties", "/app/requests", "/app/registrations", "/app/collections", "/app/books", "/app/returns", "/app/year-end"] },
+  clients: { href: "/app/clients", label: "Clients", icon: RiGroupLine, also: ["/app/contacts", "/app/parties", "/app/requests", "/app/collections", "/app/books", "/app/returns", "/app/year-end"] },
   inbox: { href: "/app/documents", label: "Inbox", icon: RiInboxArchiveLine, also: ["/app/cycle"] },
   filings: { href: "/app/deadlines", label: "Filings", icon: RiCalendarScheduleLine, also: ["/app/review", "/app/filings", "/app/remittances", "/app/bir-mail", "/app/audit", "/app/settings/audit-rules"] },
+  registrations: { href: "/app/registrations", label: "Registrations", icon: RiFileList3Line, also: [] },
   firm: { href: "/app/firm", label: "Firm", icon: RiBriefcase4Line, also: ["/app/leads", "/app/scores", "/app/staff", "/app/settings"] },
 } as const;
 
@@ -111,7 +113,8 @@ function InboxSubLinks({ path, search, count }: { path: string | null; search: U
 }
 
 /*
- * Clients → Books, Returns, Year-end, Registrations and Billing (Owner, 9 December 2026).
+ * Clients → Books, Returns, Year-end and Billing (Owner, 9 December 2026; Registrations
+ * moved out to its own place in the sidebar the same day).
  * Books, Returns and Year-end open the client last worked on (or the list of the person's
  * clients) and stay current on any client's page of theirs. Billing and collections show
  * to the Owner and to staff given Billing in Settings → Staff access. Which rows show is

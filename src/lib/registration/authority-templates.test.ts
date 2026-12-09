@@ -91,8 +91,4 @@ describe("buildAuthority", () => {
   it("names the BIR even when the case has no BIR step", () => {
     expect(officesFor(["sec"], null)).toBe("the Bureau of Internal Revenue (BIR) and the Securities and Exchange Commission (SEC)");
   });
-
-  it("never names the firm's own steps as an office", () => {
-    expect(officesFor(["firm", "bir", "firm"], null)).toBe("the Bureau of Internal Revenue (BIR)");
-  });
 });

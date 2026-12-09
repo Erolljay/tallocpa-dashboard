@@ -43,7 +43,7 @@ const PAGES: { title: string; href: string; detail: string }[] = [
   { title: "Contacts", href: "/app/contacts", detail: "Clients" },
   { title: "Customers & suppliers", href: "/app/parties", detail: "Clients" },
   { title: "Requests & tickets", href: "/app/requests", detail: "Clients" },
-  { title: "Registrations & ad hoc jobs", href: "/app/registrations", detail: "Clients" },
+  { title: "Registrations", href: "/app/registrations", detail: "Clients" },
   { title: "Pending", href: "/app/documents", detail: "Inbox" },
   { title: "Approved", href: "/app/documents?view=approved", detail: "Inbox" },
   { title: "Month status", href: "/app/cycle", detail: "Inbox" },
