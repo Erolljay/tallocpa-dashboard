@@ -15,74 +15,135 @@
  * them, and the register keeps the VAT-exclusive amount and the VAT apart.
  */
 import { normalizeTin, type OcrFields } from "@/lib/ocr/fields";
+import { WALK_IN_NAME } from "@/lib/parties/walk-in";
+import { prorateVat } from "@/lib/returns/money";
 import type { Centavos } from "@/lib/returns/types";
 
 export type BatchKind = "sales" | "purchases";
 export const BATCH_KINDS: Record<BatchKind, string> = { sales: "Sales register", purchases: "Purchases and expenses register" };
+
+export type ColumnGroup = "id" | "party" | "account" | "amounts" | "withholding" | "payment";
 
 export interface BatchColumn {
   key: string;
   header: string;
   /** What to type, shown under the header in the template. */
   hint: string;
-  kind: "date" | "text" | "amount" | "yn" | "party_kind" | "account";
+  kind: "date" | "text" | "amount" | "yn" | "party_kind" | "account" | "tin" | "lookup";
   width?: number;
+  /** Colours the header in the template. */
+  group?: ColumnGroup;
 }
 
-const PARTY = (who: "Customer" | "Supplier"): BatchColumn[] => [
-  { key: "date", header: "Date", hint: "YYYY-MM-DD", kind: "date", width: 12 },
-  { key: "party_kind", header: `${who} type`, hint: "Business or Individual", kind: "party_kind", width: 12 },
-  { key: "party_name", header: "Registered name", hint: "Business: name as registered with BIR", kind: "text", width: 32 },
-  { key: "party_last_name", header: "Last name", hint: "Individual", kind: "text", width: 16 },
-  { key: "party_first_name", header: "First name", hint: "Individual", kind: "text", width: 16 },
-  { key: "party_middle_name", header: "Middle name", hint: "Individual", kind: "text", width: 14 },
-  { key: "party_tin", header: "TIN", hint: "123-456-789-00000", kind: "text", width: 18 },
-  { key: "party_address", header: "Address", hint: "With ZIP code", kind: "text", width: 30 },
-];
+/** Which template a client gets: VAT columns or one Amount column, and the POS machine column. */
+export interface TemplateLayout {
+  vat: boolean;
+  pos: boolean;
+}
 
-export const BATCH_COLUMNS: Record<BatchKind, BatchColumn[]> = {
+const who = (kind: BatchKind) => (kind === "sales" ? "Customer" : "Supplier");
+
+/**
+ * The lean register sheet (Owner, 9 December 2026): the document, the party by TIN (its name
+ * looks up the Parties sheet), an optional account title, the Figures' amount lines, one
+ * withholding and how it was settled. Party details (type, names, address) live on the
+ * Parties sheet, entered once per TIN.
+ */
+export function templateColumns(kind: BatchKind, layout: TemplateLayout): BatchColumn[] {
+  const sales = kind === "sales";
+  const amount = (key: string, header: string, hint: string): BatchColumn => ({ key, header, hint, kind: "amount", group: "amounts" });
+  const head: BatchColumn[] = [
+    { key: "date", header: "Date", hint: "YYYY-MM-DD", kind: "date", width: 12, group: "id" },
+    { key: "number", header: sales ? "Invoice no." : "Invoice / OR no.", hint: sales && layout.pos ? "A POS day: its Z counter" : "Required", kind: "text", width: 13, group: "id" },
+    ...(sales && layout.pos ? [{ key: "pos_min", header: "POS machine (MIN)", hint: "Blank = manual invoice", kind: "text", width: 15, group: "id" } as BatchColumn] : []),
+    { key: "party_tin", header: `${who(kind)} TIN`, hint: sales ? "From the Parties sheet; blank = walk-in" : "From the Parties sheet", kind: "tin", width: 19, group: "party" },
+    { key: "party_lookup", header: `${who(kind)} name`, hint: "Fills in from the TIN", kind: "lookup", width: 30, group: "party" },
+    { key: "account", header: sales ? "Revenue account" : "Account title", hint: "Optional: staff can choose it", kind: "account", width: 26, group: "account" },
+  ];
+  const amounts: BatchColumn[] = !layout.vat
+    ? [amount("amount", sales ? "Sales amount" : "Amount", "As on the invoice"), ...(sales ? [amount("discount", "SC/PWD discount", "Amount is after it")] : [])]
+    : sales
+      ? [amount("vatable", "VATable sales", "VAT-inclusive"), amount("vat_exempt", "VAT-exempt sales", ""), amount("zero_rated", "Zero-rated sales", ""), amount("discount", "SC/PWD discount", "Amounts are after it")]
+      : [amount("capital_goods", "Capital goods", "VAT-inclusive"), amount("other_goods", "Other goods", "VAT-inclusive"), amount("services", "Services", "VAT-inclusive"), amount("zero_rated", "Zero-rated", ""), amount("exempt", "VAT-exempt", "Non-VAT supplier too")];
+  const tax: BatchColumn[] = [
+    { key: "atc", header: sales ? "CWT ATC" : "EWT ATC", hint: sales ? "e.g. WC158" : "e.g. WC120", kind: "text", width: 9, group: "withholding" },
+    { key: "withholding", header: sales ? "CWT amount" : "EWT amount", hint: sales ? "Withheld by the customer" : "Withheld from the supplier", kind: "amount", group: "withholding" },
+    ...(sales && layout.vat ? [{ key: "vat_withheld", header: "VAT withheld", hint: "Government customer", kind: "amount", group: "withholding" } as BatchColumn] : []),
+  ];
+  const pay: BatchColumn[] = [
+    { key: "paid", header: sales ? "Collected same day" : "Paid same day", hint: "Y (cash) or N (charge)", kind: "yn", width: 10, group: "payment" },
+    { key: "payment_account", header: sales ? "Deposited to" : "Paid from", hint: "Cash or bank; blank = Cash", kind: "account", width: 22, group: "payment" },
+  ];
+  return [...head, ...amounts, ...tax, ...pay];
+}
+
+/**
+ * Every column the reader knows, by header: the lean template's, and those of the earlier
+ * template (party details on the row, other deduction, amount received), so a file filled
+ * in from it still reads.
+ */
+const LEGACY_PARTY = (kind: BatchKind): BatchColumn[] => [
+  { key: "party_kind", header: `${who(kind)} type`, hint: "Business or Individual", kind: "party_kind" },
+  { key: "party_name", header: "Registered name", hint: "Business: name as registered with BIR", kind: "text" },
+  { key: "party_last_name", header: "Last name", hint: "Individual", kind: "text" },
+  { key: "party_first_name", header: "First name", hint: "Individual", kind: "text" },
+  { key: "party_middle_name", header: "Middle name", hint: "Individual", kind: "text" },
+  { key: "party_tin", header: "TIN", hint: "123-456-789-00000", kind: "text" },
+  { key: "party_address", header: "Address", hint: "With ZIP code", kind: "text" },
+];
+const LEGACY: Record<BatchKind, BatchColumn[]> = {
   sales: [
-    ...PARTY("Customer"),
-    { key: "number", header: "Invoice no.", hint: "Required; a POS day: its Z counter", kind: "text", width: 12 },
-    { key: "pos_min", header: "POS machine (MIN)", hint: "A POS day's sales: the machine; blank = manual invoice", kind: "text", width: 16 },
-    { key: "account", header: "Revenue account", hint: "From the Accounts sheet", kind: "account", width: 28 },
-    { key: "vatable", header: "VATable sales", hint: "VAT-inclusive", kind: "amount" },
+    { key: "number", header: "Invoice no.", hint: "Required; a POS day: its Z counter", kind: "text" },
+    { key: "pos_min", header: "POS machine (MIN)", hint: "A POS day's sales: the machine; blank = manual invoice", kind: "text" },
     { key: "vat_exempt", header: "VAT-exempt sales", hint: "Non-VAT sales go here", kind: "amount" },
-    { key: "zero_rated", header: "Zero-rated sales", hint: "", kind: "amount" },
     { key: "discount", header: "SC/PWD discount", hint: "Amounts above are after it", kind: "amount" },
-    { key: "atc", header: "CWT ATC", hint: "e.g. WC158", kind: "text", width: 9 },
-    { key: "withholding", header: "CWT amount", hint: "Withheld by the customer", kind: "amount" },
-    { key: "vat_withheld", header: "VAT withheld", hint: "Government customer", kind: "amount" },
     { key: "other_deduction", header: "Other deduction", hint: "Bank or card charges", kind: "amount" },
-    { key: "other_account", header: "Other deduction account", hint: "From the Accounts sheet", kind: "account", width: 24 },
-    { key: "paid", header: "Collected same day", hint: "Y (cash) or N (charge)", kind: "yn", width: 10 },
+    { key: "other_account", header: "Other deduction account", hint: "From the Accounts sheet", kind: "account" },
     { key: "paid_amount", header: "Amount received", hint: "Net receipt (check)", kind: "amount" },
-    { key: "payment_account", header: "Deposited to", hint: "Cash or bank; blank = Cash", kind: "account", width: 22 },
   ],
   purchases: [
-    ...PARTY("Supplier"),
-    { key: "number", header: "Invoice / OR no.", hint: "Required", kind: "text", width: 12 },
-    { key: "account", header: "Account title", hint: "From the Accounts sheet", kind: "account", width: 28 },
-    { key: "capital_goods", header: "Capital goods", hint: "VAT-inclusive", kind: "amount" },
-    { key: "other_goods", header: "Other goods", hint: "VAT-inclusive", kind: "amount" },
-    { key: "services", header: "Services", hint: "VAT-inclusive", kind: "amount" },
-    { key: "zero_rated", header: "Zero-rated", hint: "", kind: "amount" },
+    { key: "account", header: "Account title", hint: "From the Accounts sheet", kind: "account" },
     { key: "exempt", header: "VAT-exempt / non-VAT", hint: "Non-VAT supplier goes here", kind: "amount" },
-    { key: "atc", header: "EWT ATC", hint: "e.g. WC120", kind: "text", width: 9 },
-    { key: "withholding", header: "EWT amount", hint: "Withheld from the supplier", kind: "amount" },
     { key: "other_deduction", header: "Other deduction", hint: "Discount taken at payment", kind: "amount" },
-    { key: "other_account", header: "Other deduction account", hint: "From the Accounts sheet", kind: "account", width: 24 },
-    { key: "paid", header: "Paid same day", hint: "Y (cash) or N (charge)", kind: "yn", width: 10 },
+    { key: "other_account", header: "Other deduction account", hint: "From the Accounts sheet", kind: "account" },
     { key: "paid_amount", header: "Amount paid", hint: "Net paid (check)", kind: "amount" },
-    { key: "payment_account", header: "Paid from", hint: "Cash or bank; blank = Cash", kind: "account", width: 22 },
   ],
 };
+
+/** Every header the reader matches: both layouts of the lean template, then the earlier template's. */
+export function knownColumns(kind: BatchKind): BatchColumn[] {
+  const all = [
+    ...templateColumns(kind, { vat: true, pos: true }),
+    ...templateColumns(kind, { vat: false, pos: true }),
+    ...LEGACY_PARTY(kind),
+    ...LEGACY[kind],
+  ].filter((c) => c.kind !== "lookup");
+  const seen = new Set<string>();
+  return all.filter((c) => {
+    const k = `${c.key}|${c.header.toLowerCase()}`;
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+}
+
+/** A party as entered on the template's Parties sheet. */
+export interface SheetParty {
+  kind: string;
+  name: string;
+  last: string;
+  first: string;
+  middle: string;
+  address: string;
+}
 
 /** A row as read from the workbook: header key → cell text. */
 export interface RawRow {
   /** The spreadsheet row number, for messages. */
   line: number;
   cells: Record<string, string>;
+  /** The lean template: the party comes from the Parties sheet by TIN (undefined: the earlier template). */
+  party?: SheetParty | null;
 }
 
 export interface BatchAccount {
@@ -207,7 +268,7 @@ export function checkBatch(raw: RawRow[], ctx: BatchContext): BatchCheck {
 }
 
 function checkRow(r: RawRow, ctx: BatchContext, seen: Set<string>): BatchRow {
-  const c = r.cells;
+  const c = { ...r.cells };
   const errors: string[] = [];
   const sales = ctx.kind === "sales";
 
@@ -218,7 +279,21 @@ function checkRow(r: RawRow, ctx: BatchContext, seen: Set<string>): BatchRow {
   else if (date > ctx.today) errors.push(`The date ${date} is in the future.`);
   else if (ctx.lockedMonths.has(`${date.slice(0, 7)}-01`)) errors.push(`${date.slice(0, 7)} is locked: its return has been filed.`);
 
-  // The other party, as the SLS / SLP / QAP need it.
+  // The other party, as the SLS / SLP / QAP need it. In the lean template its details come
+  // from the Parties sheet by TIN; a sale with no TIN is the walk-in customer.
+  const tinText = c.party_tin?.trim();
+  const tin = tinText ? normalizeTin(tinText) : null;
+  if (r.party !== undefined) {
+    const p = r.party;
+    c.party_kind = p?.kind ?? "";
+    c.party_name = p?.name ?? "";
+    c.party_last_name = p?.last ?? "";
+    c.party_first_name = p?.first ?? "";
+    c.party_middle_name = p?.middle ?? "";
+    c.party_address = p?.address ?? "";
+    if (!tinText && sales) c.party_name = WALK_IN_NAME;
+    else if (tinText && !p) errors.push(`The TIN ${tinText} is not on the Parties sheet: add a row for it there (type, name and address).`);
+  }
   const kindText = (c.party_kind ?? "").trim().toLowerCase();
   const individual = kindText.startsWith("ind") || kindText === "person";
   if (kindText && !individual && !kindText.startsWith("bus") && !kindText.startsWith("corp") && !kindText.startsWith("non")) errors.push(`Type "${c.party_kind}" is neither Business nor Individual.`);
@@ -232,9 +307,7 @@ function checkRow(r: RawRow, ctx: BatchContext, seen: Set<string>): BatchRow {
   } else if (!partyName && (last || first)) {
     errors.push("Last and first name are for individuals: set the type to Individual, or give the registered name.");
   }
-  if (!partyName && !individual) errors.push(sales ? "No customer name." : "No supplier name.");
-  const tinText = c.party_tin?.trim();
-  const tin = tinText ? normalizeTin(tinText) : null;
+  if (!partyName && !individual && !(r.party !== undefined && tinText)) errors.push(sales ? "No customer name." : "No supplier name.");
   if (tinText && !tin) errors.push(`The TIN "${tinText}" is not 9 to 14 digits.`);
   if (!tinText && !sales) errors.push("No supplier TIN: the SLP and the input VAT need it.");
 
@@ -267,22 +340,36 @@ function checkRow(r: RawRow, ctx: BatchContext, seen: Set<string>): BatchRow {
   let exempt: Centavos;
   let zero: Centavos;
   let slp: string | null = null;
+  // A non-VAT client's template has one Amount column: kept as the exempt part, which the
+  // Books code Non-VAT Sales / Purchases (NVS / NVP) for a client that is not VAT-registered.
+  const gross = c.amount?.trim() ? amount("amount", sales ? "Sales amount" : "Amount") : 0;
+  if (gross > 0 && date && ctx.vatRegistered(date)) errors.push("The client is VAT-registered on that date: use the VAT columns (download the template again).");
+  let cats: { capital_goods: Centavos; other_goods: Centavos; services: Centavos } | null = null;
   if (sales) {
     vatableIncl = amount("vatable", "VATable sales");
-    exempt = amount("vat_exempt", "VAT-exempt sales");
+    exempt = amount("vat_exempt", "VAT-exempt sales") + gross;
     zero = amount("zero_rated", "Zero-rated sales");
     if (vatableIncl > 0 && date && !ctx.vatRegistered(date)) errors.push("The client is not VAT-registered on that date: enter the sale under VAT-exempt sales.");
   } else {
-    const cats = { capital_goods: amount("capital_goods", "Capital goods"), other_goods: amount("other_goods", "Other goods"), services: amount("services", "Services") };
+    cats = { capital_goods: amount("capital_goods", "Capital goods"), other_goods: amount("other_goods", "Other goods"), services: amount("services", "Services") };
+    // One receipt may carry capital goods, other goods and services together (Part 2).
     const used = Object.entries(cats).filter(([, v]) => v > 0);
-    if (used.length > 1) errors.push("Put capital goods, other goods and services on separate rows (one SLP category per row).");
     vatableIncl = used.reduce((s, [, v]) => s + v, 0);
     zero = amount("zero_rated", "Zero-rated");
-    exempt = amount("exempt", "VAT-exempt / non-VAT");
-    slp = used[0]?.[0] ?? (zero > 0 && exempt === 0 ? "zero_rated" : exempt > 0 && zero === 0 ? "exempt" : null);
-    if (account?.type === "asset" && slp && slp !== "capital_goods" && vatableIncl > 0) errors.push(`${accountLabel(account)} is an asset: put the amount under Capital goods.`);
+    exempt = amount("exempt", "VAT-exempt") + gross;
+    slp = used.length === 1 ? used[0][0] : used.length > 1 ? null : zero > 0 && exempt === 0 ? "zero_rated" : exempt > 0 && zero === 0 ? "exempt" : null;
+    if (vatableIncl > 0 && date && !ctx.vatRegistered(date)) errors.push("The client is not VAT-registered on that date: enter the purchase under VAT-exempt.");
+    if (account?.type === "asset" && (cats.other_goods > 0 || cats.services > 0)) errors.push(`${accountLabel(account)} is an asset: put the amount under Capital goods.`);
   }
   const { net: vatable, vat } = splitVat(vatableIncl);
+  // Each purchase category net of VAT, the VAT shared as the Books share it.
+  let split: Record<"vatable_capital" | "vatable_goods" | "vatable_services", string | null> | null = null;
+  if (cats && vatableIncl > 0) {
+    const incl = [cats.capital_goods, cats.other_goods, cats.services];
+    const shares = prorateVat(vat, incl);
+    const net = incl.map((v, i) => v - shares[i]);
+    split = { vatable_capital: incl[0] ? pesos(net[0]) : null, vatable_goods: incl[1] ? pesos(net[1]) : null, vatable_services: incl[2] ? pesos(net[2]) : null };
+  }
   const total = vatableIncl + exempt + zero;
   if (total === 0 && errors.length === 0) errors.push("No amount.");
   const discount = sales ? amount("discount", "SC/PWD discount") : 0;
@@ -343,6 +430,7 @@ function checkRow(r: RawRow, ctx: BatchContext, seen: Set<string>): BatchRow {
     other_deduction: other ? pesos(other) : null,
     other_deduction_account: other && otherAccount ? otherAccount.id : null,
     slp_category: slp,
+    ...(split ?? {}),
     payment_terms: cash ? "cash" : "charge",
     payment_account: cash && paymentAccount ? paymentAccount.id : null,
   };

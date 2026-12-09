@@ -78,7 +78,8 @@ async function PortalBatch({ searchParams }: Pick<PageProps<"/portal/upload/batc
       <Card title={`${BATCH_KINDS[kind]} · ${client.name}`}>
         <div className="space-y-4">
           <ol className="list-decimal space-y-1 ps-5 text-body-regular text-text-secondary">
-            <li>Download the template and fill one row per {kind === "sales" ? "sales invoice" : "purchase invoice or official receipt"}, with your {kind === "sales" ? "customer" : "supplier"}&apos;s registered name and TIN.</li>
+            <li>Download the template and fill one row per {kind === "sales" ? "sales invoice" : "purchase invoice or official receipt"}. Pick your {kind === "sales" ? "customer" : "supplier"}&apos;s TIN and the name fills in. A new one: add it once on the Parties sheet (TIN, name and address), then pick it.</li>
+            <li>The Check column on each row shows OK, or what to fix, before you upload.</li>
             <li>The account title is optional: leave it blank if you are not sure, and we will choose it.</li>
             <li>Check the file here. Fix any row it lists, then send it. At most {MAX_ROWS} rows a file: send a big month in several files.</li>
             <li>We check the totals, the names and TINs and the account titles, then record the file in your books.</li>

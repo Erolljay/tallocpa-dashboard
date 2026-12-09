@@ -121,13 +121,15 @@ describe("purchases rows", () => {
     expect(r.net).toBe(5350000);
   });
 
-  it("asks for one SLP category per row, a supplier TIN and an individual's names", () => {
-    const r = checkBatch([row({ ...RENT, party_tin: "", party_first_name: "", other_goods: "1000" })], p()).rows[0];
-    expect(r.errors).toEqual([
-      "An individual needs a last and a first name.",
-      "No supplier TIN: the SLP and the input VAT need it.",
-      "Put capital goods, other goods and services on separate rows (one SLP category per row).",
-    ]);
+  it("asks for a supplier TIN and an individual's names", () => {
+    const r = checkBatch([row({ ...RENT, party_tin: "", party_first_name: "" })], p()).rows[0];
+    expect(r.errors).toEqual(["An individual needs a last and a first name.", "No supplier TIN: the SLP and the input VAT need it."]);
+  });
+
+  it("keeps several SLP categories of one receipt, each net of its share of the VAT", () => {
+    const r = checkBatch([row({ ...RENT, services: "56000", other_goods: "11200", atc: "", withholding: "" })], p()).rows[0];
+    expect(r.errors).toEqual([]);
+    expect(r.fields).toMatchObject({ vatable: "60000.00", vat: "7200.00", total: "67200.00", slp_category: null, vatable_goods: "10000.00", vatable_services: "50000.00", vatable_capital: null });
   });
 
   it("puts an asset purchase under capital goods", () => {
@@ -143,9 +145,43 @@ describe("purchases rows", () => {
   });
 });
 
+describe("lean template rows", () => {
+  const BIZ = { kind: "Business", name: "Bacolod Feeds Corp", last: "", first: "", middle: "", address: "Lacson St, Bacolod 6100" };
+  const lean = (cells: Record<string, string>, party: RawRow["party"], line = 3): RawRow => ({ line, cells, party });
+  const SALE_LEAN = { date: "2027-01-05", number: "SI 0412", party_tin: "123-456-789-00000", vatable: "134,400.00", paid: "Y" };
+
+  it("takes the party from the Parties sheet by TIN, and the account title may wait for the reviewer", () => {
+    const r = checkBatch([lean(SALE_LEAN, BIZ)], ctx({ accountOptional: true })).rows[0];
+    expect(r.errors).toEqual([]);
+    expect(r.accountId).toBeNull();
+    expect(r.fields).toMatchObject({ party_kind: "non_individual", party_name: "Bacolod Feeds Corp", party_tin: "123-456-789-00000", party_address: "Lacson St, Bacolod 6100" });
+  });
+
+  it("asks for a TIN missing from the Parties sheet, and a sale with no TIN is the walk-in customer", () => {
+    expect(checkBatch([lean(SALE_LEAN, null)], ctx({ accountOptional: true })).rows[0].errors).toEqual([
+      "The TIN 123-456-789-00000 is not on the Parties sheet: add a row for it there (type, name and address).",
+    ]);
+    const walkIn = checkBatch([lean({ ...SALE_LEAN, party_tin: "" }, null)], ctx({ accountOptional: true })).rows[0];
+    expect(walkIn.errors).toEqual([]);
+    expect(walkIn.fields).toMatchObject({ party_name: "Walk-in / Various customers", party_tin: null });
+  });
+
+  it("keeps a non-VAT client's one amount as its exempt part, and refuses it for a VAT-registered date", () => {
+    const nonVat = checkBatch([lean({ date: "2027-01-05", number: "SI 1", party_tin: "123456789", amount: "5000" }, BIZ)], ctx({ accountOptional: true, vatRegistered: () => false })).rows[0];
+    expect(nonVat.errors).toEqual([]);
+    expect(nonVat.fields).toMatchObject({ vatable: "0.00", vat_exempt: "5000.00", vat: "0.00", total: "5000.00" });
+    expect(checkBatch([lean({ date: "2027-01-05", number: "SI 1", party_tin: "123456789", amount: "5000" }, BIZ)], ctx({ accountOptional: true })).rows[0].errors).toEqual([
+      "The client is VAT-registered on that date: use the VAT columns (download the template again).",
+    ]);
+  });
+});
+
 describe("the workbook", () => {
+  const PARTIES = [{ tin: "123-456-789-00000", kind: "non_individual" as const, registeredName: "Bacolod Feeds Corp", lastName: null, firstName: null, middleName: null, address: "Bacolod 6100" }];
+  const template = (vat = true) => buildBatchTemplate({ kind: "sales", clientName: "Jaro Agri Supply", accounts: ACCOUNTS, layout: { vat, pos: false }, parties: PARTIES });
+
   it("reads back what the template's columns hold, skipping the hint row and blank rows", async () => {
-    const buf = await buildBatchTemplate("sales", "Jaro Agri Supply", ACCOUNTS);
+    const buf = await template();
     const ExcelJS = (await import("exceljs")).default;
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(buf as unknown as ArrayBuffer);
@@ -154,17 +190,50 @@ describe("the workbook", () => {
     const header = (ws.getRow(1).values as unknown[]).slice(1) as string[];
     const at = (h: string) => header.indexOf(h) + 1;
     ws.getRow(3).getCell(at("Date")).value = new Date(Date.UTC(2027, 0, 5));
-    ws.getRow(3).getCell(at("Registered name")).value = "Bacolod Feeds Corp";
+    ws.getRow(3).getCell(at("Customer TIN")).value = "123-456-789-00000";
+    // A new customer added on the Parties sheet, then picked by TIN.
+    const ps = wb.getWorksheet("Parties")!;
+    ps.getRow(3).getCell(1).value = "987-654-321-00000";
+    ps.getRow(3).getCell(2).value = "Individual";
+    ps.getRow(3).getCell(4).value = "Reyes";
+    ps.getRow(3).getCell(5).value = "Ana";
+    ws.getRow(5).getCell(at("Customer TIN")).value = "987654321";
     ws.getRow(3).getCell(at("Invoice no.")).value = "SI 0412";
     ws.getRow(3).getCell(at("Revenue account")).value = "4010 · Sales";
     ws.getRow(3).getCell(at("VATable sales")).value = 134400;
     ws.getRow(5).getCell(at("Invoice no.")).value = "SI 0413";
     const out = await wb.xlsx.writeBuffer();
     const read = await readBatch(out as ArrayBuffer, "sales");
-    expect("rows" in read && read.rows.map((r) => [r.line, r.cells.date, r.cells.number, r.cells.vatable])).toEqual([
-      [3, "2027-01-05", "SI 0412", "134400"],
-      [5, "", "SI 0413", ""],
+    expect("rows" in read && read.rows.map((r) => [r.line, r.cells.date, r.cells.number, r.cells.vatable, r.party?.name || r.party?.last])).toEqual([
+      [3, "2027-01-05", "SI 0412", "134400", "Bacolod Feeds Corp"],
+      [5, "", "SI 0413", "", "Reyes"],
     ]);
+  });
+
+  it("lays out the lean columns, the name lookup and the Check column", async () => {
+    const ExcelJS = (await import("exceljs")).default;
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load((await template()) as unknown as ArrayBuffer);
+    const header = ((wb.getWorksheet("Sales")!.getRow(1).values as unknown[]).slice(1) as string[]);
+    expect(header).toEqual(["Date", "Invoice no.", "Customer TIN", "Customer name", "Revenue account", "VATable sales", "VAT-exempt sales", "Zero-rated sales", "SC/PWD discount", "CWT ATC", "CWT amount", "VAT withheld", "Collected same day", "Deposited to", "Check"]);
+    const name = wb.getWorksheet("Sales")!.getCell("D3").value as { formula: string };
+    expect(name.formula).toContain("VLOOKUP(C3,Parties!");
+    expect((wb.getWorksheet("Sales")!.getCell("O3").value as { formula: string }).formula).toContain('"TIN not on the Parties sheet"');
+    wb.removeWorksheet(wb.getWorksheet("Sales")!.id);
+    const nonVat = new ExcelJS.Workbook();
+    await nonVat.xlsx.load((await template(false)) as unknown as ArrayBuffer);
+    expect(((nonVat.getWorksheet("Sales")!.getRow(1).values as unknown[]).slice(1) as string[]).slice(4, 7)).toEqual(["Revenue account", "Sales amount", "SC/PWD discount"]);
+  });
+
+  it("still reads a file filled in from the earlier template (party details on the row)", async () => {
+    const ExcelJS = (await import("exceljs")).default;
+    const wb = new ExcelJS.Workbook();
+    wb.addWorksheet("Sales").addRow(["Date", "Customer type", "Registered name", "TIN", "Invoice no.", "Revenue account", "VATable sales"]);
+    wb.getWorksheet("Sales")!.addRow(["2027-01-05", "Business", "Bacolod Feeds Corp", "123456789", "SI 0412", "4010", 1120]);
+    const read = await readBatch((await wb.xlsx.writeBuffer()) as ArrayBuffer, "sales");
+    const r = "rows" in read ? read.rows[0] : null;
+    expect(r?.cells).toMatchObject({ party_name: "Bacolod Feeds Corp", party_tin: "123456789", vatable: "1120" });
+    expect(r && "party" in r).toBe(false);
   });
 
   it("refuses a workbook that is not the template", async () => {
@@ -172,6 +241,6 @@ describe("the workbook", () => {
     const wb = new ExcelJS.Workbook();
     wb.addWorksheet("Sales").addRow(["Foo", "Bar"]);
     const read = await readBatch((await wb.xlsx.writeBuffer()) as ArrayBuffer, "sales");
-    expect(read).toEqual({ error: "This is not the sales register template: no Date, Invoice no., Revenue account column. Download the template from this page." });
+    expect(read).toEqual({ error: "This is not the sales register template: no Date, Invoice no. column. Download the template from this page." });
   });
 });

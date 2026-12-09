@@ -1,3 +1,6 @@
 ignoredBuiltDependencies:
   - sharp
   - unrs-resolver
+overrides:
+  # exceljs 4.4.0 pins unzipper 0.10.x; 0.12.4 fixes GHSA-2756-j7rr-9464 (Zip Slip).
+  unzipper: ^0.12.4

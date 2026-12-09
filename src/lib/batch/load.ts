@@ -8,6 +8,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { allRows } from "@/lib/supabase/all-rows";
 import { manilaToday } from "@/lib/filings/run";
 import { dupKey, type BatchAccount, type BatchContext, type BatchKind } from "./register";
+import type { TemplateInput } from "./xlsx";
 
 const monthsBetween = (from: string, to: string) => {
   const out: string[] = [];
@@ -51,6 +52,8 @@ export async function loadBatchContext(db: SupabaseClient, clientId: string, kin
     lockedMonths,
     vatRegistered: (date) => periods.some((p) => String(p.start_date) <= date && (!p.end_date || String(p.end_date) >= date)),
     existing,
+    // Optional for staff too (Owner, 9 December 2026): the reviewer chooses it before posting.
+    accountOptional: true,
     posMachines: (machines ?? []).map((m) => String(m.min)),
   };
 }
@@ -85,5 +88,50 @@ export async function loadPortalBatchContext(db: SupabaseClient, clientId: strin
     existing: new Set(c.existing.map((e) => dupKey(kind, { number: e.number, party_tin: e.party_tin || null })).filter((k): k is string => Boolean(k))),
     accountOptional: true,
     posMachines: c.machines ?? [],
+  };
+}
+
+interface TemplateParties {
+  tin: string;
+  branch_code: string;
+  kind: "individual" | "non_individual";
+  registered_name: string | null;
+  last_name: string | null;
+  first_name: string | null;
+  middle_name: string | null;
+  registered_address: string | null;
+  zip_code: string | null;
+}
+
+/**
+ * What the template download needs, for staff and for a client's contact alike: the chart,
+ * the VAT layout (VAT-registered today), the POS column (any active machine) and the
+ * client's customers or suppliers for the Parties sheet. Null when the client is not found.
+ */
+export async function loadTemplateInput(db: SupabaseClient, clientId: string, kind: BatchKind, clientName: string): Promise<TemplateInput | null> {
+  const [ctx, parties] = await Promise.all([
+    db.rpc("batch_upload_context", { p_client: clientId, p_kind: kind }),
+    db.rpc("batch_template_parties", { p_client: clientId, p_kind: kind }),
+  ]);
+  if (ctx.error || parties.error) return null;
+  const c = ctx.data as UploadContext;
+  const today = manilaToday();
+  return {
+    kind,
+    clientName,
+    accounts: c.accounts,
+    layout: {
+      vat: c.vat.some((p) => String(p.start) <= today && (!p.end || String(p.end) >= today)),
+      pos: kind === "sales" && (c.machines ?? []).length > 0,
+    },
+    parties: ((parties.data ?? []) as TemplateParties[]).map((p) => ({
+      tin: `${p.tin}-${p.branch_code}`,
+      kind: p.kind,
+      registeredName: p.registered_name,
+      lastName: p.last_name,
+      firstName: p.first_name,
+      middleName: p.middle_name,
+      address: [p.registered_address, p.zip_code].filter(Boolean).join(" ") || null,
+    })),
   };
 }

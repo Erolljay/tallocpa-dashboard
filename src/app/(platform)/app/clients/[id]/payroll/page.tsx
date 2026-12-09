@@ -55,7 +55,7 @@ async function Payroll({ params, searchParams }: Pick<PageProps<"/app/clients/[i
       />
       <div className="space-y-6">
         {(submissions.data ?? []).length > 0 && (
-          <Card title="Registers sent by the client">
+          <Card title="Registers waiting for review">
             <ul className="divide-y divide-separator-border text-body-regular">
               {submissions.data!.map((s) => (
                 <li key={s.id} className="flex flex-wrap items-center justify-between gap-3 py-2">

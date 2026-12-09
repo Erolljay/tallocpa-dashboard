@@ -138,6 +138,42 @@ export async function saveRegisterAction(clientId: string, month: string, _: Reg
   return { ok: r.saved ? `Saved the register: ${r.saved} employee${r.saved === 1 ? "" : "s"} changed.` : "Saved: nothing had changed." };
 }
 
+/**
+ * Excel upload page, payroll tab: the register a client handed in is sent for review, not
+ * saved into the month. It waits as a pending submission (Inbox and the month page), like a
+ * register the client sent from the portal, and a reviewer posts it there (or returns it).
+ * The file is kept in the "payroll" bucket.
+ */
+export async function submitRegisterAction(clientId: string, month: string, _: RegisterState & { submissionMonth?: string }, form: FormData): Promise<RegisterState & { submissionMonth?: string }> {
+  if (!MONTH_RE.test(month)) return { error: "Unknown month." };
+  const { supabase } = await payrollAccess(clientId);
+  const f = fileOf(form);
+  if ("error" in f) return { error: f.error };
+  const buf = await f.file.arrayBuffer();
+  const [items, employees] = await Promise.all([loadItems(supabase, clientId), loadEmployees(supabase, clientId)]);
+  const read = await readRegister(buf, items);
+  if ("error" in read) return { error: read.error };
+  const preview = previewOf(checkRegister(read.rows, employees, items, month), employees, items);
+  if (preview.rowCount === 0) return { error: "The register has no amounts for this month." };
+  if (preview.errors.length) return { error: "Fix the problems listed in the file first.", preview };
+  const path = `${clientId}/${month}/${crypto.randomUUID()}.xlsx`;
+  const up = await supabase.storage.from("payroll").upload(path, buf, { contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", upsert: false });
+  if (up.error) return { error: `Could not store the file: ${up.error.message}` };
+  const { error } = await supabase.from("payroll_submissions").insert({
+    client_id: clientId,
+    pay_month: month,
+    file_name: f.file.name.slice(0, 200),
+    storage_path: path,
+    rows: read.rows,
+    pay_period_end: periodEnd(month, String(form.get("pay_period") ?? "month")),
+  });
+  if (error) return { error: error.message };
+  revalidatePath(`/app/clients/${clientId}/payroll`, "layout");
+  revalidatePath(`/app/clients/${clientId}/batch`);
+  revalidatePath("/app/documents");
+  return { ok: `Sent for review: ${preview.rowCount} row${preview.rowCount === 1 ? "" : "s"}. A reviewer posts it into the month from the payroll month page.`, submissionMonth: month.slice(0, 7) };
+}
+
 /** Post a client's submitted register into the month. */
 export async function postSubmissionAction(clientId: string, submissionId: string, _: RegisterState, form: FormData): Promise<RegisterState> {
   const { supabase } = await payrollAccess(clientId);

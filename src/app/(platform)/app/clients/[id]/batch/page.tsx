@@ -8,6 +8,7 @@ import { payrollAccess } from "@/lib/payroll/data";
 import { formatAmount } from "@/lib/returns/money";
 import { cx } from "@/utils/cx";
 import { BatchUpload } from "./forms";
+import { PayrollRegisterTab } from "./payroll-tab";
 
 export default function BatchPage(props: PageProps<"/app/clients/[id]/batch">) {
   return (
@@ -31,7 +32,9 @@ async function Batch({ params, searchParams }: Pick<PageProps<"/app/clients/[id]
   const { id } = await params;
   const sp = await searchParams;
   const { supabase, client } = await payrollAccess(id);
-  const kind: BatchKind = one(sp.kind) === "purchases" ? "purchases" : "sales";
+  const tabKind = one(sp.kind);
+  const payroll = tabKind === "payroll";
+  const kind: BatchKind = tabKind === "purchases" ? "purchases" : "sales";
   const [{ data: books }, { data: batches }, { data: staff }] = await Promise.all([
     supabase.from("client_books").select("books_start").eq("client_id", id).maybeSingle(),
     supabase.from("batch_uploads").select("id, kind, file_name, row_count, booked_count, total, first_date, last_date, uploaded_by, created_at, status, source").eq("client_id", id).order("created_at", { ascending: false }).limit(50),
@@ -40,17 +43,18 @@ async function Batch({ params, searchParams }: Pick<PageProps<"/app/clients/[id]
   const nameOf = new Map((staff ?? []).map((s) => [s.user_id, s.full_name as string]));
   const waiting = (batches ?? []).filter((b) => b.status === "waiting_review" || b.status === "posting");
   const done = (batches ?? []).filter((b) => b.status !== "waiting_review" && b.status !== "posting");
-  const tab = (k: BatchKind) => (
+  const current = payroll ? "payroll" : kind;
+  const tab = (k: BatchKind | "payroll") => (
     <Link
       key={k}
       href={`/app/clients/${id}/batch?kind=${k}`}
-      aria-current={k === kind ? "page" : undefined}
+      aria-current={k === current ? "page" : undefined}
       className={cx(
         "rounded-full px-3 py-1.5 text-body-medium outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring",
-        k === kind ? "bg-accent-50 text-text-primary" : "text-text-secondary hover:bg-background-secondary-hover",
+        k === current ? "bg-accent-50 text-text-primary" : "text-text-secondary hover:bg-background-secondary-hover",
       )}
     >
-      {BATCH_KINDS[k]}
+      {k === "payroll" ? "Payroll register" : BATCH_KINDS[k]}
     </Link>
   );
 
@@ -58,10 +62,10 @@ async function Batch({ params, searchParams }: Pick<PageProps<"/app/clients/[id]
     <div className="space-y-6">
       <PageHeader
         title="Excel upload"
-        description={<><Link href={`/app/documents?client=${id}&tab=${kind}`} className="text-button-ghost-foreground hover:underline">{client.name} · Inbox</Link> · sales or purchases as one Excel file (up to 500 rows), for busy months and backlogs.</>}
+        description={<><Link href={`/app/documents?client=${id}&tab=${kind}`} className="text-button-ghost-foreground hover:underline">{client.name} · Inbox</Link> · sales or purchases as one Excel file (up to 500 rows), or a month&apos;s payroll register, for busy months and backlogs.</>}
       />
-      {!books && <Notice tone="blocked">Set up the client&apos;s chart of accounts first (Books page): every row needs an account title from it.</Notice>}
-      <nav className="flex flex-wrap gap-2" aria-label="Register">{(["sales", "purchases"] as const).map(tab)}</nav>
+      {!books && !payroll && <Notice tone="blocked">Set up the client&apos;s chart of accounts first (Books page): every row needs an account title from it.</Notice>}
+      <nav className="flex flex-wrap gap-2" aria-label="Register">{(["sales", "purchases", "payroll"] as const).map(tab)}</nav>
 
       {waiting.length > 0 && (
         <Card title={`Waiting for review (${waiting.length})`}>
@@ -81,13 +85,16 @@ async function Batch({ params, searchParams }: Pick<PageProps<"/app/clients/[id]
         </Card>
       )}
 
+      {payroll ? (
+        <PayrollRegisterTab supabase={supabase} clientId={id} month={one(sp.month)} />
+      ) : (
       <Card title={BATCH_KINDS[kind]}>
         <div className="space-y-4">
           <ol className="list-decimal space-y-1 ps-5 text-body-regular text-text-secondary">
-            <li>Download the template. It lists this client&apos;s chart in the account dropdowns.</li>
-            <li>Fill one row per invoice. VATable amounts include VAT; individuals need last, first and middle name.</li>
-            <li>Check the rows. Every problem is listed by row; nothing posts until all rows are clean. At most {MAX_ROWS} rows a file: a larger register goes in several files.</li>
-            <li>Send it for review. The Batch Reviewer checks the totals, each party&apos;s TIN and name against the directory, and the account titles; then you post it from its review page.</li>
+            <li>Download the template. It lists this client&apos;s {kind === "sales" ? "customers" : "suppliers"} on a Parties sheet and its chart in the account dropdowns; a non-VAT client gets one Amount column instead of the VAT columns.</li>
+            <li>Fill one row per invoice. Pick the TIN and the name fills in; a new {kind === "sales" ? "customer" : "supplier"} is added once on the Parties sheet. The account title is optional. The Check column shows OK or the row&apos;s first problem.</li>
+            <li>Check the rows here. Every problem is listed by row; nothing goes for review until all rows are clean. At most {MAX_ROWS} rows a file: a larger register goes in several files.</li>
+            <li>Send it for review. The Batch Reviewer checks the totals, each party&apos;s TIN and name against the directory, and suggests the account titles; a reviewer chooses any title left blank and posts it from its review page.</li>
           </ol>
           <LinkButton href={`/app/clients/${id}/batch/template?kind=${kind}`} variant="secondary" prefetch={false}>
             <RiDownloadLine aria-hidden className="size-4" /> Download the {kind} template
@@ -95,6 +102,7 @@ async function Batch({ params, searchParams }: Pick<PageProps<"/app/clients/[id]
           {books && <BatchUpload key={kind} clientId={id} kind={kind} />}
         </div>
       </Card>
+      )}
 
       <Card title="Uploaded files">
         {done.length === 0 ? (

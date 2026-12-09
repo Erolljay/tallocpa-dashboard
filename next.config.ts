@@ -35,6 +35,9 @@ const nextConfig: NextConfig = {
     ]);
   },
   partialPrefetching: true,
+  // exceljs loads with Node's own require instead of being bundled: its unzipper (0.12)
+  // has an optional S3 import the bundler cannot resolve, used only for reading from S3.
+  serverExternalPackages: ["exceljs"],
   // The Firm Wiki download and the connector's Firm Wiki tools (src/lib/wiki/ai-tools.ts)
   // read the firm documents from disk at request time (src/lib/wiki/docs.ts), so they
   // must ship with both functions.

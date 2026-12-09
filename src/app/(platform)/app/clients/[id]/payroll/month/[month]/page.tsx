@@ -85,7 +85,7 @@ async function PayrollMonth({ params }: Pick<PageProps<"/app/clients/[id]/payrol
         )}
 
         {(submissions.data ?? []).map((s) => (
-          <Card key={s.id} title={`Sent by the client · ${periodLabel(month, s.pay_period_end ? String(s.pay_period_end).slice(0, 10) : null)} · ${when(s.created_at)}${s.late ? " · late" : ""}`}>
+          <Card key={s.id} title={`Waiting for review · ${periodLabel(month, s.pay_period_end ? String(s.pay_period_end).slice(0, 10) : null)} · ${when(s.created_at)}${s.late ? " · late" : ""}`}>
             <p className="mb-3 text-body-regular text-text-secondary">
               {s.file_name} · <a href={`/app/clients/${id}/payroll/export?kind=submission&id=${s.id}`} className="text-button-ghost-foreground underline">download the file</a>. {locked
                 ? `The 1601-C for ${showMonth(month)} is filed, so this register cannot be posted here.`
