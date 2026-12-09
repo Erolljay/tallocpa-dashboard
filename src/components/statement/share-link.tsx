@@ -9,7 +9,7 @@ const chip =
   "pressable inline-flex items-center gap-1.5 rounded-2lg px-2 py-1 text-body-regular text-button-ghost-foreground outline-none hover:text-text-primary hover:underline focus-visible:ring-2 focus-visible:ring-border-focus-ring pointer-coarse:min-h-11 disabled:opacity-60";
 
 /**
- * The Owner, or staff with Billing Edit for the client (20270130000001): the statement's share link, to paste into Viber, Messenger, SMS or
+ * The Owner, or staff with Billing access for the client (20270130000002): the statement's share link, to paste into Viber, Messenger, SMS or
  * email. The client opens it without signing in and sees what is due and how to
  * pay. "Copy message" adds a short note with the amount and the pay-by date.
  * "New link" stops the old link (e.g. it went to the wrong person).

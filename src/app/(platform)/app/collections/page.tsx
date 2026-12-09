@@ -24,6 +24,7 @@ export default function CollectionsPage() {
 
 interface OpenDue { client_id: string; due_on: string; open_amount: string; kind: string; soa_id: string | null }
 interface Client { id: string; name: string; code: string; payment_mode: string; status: string }
+interface UnbilledTax { client_id: string; client_name: string; filing_instance_id: string; form: string; period_label: string; status: string; due_date: string; days_to_due: number; amount: string; urgent: boolean }
 
 async function Overview() {
   // The Owner sees every client; staff with Billing access their assigned clients only
@@ -32,7 +33,7 @@ async function Overview() {
   const supabase = await supabaseServer();
   const today = manilaToday();
   const none = Promise.resolve({ data: [] as never[], error: null });
-  const [ready, dues, credits, clients, remittance, notReady, soas, proofs, surcharges] = await Promise.all([
+  const [ready, dues, credits, clients, remittance, notReady, soas, proofs, unbilledTax, surcharges] = await Promise.all([
     // Decision 16c: the Owner runs billing; this is what a run would bill today.
     supabase.rpc("ready_to_bill", { p_date: today }),
     supabase.from("due_balances").select("client_id, due_on, open_amount, kind, soa_id").gt("open_amount", 0),
@@ -63,6 +64,8 @@ async function Overview() {
       .eq("status", "for_verification")
       .order("submitted_at"),
     // Late-submission surcharges waiting for the Owner (fee schedule's late_surcharge_auto off).
+    // Tax not billed (20270130000002): filed or approved, or due within a day, and not on a statement.
+    supabase.rpc("unbilled_taxes", { p_date: today }),
     me.owner ? supabase.from("late_surcharges").select("id, client_id, month, amount, clients(name, code)").eq("status", "pending").order("month").order("created_at") : none,
   ]);
   // Inactive and archived clients are left out of this page, as on Home, Filings and
@@ -108,6 +111,8 @@ async function Overview() {
     .map((c) => ({ client: c, aging: ageOpenItems(open.filter((d) => d.client_id === c.id), today), credit: creditByClient.get(c.id) ?? 0 }))
     .filter((r) => r.aging.total > 0 || r.credit > 0)
     .sort((a, b) => b.aging.overdue - a.aging.overdue || b.aging.total - a.aging.total);
+
+  const urgentTax = ((unbilledTax.data ?? []) as UnbilledTax[]).filter((t) => t.urgent);
 
   const readyClients = groupReady(current((ready.data ?? []) as ReadyItem[]));
   const readyTotal = readyClients.reduce((sum, c) => sum + Math.round(c.total * 100), 0) / 100;
@@ -160,6 +165,25 @@ async function Overview() {
             </span>
           ))}
           .
+        </Notice>
+      )}
+
+      {urgentTax.length > 0 && (
+        <Notice tone="blocked">
+          <p className="text-body-medium">Tax not billed</p>
+          <p className="mt-1 text-text-secondary">These returns are approved or filed, or due within a day, and their tax is not on a statement. Bill them so the client pays before the BIR deadline.</p>
+          <ul className="mt-2 space-y-1">
+            {urgentTax.map((t) => (
+              <li key={t.filing_instance_id} className="flex flex-wrap items-baseline justify-between gap-x-4">
+                <span>
+                  <Link href={`/app/collections/${t.client_id}#tax-${t.filing_instance_id}`} className="text-body-medium underline">{t.client_name}</Link>{" "}
+                  {t.form} {t.period_label} ·{" "}
+                  {t.status === "filed" ? "filed" : t.status === "owner_approved" ? "approved" : t.days_to_due < 0 ? `BIR deadline was ${showDate(t.due_date)}` : `BIR deadline ${showDate(t.due_date)}`}
+                </span>
+                <span className="amount">{peso.format(Number(t.amount))}</span>
+              </li>
+            ))}
+          </ul>
         </Notice>
       )}
 

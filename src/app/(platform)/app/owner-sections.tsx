@@ -26,7 +26,7 @@ export async function OwnerSections() {
   const year = lastMonths(today, 12);
   const scoreMonths = lastMonths(today, SCORE_RULES.months);
 
-  const [clients, cards, late, dues, ocr, queues, staff, assignments, engagements, ready] = await Promise.all([
+  const [clients, cards, late, dues, ocr, queues, staff, assignments, engagements, ready, unbilledTax] = await Promise.all([
     supabase.from("clients").select("id, name").in("status", currentClientStatuses),
     supabase.rpc("client_scorecard", { p_from: scoreMonths[0], p_to: scoreMonths[scoreMonths.length - 1] }),
     supabase.rpc("late_filings", { p_from: year[0], p_to: today }),
@@ -38,6 +38,8 @@ export async function OwnerSections() {
     supabase.from("engagements").select("client_id, monthly_retainer, status"),
     // Decision 16c: billing waits for the Owner; Collections lists what is ready.
     supabase.rpc("ready_to_bill", { p_date: today }).select("client_id"),
+    // Tax not billed and urgent: approved or filed, or due within a day (20270130000002).
+    supabase.rpc("unbilled_taxes", { p_date: today }).eq("urgent", true).select("filing_instance_id"),
   ]);
 
   const nameOfClient = new Map(((clients.data ?? []) as { id: string; name: string }[]).map((c) => [c.id, c.name]));
@@ -55,6 +57,7 @@ export async function OwnerSections() {
   const byClient = lateRows.filter((l) => l.cause === "client").length;
   const byStaff = lateRows.length - byClient;
 
+  const urgentTax = ((unbilledTax.data ?? []) as { filing_instance_id: string }[]).length;
   const readyToBill = new Set(((ready.data ?? []) as { client_id: string }[]).map((r) => r.client_id)).size;
 
   const aging = ageOpenItems((dues.data ?? []) as { due_on: string; open_amount: string }[], today);
@@ -123,7 +126,14 @@ export async function OwnerSections() {
               "No client ready to bill."
             )}
           </p>
-          <LinkButton href="/app/collections" variant="ghost" className="mt-3 -ml-5">Collections</LinkButton>
+          {urgentTax > 0 && (
+            <p className="mt-1 text-body-regular">
+              <Link href="/app/collections" className="font-medium text-text-error-primary hover:underline">
+                {urgentTax} return{urgentTax === 1 ? "" : "s"} with tax not billed
+              </Link>
+            </p>
+          )}
+          <LinkButton href="/app/collections" variant="ghost" className="mt-3 -ml-5">Billing</LinkButton>
         </Card>
         <Card title="OCR corrections, 90 days">
           <p className={`${big} text-text-primary`}>{pct(read === 0 ? null : corrected / read)}</p>

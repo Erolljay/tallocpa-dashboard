@@ -49,7 +49,7 @@ async function Detail({ params }: Pick<PageProps<"/app/collections/statements/[i
               Record payment
             </a>
             )}
-            {me.canBill && <ShareLink soaId={s.soa.id} message={shareMessage(s)} />}
+            <ShareLink soaId={s.soa.id} message={shareMessage(s)} />
           </>
         }
       />

@@ -135,7 +135,7 @@ async function Detail({ params }: Pick<PageProps<"/app/collections/[clientId]">,
             ) : (
               <ul className="mt-2 space-y-0.5 text-body-regular text-text-secondary">
                 {readyItems.map((i) => (
-                  <li key={`${i.kind}-${i.filing_instance_id ?? i.due_id ?? i.description}`}>
+                  <li key={`${i.kind}-${i.filing_instance_id ?? i.due_id ?? i.description}`} id={i.filing_instance_id ? `tax-${i.filing_instance_id}` : undefined} className="scroll-mt-6">
                     {i.description}
                     {i.kind === "tax" || i.reason === "retainer_unbilled" ? ` · ${readyReasonLabel(i)}` : ""}
                   </li>
@@ -313,7 +313,7 @@ async function Detail({ params }: Pick<PageProps<"/app/collections/[clientId]">,
                       <span className="text-text-secondary">{showMonth(s.billing_month)}</span>
                     </div>
                     {/* The latest statement carries everything still open: the one to send the client. */}
-                    {i === 0 && me.canBill && (
+                    {i === 0 && (
                       <ShareLink
                         soaId={s.id}
                         message={shareMessage({ soa: s, client, brand: { display_name: brand.data?.display_name ?? "" }, totalDue: statementDue })}

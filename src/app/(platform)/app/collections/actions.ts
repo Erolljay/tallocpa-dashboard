@@ -188,10 +188,10 @@ export type ShareLinkState = { error?: string; path?: string };
 
 /**
  * The statement's share link (migration 20270105000001): the client sees it and how to pay without signing in. `renew` stops the old link.
- * The Owner, or staff with Billing Edit for the statement's client (20270130000001).
+ * The Owner, or staff with Billing View or Edit for the statement's client (20270130000002): they send it to the client.
  */
 export async function statementLinkAction(soaId: string, renew: boolean): Promise<ShareLinkState> {
-  await requireBilling("edit");
+  await requireBilling("view");
   const supabase = await supabaseServer();
   const { data, error } = await supabase.rpc("soa_share_token", { p_soa: soaId, p_renew: renew });
   if (error) return { error: error.message };

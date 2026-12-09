@@ -125,15 +125,82 @@ describe.skipIf(!url)("staff billing", () => {
     });
   });
 
-  it("with View, staff read but cannot bill", async () => {
+  it("staff bill one day, the Owner runs billing the next: one statement, nothing billed twice", async () => {
+    await billingLevel("edit");
+    await db.query("begin");
+    try {
+      const sub = (u: string) => db.query("select set_config('request.jwt.claim.sub', $1, true)", [u]);
+      await db.query("set local role authenticated");
+      await sub(STAFF);
+      await charge(mine);
+      expect((await db.query(`select public.run_billing('2026-12-09', $1) as n`, [mine])).rows[0].n).toBe(1);
+      const after = async () =>
+        (await db.query(`select (select count(*)::int from public.soas where client_id = $1 and billing_month = '2026-12-01') as soas,
+                                (select count(*)::int from public.client_dues where client_id = $1) as dues,
+                                (select coalesce(sum(amount), 0)::text from public.client_dues where client_id = $1) as total`, [mine])).rows[0];
+      const first = await after();
+      expect(first.soas).toBe(1);
+      await sub(OWNER);
+      // The Owner's run the next day, for the client and for every client: nothing new for this client.
+      expect((await db.query(`select public.run_billing('2026-12-10', $1) as n`, [mine])).rows[0].n).toBe(0);
+      await db.query(`select public.run_billing('2026-12-10')`);
+      expect(await after()).toEqual(first);
+    } finally {
+      await db.query("rollback");
+    }
+  });
+
+  it("with View, staff read and send the statement link, but cannot bill (20270130000002)", async () => {
     await billingLevel("view");
     await as(STAFF, async () => {
       expect([...new Set(await visible("soas"))]).toEqual([mine]);
       expect((await db.query(`select * from public.ready_to_bill($1::date)`, [DAY])).rows.every((r) => r.client_id === mine)).toBe(true);
+      expect((await share(mySoa)).rows[0].t).toMatch(/^[0-9a-f]{64}$/);
     });
     await as(STAFF, () => expect(charge(mine)).rejects.toThrow(/assigned to you/));
     await as(STAFF, () => expect(bill(mine)).rejects.toThrow(/assigned to you/));
-    await as(STAFF, () => expect(share(mySoa)).rejects.toThrow(/Only the Owner/));
+    await as(STAFF, () => expect(share(otherSoa)).rejects.toThrow(/Only the Owner/));
+  });
+
+  it("lists tax not billed and tells the Owner once per urgent return (20270130000002)", async () => {
+    await db.query(`update public.clients set payment_mode = 'firm_remits' where id = $1`, [mine]);
+    let n = 0;
+    const filing = async (status: string, due: string) => {
+      const year = 2001 + n++;
+      const ob = (await db.query(`insert into public.obligations (client_id, form, frequency, start_date) values ($1, '1601-C', 'monthly', $2) returning id`, [mine, `${year}-01-01`])).rows[0].id;
+      return (await db.query(
+        `insert into public.filing_instances (obligation_id, client_id, form, period_label, period_start, period_end, rule_id, statutory_due_date, due_date, status, tax_due)
+         values ($1, $2, '1601-C', $3, $4::date, ($4::date + interval '1 month' - interval '1 day')::date, '1601C', $5::date, $5::date, $6, 4000) returning id`,
+        [ob, mine, `${year}-01`, `${year}-01-01`, due, status],
+      )).rows[0].id as string;
+    };
+    const filed = await filing("filed", "2026-12-25");
+    const dueTomorrow = await filing("reviewed", "2026-12-10");
+    const later = await filing("client_approved", "2026-12-30");
+    const list = `select filing_instance_id as id, urgent from public.unbilled_taxes($1::date) order by due_date`;
+
+    const expected = [{ id: dueTomorrow, urgent: true }, { id: filed, urgent: true }, { id: later, urgent: false }].sort((x, y) => (x.id < y.id ? -1 : 1));
+    const sorted = (rows: { id: string; urgent: boolean }[]) => [...rows].sort((x, y) => (x.id < y.id ? -1 : 1));
+    await as(OWNER, async () => expect(sorted((await db.query(list, [DAY])).rows)).toEqual(expected));
+    // Staff with Billing (View, from the test before) see their assigned client's.
+    await as(STAFF, async () => expect(sorted((await db.query(list, [DAY])).rows)).toEqual(expected));
+    await billingLevel("none");
+    await as(STAFF, () => expect(db.query(list, [DAY])).rejects.toThrow(/not open to you/));
+
+    // The nightly job: the two urgent ones, once each.
+    expect((await db.query(`select public.run_unbilled_tax_alerts($1::date) as n`, [DAY])).rows[0].n).toBe(2);
+    expect((await db.query(`select public.run_unbilled_tax_alerts($1::date) as n`, [DAY])).rows[0].n).toBe(0);
+    const notes = (await db.query(`select user_id, href from public.notifications where kind = 'tax_unbilled' order by href`)).rows;
+    expect(notes.every((r) => r.user_id === OWNER)).toBe(true);
+    expect(notes.map((r) => r.href).sort()).toEqual([filed, dueTomorrow].map((f) => `/app/collections/${mine}#tax-${f}`).sort());
+    // Not callable by signed-in users.
+    await as(OWNER, () => expect(db.query(`select public.run_unbilled_tax_alerts($1::date)`, [DAY])).rejects.toThrow(/permission denied/));
+
+    // Billed: no longer listed.
+    await as(OWNER, async () => {
+      await bill(mine);
+      expect((await db.query(list, [DAY])).rows).toEqual([]);
+    });
   });
 
   it("client contacts still cannot reach Ready to bill or bill", async () => {

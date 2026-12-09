@@ -109,7 +109,7 @@ export const ACCESS_GROUPS = [
         key: "billing",
         label: "Billing",
         description:
-          "Bill the clients assigned to them and send the statement link; see those clients' statements and payments. Recording payments, waivers and billing all clients stay with you.",
+          "View: see the assigned clients' statements and payments and send them the statement link. Edit: also create their bills and run billing for them. Recording payments, waivers and billing all clients stay with you.",
         paths: ["/app/collections"],
         closed: true,
       },
