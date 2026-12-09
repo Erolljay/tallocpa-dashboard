@@ -68,7 +68,10 @@ const W_TO_WV: Record<string, string> = { WC158: "WV010", WI158: "WV010", WC160:
  */
 export function useInvoiceFigures(opts: { side: InvoiceSide; vatRegistered: boolean; fields: OcrFields; booking: Booking | null | undefined }) {
   const { side, vatRegistered, fields, booking } = opts;
-  const [initial] = useState(() => fromStoredFields(fields, side, vatRegistered));
+  // Both readings of the stored figures: the VAT lines and the one gross line. The
+  // date decides which shows (ReviewForm), and correcting it can switch between them.
+  const [initial] = useState(() => fromStoredFields(fields, side, true));
+  const [initialGross] = useState(() => fromStoredFields(fields, side, false).gross);
   const [text, setText] = useState<Record<TextKey, string>>(() => ({
     sales: toText(initial.vatable.sales),
     capital_goods: toText(initial.vatable.capital_goods),
@@ -77,7 +80,7 @@ export function useInvoiceFigures(opts: { side: InvoiceSide; vatRegistered: bool
     exempt: toText(initial.exempt),
     zero: toText(initial.zero),
     vat: toText(initial.vatOverride),
-    gross: toText(initial.gross),
+    gross: toText(initialGross),
     discount: toText(initial.discount),
     vat_withheld: toText(initial.vatWithheld),
     other_deduction: toText(initial.otherDeduction),
@@ -89,6 +92,12 @@ export function useInvoiceFigures(opts: { side: InvoiceSide; vatRegistered: bool
     booking?.rows ? booking.rows.map((r, i) => ({ key: `p${i}`, accountId: r.accountId, portion: r.portion, amount: toText(toCentavos(r.amount)) })) : null,
   );
   const [nextKey, setNextKey] = useState(0);
+  // The date moved the client into or out of VAT: rows typed for the other layout's portions start over.
+  const [rowsFor, setRowsFor] = useState(vatRegistered);
+  if (rowsFor !== vatRegistered) {
+    setRowsFor(vatRegistered);
+    if (!booking?.rows) setRowsState(null);
+  }
 
   // Withholding rows (one per ATC) and the business-tax-withheld code: the suggestion (a party
   // default first), the posted invoice's, else the codes of the ATCs read.
@@ -111,9 +120,12 @@ export function useInvoiceFigures(opts: { side: InvoiceSide; vatRegistered: bool
     return [{ key: "w0", codeId, atc: (codeId ? taxCodes.find((c) => c.id === codeId)?.atc : null) ?? fields.atc ?? "", amount: toText(initial.withholding) }];
   });
   const [nextWh, setNextWh] = useState(0);
-  const [vw, setVw] = useState<string | null>(
+  const [vwChosen, setVw] = useState<string | null>(
     () => booking?.codes?.vat_withholding_code_id ?? booking?.postedCodes?.vat_withholding_code_id ?? vwCodes.find((c) => c.code === (W_TO_WV[atcRead] ?? atcRead))?.id ?? null,
   );
+  // A code of the other kind (the date moved the client into or out of VAT) is not kept.
+  const vwKind = taxCodes.find((c) => c.id === vwChosen)?.kind;
+  const vw = vwKind && (vwKind === "govt_vat_withheld") !== vatRegistered ? null : vwChosen;
   const whEntries: WithholdingEntry[] = whRows.map((r) => ({ codeId: kind ? r.codeId : null, atc: (kind ? whCodes.find((c) => c.id === r.codeId)?.atc : r.atc) ?? null, amount: parse(r.amount) }));
 
   const inputs: FigureInputs = {

@@ -14,6 +14,14 @@ describe("checkFields", () => {
     expect(msgs({ ...ok, vat: "100.00", total: "1100.00" })).toEqual(["vat"]);
     expect(msgs({ ...ok, total: "1200.00" })).toEqual(["total"]);
   });
+  it("flags a date before the printer's date issued (a misread year)", () => {
+    // The Mateo receipt: pad printed 03/10/2026, date read as 2024-10-07.
+    const issues = checkFields({ ...ok, date: "2024-10-07", atp_date: "2026-03-10" }, { today: "2026-11-23" });
+    expect(issues.map((i) => i.field)).toEqual(["date"]);
+    expect(issues[0].message).toContain("printer's date issued");
+    expect(msgs({ ...ok, atp_date: "2026-03-10" })).toEqual([]);
+    expect(msgs({ ...ok, atp_date: "2026-11-10" })).toEqual([]);
+  });
   it("flags a missing or future date, a prior year and a duplicate", () => {
     expect(msgs({ ...ok, date: null })).toEqual(["date"]);
     expect(msgs({ ...ok, date: "2026-12-01" })).toEqual(["date"]);

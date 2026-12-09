@@ -21,7 +21,8 @@ import { ACCOUNT_TYPES } from "@/lib/ledger/types";
 import { attachAccounts, COA_RULE_COLUMNS, matchRule, ruleFromRow } from "@/lib/ledger/coa-rules";
 import { pendingDocumentTaxCodes, type AllocationPortion } from "@/lib/books/actions";
 import { portionOfCode } from "@/lib/documents/invoice-figures";
-import { vatRegisteredOn } from "@/lib/documents/vat-registered";
+import { vatWindowsFor } from "@/lib/documents/vat-registered";
+import { dayOf, vatRegisteredIn } from "@/lib/documents/vat-windows";
 import { loadTaxCodes } from "@/lib/books/data";
 import { loadEmployees, loadItems } from "@/lib/payroll/data";
 import { sortItems } from "@/lib/payroll/items";
@@ -117,14 +118,18 @@ async function Review({ params }: { params: PageProps<"/app/documents/[id]">["pa
   const issues = checkFields(fields, { today: manilaToday(), duplicateOf, priorYear: doc.prior_year, documentMonth: doc.document_month });
   const client = doc.clients as unknown as { name: string } | null;
   const invoiceDoc = doc.doc_type === "sales_invoice" || doc.doc_type === "purchase_receipt";
-  const [booking, inBooks, vatRegistered] = await Promise.all([
+  const [booking, inBooks, vatWindows] = await Promise.all([
     loadBooking(supabase, doc, entry?.id ?? null, fields),
     posted && BOOKED_TYPES.includes(doc.doc_type)
       ? supabase.rpc("document_books_status", { p_documents: [doc.id] }).then(({ data }) => ((data ?? []) as BooksStatusRow[])[0] ?? null)
       : Promise.resolve(null),
     // Sales and purchases show the VAT lines only for a VAT-registered client (a 2550Q obligation on the date).
-    invoiceDoc ? vatRegisteredOn(supabase, doc.client_id, fields.date ?? doc.document_month) : Promise.resolve(true),
+    // The form gets the obligations' dates so it can switch as the date is corrected.
+    invoiceDoc ? vatWindowsFor(supabase, doc.client_id) : Promise.resolve(null),
   ]);
+  // A read that fails counts as VAT-registered (the fuller form).
+  const vatDay = dayOf(fields.date) ?? dayOf(doc.document_month) ?? new Date().toISOString().slice(0, 10);
+  const vatRegistered = vatWindows ? vatRegisteredIn(vatWindows, vatDay) : true;
   const isPdf = doc.mime_type === "application/pdf";
   const maxPage = bundle?.pages ?? MAX_BUNDLE_PAGES;
   // A batch row (B1) has no file until staff attach its image.
@@ -165,6 +170,8 @@ async function Review({ params }: { params: PageProps<"/app/documents/[id]">["pa
             directory={resolved && { partyId: resolved.party!.id, name: resolved.name, tin: resolved.tin, address: resolved.address, verified: Boolean(resolved.party!.verified_at), warning: resolved.warning }}
             booking={booking}
             vatRegistered={vatRegistered}
+            vatWindows={vatWindows}
+            documentMonth={doc.document_month}
         image={
         <Card title={doc.file_name}>
           {noImage ? (
