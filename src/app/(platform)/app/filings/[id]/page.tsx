@@ -68,7 +68,7 @@ const eventText: Record<string, string> = {
   migrate: "moved it to the five-step sign-off",
   restart: "sent it back to Not started",
 };
-const bookKind: Record<string, string> = { vat_closing: "VAT closing", dues_payment: "Payment of the dues" };
+const bookKind: Record<string, string> = { vat_closing: "VAT closing", dues_payment: "Payment of the dues", tax_advance: "Tax advanced by Tallo CPA" };
 const bookStatus: Record<string, { label: string; tone: "done" | "waiting" | "blocked" | "neutral" }> = {
   posted: { label: "Posted", tone: "done" },
   skipped: { label: "Not posted", tone: "neutral" },

@@ -225,6 +225,7 @@ Prepared (Staff)
 - **Who pays the BIR is chosen on each return** (Owner, 9 Dec 2026; migration 20270129000001). The client's payment mode is the usual arrangement; until the final approval the Owner can choose, with a reason when it differs from the usual:
   - **Client pays us, we remit:** the tax is billed on the statement and the final approval waits until its item in Collections is paid (decision 13).
   - **We advance the tax:** billed the same way, but the Owner approves unpaid; the unpaid part is recorded with the approval and the item stays open in Collections as the client's advance (**"Advances to clients – taxes"**, Q32).
+    In the client's Books (migration 20270129000002): at Filed & paid, the part the client had not paid us is moved from the tax payable to **Due to Tallo CPA** (Dr EWT / WTC / VAT Payable, Cr Due to Tallo CPA, general journal, dated the payment date); each later verified payment of the item posts Dr Due to Tallo CPA, Cr Cash. What the client paid before Filed & paid still pays the BIR payable.
   - **Client pays the BIR directly:** nothing is billed (an unpaid item already billed is waived, and comes back if the Owner changes it again; refused once the client paid part of it to us). Filed & paid books the client's own payment in their Books.
   - Each change is a step in the return's history.
 - The Acting Approver **cannot** approve an unpaid return, advanced or not (Q58).

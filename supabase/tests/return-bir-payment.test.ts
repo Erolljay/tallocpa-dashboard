@@ -191,6 +191,59 @@ describe.skipIf(!url)("who pays the BIR, chosen on the return", () => {
     expect(r).toEqual([{ kind: "dues_payment", amount: "700.00", allocation_id: null }]);
   });
 
+  it("books the advance in the client's Books: the payable moves to Due to Tallo CPA, and the client's later payment clears it", async () => {
+    const lines = async (entry: string) =>
+      (await db.query(
+        `select a.template_key as account, l.debit::text, l.credit::text from public.journal_lines l join public.ledger_accounts a on a.id = l.account_id where l.entry_id = $1 order by l.line_no`,
+        [entry],
+      )).rows;
+    const f = await clientApproved(remits, 1000);
+    await bill(remits);
+    const due = (await dueOf(f)).id;
+    // The client paid part before the filing: that part pays the BIR payable, as before.
+    await as(OWNER, `select public.record_deposit($1, '2026-12-01', 400, null, 'BDO-3', null, null, $2)`, [remits, [due]]);
+    await choose(OWNER, f, "firm_advances", "Client pays the rest next week");
+    await approve(OWNER, f);
+    const p = `${remits}/${f}/y/copy.pdf`;
+    await db.query(`insert into storage.objects (bucket_id, name) values ('filing-files', $1)`, [p]);
+    await as(PREPARER, `select public.add_filing_file($1, 'filed_copy', $2, 'copy.pdf', 'application/pdf', 1000)`, [f, p]);
+    await as(PREPARER, `select public.advance_filing($1, 'file', null, $2::jsonb)`, [f, JSON.stringify({ filing_reference: "EFPS-10", filed_on: "2026-12-05", payment_reference: "BANK-10", paid_on: "2026-12-05" })]);
+
+    const adv = (await db.query(`select status, entry_date::text, amount::text, entry_id from public.return_book_entries where filing_instance_id = $1 and kind = 'tax_advance'`, [f])).rows;
+    expect(adv).toMatchObject([{ status: "posted", entry_date: "2026-12-05", amount: "600.00" }]);
+    expect(await lines(adv[0].entry_id)).toEqual([
+      { account: "wtc_payable", debit: "600.00", credit: "0.00" },
+      { account: "due_to_tallo_cpa", debit: "0.00", credit: "600.00" },
+    ]);
+    // Filing again books nothing more.
+    await db.query(`select private.book_tax_advance($1)`, [f]);
+    expect((await db.query(`select count(*)::int as n from public.return_book_entries where filing_instance_id = $1 and kind = 'tax_advance'`, [f])).rows[0].n).toBe(1);
+
+    // The client pays us back: Dr Due to Tallo CPA, Cr cash.
+    await as(OWNER, `select public.record_deposit($1, '2026-12-08', 600, null, 'BDO-4', null, null, $2)`, [remits, [due]]);
+    const paid = (await db.query(`select entry_id, amount::text from public.return_book_entries where filing_instance_id = $1 and kind = 'dues_payment' order by entry_date`, [f])).rows;
+    expect(paid.map((r) => r.amount)).toEqual(["400.00", "600.00"]);
+    expect(await lines(paid[0].entry_id)).toEqual([
+      { account: "wtc_payable", debit: "400.00", credit: "0.00" },
+      { account: expect.any(String), debit: "0.00", credit: "400.00" },
+    ]);
+    const repay = await lines(paid[1].entry_id);
+    expect(repay[0]).toEqual({ account: "due_to_tallo_cpa", debit: "600.00", credit: "0.00" });
+    expect(repay[1]).toMatchObject({ debit: "0.00", credit: "600.00" });
+    const owed = (await db.query(
+      `select coalesce(sum(l.credit - l.debit), 0)::text as bal from public.journal_lines l join public.journal_entries e on e.id = l.entry_id and e.status = 'posted'
+       join public.ledger_accounts a on a.id = l.account_id where a.client_id = $1 and a.template_key = 'due_to_tallo_cpa'`, [remits])).rows[0].bal;
+    expect(owed).toBe("0.00");
+  });
+
+  it("adds Due to Tallo CPA to Books set up before it existed", async () => {
+    await db.query(`delete from public.ledger_accounts where client_id = $1 and template_key = 'due_to_tallo_cpa' and not exists (select 1 from public.journal_lines l where l.account_id = ledger_accounts.id)`, [direct]);
+    await as(PREPARER, `select public.setup_books($1, 'stock_corporation', '2026-01-01', $2)`, [direct, JSON.stringify(templatePayload("stock_corporation").filter((a) => a.key !== "due_to_tallo_cpa"))]);
+    expect((await db.query(`select count(*)::int as n from public.ledger_accounts where client_id = $1 and template_key = 'due_to_tallo_cpa'`, [direct])).rows[0].n).toBe(0);
+    const made = (await db.query(`select private.due_to_firm_account($1) as id`, [direct])).rows[0].id;
+    expect((await db.query(`select code, name, type from public.ledger_accounts where id = $1`, [made])).rows[0]).toEqual({ code: "2016", name: "Due to Tallo CPA", type: "liability" });
+  });
+
   it("refuses client pays the BIR once the client paid part of the item to us", async () => {
     const f = await clientApproved(remits, 900);
     await bill(remits);

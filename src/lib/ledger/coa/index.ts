@@ -68,6 +68,8 @@ const ASSETS: Spec[] = [
 const liabilities = (advancesFrom: string): Spec[] => [
   ["accounts_payable", "2010", "Accounts Payable - Trade", "liability", "accounts_payable", null, { control: "ap" }],
   ["other_payables", "2015", "Other Payables", "liability", "accounts_payable"],
+  // The tax Tallo CPA advances for the client, until the client pays it back (migration 20270129000002).
+  ["due_to_tallo_cpa", "2016", "Due to Tallo CPA", "liability", "accounts_payable"],
   ["accrued_expenses", "2020", "Accrued Expenses", "liability", "accrued_liabilities"],
   ["output_vat", "2030", "Output VAT", "liability", "accrued_liabilities", null, { control: "output_vat" }],
   ["vat_payable", "2035", "VAT Payable", "liability", "accrued_liabilities"],
