@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { birFormFields, caseTitle, formsFor, holdFlag, whereIsTheFile, type FormFacts, type RunnerStep } from "./runner";
+import { birFormFields, formsFor, holdFlag, whereIsTheFile, type FormFacts, type RunnerStep } from "./runner";
 
 const step = (code: string, sort: number, status: RunnerStep["status"], done_on: string | null = null): RunnerStep => ({
   code,
@@ -73,14 +73,7 @@ describe("formsFor", () => {
     expect(formsFor("closure", "individual")).toEqual(["1905"]);
     expect(formsFor("renewal", "individual")).toEqual([]);
     expect(formsFor("employer", "corporation")).toEqual([]);
-    expect(formsFor("ad_hoc", "corporation")).toEqual([]);
-  });
-});
-
-describe("caseTitle", () => {
-  it("names an ad hoc job's job", () => {
-    expect(caseTitle("ad_hoc", null, { job: "aup" })).toBe("Ad hoc job: Agreed-upon procedures");
-    expect(caseTitle("branch", null, { branch_name: "Jaro" })).toBe("New branch (Jaro)");
+    expect(formsFor("atp", "corporation")).toEqual([]);
   });
 });
 

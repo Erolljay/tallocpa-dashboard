@@ -2,10 +2,9 @@
  * Registration cases match the fee schedule, and proof files on steps (migrations
  * 20270101000101_registration_fee_jobs.sql and 20270101000102_registration_step_files.sql):
  * SEC filings, BIR certificates and employer registration as cases; SEC amendments;
+ * ATP / printing of invoices (20270131000002, which also takes the ad hoc jobs out);
  * each completed case billed from the active fee schedule (feeJobsFor), unpriced jobs
  * as a task for the Owner; staff attach proof files to steps, the client sees them.
- * Ad hoc jobs (20270131000001_registration_ad_hoc_jobs.sql): component K custom quotes as
- * cases with the firm's own steps, billed as a task for the Owner to price.
  *
  * Runs in its own database. `pnpm test:db`.
  */
@@ -14,7 +13,7 @@ import path from "node:path";
 import { Client } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
-  adHocStepsFor,
+  atpStepsFor,
   branchStepsFor,
   certificateStepsFor,
   employerStepsFor,
@@ -112,9 +111,7 @@ describe.skipIf(!url)("registration fee jobs and proof files", () => {
          ($1, 'I.certificate', 'I', 'BIR certificate or clearance', 'e.g. tax clearance', 'one_time', null),
          ($1, 'I.sss_registration', 'I', 'SSS registration', 'Employer', 'one_time', 1000),
          ($1, 'I.philhealth_registration', 'I', 'PhilHealth registration', 'Employer', 'one_time', 1100),
-         ($1, 'I.pagibig_registration', 'I', 'Pag-IBIG (HDMF) registration', 'Employer', 'one_time', 1200),
-         ($1, 'K.aup', 'K', 'Agreed-upon procedures', null, 'one_time', null),
-         ($1, 'K.cas', 'K', 'CAS implementation', 'Computerized accounting system', 'one_time', null)`,
+         ($1, 'I.pagibig_registration', 'I', 'Pag-IBIG (HDMF) registration', 'Employer', 'one_time', 1200)`,
       [sid],
     );
     await db.query(`update public.fee_schedules set status = 'active' where id = $1`, [sid]);
@@ -146,6 +143,40 @@ describe.skipIf(!url)("registration fee jobs and proof files", () => {
     expect(a.details).toEqual({ certificate: "tax_clearance", purpose: "Provincial bidding" });
     const b = await openCase(client, "certificate", { certificate: "cor_replacement" }, certificateStepsFor("cor_replacement"));
     expect(b.details).toEqual({ certificate: "cor_replacement" });
+  });
+
+  it("opens a GIS-only SEC filings case", async () => {
+    const corp = await activeClient("GIS Only Corp");
+    const k = await openCase(corp, "sec_filing", { period_year: 2028 }, secFilingStepsFor("corporation", { gis: true, afs: false }));
+    const { rows } = await db.query(`select code from public.registration_steps where case_id = $1 and status = 'not_applicable' order by sort_order`, [k.id]);
+    expect(rows.map((r) => r.code)).toEqual(["sec_afs_ready", "sec_afs"]);
+  });
+
+  it("opens several ATPs at once, with no LGU permits or employer numbers (migration 20270131000002)", async () => {
+    const client = await activeClient("Printing Store", "individual");
+    const a = await openCase(client, "atp", { invoices: " Sales invoices 0001-2500 ", lgu_served: true, lgu: "Oton", employer: true }, atpStepsFor({ surrender: false }));
+    expect(a).toMatchObject({ kind: "atp", lgu_served: false, employer: false, details: { invoices: "Sales invoices 0001-2500" } });
+    const b = await openCase(client, "atp", {}, atpStepsFor({ surrender: true }));
+    expect(b.details).toEqual({});
+  });
+
+  it("bills a completed ATP as ORUS and BIR registration updates", async () => {
+    const client = await activeClient("ATP Corp");
+    const k = await openCase(client, "atp", {}, atpStepsFor({ surrender: false }));
+    await finishAndComplete(k.id);
+    expect(await dues(client)).toEqual([{ description: "ORUS and BIR registration updates", amount: "1500.00" }]);
+  });
+
+  it("opens no more ad hoc jobs or firm steps; the checks are not validated against older rows", async () => {
+    const client = await activeClient("No Ad Hoc Corp");
+    await expect(openCase(client, "ad_hoc", { job: "aup" }, atpStepsFor({ surrender: false }))).rejects.toThrow(/Choose the kind of case/);
+    const firm = atpStepsFor({ surrender: false }).map((s) => ({ ...s, agency: "firm" as never }));
+    await expect(openCase(client, "atp", {}, firm)).rejects.toThrow(/registration_steps_agency_check/);
+    const { rows } = await db.query(
+      `select conname, convalidated from pg_constraint where conname in ('registration_cases_kind_check', 'registration_steps_agency_check', 'registration_cases_ad_hoc_check', 'registration_steps_firm_waiting_check') order by conname`,
+    );
+    expect(rows).toEqual([{ conname: "registration_cases_kind_check", convalidated: false }, { conname: "registration_steps_agency_check", convalidated: false }]);
+    expect(await db.query(`select pg_get_functiondef('private.registration_fee_jobs(public.registration_cases)'::regprocedure) as d`).then((r) => r.rows[0].d)).not.toMatch(/ad_hoc|K\./);
   });
 
   it("refuses SEC amendments for a sole proprietor", async () => {
@@ -267,51 +298,13 @@ describe.skipIf(!url)("registration fee jobs and proof files", () => {
     expect(await tasks(client)).toEqual([{ title: "Price and bill: BIR certificate or clearance (e.g. tax clearance) (BIR certificate)", job_code: "I.certificate" }]);
   });
 
-  /* ----------------------------------------------------------- Ad hoc jobs */
-
-  it("opens several ad hoc jobs at once, each naming its job; BIR audit / LOA support is not one", async () => {
-    const client = await activeClient("Adhoc Corp");
-    await expect(openCase(client, "ad_hoc", { job: "bir_audit_support" }, adHocStepsFor("aup"))).rejects.toThrow(/Choose the job .*Audit tab/);
-    await expect(openCase(client, "ad_hoc", {}, adHocStepsFor("aup"))).rejects.toThrow(/Choose the job/);
-    const a = await openCase(client, "ad_hoc", { job: "aup", description: " Cash receipts for the bank ", lgu_served: true, lgu: "Iloilo City", employer: true }, adHocStepsFor("aup"));
-    expect(a).toMatchObject({ kind: "ad_hoc", lgu_served: false, employer: false, details: { job: "aup", description: "Cash receipts for the bank" } });
-    const b = await openCase(client, "ad_hoc", { job: "aup" }, adHocStepsFor("aup"));
-    expect(b.details).toEqual({ job: "aup" });
-    const steps = (await db.query(`select agency, count(*)::int as n from public.registration_steps where case_id = $1 group by agency`, [a.id])).rows;
-    expect(steps).toEqual([{ agency: "firm", n: adHocStepsFor("aup").length }]);
-    // Only through open_client_case's checks, and the table refuses an ad hoc case without its job.
-    await expect(db.query(`insert into public.registration_cases (client_id, kind, lgu_served, employer) values ($1, 'ad_hoc', false, false)`, [client])).rejects.toThrow(/registration_cases_ad_hoc_check/);
-    await expect(openCase(client, "ad_hoc", { job: "cas" }, adHocStepsFor("cas"), STAFF)).rejects.toThrow(/Only the Owner/);
-  });
-
-  it("never leaves a firm step waiting on an agency", async () => {
-    const client = await activeClient("Firm Step Corp");
-    const k = await openCase(client, "ad_hoc", { job: "systems_implementation" }, adHocStepsFor("systems_implementation"));
-    const step = (await db.query(`select id from public.registration_steps where case_id = $1 and code = 'engagement_letter'`, [k.id])).rows[0].id;
-    await expect(as(STAFF, `select public.update_registration_step($1, 'waiting_agency', null, null, null, null)`, [step])).rejects.toThrow(/registration_steps_firm_waiting_check/);
-    await as(STAFF, `select public.update_registration_step($1, 'waiting_client', null, null, null, null)`, [step]);
-    // A CAS job's BIR step can wait on the BIR.
-    const cas = await openCase(client, "ad_hoc", { job: "cas" }, adHocStepsFor("cas"));
-    const bir = (await db.query(`select id from public.registration_steps where case_id = $1 and code = 'bir_cas_acknowledgement'`, [cas.id])).rows[0].id;
-    await as(STAFF, `select public.update_registration_step($1, 'waiting_agency', null, null, null, null)`, [bir]);
-  });
-
-  it("gives the Owner a task to price and bill a completed ad hoc job, quoted per job", async () => {
-    const client = await activeClient("AUP Corp");
-    const k = await openCase(client, "ad_hoc", { job: "aup" }, adHocStepsFor("aup"));
-    await finishAndComplete(k.id);
-    expect((await db.query(`select status from public.registration_cases where id = $1`, [k.id])).rows[0].status).toBe("completed");
-    expect((await db.query(`select status from public.clients where id = $1`, [client])).rows[0].status).toBe("active");
-    expect(await dues(client)).toEqual([]);
-    expect(await tasks(client)).toEqual([{ title: "Price and bill: Agreed-upon procedures (ad hoc job)", job_code: "K.aup" }]);
-  });
-
   it("bills what feeJobsFor says for each kind", async () => {
     const cases: [CaseKind, "individual" | "corporation", object, PlannedStep[]][] = [
-      ["ad_hoc", "corporation", { job: "cas" }, adHocStepsFor("cas")],
       ["renewal", "corporation", { period_year: 2029, lgu_served: true, lgu: "Iloilo City" }, renewalStepsFor("corporation", { lguServed: true, dtiDue: false }).map((s) => (s.code === "mayors_permit" ? { ...s, status: "not_applicable" as const } : s))],
       ["bir_update", "corporation", { effective_date: "2027-03-01", changes: ["capital_increase", "fiscal_year"] }, updateStepsFor("corporation", ["capital_increase", "fiscal_year"], { lguServed: true, employer: false })],
       ["employer", "individual", {}, employerStepsFor({ sss: true, philhealth: true, pagibig: true })],
+      ["atp", "corporation", {}, atpStepsFor({ surrender: true })],
+      ["atp", "individual", {}, atpStepsFor({ surrender: false }).map((s) => (s.code === "bir_atp_application" ? { ...s, status: "not_applicable" as const } : s))],
     ];
     for (const [kind, type, data, steps] of cases) {
       const client = await activeClient(`Mirror ${kind}`, type);
@@ -323,7 +316,6 @@ describe.skipIf(!url)("registration fee jobs and proof files", () => {
         employer: row.employer,
         changes: row.details.changes,
         notNeeded: steps.filter((s) => s.status === "not_applicable").map((s) => s.code),
-        job: row.details.job,
       });
       expect(row.codes).toEqual(expected);
     }

@@ -2,14 +2,14 @@
 
 import { useActionState, useState } from "react";
 import { Badge, Button, Card, Field, Input, Notice, Select, Textarea } from "@/components/ui";
+import Link from "next/link";
 import type { Branch } from "@/lib/branches";
 import { months, taxpayerTypeLabel } from "@/lib/clients/labels";
 import { TAXPAYER_TYPES, type TaxpayerType } from "@/lib/clients/obligations";
-import Link from "next/link";
 import {
-  AD_HOC_JOBS,
-  adHocStepsFor,
   AGENCIES,
+  agencyLabel,
+  atpStepsFor,
   branchStepsFor,
   certificateStepsFor,
   CERTIFICATES,
@@ -22,7 +22,6 @@ import {
   UPDATE_CHANGES,
   updateChangesFor,
   updateStepsFor,
-  type AdHocJob,
   type Certificate,
   isIloiloCity,
   type PlannedStep,
@@ -168,10 +167,7 @@ export function StepForm({ caseId, step, editable }: { caseId: string; step: Ste
       </div>
       <Field label="Status" htmlFor={id("status")} error={e.status}>
         <Select id={id("status")} name="status" value={status} onChange={(ev) => setStatus(ev.target.value as StepStatus)}>
-          {Object.entries(STEP_STATUSES)
-            // The firm's own steps have no agency to wait on.
-            .filter(([k]) => k !== "waiting_agency" || step.agency !== "firm" || status === "waiting_agency")
-            .map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          {Object.entries(STEP_STATUSES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </Select>
       </Field>
       <div className="grid gap-3 sm:col-span-2 sm:grid-cols-[1fr_10rem_9rem]">
@@ -239,7 +235,7 @@ function ChecklistPreview({ steps, note }: { steps: PlannedStep[]; note: string 
         <ol className="space-y-2 text-body-regular">
           {steps.map((s) => (
             <li key={s.code} className={s.status === "not_applicable" ? "text-text-tertiary line-through" : "text-text-primary"}>
-              <span className="text-caption-1-semibold text-text-tertiary">{AGENCIES[s.agency]}</span>
+              <span className="text-caption-1-semibold text-text-tertiary">{agencyLabel(s.agency)}</span>
               <span className="block">{s.label}</span>
             </li>
           ))}
@@ -265,9 +261,9 @@ const caseTitle: Record<ClientCaseKind, string> = {
   branch: "The branch",
   sec_filing: "SEC filings",
   certificate: "The certificate",
+  atp: "The invoices",
   employer: "Employer registration",
   closure: "Closing the business",
-  ad_hoc: "The job",
 };
 const caseNote: Record<ClientCaseKind, string> = {
   renewal: "Completing the renewal only closes this case.",
@@ -275,9 +271,9 @@ const caseNote: Record<ClientCaseKind, string> = {
   branch: "Completing the branch registration only closes this case.",
   sec_filing: "Completing the SEC filings only closes this case.",
   certificate: "Completing the certificate only closes this case.",
+  atp: "Completing the ATP only closes this case. It is billed as ORUS and BIR registration updates unless the ATP application is not needed.",
   employer: "Completing the employer registration only closes this case. Enter the employer numbers on the client page.",
   closure: "Completing the closure ends the client's filing obligations after the closing date, ends its engagements and makes it inactive.",
-  ad_hoc: "Completing the job only closes this case. The fee schedule quotes it per job, so you get a task to price and bill it.",
 };
 const submitLabel: Record<ClientCaseKind, string> = {
   renewal: "Open renewal",
@@ -285,12 +281,12 @@ const submitLabel: Record<ClientCaseKind, string> = {
   branch: "Open branch registration",
   sec_filing: "Open SEC filings",
   certificate: "Open certificate",
+  atp: "Open ATP",
   employer: "Open employer registration",
   closure: "Open closure",
-  ad_hoc: "Open job",
 };
 
-/** Renewal, BIR update or SEC amendment, branch, SEC filings, certificate, employer registration or closure for an existing client. */
+/** Renewal, BIR update or SEC amendment, branch, SEC filings, certificate, ATP, employer registration or closure for an existing client. */
 export function ClientCaseForm({ clientId, taxpayerType, kind, year, dtiDue, city: knownCity }: { clientId: string; taxpayerType: TaxpayerType; kind: ClientCaseKind; year: number; dtiDue: boolean; city: string | null }) {
   const [state, action, pending] = useActionState(openClientCaseAction.bind(null, clientId, kind), {} as FormState);
   const [city, setCity] = useState(knownCity ?? "");
@@ -302,7 +298,7 @@ export function ClientCaseForm({ clientId, taxpayerType, kind, year, dtiDue, cit
   const [filings, setFilings] = useState({ gis: true, afs: true });
   const [certificate, setCertificate] = useState<Certificate>("tax_clearance");
   const [agencies, setAgencies] = useState({ sss: true, philhealth: true, pagibig: true });
-  const [job, setJob] = useState<AdHocJob>("aup");
+  const [surrender, setSurrender] = useState(false);
   const e = state.fieldErrors ?? {};
   const preview =
     kind === "renewal" ? renewalStepsFor(taxpayerType, { lguServed, dtiDue: dti })
@@ -310,10 +306,10 @@ export function ClientCaseForm({ clientId, taxpayerType, kind, year, dtiDue, cit
     : kind === "branch" ? branchStepsFor(taxpayerType, { lguServed })
     : kind === "sec_filing" ? secFilingStepsFor(taxpayerType, filings)
     : kind === "certificate" ? certificateStepsFor(certificate)
+    : kind === "atp" ? atpStepsFor({ surrender })
     : kind === "employer" ? employerStepsFor(agencies)
-    : kind === "ad_hoc" ? adHocStepsFor(job)
     : closureStepsFor(taxpayerType, { lguServed, employer });
-  const servesLgu = kind !== "sec_filing" && kind !== "certificate" && kind !== "employer" && kind !== "ad_hoc";
+  const servesLgu = kind !== "sec_filing" && kind !== "certificate" && kind !== "atp" && kind !== "employer";
   const toggle = (c: UpdateChange) => setChanges((cur) => (cur.includes(c) ? cur.filter((x) => x !== c) : [...cur, c]));
 
   return (
@@ -389,6 +385,18 @@ export function ClientCaseForm({ clientId, taxpayerType, kind, year, dtiDue, cit
                 </Field>
               </>
             )}
+            {kind === "atp" && (
+              <>
+                <div className="sm:col-span-2">
+                  <Field label="Invoices to print" htmlFor="invoices" error={e.invoices} hint="Optional: the invoice types, quantity and serial numbers, if already known.">
+                    <Input id="invoices" name="invoices" placeholder="Sales invoices 0001–2500 (50 booklets)" />
+                  </Field>
+                </div>
+                <div className="grid gap-3 sm:col-span-2">
+                  <Check name="surrender" checked={surrender} onChange={setSurrender} label="Old unused invoices to surrender" hint="Tick when the new invoices replace old ones (e.g. old receipts or a changed name or address)." />
+                </div>
+              </>
+            )}
             {kind === "employer" && (
               <div className="grid gap-3 sm:col-span-2">
                 <Check name="sss" checked={agencies.sss} onChange={(v) => setAgencies((a) => ({ ...a, sss: v }))} label="SSS" hint="Untick when the client is already registered." />
@@ -396,21 +404,6 @@ export function ClientCaseForm({ clientId, taxpayerType, kind, year, dtiDue, cit
                 <Check name="pagibig" checked={agencies.pagibig} onChange={(v) => setAgencies((a) => ({ ...a, pagibig: v }))} label="Pag-IBIG (HDMF)" hint="Untick when the client is already registered." />
                 {e.sss && <p className="text-caption-1-medium text-text-error-primary">{e.sss}</p>}
               </div>
-            )}
-            {kind === "ad_hoc" && (
-              <>
-                <Field label="Job" htmlFor="job" error={e.job} hint="One-time work quoted per job (fee schedule, component K).">
-                  <Select id="job" name="job" value={job} onChange={(ev) => setJob(ev.target.value as AdHocJob)}>
-                    {(Object.keys(AD_HOC_JOBS) as AdHocJob[]).map((j) => <option key={j} value={j}>{AD_HOC_JOBS[j]}</option>)}
-                  </Select>
-                </Field>
-                <Field label="What it covers" htmlFor="description" error={e.description} hint="Optional: shown with the job in the list.">
-                  <Input id="description" name="description" placeholder={job === "aup" ? "Cash receipts, Jan–Jun 2027, for the bank" : undefined} />
-                </Field>
-                <div className="sm:col-span-2">
-                  <LoaNote clientId={clientId} />
-                </div>
-              </>
             )}
             {kind === "closure" && (
               <>
@@ -483,12 +476,12 @@ function CityField({ value, error, onChange }: { value: string; error?: string; 
   );
 }
 
-/** BIR audit / LOA support is not an ad hoc job here: it needs analysis and research, kept in the client's Audit tab (Owner). */
-export function LoaNote({ clientId }: { clientId?: string }) {
+/** BIR audit / LOA support is not opened here: it is kept in the client's Audit tab. */
+export function LoaNote({ clientId }: { clientId: string }) {
   return (
     <p className="text-caption-1-regular text-text-tertiary">
-      BIR audit or LOA support is not opened here: work it in{" "}
-      {clientId ? <Link href={`/app/clients/${clientId}/audit`} className="font-medium text-text-secondary underline">the client&rsquo;s Audit tab</Link> : <>the client&rsquo;s Audit tab</>}, where the BIR audit cases, letters and research are kept.
+      BIR audit or LOA support is not a registration: work it in{" "}
+      <Link href={`/app/clients/${clientId}/audit`} className="font-medium text-text-secondary underline">the client&rsquo;s Audit tab</Link>.
     </p>
   );
 }
