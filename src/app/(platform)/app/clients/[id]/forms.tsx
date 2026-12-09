@@ -6,7 +6,7 @@ import { Button, Field, Input, Notice, Select } from "@/components/ui";
 import type { Branch } from "@/lib/branches";
 import { ACCESS_LABEL, CONTACT_ACCESS } from "@/lib/contacts/access";
 import { StaffOptions } from "../client-form";
-import { addEngagementAction, assignStaffAction, removeAssignmentAction, setCatchUpAction, setClientStatusAction, setIncomeTaxMethodAction, setPortalNetIncomeAction, type ClientStatusTarget, type FormState } from "../actions";
+import { addEngagementAction, assignStaffAction, setRetainerBillingAction, removeAssignmentAction, setCatchUpAction, setClientStatusAction, setIncomeTaxMethodAction, setPortalNetIncomeAction, type ClientStatusTarget, type FormState } from "../actions";
 import { addClientUserAction, removeClientUserAction, type FormState as StaffFormState } from "../../staff/actions";
 
 export function EngagementForm({ clientId, serviceLines }: { clientId: string; serviceLines: { code: string; name: string }[] }) {
@@ -27,6 +27,30 @@ export function EngagementForm({ clientId, serviceLines }: { clientId: string; s
       </Field>
       <Button type="submit" disabled={pending}>{pending ? "Adding…" : "Add"}</Button>
       {state.error && !state.fieldErrors && <div className="sm:col-span-4"><Notice tone="blocked">{state.error}</Notice></div>}
+    </form>
+  );
+}
+
+export const RETAINER_BILLING_HINT = {
+  advance: "Each month's retainer is billed from the 1st of that month.",
+  arrears: "Each month's retainer is billed after the month ends, from the 1st of the next month.",
+} as const;
+
+/** Owner: when this client's retainer is billed. Others see the setting. */
+export function RetainerBillingForm({ clientId, value, canEdit }: { clientId: string; value: "advance" | "arrears"; canEdit: boolean }) {
+  const [state, action, pending] = useActionState(setRetainerBillingAction.bind(null, clientId), {} as FormState);
+  const [mode, setMode] = useState(value);
+  return (
+    <form action={action} className="mt-4 grid gap-3 border-t border-separator-border pt-4 sm:grid-cols-[1fr_auto] sm:items-end">
+      <Field label="Retainer billed" htmlFor="retainer_billing" hint={RETAINER_BILLING_HINT[mode]}>
+        <Select id="retainer_billing" name="retainer_billing" value={mode} onChange={(ev) => setMode(ev.target.value as "advance" | "arrears")} disabled={!canEdit}>
+          <option value="advance">In advance</option>
+          <option value="arrears">In arrears</option>
+        </Select>
+      </Field>
+      {canEdit && <Button type="submit" variant="secondary" disabled={pending || mode === value}>{pending ? "Saving…" : "Save"}</Button>}
+      {state.error && <div className="sm:col-span-2"><Notice tone="blocked">{state.error}</Notice></div>}
+      {state.ok && <div className="sm:col-span-2"><Notice tone="done">Saved.</Notice></div>}
     </form>
   );
 }

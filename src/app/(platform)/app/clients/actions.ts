@@ -147,6 +147,19 @@ export async function addEngagementAction(clientId: string, _: FormState, form: 
   return { ok: true };
 }
 
+/** Owner: bill this client's retainer in advance or in arrears (migration 20270130000003). */
+export async function setRetainerBillingAction(clientId: string, _: FormState, form: FormData): Promise<FormState> {
+  await requireOwner();
+  const mode = String(form.get("retainer_billing") ?? "");
+  if (mode !== "advance" && mode !== "arrears") return { error: "Choose in advance or in arrears." };
+  const supabase = await supabaseServer();
+  const { error } = await supabase.rpc("set_retainer_billing", { p_client: clientId, p_mode: mode });
+  if (error) return { error: error.message };
+  revalidatePath(`/app/clients/${clientId}`);
+  revalidatePath("/app/collections");
+  return { ok: true };
+}
+
 export async function assignStaffAction(clientId: string, _: FormState, form: FormData): Promise<FormState> {
   await requireOwner();
   const parsed = assignmentSchema.safeParse(formToObject(form));
