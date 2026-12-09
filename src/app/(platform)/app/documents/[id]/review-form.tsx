@@ -16,11 +16,13 @@ import { missingForApproval } from "@/lib/documents/required";
 import { Checkbox } from "@/components/base/checkbox/checkbox";
 import { cx } from "@/utils/cx";
 import { WALK_IN_NAME } from "@/lib/parties/walk-in";
+import { dayOf, vatRegisteredIn, type VatWindow } from "@/lib/documents/vat-windows";
 import { approveDocumentAction } from "./actions";
 import { InvoiceFigures, useInvoiceFigures } from "./invoice-figures-form";
 
 /** Which document types each slice 4 field applies to (others always show). */
 const ONLY_FOR: Partial<Record<string, readonly string[]>> = {
+  atp_date: ["sales_invoice", "purchase_receipt"],
   discount: ["sales_invoice"],
   vat_withheld: ["sales_invoice"],
   other_deduction: ["sales_invoice", "purchase_receipt"],
@@ -100,7 +102,7 @@ const PARTY_KEYS = new Set(["party_name", "party_kind", "party_last_name", "part
  * Document vs Books card; below, across the full width, the Figures with the account
  * titles. The details sit outside the <form> and join it by its id (`form` attribute).
  */
-export function ReviewForm(props: { documentId: string; docType: string; mode: "approve" | "edit"; fields: OcrFields; confidence: OcrConfidence; issues: Issue[]; canAct: boolean; canRead: boolean; model: string | null; directory?: DirectoryParty | null; booking?: Booking | null; vatRegistered?: boolean; image?: ReactNode; asideTop?: ReactNode; asideBottom?: ReactNode }) {
+export function ReviewForm(props: { documentId: string; docType: string; mode: "approve" | "edit"; fields: OcrFields; confidence: OcrConfidence; issues: Issue[]; canAct: boolean; canRead: boolean; model: string | null; directory?: DirectoryParty | null; booking?: Booking | null; vatRegistered?: boolean; vatWindows?: VatWindow[] | null; documentMonth?: string | null; image?: ReactNode; asideTop?: ReactNode; asideBottom?: ReactNode }) {
   const formId = `review-${props.documentId}`;
   const [state, approve, pending] = useActionState(approveDocumentAction.bind(null, props.documentId, props.mode), {} as DocActionState);
   const [retState, ret, retPending] = useActionState(reviewDocumentAction.bind(null, props.documentId, "return"), {} as DocActionState);
@@ -114,7 +116,13 @@ export function ReviewForm(props: { documentId: string; docType: string; mode: "
   const [partyKind, setPartyKind] = useState(props.fields.party_kind ?? "");
   // Sales and purchases: the invoice-style Figures (lines in invoice order, codes from the line).
   const invoiceLayout = props.docType === "sales_invoice" || props.docType === "purchase_receipt";
-  const fig = useInvoiceFigures({ side: props.docType === "sales_invoice" ? "sales" : "purchase", vatRegistered: props.vatRegistered ?? true, fields: props.fields, booking: props.booking });
+  // VAT-registered on the date as typed (a 2550Q obligation then): correcting a misread
+  // year switches the Figures between the VAT lines and one gross line at once.
+  const [docDate, setDocDate] = useState(props.fields.date ?? "");
+  const vatDay = dayOf(docDate) ?? dayOf(props.documentMonth);
+  const vatRegistered = props.vatWindows && vatDay ? vatRegisteredIn(props.vatWindows, vatDay) : (props.vatRegistered ?? true);
+  const fig = useInvoiceFigures({ side: props.docType === "sales_invoice" ? "sales" : "purchase", vatRegistered, fields: props.fields, booking: props.booking });
+  const vatSwitched = invoiceLayout && !fig.noTin && vatRegistered !== (props.vatRegistered ?? true);
   const noTin = invoiceLayout && fig.noTin;
   const requiredKeys = new Set(missingForApproval(props.docType, { party_kind: partyKind || null, no_tin: noTin ? "1" : null }).map((m) => m.field));
   const dir = props.directory;
@@ -229,6 +237,7 @@ export function ReviewForm(props: { documentId: string; docType: string; mode: "
                       type={f.kind === "date" ? "date" : "text"}
                       inputMode={f.kind === "amount" ? "decimal" : undefined}
                       defaultValue={props.fields[f.key] ?? ""}
+                      onChange={f.key === "date" ? (e) => setDocDate(e.target.value) : undefined}
                       disabled={off}
                       required={required}
                       className={f.kind === "amount" ? "text-end tabular-nums" : undefined}
@@ -269,6 +278,13 @@ export function ReviewForm(props: { documentId: string; docType: string; mode: "
       </div>
       <form id={formId} ref={formRef} action={approve} className="space-y-3 rounded-3xl border border-border-button-default bg-background-primary-default shadow-xs p-4">
         <h2 className="text-headline-semibold text-text-primary">Figures</h2>
+        {vatSwitched && (
+          <Notice tone="waiting">
+            {vatRegistered
+              ? "With this date the client is VAT-registered, so the Figures now show the VAT lines. Enter the VATable, exempt and zero-rated amounts from the invoice."
+              : "With this date the client is not VAT-registered, so the Figures now show one gross amount. Enter the invoice total."}
+          </Notice>
+        )}
         {invoiceLayout ? (
           <InvoiceFigures
             fig={fig}

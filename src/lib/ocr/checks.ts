@@ -2,7 +2,7 @@
  * Checks on a document's figures before approval (spec §3.5): TIN format, VAT is
  * 12% of the VATable amount within rounding, the parts add up to the total, a
  * duplicate (same supplier TIN + document number), and the date (not in the
- * future; prior taxable year goes to exceptions). They warn; the reviewer decides.
+ * future, not before the printer's date issued; prior taxable year goes to exceptions). They warn; the reviewer decides.
  */
 import { dateFarFromMonth } from "./dates";
 import type { OcrFields } from "./fields";
@@ -34,6 +34,8 @@ export function checkFields(f: OcrFields, ctx: { today: string; duplicateOf?: st
   }
   if (!f.date) issues.push({ field: "date", message: "Enter the document date." });
   else if (f.date > ctx.today) issues.push({ field: "date", message: "The date is in the future." });
+  // Printed on its pad's "Date Issued" or later: an earlier date is usually a misread year.
+  else if (f.atp_date && f.date < f.atp_date) issues.push({ field: "date", message: `The date is before the printer's date issued (${f.atp_date}): this invoice could not have been written then. Check the year.` });
   else if (ctx.documentMonth) {
     // Usually a misread year: the reviewer checks it before approving.
     const far = dateFarFromMonth(f.date, ctx.documentMonth);

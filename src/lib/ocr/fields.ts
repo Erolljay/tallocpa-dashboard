@@ -10,6 +10,9 @@ export const OCR_FIELDS = [
   { key: "doc_type", label: "Document type", kind: "doc_type" },
   { key: "date", label: "Date", kind: "date" },
   { key: "number", label: "Document number", kind: "text" },
+  // The "Date Issued" in the printer's box at the foot of an invoice (its BIR Authority to
+  // Print): the invoice cannot be dated before it, so it catches a misread year.
+  { key: "atp_date", label: "Printer's date issued (ATP)", kind: "date" },
   { key: "party_name", label: "Supplier / customer", kind: "text" },
   // Individuals (a sole proprietor, a professional): the BIR lists (SLS, SLP, QAP, SAWT) need last, first and middle name.
   { key: "party_kind", label: "Individual or business", kind: "party_kind" },
