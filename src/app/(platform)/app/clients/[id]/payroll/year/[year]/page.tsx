@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { Card, LinkButton, Notice, PageHeader, Skeleton } from "@/components/ui";
+import { AnchorButton, Card, LinkButton, Notice, PageHeader, Skeleton } from "@/components/ui";
 import { load2316Release, loadPayrollSettings, payrollAccess } from "@/lib/payroll/data";
 import { formatAmount } from "@/lib/returns/money";
 import { Release2316Form } from "../../forms";
@@ -24,7 +24,7 @@ async function PayrollYear({ params }: Pick<PageProps<"/app/clients/[id]/payroll
   const [{ result }, settings, release] = await Promise.all([yearWorksheet(supabase, client, year), loadPayrollSettings(supabase, id), load2316Release(supabase, id, year)]);
   const blocked = result.errors.length > 0;
   const dl = (kind: string, label: string) =>
-    blocked ? null : <LinkButton key={kind} href={`/app/clients/${id}/payroll/export?kind=${kind}&year=${year}`} variant="secondary" prefetch={false}>{label}</LinkButton>;
+    blocked ? null : <AnchorButton key={kind} href={`/app/clients/${id}/payroll/export?kind=${kind}&year=${year}`} variant="secondary" download>{label}</AnchorButton>;
 
   return (
     <>

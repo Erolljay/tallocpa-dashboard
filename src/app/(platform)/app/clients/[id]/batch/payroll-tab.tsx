@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { RiDownloadLine } from "@remixicon/react";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { Button, Card, Field, Input, LinkButton, Notice } from "@/components/ui";
+import { AnchorButton, Button, Card, Field, Input, LinkButton, Notice } from "@/components/ui";
 import { showMonth } from "@/lib/documents/labels";
 import { loadItems, monthLocked } from "@/lib/payroll/data";
 import { manilaToday } from "@/lib/filings/run";
@@ -59,9 +59,9 @@ export async function PayrollRegisterTab({ supabase, clientId, month: asked }: {
         )}
 
         <div className="flex flex-wrap gap-3">
-          <LinkButton href={`/app/clients/${clientId}/payroll/export?kind=template&month=${ym}`} variant="secondary" prefetch={false}>
+          <AnchorButton href={`/app/clients/${clientId}/payroll/export?kind=template&month=${ym}`} variant="secondary" download>
             <RiDownloadLine aria-hidden className="size-4" /> Download the {showMonth(month)} register
-          </LinkButton>
+          </AnchorButton>
           <LinkButton href={monthPage} variant="ghost">Open the month</LinkButton>
         </div>
 

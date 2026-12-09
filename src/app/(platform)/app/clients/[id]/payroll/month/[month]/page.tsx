@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { carryChoices, laterMonths } from "@/lib/payroll/periods";
 import { Suspense } from "react";
-import { Card, LinkButton, Notice, PageHeader, Skeleton } from "@/components/ui";
+import { AnchorButton, Card, LinkButton, Notice, PageHeader, Skeleton } from "@/components/ui";
 import { showMonth } from "@/lib/documents/labels";
 import { previewOf } from "@/lib/payroll/apply";
 import { employeesForMonth, loadEmployees, loadItems, loadPriorEmployers, loadOwnMonth, loadStored, monthLocked, payrollAccess } from "@/lib/payroll/data";
@@ -73,7 +73,7 @@ async function PayrollMonth({ params }: Pick<PageProps<"/app/clients/[id]/payrol
         actions={
           <>
             <LinkButton href={`/app/clients/${id}/payroll`} variant="ghost">All months</LinkButton>
-            <LinkButton href={`/app/clients/${id}/payroll/export?kind=template&month=${ym}`} variant="secondary" prefetch={false}>Download register (.xlsx)</LinkButton>
+            <AnchorButton href={`/app/clients/${id}/payroll/export?kind=template&month=${ym}`} variant="secondary" download>Download register (.xlsx)</AnchorButton>
           </>
         }
       />
