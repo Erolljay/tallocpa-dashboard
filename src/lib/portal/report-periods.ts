@@ -173,31 +173,3 @@ export function provisionalPeriods(quarter: { start: string; end: string }, toda
   }
   return out;
 }
-
-/**
- * The closed months the client's statements can run to, in quarter columns (Owner,
- * December 2026: no month or quarter view). A month is offered when every closed month of
- * its taxable year up to it shows (none waits for the client's approval of its returns)
- * and, at the year's last month, the annual income tax return holds nothing. Of those, the
- * last month of each quarter and the newest month; oldest first.
- */
-export function yearToDatePeriods(closed: string[], holds: StatementHold[], fyeMonth: number): string[] {
-  const held = new Set(holds.filter((h) => h.scope === "month").map((h) => ym(h.month)));
-  const ok: string[] = [];
-  let year = "";
-  let blocked = false;
-  for (const m of closed) {
-    const ys = taxableYearStart(m, fyeMonth);
-    if (ys !== year) {
-      year = ys;
-      blocked = false;
-    }
-    if (held.has(ym(m))) blocked = true;
-    if (blocked) continue;
-    const kinds = reportKindsEnding(m, fyeMonth);
-    if (kinds.includes("annual") && holds.some((h) => h.scope === "year" && ym(h.month) === ym(m))) continue;
-    ok.push(m);
-  }
-  const newest = ok[ok.length - 1];
-  return ok.filter((m) => m === newest || reportKindsEnding(m, fyeMonth).includes("quarterly"));
-}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { booksYears, lockedMonths, monthEnd, offeredKinds, reportKindsEnding, monthsOfReport, statementPeriods, waitingReturns, yearToDatePeriods, type StatementHold } from "./report-periods";
+import { booksYears, lockedMonths, monthEnd, offeredKinds, reportKindsEnding, monthsOfReport, statementPeriods, waitingReturns, type StatementHold } from "./report-periods";
 
 describe("portal report periods", () => {
   it("lists the locked months from the start of the books", () => {
@@ -115,22 +115,5 @@ describe("statements wait for the client's approval of the returns", () => {
     expect(waitingReturns(holds)).toEqual([
       { filingId: "q1a", form: "2550Q", periodLabel: "Q1 2026 Amended", status: "reviewed", amended: true, months: ["2026-01-01", "2026-02-01", "2026-03-01"], yearEnding: null },
     ]);
-  });
-});
-
-describe("year to date in quarter columns", () => {
-  const hold = (month: string, scope: "month" | "year" = "month"): StatementHold => ({ scope, month, filingId: "f", form: "2550Q", periodLabel: "x", status: "reviewed", amended: false });
-  const year = lockedMonths("2026-01-01", "2026-12-31");
-
-  it("offers each quarter's last month and the newest month", () => {
-    expect(yearToDatePeriods(lockedMonths("2026-01-01", "2026-11-30"), [], 12)).toEqual(["2026-03-01", "2026-06-01", "2026-09-01", "2026-11-01"]);
-  });
-
-  it("stops at a month still waiting for the client's approval, for the rest of its year", () => {
-    expect(yearToDatePeriods(year, [hold("2026-05-01")], 12)).toEqual(["2026-03-01", "2026-04-01"]);
-  });
-
-  it("holds the year's last month for the annual income tax return", () => {
-    expect(yearToDatePeriods(year, [hold("2026-12-01", "year")], 12)).toEqual(["2026-03-01", "2026-06-01", "2026-09-01", "2026-11-01"]);
   });
 });

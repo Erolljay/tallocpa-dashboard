@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { templatePayload } from "@/lib/ledger/coa";
 import { booksAccess, loadAccounts, loadStatements } from "@/lib/ledger/data";
-import { REPORT_KINDS, type ReportKind } from "@/lib/ledger/statements";
+import { clientLevel, REPORT_KINDS, type ReportKind } from "@/lib/ledger/statements";
 import { checkOpening, openingPayload, type CheckedOpening } from "@/lib/ledger/opening";
 import { cutoffOf } from "@/lib/ledger/cutoff";
 import { readOpeningFile } from "@/lib/ledger/opening-xlsx";
@@ -316,12 +316,13 @@ export async function releaseReportAction(clientId: string, kind: ReportKind, en
   const { supabase, client, me } = await booksAccess(clientId);
   if (me.staff.role !== "owner") return { error: "Only the Owner releases reports to clients." };
   if (!(kind in REPORT_KINDS)) return { error: "Choose the kind of report." };
-  const r = await loadStatements(supabase, client, kind, endMonth);
+  // A year is released with its quarters beside it, as the Total view shows it.
+  const r = await loadStatements(supabase, client, kind, endMonth, kind === "annual" ? { byQuarter: true } : {});
   if ("error" in r) return { error: r.error };
   if (r.fs.difference !== 0) return { error: "The statements do not balance; check the books before releasing." };
   if (r.fs.unclassified.length) return { error: `Set the FS line of ${r.fs.unclassified.join(", ")} before releasing.` };
   const { error } = await supabase.rpc("release_client_report", {
-    p_client: clientId, p_kind: kind, p_start: r.fs.periodStart, p_end: r.fs.periodEnd, p_statements: r.fs, p_note: String(form.get("note") ?? ""),
+    p_client: clientId, p_kind: kind, p_start: r.fs.periodStart, p_end: r.fs.periodEnd, p_statements: clientLevel(r.fs), p_note: String(form.get("note") ?? ""),
   });
   if (error) return { error: friendly(error.message) };
   revalidatePath(path(clientId), "layout");

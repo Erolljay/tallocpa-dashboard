@@ -12,7 +12,6 @@ import type { BooksReader } from "./loose-leaf";
 import type { OpeningItem } from "./opening";
 import { defaultCashFlow, type CashFlowClass } from "./cash-flow";
 import { buildStatements, reportPeriod, taxableYearStart, type ReportKind, type StatementRow } from "./statements";
-import { buildQuarterView, composeTrialBalances, quarterSegments, yearQuarters, type QuarterView } from "./quarter-view";
 import type { AccountType, Book, Centavos, Control, EntrySource, LedgerAccount, NormalSide, TemplateCode } from "./types";
 
 export interface BooksClient {
@@ -336,9 +335,9 @@ export async function loadAmendments(supabase: SupabaseClient, clientId: string)
  * from the ledger now, with the number of suggested entries in the period not
  * yet posted. `endMonth` is "YYYY-MM".
  */
-export async function loadStatements(supabase: SupabaseClient, client: BooksClient, kind: ReportKind, endMonth: string) {
+export async function loadStatements(supabase: SupabaseClient, client: BooksClient, kind: ReportKind, endMonth: string, opts: StatementOptions = {}) {
   const { data: b } = await supabase.from("client_books").select("books_start").eq("client_id", client.id).maybeSingle();
-  const result = await statementsFrom((from, to) => loadTrialBalance(supabase, client.id, from, to), client, kind, endMonth, (b?.books_start as string | undefined) ?? null);
+  const result = await statementsFrom((from, to) => loadTrialBalance(supabase, client.id, from, to), client, kind, endMonth, (b?.books_start as string | undefined) ?? null, opts);
   if (!result.fs) return { error: result.error } as const;
   const { count } = await supabase
     .from("journal_entries")
@@ -348,6 +347,33 @@ export async function loadStatements(supabase: SupabaseClient, client: BooksClie
     .gte("entry_date", result.fs.yearStart)
     .lte("entry_date", result.fs.periodEnd);
   return { fs: result.fs, suggested: count ?? 0 } as const;
+}
+
+export interface StatementOptions {
+  /** A monthly report shown as the year to date alone (no column for the month). */
+  ytdOnly?: boolean;
+  /** An annual report with a column for each quarter of the taxable year before the year's total. */
+  byQuarter?: boolean;
+  /** An annual report without the prior year beside it. */
+  noPrior?: boolean;
+}
+
+/**
+ * The statements the Books period shows (Month, Q1 to Q4, YTD or Total), as a report
+ * kind, its last month and how it is laid out. Every column is its own trial balance
+ * over exactly its dates, so each amount ties to the ledger for that period.
+ */
+export function reportForView(view: "month" | "quarter" | "ytd" | "total", endMonth: string): { kind: ReportKind; endMonth: string; opts: StatementOptions } {
+  switch (view) {
+    case "quarter":
+      return { kind: "quarterly", endMonth, opts: {} };
+    case "ytd":
+      return { kind: "monthly", endMonth, opts: { ytdOnly: true } };
+    case "total":
+      return { kind: "annual", endMonth, opts: { byQuarter: true } };
+    default:
+      return { kind: "monthly", endMonth, opts: {} };
+  }
 }
 
 /**
@@ -361,6 +387,7 @@ export async function statementsFrom(
   kind: ReportKind,
   endMonth: string,
   booksStart: string | null,
+  opts: StatementOptions = {},
 ) {
   const p = reportPeriod(kind, endMonth, client.fiscal_year_end_month);
   if ("error" in p) return { error: p.error } as const;
@@ -369,15 +396,22 @@ export async function statementsFrom(
   const priorEnd = new Date(Date.parse(`${p.yearStart}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
   const priorStart = taxableYearStart(priorEnd, client.fiscal_year_end_month);
   const start = booksStart ?? p.yearStart;
-  const withPrior = kind === "annual" && priorEnd >= new Date(Date.parse(`${start}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+  const withPrior = kind === "annual" && !opts.noPrior && priorEnd >= new Date(Date.parse(`${start}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
   // A quarter also shows each of its months (the months before the books start have nothing to show).
   const monthStarts = kind === "quarterly" ? [0, 1, 2].map((i) => addMonths(p.start, i)).filter((m) => monthEnd(m) >= start) : [];
-  const [year, period, prior, ...monthRows] = await Promise.all([
+  // A year by quarter also shows each quarter (a quarter that ended before the books start has nothing to show).
+  const quarterStarts = kind === "annual" && opts.byQuarter ? [0, 3, 6, 9].map((i) => addMonths(p.yearStart, i)) : [];
+  const quarterEnd = (q: string) => monthEnd(addMonths(q, 2));
+  const shownQuarters = quarterStarts.map((q, i) => ({ start: q, n: i + 1 })).filter((q) => quarterEnd(q.start) >= start);
+  const [year, period, prior, ...rest] = await Promise.all([
     tb(p.yearStart, p.end),
-    p.start !== p.yearStart ? tb(p.start, p.end) : Promise.resolve(null),
+    p.start !== p.yearStart && !(kind === "monthly" && opts.ytdOnly) ? tb(p.start, p.end) : Promise.resolve(null),
     withPrior ? tb(priorStart, priorEnd) : Promise.resolve(null),
     ...monthStarts.map((m) => tb(m, monthEnd(m))),
+    ...shownQuarters.map((q) => tb(q.start, quarterEnd(q.start))),
   ]);
+  const monthRows = rest.slice(0, monthStarts.length);
+  const quarterRows = rest.slice(monthStarts.length);
   const fs = buildStatements({
     kind,
     periodStart: p.start,
@@ -388,41 +422,9 @@ export async function statementsFrom(
     period: period ? toRows(period) : undefined,
     prior: prior ? { end: priorEnd, rows: toRows(prior), income: priorStart >= start } : undefined,
     months: monthStarts.map((m, i) => ({ start: m, rows: toRows(monthRows[i] as TbRowOut[]) })),
+    quarters: shownQuarters.map((q, i) => ({ label: `Q${q.n}`, rows: toRows(quarterRows[i] as TbRowOut[]) })),
   });
   return { fs } as const;
-}
-
-/**
- * The Books statements in quarter columns (quarter-view.ts) for the taxable year that
- * holds `endMonth`, up to its end, from a trial-balance reader (staff: the ledger; the
- * portal: its guarded reads, each quarter checked as a quarterly report, a quarter in
- * progress month by month, and the whole year as the annual report once it is over).
- */
-export async function quarterViewFrom(
-  tb: (from: string, to: string, kind: ReportKind) => Promise<TbRowOut[]>,
-  fyeMonth: number,
-  endMonth: string,
-  booksStart: string | null,
-): Promise<QuarterView> {
-  const columns = yearQuarters(endMonth, fyeMonth, booksStart);
-  const yearEndMonth = Number(endMonth.slice(5, 7)) === fyeMonth;
-  const toRows = (rows: TbRowOut[]): StatementRow[] => rows.map((r) => ({ code: r.code, name: r.name, fsLine: r.fsLine, cashFlow: r.cashFlow, opening: r.opening, debit: r.debit, credit: r.credit, closing: r.closing }));
-  const [quarters] = await Promise.all([
-    Promise.all(columns.map(async (q) => {
-      const segs = quarterSegments(q, booksStart);
-      if (!segs.length) return null;
-      const parts = await Promise.all(segs.map((s) => tb(s.from, s.to, s.kind)));
-      return composeTrialBalances(parts.map(toRows));
-    })),
-    // The whole year is read once more as the annual report, so the portal checks the year's own approvals.
-    yearEndMonth ? tb(columns[0].start, columns[3].end, "annual") : Promise.resolve(null),
-  ]);
-  return buildQuarterView({ columns, quarters, yearEndMonth });
-}
-
-/** Staff: the quarter columns from the ledger itself. */
-export async function loadQuarterView(supabase: SupabaseClient, client: BooksClient, endMonth: string, booksStart: string | null): Promise<QuarterView> {
-  return quarterViewFrom((from, to) => loadTrialBalance(supabase, client.id, from, to), client.fiscal_year_end_month, endMonth, booksStart);
 }
 
 export interface ReleasedReport {

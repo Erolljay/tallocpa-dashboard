@@ -51,6 +51,11 @@ export interface StatementLine {
   kind: "heading" | "line" | "subtotal" | "total";
   /** FS note number, if the line has a note. */
   note?: number;
+  /**
+   * The accounts behind an FS line ("code name"), one amount per column; they add up
+   * to the line. Staff can open a line down to these; clients see the line only.
+   */
+  accounts?: { label: string; amounts: Centavos[] }[];
 }
 
 export interface Statement {
@@ -122,19 +127,32 @@ export function periodTitle(kind: ReportKind, end: string): string {
   return `For the ${kind === "monthly" ? "month" : kind === "quarterly" ? "quarter" : "year"} ended ${fmtDate(end)}`;
 }
 
+/**
+ * The statements at the level clients see: each FS line, without the accounts behind it
+ * (the notes still list the accounts of the lines that have a note).
+ */
+export function clientLevel(fs: FinancialStatements): FinancialStatements {
+  const strip = (s: Statement): Statement => ({ ...s, lines: s.lines.map((l) => {
+    const out = { ...l };
+    delete out.accounts;
+    return out;
+  }) });
+  return { ...fs, position: strip(fs.position), income: strip(fs.income), equity: strip(fs.equity), cashFlows: fs.cashFlows && strip(fs.cashFlows) };
+}
+
 // ── Building ───────────────────────────────────────────────
 
 /** Sections whose balances are credits (shown positive when credit). */
 const CREDIT_SECTIONS = new Set<Section>(["current_liabilities", "noncurrent_liabilities", "equity", "revenue", "other_income"]);
 const sign = (section: Section, net: Centavos) => (CREDIT_SECTIONS.has(section) ? -net : net);
 
-export type Fs = FsLineKey | "unclassified";
-export const sectionOf = (k: Fs): Section => (k === "unclassified" ? "operating_expenses" : FS_LINES[k].section);
-export const labelOf = (k: Fs) => (k === "unclassified" ? "Unclassified" : FS_LINES[k].label);
-export const fsOf = (r: StatementRow): Fs => (isFsLine(r.fsLine) ? r.fsLine : "unclassified");
+type Fs = FsLineKey | "unclassified";
+const sectionOf = (k: Fs): Section => (k === "unclassified" ? "operating_expenses" : FS_LINES[k].section);
+const labelOf = (k: Fs) => (k === "unclassified" ? "Unclassified" : FS_LINES[k].label);
+const fsOf = (r: StatementRow): Fs => (isFsLine(r.fsLine) ? r.fsLine : "unclassified");
 const isPnl = (k: Fs) => k === "unclassified" || FS_LINES[k].statement === "sci";
 const ORDER = Object.keys(FS_LINES) as FsLineKey[];
-export const ordered = (keys: Iterable<Fs>): Fs[] => {
+const ordered = (keys: Iterable<Fs>): Fs[] => {
   const set = new Set(keys);
   return [...ORDER.filter((k) => set.has(k)), ...(set.has("unclassified") ? ["unclassified" as const] : [])];
 };
@@ -149,7 +167,7 @@ interface Column {
 }
 
 /** Statement of financial position figures for one trial balance. */
-export function position(rows: StatementRow[]) {
+function position(rows: StatementRow[]) {
   const balances = new Map<Fs, Map<string, Centavos>>();
   let priorIncome = 0; // income of earlier periods not closed (credit positive)
   let income = 0; // income of the range
@@ -170,7 +188,7 @@ export function position(rows: StatementRow[]) {
 }
 
 /** Income and expense movement for one trial balance, by FS line and account (income positive in income sections). */
-export function movement(rows: StatementRow[]) {
+function movement(rows: StatementRow[]) {
   const m = new Map<Fs, Map<string, Centavos>>();
   for (const r of rows) {
     const k = fsOf(r);
@@ -203,6 +221,11 @@ export function buildStatements(opts: {
    * quarter and the year to date.
    */
   months?: { start: string; rows: StatementRow[] }[];
+  /**
+   * Annual reports: the trial balance of each quarter of the taxable year ("Q1" to "Q4"), shown
+   * as a column each on the statement of comprehensive income, before the year ("Total").
+   */
+  quarters?: { label: string; rows: StatementRow[] }[];
 }): FinancialStatements {
   const { year } = opts;
   const twoColumns = opts.periodStart !== opts.yearStart && !!opts.period;
@@ -215,10 +238,13 @@ export function buildStatements(opts: {
   if (opts.prior?.income) flows.push({ label: `Year ended ${fmtDate(opts.prior.end)}`, rows: opts.prior.rows });
   const balancesAt: Column[] = [{ label: fmtDate(opts.periodEnd), rows: year }];
   if (opts.prior) balancesAt.push({ label: fmtDate(opts.prior.end), rows: opts.prior.rows });
-  // The income statement of a quarter shows its months first; the cash flows keep the quarter and the year.
-  const byMonth = opts.kind === "quarterly" && !!opts.months?.length;
-  const sciFlows: Column[] = byMonth
-    ? [...opts.months!.map((m) => ({ label: fmtMonth(m.start), rows: m.rows })), ...flows.map((c, i) => (i === 0 && !twoColumns ? { ...c, label: "Quarter and year to date" } : c))]
+  // The income statement of a quarter shows its months first, of a year its quarters; the cash flows keep the period and the year.
+  const parts: Column[] | null =
+    opts.kind === "quarterly" && opts.months?.length ? opts.months.map((m) => ({ label: fmtMonth(m.start), rows: m.rows }))
+    : opts.kind === "annual" && opts.quarters?.length ? opts.quarters
+    : null;
+  const sciFlows: Column[] = parts
+    ? [...parts, ...flows.map((c, i) => (i === 0 && !twoColumns ? { ...c, label: opts.kind === "annual" ? "Total" : "Quarter and year to date" } : c))]
     : flows;
   const sciColumns = sciFlows.map((c) => c.label);
   const cfColumns = flows.map((c) => c.label);
@@ -256,7 +282,7 @@ export function buildStatements(opts: {
   const sfpLine = (k: Fs): Centavos[] => {
     const v = balanceOf(k);
     const rows = accountsOf(k).map((acc) => ({ label: acc, amounts: pos.map((p) => p.balances.get(k)?.get(acc) ?? 0) }));
-    posLines.push({ label: labelOf(k), amounts: v, kind: "line", note: noteFor(k, sfpColumns, rows) });
+    posLines.push({ label: labelOf(k), amounts: v, kind: "line", note: noteFor(k, sfpColumns, rows), accounts: rows.filter((r) => nonZero(r.amounts)) });
     return v;
   };
   const sfpSection = (section: Section, title: string, totalLabel: string): Centavos[] => {
@@ -305,7 +331,7 @@ export function buildStatements(opts: {
       const v = pnlAmounts(k);
       total = add(total, v);
       const rows = pnlAccounts(k).map((acc) => ({ label: acc, amounts: mv.map((c) => c.get(k)?.get(acc) ?? 0) })).filter((r) => nonZero(r.amounts));
-      inc.push({ label: labelOf(k), amounts: v, kind: "line", note: noteFor(k, sciColumns, rows) });
+      inc.push({ label: labelOf(k), amounts: v, kind: "line", note: noteFor(k, sciColumns, rows), accounts: rows });
     }
     if (totalLabel && keys.length > 1) inc.push({ label: totalLabel, amounts: total, kind: "subtotal" });
     return total;
