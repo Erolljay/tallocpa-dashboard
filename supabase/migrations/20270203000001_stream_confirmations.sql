@@ -9,8 +9,12 @@
 --    is confirmed, the month is complete as before (client_confirmed_at), so the
 --    deadlines, the staff queue and the preparer's email work unchanged. When every
 --    kind was "none", the month is marked as having nothing to submit instead.
---  - undo_stream_complete(): the client until the cutoff, staff any time before the
---    close (as undo_month_complete). Undoing one kind reopens the month.
+--  - undo_stream_complete(): the client until the kind's date, staff any time before
+--    the close. Undoing one kind reopens the month.
+--  - The books close by the quarter (quarterly close), so the client is not rushed each
+--    month: for a client on the quarterly close, sales and purchases of any month of the
+--    quarter can be confirmed, and undone, until the quarter's cutoff (the 10th after
+--    it). Payroll keeps the month's own date: the monthly returns need it.
 --  - A document sent for a kind the client already confirmed is marked late, as one
 --    sent for a confirmed month is.
 --
@@ -61,6 +65,20 @@ language sql stable security definer set search_path = '' as $$
   select array['sales', 'purchases'] || case
     when exists (select 1 from public.employees e where e.client_id = p_client and e.active)
       or private.stream_sent(p_client, p_period, 'payroll') > 0 then array['payroll'] else array[]::text[] end
+$$;
+
+/**
+ * Until when the client may undo a kind of a month: the quarter's cutoff for sales and
+ * purchases of a client on the quarterly close, else the month's own cutoff.
+ */
+create or replace function private.stream_until(p_client uuid, p_period date, p_stream text) returns date
+language sql stable security definer set search_path = '' as $$
+  select case
+    when p_stream <> 'payroll' and private.quarterly_applies(p_client, p_period) then
+      (private.quarter_end(private.quarter_start(p_period, c.fiscal_year_end_month)) + 10)::date
+    else (select y.cutoff_date from public.document_cycles y where y.client_id = p_client and y.period = p_period)
+  end
+  from public.clients c where c.id = p_client
 $$;
 
 /**
@@ -162,8 +180,8 @@ begin
      and y.client_confirmed_at is null then
     raise exception 'That was not confirmed' using errcode = 'P0002';
   end if;
-  if private.staff_role() is null and private.manila_today() > y.cutoff_date then
-    raise exception 'The cutoff (%) has passed. Ask us to reopen the month.', to_char(y.cutoff_date, 'FMMonth FMDD') using errcode = '22023';
+  if private.staff_role() is null and private.manila_today() > private.stream_until(p_client, m, p_stream) then
+    raise exception 'The cutoff (%) has passed. Ask us to reopen the month.', to_char(private.stream_until(p_client, m, p_stream), 'FMMonth FMDD') using errcode = '22023';
   end if;
   delete from public.document_cycle_streams s where s.client_id = p_client and s.period = m and s.stream = p_stream;
   -- A month confirmed whole (before kinds were confirmed one by one) keeps its other kinds.
@@ -180,9 +198,9 @@ begin
 end;
 $$;
 
-/** For the portal: each kind of the month, whether the month needs it, how many were sent, and its confirmation. */
+/** For the portal: each kind of the month, whether the month needs it, how many were sent, its confirmation, and until when the client may undo it. */
 create or replace function public.month_stream_status(p_client uuid, p_period date)
-returns table (stream text, needed boolean, sent int, no_documents boolean, confirmed_at timestamptz)
+returns table (stream text, needed boolean, sent int, no_documents boolean, confirmed_at timestamptz, until date)
 language plpgsql stable security definer set search_path = '' as $$
 declare
   m date := date_trunc('month', p_period)::date;
@@ -193,7 +211,8 @@ begin
   end if;
   needed := private.month_streams(p_client, m);
   return query
-  select k.stream, k.stream = any(needed), private.stream_sent(p_client, m, k.stream), s.no_documents, s.confirmed_at
+  select k.stream, k.stream = any(needed), private.stream_sent(p_client, m, k.stream), s.no_documents, s.confirmed_at,
+         private.stream_until(p_client, m, k.stream)
   from unnest(array['sales', 'purchases', 'payroll']) with ordinality as k(stream, n)
   left join public.document_cycle_streams s on s.client_id = p_client and s.period = m and s.stream = k.stream
   order by k.n;
@@ -245,6 +264,7 @@ $$;
 revoke execute on function private.stream_of(text) from public, anon, authenticated;
 revoke execute on function private.stream_sent(uuid, date, text) from public, anon, authenticated;
 revoke execute on function private.month_streams(uuid, date) from public, anon, authenticated;
+revoke execute on function private.stream_until(uuid, date, text) from public, anon, authenticated;
 revoke execute on function public.confirm_stream_complete(uuid, date, text, boolean, jsonb) from public, anon;
 revoke execute on function public.undo_stream_complete(uuid, date, text) from public, anon;
 revoke execute on function public.month_stream_status(uuid, date) from public, anon;

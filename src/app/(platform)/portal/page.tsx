@@ -424,6 +424,7 @@ async function MonthCard(props: { client: PortalClient; several: boolean; period
       confirmed={confirmedOn ? { on: shortDay(confirmedOn), count: props.confirmedCount } : null}
       sent={sent}
       streams={streams}
+      inQuarter={!!quarterCutoff}
       standing={standing}
       ranges={missingRanges(c.missing)}
       cwt={c.cwt}

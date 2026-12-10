@@ -145,6 +145,15 @@ describe.skipIf(!url)("I've sent everything, per kind of document", () => {
     expect((await db.query(`select count(*)::int as n from public.document_cycle_streams where client_id = $1 and period = $2`, [client, PAST])).rows[0].n).toBe(0);
   });
 
+  it("on the quarterly close, gives sales and purchases until the quarter's cutoff, and payroll its month's", async () => {
+    // September is past its own cutoff (October 5); the quarter July to September closes October 10.
+    await db.query(`update public.clients set quarterly_from = '2026-07-01' where id = $1`, [client]);
+    const until = async (month: string) => Object.fromEntries((await as(CLIENT_USER, `select stream, until::text from public.month_stream_status($1, $2)`, [client, month])).rows.map((r) => [r.stream, r.until]));
+    expect(await until(PAST)).toEqual({ sales: "2026-10-10", purchases: "2026-10-10", payroll: "2026-10-05" });
+    await db.query(`update public.clients set quarterly_from = null where id = $1`, [client]);
+    expect(await until(PAST)).toEqual({ sales: "2026-10-05", purchases: "2026-10-05", payroll: "2026-10-05" });
+  });
+
   it("refuses someone outside the client, an unknown kind and an unknown month", async () => {
     await expect(as(STRANGER, `select public.confirm_stream_complete($1, $2, 'sales')`, [client, OPEN])).rejects.toThrow(/cannot do this/);
     await expect(as(STRANGER, `select * from public.month_stream_status($1, $2)`, [client, OPEN])).rejects.toThrow(/cannot see/);

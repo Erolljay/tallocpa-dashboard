@@ -50,6 +50,8 @@ export function MonthComplete(props: {
   cutoff: string;
   daysLeft: number;
   canUndo: boolean;
+  /** The month is in the client's open quarter: each kind is confirmed in the quarter checklist instead. */
+  inQuarter?: boolean;
   /** View-only contacts: what was sent and what happens next, without confirm or undo. */
   readOnly?: boolean;
   confirmed: { on: string; count: number | null } | null;
@@ -118,7 +120,11 @@ export function MonthComplete(props: {
           </table>
         </section>
 
-        <section aria-label={`Confirm ${props.month} by kind`} className="space-y-2">
+        {props.inQuarter && !props.confirmed && (
+          <p className="text-body-regular text-text-secondary">Confirm each kind (sales, purchases, payroll) in your quarter checklist above. Sales and purchases can wait until the quarter&apos;s date.</p>
+        )}
+
+        {!props.inQuarter && <section aria-label={`Confirm ${props.month} by kind`} className="space-y-2">
           <h3 className="text-headline-semibold text-text-primary">Confirm each kind for {props.month}</h3>
           <p className="text-caption-1-regular text-text-tertiary">
             Tell us when you&apos;ve sent all of a kind, or that there was none. {props.month} is complete once every kind is confirmed. Anything you send later for a confirmed kind is marked late.
@@ -138,7 +144,7 @@ export function MonthComplete(props: {
               />
             ))}
           </ul>
-        </section>
+        </section>}
 
         {props.standing.length > 0 && (
           <section aria-label="Every month we ask for" className="space-y-2">
@@ -161,7 +167,7 @@ export function MonthComplete(props: {
           <p className="text-body-regular text-text-secondary">Not confirmed yet. A contact with upload access confirms each kind once everything is sent.</p>
         )}
 
-        {!props.confirmed && !props.readOnly && !salesDone && (
+        {!props.confirmed && !props.readOnly && !salesDone && !props.inQuarter && (
           <section aria-label="Before you confirm" className="space-y-3">
             <h3 className="text-headline-semibold text-text-primary">Before you confirm your sales</h3>
             {props.ranges.length === 0 && props.cwt.length === 0 && (
