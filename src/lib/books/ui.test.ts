@@ -5,6 +5,8 @@ import {
   booksHref,
   booksRange,
   booksView,
+  periodChoices,
+  periodKey,
   booksMonth,
   codesFor,
   codesNeedConfirming,
@@ -223,5 +225,28 @@ describe("booksRange", () => {
   it("defaults an unknown view to the month", () => {
     expect(booksView("week")).toBe("month");
     expect(booksView("ytd")).toBe("ytd");
+    expect(booksView("total")).toBe("total");
+  });
+  it("names the quarter of the taxable year and covers the whole year under Total", () => {
+    expect(booksRange("2026-11", "quarter", 12, "2026-01-01")).toMatchObject({ quarter: 4, label: "Q4: Oct – Dec 2026" });
+    expect(booksRange("2026-08", "quarter", 6, null)).toMatchObject({ quarter: 1, yearStart: "2026-07" });
+    expect(booksRange("2026-11", "total", 12, "2026-01-01")).toMatchObject({ from: "2026-01-01", to: "2026-12-31", endMonth: "2026-12", label: "Jan – Dec 2026 (whole year)" });
+    expect(booksRange("2026-02", "total", 6, null)).toMatchObject({ from: "2025-07-01", to: "2026-06-30", endMonth: "2026-06" });
+    // Books that start mid-year: Total starts at the books start.
+    expect(booksRange("2026-11", "total", 12, "2026-05-01")).toMatchObject({ from: "2026-05-01", to: "2026-12-31" });
+  });
+});
+
+describe("period choices", () => {
+  it("offers Month, Q1 to Q4, YTD and Total, and turns on the one shown", () => {
+    const range = booksRange("2026-11", "quarter", 12, "2026-05-01");
+    const choices = periodChoices(range, "2026-11", "2026-05-01");
+    expect(choices.map((c) => c.label)).toEqual(["Month", "Q1", "Q2", "Q3", "Q4", "YTD", "Total"]);
+    expect(periodKey(range)).toBe("q4");
+    // Q1 ended before the books start; Q4 keeps the header month; Q2 moves to its last month.
+    expect(choices.find((c) => c.key === "q1")).toMatchObject({ disabled: true });
+    expect(choices.find((c) => c.key === "q4")).toMatchObject({ view: "quarter", month: "2026-11", disabled: false });
+    expect(choices.find((c) => c.key === "q2")).toMatchObject({ view: "quarter", month: "2026-06", disabled: false });
+    expect(periodKey(booksRange("2026-11", "total", 12, null))).toBe("total");
   });
 });

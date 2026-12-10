@@ -68,6 +68,8 @@ async function Statements({ searchParams }: Pick<PageProps<"/portal/reports/stat
   const result = await statementsFrom(
     (from, to) => (provisional ? loadPortalTrialBalanceLive(supabase, client.id, from, to) : loadPortalTrialBalance(supabase, client.id, from, to, to === end ? kind : "monthly")),
     client, kind, month.slice(0, 7), books?.booksStart ?? null,
+    // The year shows its quarters beside it, as staff see it under Total.
+    kind === "annual" ? { byQuarter: true } : {},
   );
   const { count: pending } = provisional && quarter
     ? await supabase.from("documents").select("id", { count: "exact", head: true }).eq("client_id", client.id).in("status", ["received", "under_review"]).gte("document_month", quarter.start).lte("document_month", quarter.end)
