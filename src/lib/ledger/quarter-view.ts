@@ -211,3 +211,9 @@ export function buildQuarterView(opts: { columns: QuarterColumn[]; quarters: (St
     difference: assets.map((a, i) => ([shown[0], shown[1], shown[2], shown.some(Boolean)][i] ? a - totalLe[i] : 0)),
   };
 }
+
+/** The client's copy: the same columns at FS-line level, without the accounts behind each line (no level of reporting). */
+export function clientQuarterView(view: QuarterView): QuarterView {
+  const strip = (s: Statement): Statement => ({ ...s, lines: s.lines.map((l) => ({ label: l.label, amounts: l.amounts, kind: l.kind })) });
+  return { ...view, position: strip(view.position), income: strip(view.income) };
+}

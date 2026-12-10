@@ -427,19 +427,37 @@ export async function statementsFrom(
 }
 
 /**
- * The Books Summary in quarter columns (quarter-view.ts) for the taxable year that holds
- * `endMonth`, up to its end: each quarter read once (a quarter in progress month by month).
+ * The statements in quarter columns (quarter-view.ts) for the taxable year that holds
+ * `endMonth`, up to its end, from a trial-balance reader (staff: the ledger; the portal:
+ * its guarded reads, each whole quarter checked as a quarterly report, a quarter in
+ * progress month by month, and the whole year as the annual report once it is over).
  */
-export async function loadQuarterView(supabase: SupabaseClient, client: BooksClient, endMonth: string, booksStart: string | null): Promise<QuarterView> {
-  const columns = yearQuarters(endMonth, client.fiscal_year_end_month, booksStart);
+export async function quarterViewFrom(
+  tb: (from: string, to: string, kind: ReportKind) => Promise<TbRowOut[]>,
+  fyeMonth: number,
+  endMonth: string,
+  booksStart: string | null,
+): Promise<QuarterView> {
+  const columns = yearQuarters(endMonth, fyeMonth, booksStart);
+  const yearEndMonth = Number(endMonth.slice(5, 7)) === fyeMonth;
   const toRows = (rows: TbRowOut[]): StatementRow[] => rows.map((r) => ({ code: r.code, name: r.name, fsLine: r.fsLine, cashFlow: r.cashFlow, opening: r.opening, debit: r.debit, credit: r.credit, closing: r.closing }));
-  const quarters = await Promise.all(columns.map(async (q) => {
-    const segs = quarterSegments(q, booksStart);
-    if (!segs.length) return null;
-    const parts = await Promise.all(segs.map((sg) => loadTrialBalance(supabase, client.id, sg.from, sg.to)));
-    return composeTrialBalances(parts.map(toRows));
-  }));
-  return buildQuarterView({ columns, quarters, yearEndMonth: Number(endMonth.slice(5, 7)) === client.fiscal_year_end_month });
+  const [quarters] = await Promise.all([
+    Promise.all(columns.map(async (q) => {
+      const segs = quarterSegments(q, booksStart);
+      if (!segs.length) return null;
+      const parts = await Promise.all(segs.map((sg) => tb(sg.from, sg.to, sg.kind)));
+      return composeTrialBalances(parts.map(toRows));
+    })),
+    // The whole year is read once more as the annual report, so the portal checks the year's own approvals.
+    yearEndMonth ? tb(columns[0].start, columns[3].end, "annual") : Promise.resolve(null),
+  ]);
+  return buildQuarterView({ columns, quarters, yearEndMonth });
+}
+
+/** Staff: the Books Summary in quarter columns, from the ledger itself. */
+export async function loadQuarterView(supabase: SupabaseClient, client: BooksClient, endMonth: string, booksStart: string | null): Promise<QuarterView> {
+  // The annual read is only the portal's check; staff skip it.
+  return quarterViewFrom((from, to, kind) => (kind === "annual" ? Promise.resolve([]) : loadTrialBalance(supabase, client.id, from, to)), client.fiscal_year_end_month, endMonth, booksStart);
 }
 
 export interface ReleasedReport {

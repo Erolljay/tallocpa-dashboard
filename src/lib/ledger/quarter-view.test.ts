@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildQuarterView, composeTrialBalances, quarterSegments, yearQuarters } from "./quarter-view";
+import { buildQuarterView, clientQuarterView, composeTrialBalances, quarterSegments, yearQuarters } from "./quarter-view";
 import type { StatementRow } from "./statements";
 
 const P = (pesos: number) => Math.round(pesos * 100);
@@ -96,5 +96,12 @@ describe("buildQuarterView", () => {
     expect(full.complete).toBe(true);
     expect(line(full.position, "TOTAL ASSETS")?.amounts).toEqual([P(140_000), P(165_000), P(166_000), P(168_000)]);
     expect(line(full.income, "Revenues")?.amounts.at(-1)).toBe(P(83_000));
+  });
+
+  it("gives clients the same columns by line only, with no accounts to open", () => {
+    const c = clientQuarterView(view);
+    expect(c.income.columns).toEqual(view.income.columns);
+    expect([...c.income.lines, ...c.position.lines].every((l) => l.accounts === undefined)).toBe(true);
+    expect(c.income.lines.map((l) => l.amounts)).toEqual(view.income.lines.map((l) => l.amounts));
   });
 });

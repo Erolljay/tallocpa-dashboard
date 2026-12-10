@@ -1536,9 +1536,9 @@
     "semantic_hash": ""
   },
   "src/lib/ledger/data.ts": {
-    "mtime": 1796867753.7655036,
-    "seen": 1796867942.029442,
-    "ast_hash": "66cf7f65abd9a05c0e5a2cb4a3f24cc2",
+    "mtime": 1796868230.299375,
+    "seen": 1796868318.327493,
+    "ast_hash": "d2b8150de91e24edd9534583ea1c80e5",
     "semantic_hash": ""
   },
   "src/lib/ledger/fs-lines.ts": {
@@ -2514,15 +2514,15 @@
     "semantic_hash": ""
   },
   "src/lib/portal/report-periods.test.ts": {
-    "mtime": 1796867182.587576,
-    "seen": 1796867311.5898643,
-    "ast_hash": "bfbd402d33aec62e7b0ecbca9022fb74",
+    "mtime": 1796868219.6788592,
+    "seen": 1796868318.3304348,
+    "ast_hash": "9cb2fbea6974dd0ca4095095c2805b0c",
     "semantic_hash": ""
   },
   "src/lib/portal/report-periods.ts": {
-    "mtime": 1796867182.587576,
-    "seen": 1796867311.5898654,
-    "ast_hash": "bf7e4d963c381cb488c89975d2b6be5e",
+    "mtime": 1796868219.678908,
+    "seen": 1796868318.3304365,
+    "ast_hash": "657583509cbbe7d335bf046d6f35440b",
     "semantic_hash": ""
   },
   "supabase/tests/books-2307.test.ts": {
@@ -4596,9 +4596,9 @@
     "semantic_hash": ""
   },
   "src/app/(platform)/portal/reports/page.tsx": {
-    "mtime": 1796779114.956752,
-    "seen": 1796867311.5890431,
-    "ast_hash": "a21f6226178c377c6578af83b01d20aa",
+    "mtime": 1796868278.5542605,
+    "seen": 1796868318.3190022,
+    "ast_hash": "357b93006f06ae742818ca76988a0448",
     "semantic_hash": ""
   },
   "src/app/(platform)/portal/reports/param-select.tsx": {
@@ -4614,9 +4614,9 @@
     "semantic_hash": ""
   },
   "src/app/(platform)/portal/reports/statements/page.tsx": {
-    "mtime": 1796867182.583576,
-    "seen": 1796867311.589046,
-    "ast_hash": "c83ba4ae33cf0e81f4dfd48166d35b87",
+    "mtime": 1796868246.4845555,
+    "seen": 1796868318.319087,
+    "ast_hash": "d950d642c06a737de8b3896d81353625",
     "semantic_hash": ""
   },
   "src/app/(platform)/portal/requests/[id]/page.tsx": {
@@ -8286,15 +8286,15 @@
     "semantic_hash": ""
   },
   "src/lib/ledger/quarter-view.test.ts": {
-    "mtime": 1796867854.4288862,
-    "seen": 1796867942.0297205,
-    "ast_hash": "cee8d0af78922a835b981d4ad16e7f32",
+    "mtime": 1796868285.0363789,
+    "seen": 1796868318.3277016,
+    "ast_hash": "21f762baa62e3e15213ba3554b41abbe",
     "semantic_hash": ""
   },
   "src/lib/ledger/quarter-view.ts": {
-    "mtime": 1796867744.4132924,
-    "seen": 1796867942.0297234,
-    "ast_hash": "62cc8e53a46fd23f1f35b3fa75c9ebd3",
+    "mtime": 1796868230.2996633,
+    "seen": 1796868318.3277032,
+    "ast_hash": "d9770a76b51618c24d0fbc8566e1ffa5",
     "semantic_hash": ""
   },
   "pnpm-lock.yaml": {

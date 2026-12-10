@@ -8,7 +8,7 @@ import { BOOK_KINDS, BOOK_TITLES } from "@/lib/ledger/books";
 import { periodTitle, REPORT_KINDS, type ReportKind } from "@/lib/ledger/statements";
 import { loadPortalBooks, portalBooksClient } from "@/lib/portal/books";
 import { filedYears, groupFiledReturns, type FiledFileRow, type FiledReturnRow, type LegacyFileRow } from "@/lib/portal/filed-returns";
-import { booksYears, lockedMonths, monthEnd, statementPeriods, type StatementHold } from "@/lib/portal/report-periods";
+import { booksYears, lockedMonths, yearToDatePeriods, type StatementHold } from "@/lib/portal/report-periods";
 import { cx } from "@/utils/cx";
 import { portalContext } from "../client-context";
 import { HeldNote } from "./held-note";
@@ -151,13 +151,10 @@ interface Released {
 }
 
 function Statements({ clientId, closed, holds, fye, released, openName }: { clientId: string | null; closed: string[]; holds: StatementHold[]; fye: number; released: Released[]; openName: string | null }) {
-  // The latest report of each kind offered: on a closed month whose returns the client has approved.
-  const periods = statementPeriods(closed, holds, fye).reverse();
-  const latest = (["monthly", "quarterly", "annual"] as ReportKind[])
-    .map((kind) => ({ kind, month: periods.find((p) => p.kinds.includes(kind))?.month }))
-    .filter((x): x is { kind: ReportKind; month: string } => !!x.month);
+  // Each taxable year, through its newest month the client may see (closed, its returns approved): Q1 to Q4 and the total.
+  const latest = booksYears(yearToDatePeriods(closed, holds, fye), fye).map((y) => ({ label: y.label, month: y.months[y.months.length - 1], complete: y.complete }));
   return (
-    <Section title="Financial statements" description="Balance sheet, income statement and notes, from your books for the months we have closed and you have approved the returns.">
+    <Section title="Financial statements" description="Profit and loss and balance sheet by quarter, from your books for the months we have closed and you have approved the returns.">
       <HeldNote holds={holds} />
       {openName && (
         <ul className={listClass}>
@@ -170,18 +167,16 @@ function Statements({ clientId, closed, holds, fye, released, openName }: { clie
         closed.length === 0 && !openName ? <p className={emptyClass}>Your statements appear here once we close the first month of your books.</p> : null
       ) : (
         <ul className={listClass}>
-          {latest.map(({ kind, month }) => (
-            <li key={kind} className={rowLi}>
+          {latest.map(({ label, month, complete }) => (
+            <li key={label} className={rowLi}>
               <NavRow
-                href={reportsHref("/portal/reports/statements", { client: clientId, kind, month: month.slice(0, 7) })}
-                title={`${REPORT_KINDS[kind]} · ${kind === "monthly" ? monthLabel(month) : periodTitle(kind, monthEnd(month)).replace(/^For the /, "")}`}
+                href={reportsHref("/portal/reports/statements", { client: clientId, month: month.slice(0, 7) })}
+                title={`${label} · Q1 to Q4`}
+                detail={complete ? "The whole year" : `Through ${monthLabel(month)}`}
                 bare
               />
             </li>
           ))}
-          <li className={rowLi}>
-            <NavRow href={reportsHref("/portal/reports/statements", { client: clientId })} title="Another month" detail="Any closed month, quarter or year" bare />
-          </li>
         </ul>
       )}
       {released.length > 0 && (
