@@ -1614,15 +1614,15 @@
     "semantic_hash": ""
   },
   "src/lib/ledger/books.test.ts": {
-    "mtime": 1796909666.188816,
-    "seen": 1796909760.9524758,
-    "ast_hash": "dac3a3bf2b393be0d08d2c932b9ee1a6",
+    "mtime": 1796909835.524779,
+    "seen": 1796909842.7887385,
+    "ast_hash": "58504c0b63901252ed1d16ac715699d5",
     "semantic_hash": ""
   },
   "src/lib/ledger/books.ts": {
-    "mtime": 1796909640.5948255,
-    "seen": 1796909760.9524777,
-    "ast_hash": "c20e2f30aedb17020021c2060fbc427e",
+    "mtime": 1796909835.524511,
+    "seen": 1796909842.7887435,
+    "ast_hash": "b8535b6b416d4c1913a644e672cc3bd1",
     "semantic_hash": ""
   },
   "src/lib/ledger/print.ts": {

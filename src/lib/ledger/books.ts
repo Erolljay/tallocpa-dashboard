@@ -133,7 +133,7 @@ export function columnarBook(kind: Exclude<Book, "general_journal">, entries: Bo
       const amount = actual === "debit" ? l.debit : l.credit;
       const col = a && columns.find((c) => c.side === side && matches(a, c.match));
       if (col) amounts[col.key] = (amounts[col.key] ?? 0) + sign * amount;
-      else sundry.push({ account: a ? `${a.code} ${a.name}` : "Unknown account", debit: sign < 0 ? -l.credit : l.debit, credit: sign < 0 ? -l.debit : l.credit });
+      else sundry.push({ account: a ? `${a.code} ${a.name}` : "Unknown account", debit: sign < 0 ? 0 - l.credit : l.debit, credit: sign < 0 ? 0 - l.debit : l.credit });
     }
     const withParty = e.lines.find((l) => l.partyName || l.partyTin);
     rows.push({ date: e.date, reference: e.reference, party: withParty?.partyName ?? null, tin: withParty?.partyTin ?? null, particulars: e.memo, amounts, sundry });
