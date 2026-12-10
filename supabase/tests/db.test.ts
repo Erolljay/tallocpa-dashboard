@@ -212,6 +212,32 @@ describe.skipIf(!url)("database", () => {
     }
   });
 
+  it("dropping a form that has not started yet removes it instead of ending it before it starts", async () => {
+    await db.query("begin");
+    try {
+      const ob = `insert into public.obligations (client_id, form, frequency, start_date, created_from) values ($1, $2, 'quarterly', '2027-01-01', 'cor') returning id`;
+      await db.query(ob, [clientB, "1702Q"]);
+      await db.query(ob, [clientB, "2551Q"]);
+      await db.query("select set_config('request.jwt.claim.sub', $1, true)", [OWNER]);
+      await db.query("set local role authenticated");
+      await db.query(
+        `select public.update_client_with_obligations($1, $2::jsonb, '["income_tax","withholding_compensation"]', '2026-12-01', $3::jsonb, array['2551Q'])`,
+        [
+          clientB,
+          JSON.stringify({ name: "Client B Inc.", taxpayer_type: "corporation", fiscal_year_end_month: 12, filing_channel: "ebirforms", book_type: "manual", payment_mode: "client_pays_direct", submission_cutoff_day: 5 }),
+          JSON.stringify([{ form: "1601-C", frequency: "monthly" }]),
+        ],
+      );
+      const obligations = (await db.query(`select form, start_date::text, end_date::text from public.obligations where client_id = $1 order by form`, [clientB])).rows;
+      expect(obligations).toEqual([
+        { form: "1601-C", start_date: "2026-12-01", end_date: null },
+        { form: "1702Q", start_date: "2027-01-01", end_date: null },
+      ]);
+    } finally {
+      await db.query("rollback");
+    }
+  });
+
   it("staff and reviewers cannot edit clients through the edit function", async () => {
     for (const who of [STAFF, REVIEWER]) {
       await expect(
