@@ -44,6 +44,8 @@ export const editClientSchema = z
   .object({
     ...clientFields,
     effective_date: optional(z.iso.date("Enter the date the change took effect.")),
+    // When the client became VAT-registered (the COR), apart from when the firm tracks its 2550Q.
+    vat_registered_since: optional(z.iso.date("Enter the date on the COR.")),
   })
   .refine(needsEfpsGroup, efpsGroupError)
   .transform(dropUnusedGroup);
