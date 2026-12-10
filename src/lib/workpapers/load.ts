@@ -203,7 +203,7 @@ export async function loadPeriodFile(db: SupabaseClient, clientId: string, month
     journal_entries: { memo: string; reference: string | null; status: string; journal_lines: { debit: string | number }[] } | null;
   }[]).map((a) => ({
     entryId: a.entry_id, date: String(a.entry_date).slice(0, 10), memo: a.journal_entries?.memo ?? "", reference: a.journal_entries?.reference ?? null,
-    kind: a.kind, reason: a.reason, documentId: a.document_id, tickedAt: a.ticked_at, reversed: a.journal_entries?.status === "reversed",
+    kind: a.kind, reason: a.reason, documentId: a.document_id, tickedAt: a.ticked_at, reversed: a.journal_entries?.status === "reversed" || a.journal_entries?.status === "superseded",
     amount: (a.journal_entries?.journal_lines ?? []).reduce((s2, l) => s2 + c(l.debit), 0),
   }));
   const activity: MonthActivity = {

@@ -131,7 +131,8 @@ describe.skipIf(!url)("ledger: period lock and amendments", () => {
     await expect(post("2027-03-01")).rejects.toThrow(/March 2027 is locked: 2550Q Q1 2027 filed/);
     await expect(post("2027-01-31", OWNER)).rejects.toThrow(/January 2027 is locked/);
     await expect(as(STAFF, `select public.confirm_journal_entry($1)`, [marSuggestion])).rejects.toThrow(/March 2027 is locked/);
-    await expect(as(STAFF, `select public.reverse_journal_entry($1, '2027-03-31', 'wrong')`, [febEntry])).rejects.toThrow(/March 2027 is locked/);
+    // A closed month's entry is reversed only through a request the reviewer approves.
+    await expect(as(STAFF, `select public.reverse_journal_entry($1, '2027-03-31', 'wrong')`, [febEntry])).rejects.toThrow(/closed: request a reversal/);
     await expect(
       as(STAFF, `select public.save_opening_balances($1, $2)`, [
         client,
@@ -142,10 +143,84 @@ describe.skipIf(!url)("ledger: period lock and amendments", () => {
     await expect(post("2027-02-01")).rejects.toThrow(/February 2027 is locked/);
   });
 
-  it("corrects a locked month's entry by reversing it in an open month", async () => {
-    const r = (await as(STAFF, `select public.reverse_journal_entry($1, '2027-05-02', 'wrong account') as id`, [febEntry])).rows[0].id;
+  it("corrects a locked month's entry by reversing it in an open month, once the reviewer approves", async () => {
+    // Edit and Delete are for open months only.
+    await expect(as(STAFF, `select public.delete_journal_entry($1, 'wrong account')`, [febEntry])).rejects.toThrow(/February 2027 are closed: request a reversal/);
+    await expect(as(STAFF, `select public.request_entry_reversal($1, '2027-05-02', ' ')`, [febEntry])).rejects.toThrow(/reason/);
+    // Dated in the locked March: the approval cannot post it, so the reviewer rejects it with a note.
+    const march = (await as(STAFF, `select public.request_entry_reversal($1, '2027-03-31', 'wrong account') as id`, [febEntry])).rows[0].id;
+    await expect(as(STAFF, `select public.request_entry_reversal($1, '2027-05-02', 'again')`, [febEntry])).rejects.toThrow(/already waiting/);
+    await expect(as(REVIEWER, `select public.decide_entry_reversal($1, true)`, [march])).rejects.toThrow(/March 2027 is locked/);
+    await expect(as(REVIEWER, `select public.decide_entry_reversal($1, false)`, [march])).rejects.toThrow(/reason for rejecting/);
+    await as(REVIEWER, `select public.decide_entry_reversal($1, false, 'Date it in May')`, [march]);
+
+    const req = (await as(STAFF, `select public.request_entry_reversal($1, '2027-05-02', 'wrong account') as id`, [febEntry])).rows[0].id;
+    expect((await as(STAFF, `select public.entry_correction($1) as c`, [febEntry])).rows[0].c).toMatchObject({ closed: true, request: { id: req, can_decide: false, reason: "wrong account" } });
+    expect((await as(REVIEWER, `select count(*)::int as n from public.entry_reversals_to_decide() where id = $1`, [req])).rows[0].n).toBe(1);
+    // The one who asked does not approve it; nor does staff who is not the reviewer.
+    await expect(as(STAFF, `select public.decide_entry_reversal($1, true)`, [req])).rejects.toThrow(/reviewer or the Owner/);
+    expect((await db.query(`select status from public.journal_entries where id = $1`, [febEntry])).rows[0].status).toBe("posted");
+    const r = (await as(REVIEWER, `select public.decide_entry_reversal($1, true) as id`, [req])).rows[0].id;
     expect((await db.query(`select status from public.journal_entries where id = $1`, [febEntry])).rows[0].status).toBe("reversed");
     expect((await db.query(`select entry_date::text from public.journal_entries where id = $1`, [r])).rows[0].entry_date).toBe("2027-05-02");
+    expect((await db.query(`select reversal_id from public.entry_reversal_requests where id = $1`, [req])).rows[0].reversal_id).toBe(r);
+
+    // Its history: posted, asked (rejected), asked again, approved, reversed.
+    const h = (await as(STAFF, `select event, detail from public.transaction_history('entry', $1)`, [febEntry])).rows;
+    expect(h.map((x) => x.event)).toEqual(["Posted", "Reversal requested", "Reversal rejected", "Reversal requested", "Reversal approved", "Reversed"]);
+    expect(h[2].detail).toBe("Date it in May");
+    expect(h[5].detail).toMatch(/^wrong account \(dated May 2, 2027\)$/);
+  });
+
+  it("withdraws an open month's entry corrected within the month; a correction dated in a later month reverses it", async () => {
+    const rev = `select public.reverse_journal_entry($1, $2, $3) as id`;
+    const typo = await post("2027-05-03");
+    expect((await as(STAFF, rev, [typo, "2027-05-20", "Typo"])).rows[0].id).toBeNull();
+    expect((await db.query(`select status, supersede_reason from public.journal_entries where id = $1`, [typo])).rows[0]).toEqual({ status: "superseded", supersede_reason: "Typo" });
+    expect((await db.query(`select count(*)::int as n from public.journal_entries where reverses = $1`, [typo])).rows[0].n).toBe(0);
+    // A superseded entry counts nowhere: May's trial balance shows only the entry left standing.
+    const accrual = await post("2027-05-04");
+    expect((await as(STAFF, rev, [accrual, "2027-06-01", "Accrual reversed"])).rows[0].id).toBeTruthy();
+    expect((await db.query(`select status from public.journal_entries where id = $1`, [accrual])).rows[0].status).toBe("reversed");
+    const tb = (await as(STAFF, `select debit from public.trial_balance($1, '2027-05-01', '2027-05-31') where account_id = $2`, [client, acct.representation])).rows[0];
+    expect(tb.debit).toBe("100.00");
+  });
+
+  it("edits and deletes a manual entry while its month is open, with the reason; the history shows both", async () => {
+    const dup = await post("2027-05-05");
+    await expect(as(STAFF, `select public.delete_journal_entry($1, ' ')`, [dup])).rejects.toThrow(/reason/);
+    await as(STAFF, `select public.delete_journal_entry($1, 'Entered twice')`, [dup]);
+    expect((await db.query(`select status, supersede_reason from public.journal_entries where id = $1`, [dup])).rows[0]).toEqual({ status: "superseded", supersede_reason: "Deleted: Entered twice" });
+    expect((await as(STAFF, `select event, detail from public.transaction_history('entry', $1)`, [dup])).rows).toEqual([
+      { event: "Posted", detail: null },
+      { event: "Deleted", detail: "Entered twice" },
+    ]);
+
+    const wrong = await post("2027-05-06");
+    const fixed = (await as(STAFF, `select public.edit_journal_entry($1, '2027-05-07', 'Meals (corrected)', 'OR-9', $2, 'Wrong amount') as id`, [wrong, cashLines("80")])).rows[0].id;
+    expect((await db.query(`select status, replaced_by from public.journal_entries where id = $1`, [wrong])).rows[0]).toEqual({ status: "superseded", replaced_by: fixed });
+    expect((await db.query(`select status, entry_date::text, reference from public.journal_entries where id = $1`, [fixed])).rows[0]).toEqual({ status: "posted", entry_date: "2027-05-07", reference: "OR-9" });
+    const h = (await as(STAFF, `select event, detail, amount_before, amount_after from public.transaction_history('entry', $1)`, [fixed])).rows;
+    expect(h).toEqual([
+      { event: "Posted", detail: null, amount_before: null, amount_after: "100.00" },
+      { event: "Edited", detail: "Wrong amount", amount_before: "100.00", amount_after: "80.00" },
+    ]);
+    // Only a manual entry, and never into a closed month.
+    await expect(as(STAFF, `select public.edit_journal_entry($1, '2027-03-07', 'x', null, $2, 'y')`, [fixed, cashLines("80")])).rejects.toThrow(/still open/);
+    await expect(as(STAFF, `select public.request_entry_reversal($1, '2027-05-31', 'x')`, [fixed])).rejects.toThrow(/month is open: edit or delete/);
+  });
+
+  it("closes a month once a return covering it is approved by the Owner, before it is filed", async () => {
+    const april = await post("2027-04-12");
+    await setStatus("0619-E", "owner_approved");
+    // Still open for posting (the 0619-E locks only purchases with EWT at approval), but closed to Edit and Delete.
+    await expect(as(STAFF, `select public.delete_journal_entry($1, 'x')`, [april])).rejects.toThrow(/April 2027 are closed/);
+    await expect(as(STAFF, `select public.reverse_journal_entry($1, '2027-04-30', 'x')`, [april])).rejects.toThrow(/request a reversal/);
+    // The Owner's own request is approved and posted at once.
+    const req = (await as(OWNER, `select public.request_entry_reversal($1, '2027-04-30', 'Not the client''s expense') as id`, [april])).rows[0].id;
+    expect((await db.query(`select status, decided_by from public.entry_reversal_requests where id = $1`, [req])).rows[0]).toEqual({ status: "approved", decided_by: OWNER });
+    expect((await db.query(`select status from public.journal_entries where id = $1`, [april])).rows[0].status).toBe("reversed");
+    await setStatus("0619-E", "reviewed");
   });
 
   it("information returns do not lock the books", async () => {
@@ -191,6 +266,11 @@ describe.skipIf(!url)("ledger: period lock and amendments", () => {
     await as(OWNER, `select public.decide_ledger_amendment($1, true)`, [amendment]);
     const feb = await post("2027-02-10");
     expect(feb).toBeTruthy();
+    // A reopened month was filed once: a correction there shows in the books, reversed, not withdrawn.
+    await expect(as(STAFF, `select public.reverse_journal_entry($1, '2027-02-12', 'Wrong amount') as id`, [feb])).rejects.toThrow(/request a reversal/);
+    const req = (await as(STAFF, `select public.request_entry_reversal($1, '2027-02-12', 'Wrong amount') as id`, [feb])).rows[0].id;
+    expect((await as(REVIEWER, `select public.decide_entry_reversal($1, true) as id`, [req])).rows[0].id).toBeTruthy();
+    expect((await db.query(`select status from public.journal_entries where id = $1`, [feb])).rows[0].status).toBe("reversed");
     const months = (await as(STAFF, `select month::text, amendment_id from public.books_periods($1, '2027-04-30')`, [client])).rows;
     expect(months.map((m) => m.amendment_id)).toEqual([amendment, amendment, amendment, null]);
     // April (0619-E) stays locked.

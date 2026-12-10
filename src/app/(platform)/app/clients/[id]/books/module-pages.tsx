@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Badge, Card, LinkButton, Notice } from "@/components/ui";
 import { NotesPanel } from "@/components/notes/notes-panel";
 import { payslips } from "@/lib/books/actions";
+import { loadCorrection, loadHistory } from "@/lib/books/corrections";
 import { loadEntryLines, loadTaxCodes } from "@/lib/books/data";
 import { formsFor, TAX_CODE_KIND_LABELS, appliesTo, type InvoiceKind } from "@/lib/books/tax-codes";
 import { booksHref, cents, journalRows, matches, monthRange } from "@/lib/books/ui";
@@ -16,7 +17,8 @@ import { formatAmount } from "@/lib/returns/money";
 import { BooksFrame } from "./books-frame";
 import { BooksList } from "./books-list";
 import { booksContext, fmtDate, fmtMonth, type SearchParams } from "./books-context";
-import { ReverseForm } from "./forms";
+import { EntryCorrection } from "./forms";
+import { TransactionHistory } from "./transaction-history";
 import { TransactionJournal } from "./transaction-journal";
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<SearchParams> };
@@ -159,34 +161,39 @@ export async function JournalList({ params, searchParams }: Props) {
         newHref={`/app/clients/${c.id}/books/journal/new`}
         newLabel="New Journal Entry"
         search={{ action: booksHref(c.id, "journal"), q: c.q, keep: { month: c.month } }}
-        note={<>Adjustments only: invoices, receipts, payments and payslips post their own entries. A posted entry never changes; reverse it and post a new one. Every entry of every kind is in the <Link href={`/app/clients/${c.id}/books/tools#journal`} className="text-button-ghost-foreground hover:underline">ledger tools</Link>.</>}
+        note={<>Adjustments only: invoices, receipts, payments and payslips post their own entries. While the month is open, edit or delete an entry, with the reason; once a return covering it is approved by the Owner or filed, or the month is locked, ask for a reversal, which the client&apos;s reviewer approves. Every change is in the entry&apos;s history. Every entry of every kind is in the <Link href={`/app/clients/${c.id}/books/tools#journal`} className="text-button-ghost-foreground hover:underline">ledger tools</Link>.</>}
         columns={[{ label: "Date" }, { label: "Reference" }, { label: "Narration" }, { label: "Amount", align: "end" }, { label: "Status" }]}
         rows={rows.map((e) => ({
           key: e.id,
-          muted: e.status === "reversed",
+          muted: e.status === "reversed" || e.status === "superseded",
           viewHref: booksHref(c.id, "journal", c.month, {}, `/${e.id}`),
           cells: [
             <span key="d" className="whitespace-nowrap tabular-nums">{fmtDate(e.entry_date)}</span>,
             e.reference ?? "",
             <span key="m" className="text-text-primary">{e.memo}</span>,
             formatAmount(e.total),
-            e.status === "reversed" ? <Badge key="s">Reversed</Badge> : <Badge key="s" tone="done">Posted</Badge>,
+            e.status === "reversed" ? <Badge key="s">Reversed</Badge> : e.status === "superseded" ? <Badge key="s">Deleted</Badge> : <Badge key="s" tone="done">Posted</Badge>,
           ],
         }))}
-        totals={["Total", null, null, formatAmount(rows.filter((e) => e.status !== "reversed").reduce((s, e) => s + e.total, 0)), null]}
+        totals={["Total", null, null, formatAmount(rows.filter((e) => e.status === "posted").reduce((s, e) => s + e.total, 0)), null]}
         empty={c.q ? "Nothing matches the search." : `No journal entries dated in ${c.range.label}.`}
       />
     </BooksFrame>
   );
 }
 
-/** View any journal entry in Manager's Transaction Journal style, with Reverse for a manual one. */
+/** View any journal entry in Manager's Transaction Journal style, with its corrections and history. */
 export async function JournalView({ params, searchParams }: { params: Promise<{ id: string; entryId: string }>; searchParams: Promise<SearchParams> }) {
   const { entryId } = await params;
   const c = await booksContext(params, searchParams);
   const { data: e } = await c.supabase.from("journal_entries").select("id, entry_date, book, source, status, reference, memo").eq("client_id", c.id).eq("id", entryId).maybeSingle();
   if (!e) notFound();
-  const [lines, accounts] = await Promise.all([loadEntryLines(c.supabase, e.id), loadAccounts(c.supabase, c.id)]);
+  const [lines, accounts, correction, history] = await Promise.all([
+    loadEntryLines(c.supabase, e.id),
+    loadAccounts(c.supabase, c.id),
+    e.status === "posted" ? loadCorrection(c.supabase, e.id) : Promise.resolve(null),
+    loadHistory(c.supabase, "entry", e.id),
+  ]);
   const name = new Map(accounts.map((a) => [a.id, a.name]));
   const rows = journalRows(lines, { accountName: (id) => name.get(id) ?? "Account" });
   return (
@@ -199,11 +206,25 @@ export async function JournalView({ params, searchParams }: { params: Promise<{ 
         type={`${BOOKS[e.book as Book]} · ${ENTRY_SOURCES[e.source as EntrySource]}${e.reference ? ` · ${e.reference}` : ""}`}
         date={fmtDate(e.entry_date)}
         rows={rows}
-        status={e.status === "reversed" ? <Badge>Reversed</Badge> : undefined}
+        status={e.status === "reversed" ? <Badge>Reversed</Badge> : e.status === "superseded" ? <Badge>Deleted</Badge> : undefined}
       >
         <p className="text-body-regular text-text-secondary">{e.memo}</p>
-        {e.status === "posted" && e.source === "manual" && <ReverseForm clientId={c.id} entryId={e.id} minDate={e.entry_date} />}
+        {correction && e.source !== "opening" && e.source !== "reversal" && (
+          <EntryCorrection
+            clientId={c.id}
+            entryId={e.id}
+            minDate={e.entry_date}
+            closed={correction.closed}
+            pending={correction.request}
+            manual={e.source === "manual"}
+            editHref={booksHref(c.id, "journal", c.month, {}, `/${e.id}/edit`)}
+          />
+        )}
+        {correction && !correction.closed && !correction.request && e.source !== "manual" && e.source !== "opening" && e.source !== "reversal" && (
+          <p className="text-caption-1-regular text-text-tertiary">To change it, correct the invoice, receipt, payment, payroll or document it came from.</p>
+        )}
       </TransactionJournal>
+      <TransactionHistory events={history} />
       <NotesPanel clientId={c.id} anchor={{ type: "journal_entry", id: e.id, label: e.reference || e.entry_date }} path={`/app/clients/${c.id}/books/journal/${e.id}`} title="Transaction notes" />
     </BooksFrame>
   );

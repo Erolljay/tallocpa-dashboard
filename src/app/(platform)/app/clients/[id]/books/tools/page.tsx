@@ -10,7 +10,8 @@ import { OpeningChecklist } from "../opening-checklist";
 import { BooksFrame } from "../books-frame";
 import { booksMonth, booksRange } from "@/lib/books/ui";
 import { manilaToday } from "@/lib/filings/run";
-import { AmendmentDecision, AmendmentRequestForm, ArapDecision, ArapUpload, BookPicker, ConfirmAllButton, ConfirmButton, OpeningUpload, RepostRegisterButton, PermitForm, RelockForm, ReverseForm } from "../forms";
+import { AmendmentDecision, AmendmentRequestForm, ArapDecision, ArapUpload, BookPicker, ConfirmAllButton, ConfirmButton, OpeningUpload, RepostRegisterButton, PermitForm, RelockForm, ReversalDecision } from "../forms";
+import { loadReversalsToDecide } from "@/lib/books/corrections";
 
 export default function BooksToolsPage(props: PageProps<"/app/clients/[id]/books/tools">) {
   return (
@@ -63,6 +64,7 @@ async function Books({ params, searchParams }: Pick<PageProps<"/app/clients/[id]
       .in("status", ["filed", "paid", "proof_uploaded"]).gte("period_end", books.booksStart).order("period_start", { ascending: false }).limit(60),
     supabase.from("staff_assignments").select("user_id").eq("client_id", id).eq("user_id", me.userId).eq("role", "reviewer").limit(1),
   ]);
+  const toDecide = await loadReversalsToDecide(supabase, id);
   // Taxable years ended since the books started, newest first, with their closing entry if any.
   const yearEnds: string[] = [];
   for (let y = Number(todayIso.slice(0, 4)); y >= Number(books.booksStart.slice(0, 4)) - 1; y--) {
@@ -120,6 +122,25 @@ async function Books({ params, searchParams }: Pick<PageProps<"/app/clients/[id]
           <LinkButton href={`/app/clients/${id}/books/journal/new`} variant="secondary" size="sm">New journal entry</LinkButton>
         </div>
       </div>
+      {toDecide.length > 0 && (
+        <Card>
+          <h2 className="text-headline-medium text-text-primary">Reversals waiting for your approval</h2>
+          <p className="mt-1 text-body-regular text-text-secondary">These entries are in closed months. Nothing is posted until you approve; a rejection needs a note.</p>
+          <ul className="mt-3 space-y-3">
+            {toDecide.map((r) => (
+              <li key={r.id} className="space-y-1">
+                <Link href={`/app/clients/${id}/books/journal/${r.entryId}`} className="text-body-medium text-text-primary hover:underline">
+                  {fmtDate(r.entryDate)} · {r.memo} · {formatAmount(Math.round(r.amount * 100))}
+                </Link>
+                <ReversalDecision
+                  clientId={id}
+                  request={{ id: r.id, reversal_date: r.reversalDate, reason: r.reason, requested_by: r.requestedBy, requested_at: r.requestedAt, can_decide: true }}
+                />
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
       <div className="space-y-6">
         {suggested.length > 0 && (
           <Card title="Suggested entries to confirm" actions={<ConfirmAllButton clientId={id} count={suggested.length} />}>
@@ -415,6 +436,7 @@ async function Books({ params, searchParams }: Pick<PageProps<"/app/clients/[id]
                         <span className="text-caption-1-regular text-text-tertiary">{BOOKS[e.book]} · {ENTRY_SOURCES[e.source]}</span>
                         <span className="tabular-nums text-text-primary">{formatAmount(total)}</span>
                         {e.status === "reversed" && <Badge tone="neutral">Reversed</Badge>}
+                        {e.status === "superseded" && <Badge tone="neutral">Deleted</Badge>}
                       </summary>
                       <table className="mt-2 w-full text-body-regular">
                         <tbody>
@@ -430,8 +452,12 @@ async function Books({ params, searchParams }: Pick<PageProps<"/app/clients/[id]
                           ))}
                         </tbody>
                       </table>
-                      {e.status === "posted" && e.source !== "opening" && (
-                        <div className="mt-2"><ReverseForm clientId={id} entryId={e.id} minDate={e.date} /></div>
+                      {e.status !== "suggested" && e.source !== "opening" && (
+                        <div className="mt-2">
+                          <Link href={`/app/clients/${id}/books/journal/${e.id}`} className="text-caption-1-regular text-text-secondary hover:underline">
+                            {e.status === "posted" ? "Edit, delete or reverse · history" : "History"}
+                          </Link>
+                        </div>
                       )}
                     </details>
                   </li>
@@ -440,7 +466,7 @@ async function Books({ params, searchParams }: Pick<PageProps<"/app/clients/[id]
             </ul>
           )}
           <p className="mt-4 text-caption-1-regular text-text-tertiary">
-            Posted entries never change; correct one by reversing it and posting a new entry. <Link href={`/app/clients/${id}/books/journal/new`} className="hover:underline">New journal entry</Link>
+            In an open month, edit or delete an entry with the reason; in a closed month, ask for a reversal for the client&apos;s reviewer to approve. <Link href={`/app/clients/${id}/books/journal/new`} className="hover:underline">New journal entry</Link>
           </p>
         </Card>
       </div>

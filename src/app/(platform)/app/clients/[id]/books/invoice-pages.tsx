@@ -13,6 +13,8 @@ import { booksContext, fmtDate, one, type SearchParams } from "./books-context";
 import { InvoiceForm, type InvoiceFormValue } from "./invoice-form";
 import { TransactionJournal } from "./transaction-journal";
 import { VoidForm } from "./void-form";
+import { TransactionHistory } from "./transaction-history";
+import { loadCorrection, loadHistory } from "@/lib/books/corrections";
 
 type Kind = "sales" | "purchase";
 
@@ -108,6 +110,11 @@ export async function InvoiceView({ kind, params, searchParams }: { kind: Kind; 
     loadTaxCodes(c.supabase),
     loadInvoiceWithholdings(c.supabase, inv.id),
   ]);
+  const [correction, history, entryStatus] = await Promise.all([
+    inv.voided_at ? Promise.resolve(null) : loadCorrection(c.supabase, inv.journal_entry_id),
+    loadHistory(c.supabase, "invoice", inv.id),
+    inv.journal_entry_id ? c.supabase.from("journal_entries").select("status").eq("id", inv.journal_entry_id).maybeSingle().then((r) => r.data?.status as string | undefined) : Promise.resolve(undefined),
+  ]);
   const byOpenItem = await loadInvoicesByOpenItem(c.supabase, c.id, entry.map((l) => l.openItemId).filter(Boolean) as string[]);
   const accountName = new Map(accounts.map((a) => [a.id, a.name]));
   const codeName = new Map(codes.map((t) => [t.id, t.name]));
@@ -119,7 +126,7 @@ export async function InvoiceView({ kind, params, searchParams }: { kind: Kind; 
     date,
   });
   const st = invoiceStatus({ balanceDue: inv.balance_due, issueDate: inv.issue_date, dueDate: inv.due_date, voided: Boolean(inv.voided_at) }, c.today);
-  const editable = !inv.voided_at && !inv.document_id && !inv.legacy;
+  const editable = !inv.voided_at && !inv.document_id && !inv.legacy && !correction?.closed && !correction?.request;
 
   return (
     <BooksFrame range={c.range} supabase={c.supabase} clientId={c.id} clientName={c.client.name} booksStart={c.books.booksStart} month={c.month} active={k.module} sub={`/${inv.id}`}>
@@ -149,7 +156,7 @@ export async function InvoiceView({ kind, params, searchParams }: { kind: Kind; 
           )}
           {inv.description && (<><dt className="text-text-tertiary">Description</dt><dd className="text-text-primary">{inv.description}</dd></>)}
         </dl>
-        {inv.voided_at && <Notice tone="blocked">Void: {inv.void_reason}. Its entry was reversed.</Notice>}
+        {inv.voided_at && <Notice tone="blocked">{entryStatus === "superseded" ? `Deleted: ${inv.void_reason}. Its entry is out of the books.` : `Void: ${inv.void_reason}. Its entry was reversed.`}</Notice>}
         {inv.document_id && !inv.voided_at && (
           <Notice tone="waiting">
             Posted from an approved document. To correct or void it, open the source document in the Inbox and approve it again or take it back; the Books follow.{" "}
@@ -157,8 +164,11 @@ export async function InvoiceView({ kind, params, searchParams }: { kind: Kind; 
           </Notice>
         )}
         {inv.legacy && !inv.document_id && !inv.voided_at && <p className="text-caption-1-regular text-text-tertiary">Came across from the register: void it and enter it again to change it.</p>}
-        {!inv.voided_at && !inv.document_id && <VoidForm clientId={c.id} target={{ invoiceId: inv.id, kind }} />}
+        {!inv.voided_at && !inv.document_id && (
+          <VoidForm clientId={c.id} target={{ invoiceId: inv.id, kind }} entryId={inv.journal_entry_id} minDate={inv.issue_date} closed={correction?.closed} pending={correction?.request} />
+        )}
       </TransactionJournal>
+      <TransactionHistory events={history} />
     </BooksFrame>
   );
 }

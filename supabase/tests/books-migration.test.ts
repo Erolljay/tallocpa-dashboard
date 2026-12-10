@@ -141,11 +141,12 @@ describe.skipIf(!url)("books: moving the approved documents across", () => {
     expect((await db.query(`select * from private.migrate_documents_to_books($1)`, [client])).rows).toEqual([]);
   });
 
-  it("voids a moved cash sale and its receipt together by reversing the one old entry", async () => {
+  it("voids a moved cash sale and its receipt together by withdrawing the one old entry (its month is open)", async () => {
     const before = await totals();
     await as(`select public.unpost_document_from_books($1, 'Wrong customer')`, [doc.cashSale]);
     expect((await db.query(`select count(*)::int as n from public.book_settlements where document_id = $1 and voided_at is null`, [doc.cashSale])).rows[0].n).toBe(0);
-    expect((await db.query(`select status from public.journal_entries where document_id = $1`, [doc.cashSale])).rows[0].status).toBe("reversed");
+    expect((await db.query(`select status from public.journal_entries where document_id = $1`, [doc.cashSale])).rows[0].status).toBe("superseded");
+    expect((await db.query(`select count(*)::int as n from public.journal_entries r join public.journal_entries o on o.id = r.reverses where o.document_id = $1`, [doc.cashSale])).rows[0].n).toBe(0);
     const after = await totals();
     expect(before["4010"]).toBe("-30000.00");
     expect(after["4010"]).toBe("-20000.00");
@@ -187,7 +188,8 @@ describe.skipIf(!url)("books: moving the approved documents across", () => {
     expect((await db.query(`select book from public.journal_entries where id = $1`, [inv.journal_entry_id])).rows[0].book).toBe("purchases");
     const pay = (await db.query(`select s.*, e.book from public.book_settlements s join public.journal_entries e on e.id = s.journal_entry_id where s.document_id = $1 and s.voided_at is null`, [d])).rows[0];
     expect(pay).toMatchObject({ kind: "payment", legacy: false, amount: "2220.00", cash_account_id: acct.cash_on_hand, book: "cash_disbursements" });
-    expect((await db.query(`select status from public.journal_entries where id = $1`, [old])).rows[0].status).toBe("reversed");
+    // The month is open, so the old register entry is withdrawn rather than reversed.
+    expect((await db.query(`select status from public.journal_entries where id = $1`, [old])).rows[0].status).toBe("superseded");
     expect((await db.query(`select balance_due from public.book_invoice_list where id = $1`, [inv.id])).rows[0].balance_due).toBe("0.00");
     // Every account keeps its total (AP nets to zero).
     const after = await totals();

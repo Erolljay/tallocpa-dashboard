@@ -295,16 +295,18 @@ describe.skipIf(!url)("books transactions", () => {
       await expect(as(STAFF, `select public.void_book_settlement($1, '')`, [pay])).rejects.toThrow(/reason/);
       await as(STAFF, `select public.void_book_settlement($1, 'Wrong account')`, [pay]);
       expect((await invoice(rent)).balance_due).toBe("48150.00");
-      expect((await entry(e)).status).toBe("reversed");
+      // March is open: the payment's entry is withdrawn, not reversed.
+      expect((await entry(e)).status).toBe("superseded");
     });
 
-    it("edits an invoice by reversing its entry and posting a new one", async () => {
+    it("edits an invoice in an open month by withdrawing its entry and posting a new one", async () => {
       const before = (await invoice(rent)).journal_entry_id;
       await saveInvoice({ id: rent, kind: "purchase", party_id: party[LANDLORD], reference: "BILL-3", issue_date: "2026-03-01", lines: [{ account_id: acct.rent, amount: "40000", tax_code_id: code["IVAT12-S"] }] });
       const inv = await invoice(rent);
       expect(inv.id).toBe(rent);
       expect(inv.journal_entry_id).not.toBe(before);
-      expect((await entry(before)).status).toBe("reversed");
+      expect((await entry(before)).status).toBe("superseded");
+      expect((await db.query(`select count(*)::int as n from public.journal_entries where reverses = $1`, [before])).rows[0].n).toBe(0);
       expect(inv).toMatchObject({ total: "44800.00", withholding: "0.00", balance_due: "44800.00" });
     });
 
@@ -320,6 +322,40 @@ describe.skipIf(!url)("books transactions", () => {
       expect((await invoice(sale)).balance_due).toBe("0.00");
       // The receivable is closed (kept, at zero, for the reversed receipt that pointed at it).
       expect((await db.query(`select coalesce(sum(balance), 0)::text as b from public.open_items o join public.journal_entries e on e.id = o.source_entry_id where e.id = (select journal_entry_id from public.book_invoices where id = $1)`, [sale])).rows[0].b).toBe("0.00");
+    });
+
+    it("tells a deleted invoice's history: posted, then deleted with the reason", async () => {
+      const h = (await as(STAFF, `select event, detail from public.transaction_history('invoice', $1)`, [sale])).rows;
+      expect(h[0].event).toBe("Posted");
+      expect(h.at(-1)).toEqual({ event: "Deleted", detail: "Cancelled" });
+    });
+
+    it("closes the month once its return is approved by the Owner: a void then waits for the reviewer", async () => {
+      const si = await saveInvoice({ kind: "sales", party_id: party[CUSTOMER], reference: "SI-0009", issue_date: "2026-03-25", lines: [{ account_id: acct.sales, amount: "1000", tax_code_id: code.OVAT12 }] });
+      const e = (await invoice(si)).journal_entry_id;
+      const ob = (await db.query(`select id from public.obligations where client_id = $1 and form = '2550Q'`, [client])).rows[0].id;
+      const f = (await db.query(
+        `insert into public.filing_instances (obligation_id, client_id, form, period_label, period_start, period_end, rule_id, statutory_due_date, due_date, status)
+         values ($1, $2, '2550Q', 'Q1 2026', '2026-01-01', '2026-03-31', '2550Q', '2026-04-25', '2026-04-25', 'owner_approved') returning id`,
+        [ob, client],
+      )).rows[0].id;
+      await expect(as(STAFF, `select public.void_book_invoice($1, 'Cancelled')`, [si])).rejects.toThrow(/closed: request a reversal/);
+      await expect(saveInvoice({ id: si, kind: "sales", party_id: party[CUSTOMER], reference: "SI-0009", issue_date: "2026-03-25", lines: [{ account_id: acct.sales, amount: "900", tax_code_id: code.OVAT12 }] })).rejects.toThrow(/closed: request a reversal/);
+      expect((await entry(e)).status).toBe("posted");
+
+      await db.query(`insert into public.staff_assignments (client_id, user_id, role) values ($1, $2, 'reviewer')`, [client, OTHER]);
+      const req = (await as(STAFF, `select public.request_entry_reversal($1, '2026-04-02', 'Cancelled by the customer') as id`, [e])).rows[0].id;
+      await as(OTHER, `select public.decide_entry_reversal($1, true)`, [req]);
+      const inv = await invoice(si);
+      expect(inv.voided_at).not.toBeNull();
+      expect((await entry(e)).status).toBe("reversed");
+      const rev = (await db.query(`select entry_date::text, reversal.id from public.journal_entries reversal where reverses = $1`, [e])).rows[0];
+      expect(rev.entry_date).toBe("2026-04-02");
+      expect((await as(STAFF, `select event from public.transaction_history('invoice', $1)`, [si])).rows.map((r) => r.event)).toEqual([
+        "Posted", "Reversal requested", "Reversal approved", "Reversed",
+      ]);
+      await db.query(`delete from public.staff_assignments where client_id = $1 and user_id = $2 and role = 'reviewer'`, [client, OTHER]);
+      await db.query(`delete from public.filing_instances where id = $1`, [f]);
     });
 
     it("leaves every entry balanced", async () => {

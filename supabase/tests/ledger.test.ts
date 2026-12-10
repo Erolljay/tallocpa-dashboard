@@ -179,8 +179,17 @@ describe.skipIf(!url)("ledger database", () => {
     const rev = `select public.reverse_journal_entry($1, $2, $3) as id`;
     await expect(asCommit(STAFF, rev, [opening, "2027-01-20", "x"])).rejects.toThrow(/importing them again/);
     await expect(asCommit(STAFF, rev, [id, "2027-01-10", "x"])).rejects.toThrow(/before the entry/);
-    const r = (await asCommit(STAFF, rev, [id, "2027-01-20", "Wrong month"])).rows[0].id;
-    await expect(asCommit(STAFF, rev, [id, "2027-01-21", "again"])).rejects.toThrow(/Only a posted entry/);
+    // In its own month, still open: the entry is withdrawn (superseded), with no reversal.
+    await as(STAFF, async () => {
+      expect((await db.query(rev, [id, "2027-01-20", "Wrong amount"])).rows[0].id).toBeNull();
+      const e = (await db.query(`select status, supersede_reason, superseded_by from public.journal_entries where id = $1`, [id])).rows[0];
+      expect(e).toEqual({ status: "superseded", supersede_reason: "Wrong amount", superseded_by: STAFF });
+      expect((await db.query(`select count(*)::int as n from public.journal_entries where reverses = $1`, [id])).rows[0].n).toBe(0);
+      await expect(db.query(rev, [id, "2027-01-21", "again"])).rejects.toThrow(/Only a posted entry/);
+    });
+    // Dated in a later month: a real reversal, as before.
+    const r = (await asCommit(STAFF, rev, [id, "2027-02-01", "Wrong month"])).rows[0].id;
+    await expect(asCommit(STAFF, rev, [id, "2027-02-02", "again"])).rejects.toThrow(/Only a posted entry/);
     const lines = (await db.query(`select account_id, debit, credit from public.journal_lines where entry_id = $1 order by line_no`, [r])).rows;
     expect(lines).toEqual([
       { account_id: acct.rent, debit: "0.00", credit: "1000.00" },
@@ -192,7 +201,8 @@ describe.skipIf(!url)("ledger database", () => {
   it("computes the trial balance for a period", async () => {
     const rows = await as(STAFF, async () => (await db.query(`select code, opening, debit, credit, closing from public.trial_balance($1, '2027-01-01', '2027-01-31') where closing <> 0 or debit <> 0 or credit <> 0`, [clientA])).rows);
     const cash = rows.find((r) => r.code === "1010");
-    expect(cash).toEqual({ code: "1010", opening: "100000.00", debit: "1000.00", credit: "1000.00", closing: "100000.00" });
+    // The rent was reversed on Feb 1, so January shows it paid.
+    expect(cash).toEqual({ code: "1010", opening: "100000.00", debit: "0.00", credit: "1000.00", closing: "99000.00" });
     const total = rows.reduce((s, r) => s + Number(r.closing), 0);
     expect(total).toBe(0);
   });
@@ -204,9 +214,13 @@ describe.skipIf(!url)("ledger database", () => {
     ]);
     const income = (from: string, to: string, user = STAFF) =>
       as(user, async () => (await db.query(`select code, bir_line, net from public.ledger_income($1, $2, $3)`, [clientA, from, to])).rows);
-    // January: rent posted and reversed nets to nil; February: the fees.
-    expect(await income("2027-01-01", "2027-01-31")).toEqual([{ code: expect.any(String), bir_line: "ded_rental", net: "0.00" }]);
-    expect(await income("2027-02-01", "2027-02-28")).toEqual([{ code: expect.any(String), bir_line: "sales", net: "-5000.00" }]);
+    // January: the rent; February: its reversal and the fees.
+    expect(await income("2027-01-01", "2027-01-31")).toEqual([{ code: expect.any(String), bir_line: "ded_rental", net: "1000.00" }]);
+    expect(await income("2027-02-01", "2027-02-28")).toEqual(expect.arrayContaining([
+      { code: expect.any(String), bir_line: "sales", net: "-5000.00" },
+      { code: expect.any(String), bir_line: "ded_rental", net: "-1000.00" },
+    ]));
+    expect(await income("2027-01-01", "2027-02-28")).toEqual(expect.arrayContaining([{ code: expect.any(String), bir_line: "ded_rental", net: "0.00" }]));
     expect(await income("2026-01-01", "2026-12-31")).toEqual([]);
     expect(await income("2027-01-01", "2027-12-31", CLIENT_USER)).toEqual([]);
   });

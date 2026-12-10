@@ -1,8 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState, useMemo, useState } from "react";
 import { PickInput } from "@/components/books/pick";
 import { Button, Field, Input, Notice, Select, Textarea } from "@/components/ui";
+import type { PendingReversal } from "@/lib/books/corrections";
 import { BIR_LINES } from "@/lib/ledger/bir-lines";
 import { CASH_FLOW_CLASSES, defaultCashFlow } from "@/lib/ledger/cash-flow";
 import { FS_LINES } from "@/lib/ledger/fs-lines";
@@ -29,7 +31,10 @@ import {
   postEntryAction,
   changeBooksStartAction,
   previewOpeningAction,
-  reverseEntryAction,
+  decideReversalAction,
+  deleteEntryAction,
+  editEntryAction,
+  requestReversalAction,
   saveAccountAction,
   saveOpeningAction,
   setupBooksAction,
@@ -195,11 +200,23 @@ const ADJUSTMENT_KINDS = {
   other: "Other",
 } as const;
 
-export function EntryForm({ clientId, accounts, minDate, documents = [] }: { clientId: string; accounts: LedgerAccount[]; minDate: string; documents?: { id: string; label: string }[] }) {
-  const [state, action, pending] = useActionState(postEntryAction.bind(null, clientId), {} as FormState);
+/** A manual entry being edited in its open month: its figures fill the form. */
+export type EditedEntry = {
+  id: string;
+  date: string;
+  memo: string;
+  reference: string | null;
+  lines: { account_id: string; description: string | null; debit: string; credit: string }[];
+};
+
+export function EntryForm({ clientId, accounts, minDate, documents = [], editing }: { clientId: string; accounts: LedgerAccount[]; minDate: string; documents?: { id: string; label: string }[]; editing?: EditedEntry }) {
+  const [state, action, pending] = useActionState(editing ? editEntryAction.bind(null, clientId, editing.id) : postEntryAction.bind(null, clientId), {} as FormState);
   const [adjustment, setAdjustment] = useState(false);
-  const [rows, setRows] = useState(4);
-  const [amounts, setAmounts] = useState<Record<string, string>>({});
+  const [rows, setRows] = useState(Math.max(4, editing?.lines.length ?? 0));
+  const [amounts, setAmounts] = useState<Record<string, string>>(() =>
+    Object.fromEntries((editing?.lines ?? []).flatMap((l, i) => [[`debit_${i}`, Number(l.debit) ? l.debit : ""], [`credit_${i}`, Number(l.credit) ? l.credit : ""]])),
+  );
+  const line = (i: number) => editing?.lines[i];
   const e = state.fieldErrors ?? {};
   const totals = useMemo(() => {
     let dr = 0;
@@ -216,11 +233,16 @@ export function EntryForm({ clientId, accounts, minDate, documents = [] }: { cli
     <form action={action} className="space-y-4">
       <input type="hidden" name="rows" value={rows} />
       <div className="grid gap-3 sm:grid-cols-[10rem_1fr_12rem]">
-        <Field label="Date" htmlFor="date" error={e.date}><Input id="date" name="date" type="date" min={minDate} required /></Field>
-        <Field label="Explanation" htmlFor="memo" error={e.memo}><Input id="memo" name="memo" required placeholder="e.g. Depreciation for January 2027" /></Field>
-        <Field label="Reference" htmlFor="reference"><Input id="reference" name="reference" placeholder="JV-0001" /></Field>
+        <Field label="Date" htmlFor="date" error={e.date}><Input id="date" name="date" type="date" min={minDate} required defaultValue={editing?.date} /></Field>
+        <Field label="Explanation" htmlFor="memo" error={e.memo}><Input id="memo" name="memo" required placeholder="e.g. Depreciation for January 2027" defaultValue={editing?.memo} /></Field>
+        <Field label="Reference" htmlFor="reference"><Input id="reference" name="reference" placeholder="JV-0001" defaultValue={editing?.reference ?? undefined} /></Field>
       </div>
-      <div className="space-y-3 rounded-2xl bg-background-secondary-default p-3">
+      {editing && (
+        <Field label="Reason for the edit" htmlFor="reason" error={e.reason} hint="Kept in the entry's history. An adjustment keeps its kind, reason and support.">
+          <Input id="reason" name="reason" required placeholder="e.g. Wrong account: representation, not supplies" />
+        </Field>
+      )}
+      {!editing && <div className="space-y-3 rounded-2xl bg-background-secondary-default p-3">
         <label className="flex items-center gap-2 text-body-medium text-text-primary">
           <input type="checkbox" name="is_adjustment" checked={adjustment} onChange={(x) => setAdjustment(x.target.checked)} className="size-4 accent-accent-600" />
           This is an adjustment (the reviewer ticks it in the workpapers)
@@ -244,19 +266,19 @@ export function EntryForm({ clientId, accounts, minDate, documents = [] }: { cli
             </Field>
           </div>
         )}
-      </div>
+      </div>}
       <div className="space-y-3">
         {Array.from({ length: rows }, (_, i) => (
           <div key={i} className="grid gap-2 sm:grid-cols-[1.6fr_1fr_8rem_8rem]">
             <Field label={i === 0 ? "Account" : ""} htmlFor={`account_${i}`} error={e[`account_${i}`]}>
-              <PickInput id={`account_${i}`} ariaLabel={`Line ${i + 1} account`} name={`account_${i}`} defaultValue={null} options={accountOptions} noneLabel="—" />
+              <PickInput id={`account_${i}`} ariaLabel={`Line ${i + 1} account`} name={`account_${i}`} defaultValue={line(i)?.account_id ?? null} options={accountOptions} noneLabel="—" />
             </Field>
-            <Field label={i === 0 ? "Line description" : ""} htmlFor={`description_${i}`}><Input id={`description_${i}`} name={`description_${i}`} /></Field>
+            <Field label={i === 0 ? "Line description" : ""} htmlFor={`description_${i}`}><Input id={`description_${i}`} name={`description_${i}`} defaultValue={line(i)?.description ?? undefined} /></Field>
             <Field label={i === 0 ? "Debit" : ""} htmlFor={`debit_${i}`} error={e[`debit_${i}`]}>
-              <Input id={`debit_${i}`} name={`debit_${i}`} inputMode="decimal" className="text-end tabular-nums" onChange={(x) => setAmounts((s) => ({ ...s, [`debit_${i}`]: x.target.value }))} />
+              <Input id={`debit_${i}`} name={`debit_${i}`} defaultValue={amounts[`debit_${i}`]} inputMode="decimal" className="text-end tabular-nums" onChange={(x) => setAmounts((s) => ({ ...s, [`debit_${i}`]: x.target.value }))} />
             </Field>
             <Field label={i === 0 ? "Credit" : ""} htmlFor={`credit_${i}`} error={e[`credit_${i}`]}>
-              <Input id={`credit_${i}`} name={`credit_${i}`} inputMode="decimal" className="text-end tabular-nums" onChange={(x) => setAmounts((s) => ({ ...s, [`credit_${i}`]: x.target.value }))} />
+              <Input id={`credit_${i}`} name={`credit_${i}`} defaultValue={amounts[`credit_${i}`]} inputMode="decimal" className="text-end tabular-nums" onChange={(x) => setAmounts((s) => ({ ...s, [`credit_${i}`]: x.target.value }))} />
             </Field>
           </div>
         ))}
@@ -269,23 +291,94 @@ export function EntryForm({ clientId, accounts, minDate, documents = [] }: { cli
         </p>
       </div>
       {state.error && <Notice tone="blocked">{state.error}</Notice>}
-      <Button type="submit" disabled={pending || totals.dr === 0 || totals.dr !== totals.cr}>{pending ? "Posting…" : adjustment ? "Post adjustment" : "Post entry"}</Button>
+      <Button type="submit" disabled={pending || totals.dr === 0 || totals.dr !== totals.cr}>{pending ? (editing ? "Saving…" : "Posting…") : editing ? "Save the edit" : adjustment ? "Post adjustment" : "Post entry"}</Button>
     </form>
   );
 }
 
-export function ReverseForm({ clientId, entryId, minDate }: { clientId: string; entryId: string; minDate: string }) {
-  const [state, action, pending] = useActionState(reverseEntryAction.bind(null, clientId, entryId), {} as FormState);
+
+/**
+ * How a posted entry is corrected. In an open month: Edit (a manual entry) and Delete,
+ * each with the reason. In a closed month: Request reversal (date and reason) for the
+ * client's reviewer to approve; the reviewer approves or rejects it here.
+ */
+export function EntryCorrection({ clientId, entryId, minDate, closed, pending, editHref, manual }: {
+  clientId: string; entryId: string; minDate: string; closed: boolean; pending: PendingReversal | null; editHref?: string; manual: boolean;
+}) {
+  if (pending) return <ReversalDecision clientId={clientId} request={pending} />;
+  if (closed) return <RequestReversalForm clientId={clientId} entryId={entryId} minDate={minDate} />;
+  if (!manual) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {editHref && <Link href={editHref} className="text-caption-1-regular text-text-secondary hover:underline">Edit</Link>}
+      <DeleteEntryForm clientId={clientId} entryId={entryId} />
+    </div>
+  );
+}
+
+function DeleteEntryForm({ clientId, entryId }: { clientId: string; entryId: string }) {
+  const [state, action, pending] = useActionState(deleteEntryAction.bind(null, clientId, entryId), {} as FormState);
   const [open, setOpen] = useState(false);
-  if (state.ok) return <span className="text-caption-1-regular text-text-secondary">Reversed</span>;
-  if (!open) return <button type="button" onClick={() => setOpen(true)} className="text-caption-1-regular text-text-secondary hover:underline">Reverse</button>;
+  if (state.ok) return <span className="text-caption-1-regular text-text-secondary">{state.ok}</span>;
+  if (!open) return <button type="button" onClick={() => setOpen(true)} className="text-caption-1-regular text-text-secondary hover:underline">Delete</button>;
+  return (
+    <form action={action} className="flex flex-wrap items-end gap-2">
+      <Input name="reason" required placeholder="Why it is deleted, e.g. entered twice" aria-label="Reason" className="w-64" />
+      <Button type="submit" size="sm" variant="danger" disabled={pending}>{pending ? "…" : "Delete"}</Button>
+      <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
+      {state.error && <span className="text-caption-1-regular text-text-error-primary">{state.error}</span>}
+    </form>
+  );
+}
+
+export function RequestReversalForm({ clientId, entryId, minDate }: { clientId: string; entryId: string; minDate: string }) {
+  const [state, action, pending] = useActionState(requestReversalAction.bind(null, clientId, entryId), {} as FormState);
+  const [open, setOpen] = useState(false);
+  if (state.ok) return <span className="text-caption-1-regular text-text-secondary">{state.ok}</span>;
+  if (!open) {
+    return (
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-caption-1-regular text-text-tertiary">The books of this month are closed.</span>
+        <button type="button" onClick={() => setOpen(true)} className="text-caption-1-regular text-text-secondary hover:underline">Request reversal</button>
+      </div>
+    );
+  }
   return (
     <form action={action} className="flex flex-wrap items-end gap-2">
       <Input name="date" type="date" min={minDate} defaultValue={minDate} required aria-label="Reversal date" className="w-40" />
-      <Input name="reason" required placeholder="Reason" aria-label="Reason" className="w-56" />
-      <Button type="submit" size="sm" variant="secondary" disabled={pending}>{pending ? "…" : "Reverse"}</Button>
-      {state.error && <span className="text-caption-1-regular text-text-error-primary">{state.error}</span>}
+      <Input name="reason" required placeholder="Reason, for the reviewer" aria-label="Reason" className="w-64" />
+      <Button type="submit" size="sm" variant="secondary" disabled={pending}>{pending ? "…" : "Send to the reviewer"}</Button>
+      <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
+      <p className="w-full text-caption-1-regular text-text-tertiary">Date it in a month that is still open. Nothing is posted until the client&apos;s reviewer approves.</p>
+      {state.error && <span className="w-full text-caption-1-regular text-text-error-primary">{state.error}</span>}
     </form>
+  );
+}
+
+export function ReversalDecision({ clientId, request }: { clientId: string; request: PendingReversal }) {
+  const [approved, approve, approving] = useActionState(decideReversalAction.bind(null, clientId, request.id, true), {} as FormState);
+  const [rejected, reject, rejecting] = useActionState(decideReversalAction.bind(null, clientId, request.id, false), {} as FormState);
+  const done = approved.ok ?? rejected.ok;
+  return (
+    <div className="space-y-2 rounded-2xl bg-background-secondary-default p-3">
+      <p className="text-body-regular text-text-primary">
+        Reversal requested{request.requested_by ? ` by ${request.requested_by}` : ""}, dated {request.reversal_date}: {request.reason}
+      </p>
+      {done ? (
+        <p className="text-caption-1-regular text-text-secondary">{done}</p>
+      ) : request.can_decide ? (
+        <div className="flex flex-wrap items-end gap-2">
+          <form action={approve}><Button type="submit" size="sm" disabled={approving || rejecting}>{approving ? "…" : "Approve and post"}</Button></form>
+          <form action={reject} className="flex flex-wrap items-end gap-2">
+            <Input name="note" placeholder="Why it is rejected" aria-label="Reason for rejecting" className="w-56" />
+            <Button type="submit" size="sm" variant="secondary" disabled={approving || rejecting}>{rejecting ? "…" : "Reject"}</Button>
+          </form>
+          {(approved.error ?? rejected.error) && <span className="w-full text-caption-1-regular text-text-error-primary">{approved.error ?? rejected.error}</span>}
+        </div>
+      ) : (
+        <p className="text-caption-1-regular text-text-tertiary">Waiting for the client&apos;s reviewer.</p>
+      )}
+    </div>
   );
 }
 

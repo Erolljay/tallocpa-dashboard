@@ -68,7 +68,7 @@ export async function saveInvoiceAction(clientId: string, invoice: InvoiceInput)
 export async function voidInvoiceAction(clientId: string, invoiceId: string, kind: "sales" | "purchase", _: TxState, form: FormData): Promise<TxState> {
   await booksAccess(clientId);
   const reason = String(form.get("reason") ?? "").trim();
-  if (!reason) return { error: "Give the reason for voiding it." };
+  if (!reason) return { error: "Give the reason for deleting it." };
   try {
     await voidInvoice(invoiceId, reason);
   } catch (e) {
@@ -110,7 +110,7 @@ export async function saveSettlementAction(clientId: string, settlement: Settlem
 export async function voidSettlementAction(clientId: string, settlementId: string, kind: "receipt" | "payment", _: TxState, form: FormData): Promise<TxState> {
   await booksAccess(clientId);
   const reason = String(form.get("reason") ?? "").trim();
-  if (!reason) return { error: "Give the reason for voiding it." };
+  if (!reason) return { error: "Give the reason for deleting it." };
   try {
     await voidSettlement(settlementId, reason);
   } catch (e) {

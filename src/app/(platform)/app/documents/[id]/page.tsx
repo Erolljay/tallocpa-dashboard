@@ -583,7 +583,7 @@ async function loadBooking(
     cashAccounts: (accounts ?? []).filter((a) => a.active && (a.control === "cash" || a.control === "bank")).map((a) => ({ id: a.id, label: `${a.code} · ${a.name}` })),
     accountId,
     source,
-    entry: entries?.[0] ? { status: entries[0].status as "suggested" | "posted" | "reversed" } : null,
+    entry: entries?.[0] ? { status: entries[0].status as "suggested" | "posted" | "reversed" | "superseded" } : null,
     terms: doc.doc_type === "sales_invoice" || doc.doc_type === "purchase_receipt",
     booksHref: `/app/clients/${doc.client_id}/books`,
     invoiceKind,
