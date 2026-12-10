@@ -32,4 +32,22 @@ describe("quarterMonths", () => {
     expect(of("ewt_return")).toMatchObject({ state: "done" });
     expect(of("payroll_return")).toMatchObject({ label: "Withholding tax on payroll (1601-C): being prepared", state: "waiting" });
   });
+  it("shows what the client confirmed: all sent, or none this month", () => {
+    const m = quarterMonths({
+      ...base,
+      documents: [{ document_month: "2027-01-01", doc_type: "sales_invoice", status: "received" }],
+      payroll: [],
+      filings: [],
+      confirmations: [
+        { period: "2027-01-01", stream: "sales", none: false },
+        { period: "2027-01-01", stream: "payroll", none: true },
+        { period: "2027-02-01", stream: "purchases", none: true },
+      ],
+    });
+    const of = (i: number, k: string) => m[i].lines.find((l) => l.key === k);
+    expect(of(0, "sales")).toMatchObject({ state: "waiting", detail: "You confirmed all sent · 0 checked into your books" });
+    expect(of(0, "payroll")).toEqual({ key: "payroll", label: "Payroll: none this month", state: "done", detail: "You told us there was none" });
+    expect(of(0, "purchases")).toMatchObject({ label: "Purchases and expenses: nothing sent yet", state: "missing" });
+    expect(of(1, "purchases")).toMatchObject({ label: "Purchases and expenses: none this month", state: "done" });
+  });
 });

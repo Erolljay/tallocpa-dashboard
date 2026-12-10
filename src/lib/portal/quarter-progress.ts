@@ -41,6 +41,23 @@ function sent(label: MonthLine["key"], name: string, docs: { status: string }[])
   };
 }
 
+/** A kind the client confirmed for a month: all sent, or none (stream confirmations). */
+export interface StreamConfirmation {
+  period: string;
+  stream: "sales" | "purchases" | "payroll";
+  none: boolean;
+}
+
+/**
+ * Applies the client's own word to a line: "none this month" is done; "all sent" says so.
+ * A confirmed kind with nothing sent can only be none (a month confirmed whole).
+ */
+function withConfirmation(line: MonthLine, name: string, c: StreamConfirmation | undefined): MonthLine {
+  if (!c) return line;
+  if (line.state === "missing") return { key: line.key, label: `${name}: none this month`, state: "done", detail: "You told us there was none" };
+  return { ...line, detail: line.detail ? `You confirmed all sent · ${line.detail}` : "You confirmed all sent" };
+}
+
 export function quarterMonths(input: {
   quarter: { start: string; end: string };
   today: string;
@@ -48,6 +65,8 @@ export function quarterMonths(input: {
   documents: { document_month: string; doc_type: string; status: string }[];
   payroll: { pay_month: string; status: string }[];
   filings: { form: string; period_end: string; status: string }[];
+  /** Kinds the client confirmed, one by one. */
+  confirmations?: StreamConfirmation[];
 }): QuarterMonth[] {
   const { quarter, today } = input;
   return [0, 1, 2].map((i) => {
@@ -56,12 +75,14 @@ export function quarterMonths(input: {
     const payroll = input.payroll.filter((p) => p.pay_month.slice(0, 7) === month.slice(0, 7));
     const payrollDocs = of(["payroll"]);
     const filing = (form: string) => input.filings.find((f) => f.form === form && f.period_end.slice(0, 7) === month.slice(0, 7));
+    const confirmed = (stream: StreamConfirmation["stream"]) =>
+      (input.confirmations ?? []).find((c) => c.stream === stream && c.period.slice(0, 7) === month.slice(0, 7));
     const lines: MonthLine[] = [
-      sent("sales", "Sales", of(["sales_invoice", "z_reading", "bir_2307_received"])),
-      sent("purchases", "Purchases and expenses", of(["purchase_receipt", "bir_2307_issued"])),
+      withConfirmation(sent("sales", "Sales", of(["sales_invoice", "z_reading", "bir_2307_received"])), "Sales", confirmed("sales")),
+      withConfirmation(sent("purchases", "Purchases and expenses", of(["purchase_receipt", "bir_2307_issued"])), "Purchases and expenses", confirmed("purchases")),
     ];
     const payrollSent = payroll.length + payrollDocs.length;
-    lines.push(
+    lines.push(withConfirmation(
       payrollSent === 0
         ? { key: "payroll", label: "Payroll: not sent yet", state: "missing", required: true }
         : {
@@ -69,7 +90,9 @@ export function quarterMonths(input: {
             state: payroll.every((p) => p.status === "posted") && payrollDocs.every((d) => d.status === "posted") ? "done" : "waiting",
             detail: payroll.some((p) => p.status === "returned") || payrollDocs.some((d) => d.status === "returned") ? "Returned to you: see Documents" : undefined,
           },
-    );
+      "Payroll",
+      confirmed("payroll"),
+    ));
     for (const [form, key, name] of [["0619-E", "ewt_return", "Withholding tax on purchases (0619-E)"], ["1601-C", "payroll_return", "Withholding tax on payroll (1601-C)"]] as const) {
       const f = filing(form);
       if (f) lines.push({ key, label: `${name}: ${FILED.has(f.status) ? "filed" : "being prepared"}`, state: FILED.has(f.status) ? "done" : "waiting" });
