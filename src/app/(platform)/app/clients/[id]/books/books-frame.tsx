@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { ClientPicker } from "@/components/clients/client-picker";
 import { loadModuleCounts } from "@/lib/books/data";
-import { BOOKS_MODULES, booksHref, COUNTED, shiftMonth, type BooksModule, type BooksRange } from "@/lib/books/ui";
+import { BOOKS_MODULES, booksHref, COUNTED, periodChoices, periodKey, shiftMonth, type BooksModule, type BooksRange } from "@/lib/books/ui";
 import { cx } from "@/utils/cx";
 import { ClientTabs } from "../client-tabs";
 import { BooksLockBar } from "./lock-bar";
@@ -39,16 +39,16 @@ export async function BooksFrame({
   at?: string;
   /** Other query kept when the month changes (search, party, kind). */
   query?: Record<string, string | null | undefined>;
-  /** The period the page's lists cover (Month, Quarter or Year to date); the month when omitted. */
+  /** The period the page covers (Month, Q1 to Q4, YTD or Total); the month when omitted. */
   range?: BooksRange;
   children: ReactNode;
 }) {
   const counts = await loadModuleCounts(supabase, clientId, month);
   const startMonth = booksStart.slice(0, 7);
   const view = range?.view ?? "month";
-  // A quarter moves a quarter at a time, from its first month.
-  const step = view === "quarter" ? 3 : 1;
-  const anchor = view === "quarter" && range ? shiftMonth(range.endMonth, -2) : month;
+  // A quarter moves a quarter at a time, from its first month; Total a year at a time, from the year's first month.
+  const step = view === "quarter" ? 3 : view === "total" ? 12 : 1;
+  const anchor = view === "quarter" && range ? shiftMonth(range.endMonth, -2) : view === "total" && range ? range.yearStart : month;
   const prev = shiftMonth(anchor, -step);
   const kept = Object.fromEntries(Object.entries(query).filter(([, v]) => v)) as Record<string, string>;
   const path = at ? `/app/clients/${clientId}/books${at}` : booksHref(clientId, active, null, {}, sub);
@@ -69,6 +69,8 @@ export async function BooksFrame({
             prevHref={shiftMonth(prev, step - 1) >= startMonth ? hrefFor(prev) : null}
             nextHref={hrefFor(shiftMonth(anchor, step))}
             view={view}
+            choices={range ? periodChoices(range, month, booksStart) : undefined}
+            selected={range ? periodKey(range) : "month"}
             label={range?.label ?? ""}
           />
           <BooksLockBar clientId={clientId} month={month} />
