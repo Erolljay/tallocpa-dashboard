@@ -192,7 +192,8 @@ async function Worksheet({ params }: { params: PageProps<"/app/filings/[id]/work
   return (
     <>
       {header}
-      <div className="grid gap-6 xl:grid-cols-[1fr_22rem]">
+      {/* data-wide: the worksheet takes the full width of the browser (as the Books and the Approved table do), so its schedules grow when the sidebar collapses. */}
+      <div data-wide className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem] 2xl:grid-cols-[minmax(0,1fr)_26rem]">
         <div className="min-w-0 space-y-6">
           <div className="space-y-3">
             {locked && <Notice tone="done">This return has been filed. The worksheet is locked and shows the figures as saved{saved?.computedAt ? ` on ${when(saved.computedAt)}` : ""}.</Notice>}
