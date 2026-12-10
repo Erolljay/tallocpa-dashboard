@@ -1536,9 +1536,9 @@
     "semantic_hash": ""
   },
   "src/lib/ledger/data.ts": {
-    "mtime": 1796867218.6081266,
-    "seen": 1796867311.589668,
-    "ast_hash": "0b6dd253be63b47b41db9cb39382aed0",
+    "mtime": 1796867753.7655036,
+    "seen": 1796867942.029442,
+    "ast_hash": "66cf7f65abd9a05c0e5a2cb4a3f24cc2",
     "semantic_hash": ""
   },
   "src/lib/ledger/fs-lines.ts": {
@@ -1668,9 +1668,9 @@
     "semantic_hash": ""
   },
   "src/lib/ledger/statements.ts": {
-    "mtime": 1796867182.583576,
-    "seen": 1796867311.5896854,
-    "ast_hash": "ee9aaa4244a838f8fcbb0e6c2272a59a",
+    "mtime": 1796867722.751947,
+    "seen": 1796867942.029749,
+    "ast_hash": "a43d4bf0da95bb8369747b1fa393fb8a",
     "semantic_hash": ""
   },
   "supabase/tests/client-reports.test.ts": {
@@ -2310,15 +2310,15 @@
     "semantic_hash": ""
   },
   "src/lib/books/ui.test.ts": {
-    "mtime": 1796867258.1840255,
-    "seen": 1796867311.5894237,
-    "ast_hash": "26068f0971a9ef7f3106b395c8d425de",
+    "mtime": 1796867878.647869,
+    "seen": 1796867942.0250273,
+    "ast_hash": "10aa29a9368bb07a86fe04e2d6818ef1",
     "semantic_hash": ""
   },
   "src/lib/books/ui.ts": {
-    "mtime": 1796867207.8365188,
-    "seen": 1796867311.589425,
-    "ast_hash": "d0ac53a2867d362c77d9214026576323",
+    "mtime": 1796867878.6462502,
+    "seen": 1796867942.0250301,
+    "ast_hash": "bcc245e9162ae82980d5da091efde247",
     "semantic_hash": ""
   },
   "src/components/statement/payments-list.tsx": {
@@ -3216,15 +3216,15 @@
     "semantic_hash": ""
   },
   "src/app/(platform)/app/clients/[id]/books/books-context.ts": {
-    "mtime": 1796779114.937624,
-    "seen": 1796867311.5885854,
-    "ast_hash": "c18a71a61100140777ed1719e70c779c",
+    "mtime": 1796867914.778785,
+    "seen": 1796867942.0084388,
+    "ast_hash": "2f46ebb5cfeb5587e4ea0316c88fc535",
     "semantic_hash": ""
   },
   "src/app/(platform)/app/clients/[id]/books/books-frame.tsx": {
-    "mtime": 1796867246.4004936,
-    "seen": 1796867311.5885873,
-    "ast_hash": "24940ecfe38c3f2f3c0a59a35a8270a3",
+    "mtime": 1796867793.7416635,
+    "seen": 1796867942.008441,
+    "ast_hash": "07e49ebc1af678f9638f1b884f79eefd",
     "semantic_hash": ""
   },
   "src/app/(platform)/app/clients/[id]/books/books-list.tsx": {
@@ -3318,9 +3318,9 @@
     "semantic_hash": ""
   },
   "src/app/(platform)/app/clients/[id]/books/month-select.tsx": {
-    "mtime": 1796867218.6073332,
-    "seen": 1796867311.5886106,
-    "ast_hash": "5f1f24386365b168a397c3e6a4dba346",
+    "mtime": 1796867793.7456386,
+    "seen": 1796867942.0089588,
+    "ast_hash": "d4cbecb23e801ff974dc2469ba48a19f",
     "semantic_hash": ""
   },
   "src/app/(platform)/app/clients/[id]/books/months/page.tsx": {
@@ -3336,9 +3336,9 @@
     "semantic_hash": ""
   },
   "src/app/(platform)/app/clients/[id]/books/page.tsx": {
-    "mtime": 1796867297.9624736,
-    "seen": 1796867311.5886145,
-    "ast_hash": "1bece5cdbd5e117e737839293a95dba7",
+    "mtime": 1796867854.4285147,
+    "seen": 1796867942.009021,
+    "ast_hash": "06d33c76d462561210c856c23cd64178",
     "semantic_hash": ""
   },
   "src/app/(platform)/app/clients/[id]/books/party-pages.tsx": {
@@ -3462,9 +3462,9 @@
     "semantic_hash": ""
   },
   "src/app/(platform)/app/clients/[id]/books/reports/statements/page.tsx": {
-    "mtime": 1796867218.6078885,
-    "seen": 1796867311.5886486,
-    "ast_hash": "bff7634d7e8beb510db02645399ad2bd",
+    "mtime": 1796867808.2132819,
+    "seen": 1796867942.0098846,
+    "ast_hash": "53be3835ce13716e9623ca1eea6ee33a",
     "semantic_hash": ""
   },
   "src/app/(platform)/app/clients/[id]/books/sales-invoices/[invoiceId]/edit/page.tsx": {
@@ -3516,9 +3516,9 @@
     "semantic_hash": ""
   },
   "src/app/(platform)/app/clients/[id]/books/tools/page.tsx": {
-    "mtime": 1796865883.2635295,
-    "seen": 1796867311.5886586,
-    "ast_hash": "2fe53a05e39cd0588527d33c09645dae",
+    "mtime": 1796867914.7791762,
+    "seen": 1796867942.0101535,
+    "ast_hash": "c3c6dbd9b76273670ab1264bff1b5036",
     "semantic_hash": ""
   },
   "src/app/(platform)/app/clients/[id]/books/transaction-journal.tsx": {
@@ -8274,15 +8274,27 @@
     "semantic_hash": ""
   },
   "src/components/statement/statement-table.tsx": {
-    "mtime": 1796867182.547576,
-    "seen": 1796867311.589281,
-    "ast_hash": "1f5cf3d183133315db951a5db8328f34",
+    "mtime": 1796867761.7325714,
+    "seen": 1796867942.023235,
+    "ast_hash": "b44bc38f3e91b00bf54c20cb4ac0436c",
     "semantic_hash": ""
   },
   "src/lib/ledger/period-statements.test.ts": {
     "mtime": 1796867291.4759972,
     "seen": 1796867311.5896802,
     "ast_hash": "c7f98479a7487fb6c8c77df1fe8c90c3",
+    "semantic_hash": ""
+  },
+  "src/lib/ledger/quarter-view.test.ts": {
+    "mtime": 1796867854.4288862,
+    "seen": 1796867942.0297205,
+    "ast_hash": "cee8d0af78922a835b981d4ad16e7f32",
+    "semantic_hash": ""
+  },
+  "src/lib/ledger/quarter-view.ts": {
+    "mtime": 1796867744.4132924,
+    "seen": 1796867942.0297234,
+    "ast_hash": "62cc8e53a46fd23f1f35b3fa75c9ebd3",
     "semantic_hash": ""
   },
   "pnpm-lock.yaml": {

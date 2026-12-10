@@ -4,9 +4,8 @@ import {
   allocateOldestFirst,
   booksHref,
   booksRange,
+  reportViewForMonth,
   booksView,
-  periodChoices,
-  periodKey,
   booksMonth,
   codesFor,
   codesNeedConfirming,
@@ -239,16 +238,14 @@ describe("booksRange", () => {
   });
 });
 
-describe("period choices", () => {
-  it("offers Q1 to Q4, YTD and Total (no Month), and turns on the one shown", () => {
-    const range = booksRange("2026-11", "quarter", 12, "2026-05-01");
-    const choices = periodChoices(range, "2026-11", "2026-05-01");
-    expect(choices.map((c) => c.label)).toEqual(["Q1", "Q2", "Q3", "Q4", "YTD", "Total"]);
-    expect(periodKey(range)).toBe("q4");
-    // Q1 ended before the books start; Q4 keeps the header month; Q2 moves to its last month.
-    expect(choices.find((c) => c.key === "q1")).toMatchObject({ disabled: true });
-    expect(choices.find((c) => c.key === "q4")).toMatchObject({ view: "quarter", month: "2026-11", disabled: false });
-    expect(choices.find((c) => c.key === "q2")).toMatchObject({ view: "quarter", month: "2026-06", disabled: false });
-    expect(periodKey(booksRange("2026-11", "total", 12, null))).toBe("total");
+describe("report for the header month", () => {
+  it("is the year by quarter at the year's last month, the quarter at a quarter's last month, else the year to date", () => {
+    expect(reportViewForMonth("2026-12", 12)).toBe("total");
+    expect(reportViewForMonth("2026-09", 12)).toBe("quarter");
+    expect(reportViewForMonth("2026-11", 12)).toBe("ytd");
+    // June year end: September ends Q1, June ends the year.
+    expect(reportViewForMonth("2026-09", 6)).toBe("quarter");
+    expect(reportViewForMonth("2027-06", 6)).toBe("total");
+    expect(reportViewForMonth("2026-07", 6)).toBe("ytd");
   });
 });

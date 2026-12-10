@@ -146,13 +146,13 @@ export function clientLevel(fs: FinancialStatements): FinancialStatements {
 const CREDIT_SECTIONS = new Set<Section>(["current_liabilities", "noncurrent_liabilities", "equity", "revenue", "other_income"]);
 const sign = (section: Section, net: Centavos) => (CREDIT_SECTIONS.has(section) ? -net : net);
 
-type Fs = FsLineKey | "unclassified";
-const sectionOf = (k: Fs): Section => (k === "unclassified" ? "operating_expenses" : FS_LINES[k].section);
-const labelOf = (k: Fs) => (k === "unclassified" ? "Unclassified" : FS_LINES[k].label);
+export type Fs = FsLineKey | "unclassified";
+export const sectionOf = (k: Fs): Section => (k === "unclassified" ? "operating_expenses" : FS_LINES[k].section);
+export const labelOf = (k: Fs) => (k === "unclassified" ? "Unclassified" : FS_LINES[k].label);
 const fsOf = (r: StatementRow): Fs => (isFsLine(r.fsLine) ? r.fsLine : "unclassified");
 const isPnl = (k: Fs) => k === "unclassified" || FS_LINES[k].statement === "sci";
 const ORDER = Object.keys(FS_LINES) as FsLineKey[];
-const ordered = (keys: Iterable<Fs>): Fs[] => {
+export const ordered = (keys: Iterable<Fs>): Fs[] => {
   const set = new Set(keys);
   return [...ORDER.filter((k) => set.has(k)), ...(set.has("unclassified") ? ["unclassified" as const] : [])];
 };
@@ -167,7 +167,7 @@ interface Column {
 }
 
 /** Statement of financial position figures for one trial balance. */
-function position(rows: StatementRow[]) {
+export function position(rows: StatementRow[]) {
   const balances = new Map<Fs, Map<string, Centavos>>();
   let priorIncome = 0; // income of earlier periods not closed (credit positive)
   let income = 0; // income of the range
@@ -188,7 +188,7 @@ function position(rows: StatementRow[]) {
 }
 
 /** Income and expense movement for one trial balance, by FS line and account (income positive in income sections). */
-function movement(rows: StatementRow[]) {
+export function movement(rows: StatementRow[]) {
   const m = new Map<Fs, Map<string, Centavos>>();
   for (const r of rows) {
     const k = fsOf(r);

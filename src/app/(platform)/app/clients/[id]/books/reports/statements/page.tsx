@@ -8,8 +8,7 @@ import { periodTitle, REPORT_KINDS, type ReportKind } from "@/lib/ledger/stateme
 import { formatAmount } from "@/lib/returns/money";
 import { ReleaseReportForm, WithdrawReportButton } from "../../forms";
 import { BooksFrame } from "../../books-frame";
-import { booksViewFor } from "../../books-context";
-import { booksHref, booksMonth, booksRange, type BooksView } from "@/lib/books/ui";
+import { booksHref, booksMonth, booksRange, reportViewForMonth, type BooksView } from "@/lib/books/ui";
 import { manilaToday } from "@/lib/filings/run";
 
 export default function ReportsPage(props: PageProps<"/app/clients/[id]/books/reports/statements">) {
@@ -32,11 +31,12 @@ async function Reports({ params, searchParams }: Pick<PageProps<"/app/clients/[i
   const q = await searchParams;
   const { supabase, client, books, me } = await booksAccess(id);
   if (!books) notFound();
-  // The period is the Books header's (Q1 to Q4, YTD or Total). An old link (?kind=&to=) picks the same.
+  // No period switch: the header month picks the report. The year's last month is the annual report by quarter,
+  // a quarter's last month that quarter by month, any other month the year to date. An old link (?kind=&to=) picks the same.
   const legacyKind = typeof q.kind === "string" && q.kind in REPORT_KINDS ? (q.kind as ReportKind) : null;
   const legacyTo = typeof q.to === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(q.to) ? q.to : null;
   const month = booksMonth(legacyTo ?? (typeof q.month === "string" ? q.month : ""), manilaToday(), books.booksStart);
-  const view = legacyKind && legacyTo ? VIEW_OF_KIND[legacyKind] : await booksViewFor(q);
+  const view = legacyKind && legacyTo ? VIEW_OF_KIND[legacyKind] : reportViewForMonth(month, client.fiscal_year_end_month);
   const range = booksRange(month, view, client.fiscal_year_end_month, books.booksStart);
   const report = reportForView(range.view, range.endMonth);
   const { kind, endMonth } = report;
@@ -56,7 +56,7 @@ async function Reports({ params, searchParams }: Pick<PageProps<"/app/clients/[i
       <div className="space-y-6">
         <Card className="print:hidden">
           <p className="text-body-regular text-text-secondary">
-            Showing <span className="text-body-medium text-text-primary">{range.label}</span>. Choose Q1 to Q4, YTD or Total in the header above: a quarter shows by month, YTD the year to date, and Total by quarter.
+            Showing <span className="text-body-medium text-text-primary">{range.label}</span>. Pick the month in the header: the last month of the taxable year shows the year by quarter, a quarter&rsquo;s last month that quarter by month, any other month the year to date.
             Open any line to see the accounts behind it.
           </p>
           <p className="mt-3 text-caption-1-regular text-text-tertiary">

@@ -132,7 +132,7 @@ export function StatementTable({
                         <td className={cx(report ? "px-2 py-0.5 ps-10" : "py-1 ps-7 pe-3")}>{acc.label}</td>
                         {report && <td className="w-12 px-2 py-0.5" />}
                         {acc.amounts.map((a, j) => (
-                          <td key={j} className={cx("text-end tabular-nums", report ? "w-36 px-2 py-0.5" : "py-1 ps-3")}>{formatAmount(a)}</td>
+                          <td key={j} className={cx("text-end tabular-nums", report ? "w-36 px-2 py-0.5" : "py-1 ps-3")}>{l.amounts[j] == null ? "" : formatAmount(a)}</td>
                         ))}
                       </tr>
                     ))}

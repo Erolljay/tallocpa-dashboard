@@ -12,6 +12,7 @@ import type { BooksReader } from "./loose-leaf";
 import type { OpeningItem } from "./opening";
 import { defaultCashFlow, type CashFlowClass } from "./cash-flow";
 import { buildStatements, reportPeriod, taxableYearStart, type ReportKind, type StatementRow } from "./statements";
+import { buildQuarterView, composeTrialBalances, quarterSegments, yearQuarters, type QuarterView } from "./quarter-view";
 import type { AccountType, Book, Centavos, Control, EntrySource, LedgerAccount, NormalSide, TemplateCode } from "./types";
 
 export interface BooksClient {
@@ -423,6 +424,22 @@ export async function statementsFrom(
     quarters: shownQuarters.map((q, i) => ({ label: `Q${q.n}`, rows: toRows(quarterRows[i] as TbRowOut[]) })),
   });
   return { fs } as const;
+}
+
+/**
+ * The Books Summary in quarter columns (quarter-view.ts) for the taxable year that holds
+ * `endMonth`, up to its end: each quarter read once (a quarter in progress month by month).
+ */
+export async function loadQuarterView(supabase: SupabaseClient, client: BooksClient, endMonth: string, booksStart: string | null): Promise<QuarterView> {
+  const columns = yearQuarters(endMonth, client.fiscal_year_end_month, booksStart);
+  const toRows = (rows: TbRowOut[]): StatementRow[] => rows.map((r) => ({ code: r.code, name: r.name, fsLine: r.fsLine, cashFlow: r.cashFlow, opening: r.opening, debit: r.debit, credit: r.credit, closing: r.closing }));
+  const quarters = await Promise.all(columns.map(async (q) => {
+    const segs = quarterSegments(q, booksStart);
+    if (!segs.length) return null;
+    const parts = await Promise.all(segs.map((sg) => loadTrialBalance(supabase, client.id, sg.from, sg.to)));
+    return composeTrialBalances(parts.map(toRows));
+  }));
+  return buildQuarterView({ columns, quarters, yearEndMonth: Number(endMonth.slice(5, 7)) === client.fiscal_year_end_month });
 }
 
 export interface ReleasedReport {

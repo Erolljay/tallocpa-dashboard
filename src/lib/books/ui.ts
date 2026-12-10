@@ -66,7 +66,6 @@ export const BOOKS_VIEWS = [
   { key: "total", label: "Total" },
 ] as const;
 export type BooksView = (typeof BOOKS_VIEWS)[number]["key"];
-export const BOOKS_VIEW_COOKIE = "books_view";
 
 export function booksView(raw: unknown): BooksView {
   // Anything else (a "month" left in an old link or cookie included) is the year to date.
@@ -117,37 +116,14 @@ export function booksRange(month: string, view: BooksView, fyeMonth: number, boo
 }
 
 /**
- * The period buttons of the Books header: Q1 to Q4 of the taxable year that holds
- * the header month, YTD and Total. A quarter button keeps the header month when
- * it is in that quarter, else moves to the quarter's last month (so YTD after it runs
- * to the quarter's end); a quarter that ends before the books start is off.
+ * The report the Financial statements page shows for a header month, with no period
+ * switch: the taxable year's last month is the year (by quarter), a quarter's last month
+ * that quarter (by month), any other month the year to date.
  */
-export interface PeriodChoice {
-  key: "q1" | "q2" | "q3" | "q4" | "ytd" | "total";
-  label: string;
-  view: BooksView;
-  month: string;
-  disabled: boolean;
-}
-
-export function periodChoices(range: BooksRange, month: string, booksStart: string | null): PeriodChoice[] {
-  const bs = booksStart?.slice(0, 7) ?? "";
-  const quarters = ([1, 2, 3, 4] as const).map((n): PeriodChoice => {
-    const first = shiftMonth(range.yearStart, (n - 1) * 3);
-    const last = shiftMonth(first, 2);
-    const inside = month >= first && month <= last;
-    return { key: `q${n}`, label: `Q${n}`, view: "quarter", month: inside ? month : last, disabled: last < bs };
-  });
-  return [
-    ...quarters,
-    { key: "ytd", label: "YTD", view: "ytd", month, disabled: false },
-    { key: "total", label: "Total", view: "total", month, disabled: false },
-  ];
-}
-
-/** The period button that is on for a range. */
-export function periodKey(range: Pick<BooksRange, "view" | "quarter">): PeriodChoice["key"] {
-  return range.view === "quarter" ? `q${range.quarter}` : range.view;
+export function reportViewForMonth(month: string, fyeMonth: number): BooksView {
+  const startMonth = (fyeMonth % 12) + 1;
+  const into = (Number(month.slice(5, 7)) - startMonth + 12) % 12; // 0 = the year's first month
+  return into === 11 ? "total" : into % 3 === 2 ? "quarter" : "ytd";
 }
 
 /** "YYYY-MM" n months from ym (n may be negative). */
