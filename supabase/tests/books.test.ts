@@ -324,6 +324,40 @@ describe.skipIf(!url)("books transactions", () => {
       expect((await db.query(`select coalesce(sum(balance), 0)::text as b from public.open_items o join public.journal_entries e on e.id = o.source_entry_id where e.id = (select journal_entry_id from public.book_invoices where id = $1)`, [sale])).rows[0].b).toBe("0.00");
     });
 
+    it("tells a deleted invoice's history: posted, then deleted with the reason", async () => {
+      const h = (await as(STAFF, `select event, detail from public.transaction_history('invoice', $1)`, [sale])).rows;
+      expect(h[0].event).toBe("Posted");
+      expect(h.at(-1)).toEqual({ event: "Deleted", detail: "Cancelled" });
+    });
+
+    it("closes the month once its return is approved by the Owner: a void then waits for the reviewer", async () => {
+      const si = await saveInvoice({ kind: "sales", party_id: party[CUSTOMER], reference: "SI-0009", issue_date: "2026-03-25", lines: [{ account_id: acct.sales, amount: "1000", tax_code_id: code.OVAT12 }] });
+      const e = (await invoice(si)).journal_entry_id;
+      const ob = (await db.query(`select id from public.obligations where client_id = $1 and form = '2550Q'`, [client])).rows[0].id;
+      const f = (await db.query(
+        `insert into public.filing_instances (obligation_id, client_id, form, period_label, period_start, period_end, rule_id, statutory_due_date, due_date, status)
+         values ($1, $2, '2550Q', 'Q1 2026', '2026-01-01', '2026-03-31', '2550Q', '2026-04-25', '2026-04-25', 'owner_approved') returning id`,
+        [ob, client],
+      )).rows[0].id;
+      await expect(as(STAFF, `select public.void_book_invoice($1, 'Cancelled')`, [si])).rejects.toThrow(/closed: request a reversal/);
+      await expect(saveInvoice({ id: si, kind: "sales", party_id: party[CUSTOMER], reference: "SI-0009", issue_date: "2026-03-25", lines: [{ account_id: acct.sales, amount: "900", tax_code_id: code.OVAT12 }] })).rejects.toThrow(/closed: request a reversal/);
+      expect((await entry(e)).status).toBe("posted");
+
+      await db.query(`insert into public.staff_assignments (client_id, user_id, role) values ($1, $2, 'reviewer')`, [client, OTHER]);
+      const req = (await as(STAFF, `select public.request_entry_reversal($1, '2026-04-02', 'Cancelled by the customer') as id`, [e])).rows[0].id;
+      await as(OTHER, `select public.decide_entry_reversal($1, true)`, [req]);
+      const inv = await invoice(si);
+      expect(inv.voided_at).not.toBeNull();
+      expect((await entry(e)).status).toBe("reversed");
+      const rev = (await db.query(`select entry_date::text, reversal.id from public.journal_entries reversal where reverses = $1`, [e])).rows[0];
+      expect(rev.entry_date).toBe("2026-04-02");
+      expect((await as(STAFF, `select event from public.transaction_history('invoice', $1)`, [si])).rows.map((r) => r.event)).toEqual([
+        "Posted", "Reversal requested", "Reversal approved", "Reversed",
+      ]);
+      await db.query(`delete from public.staff_assignments where client_id = $1 and user_id = $2 and role = 'reviewer'`, [client, OTHER]);
+      await db.query(`delete from public.filing_instances where id = $1`, [f]);
+    });
+
     it("leaves every entry balanced", async () => {
       const unbalanced = (await db.query(
         `select entry_id from public.journal_lines where client_id = $1 group by entry_id having sum(debit) <> sum(credit)`, [client])).rows;

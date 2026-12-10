@@ -11,6 +11,8 @@ import { booksContext, fmtDate, one, type SearchParams } from "./books-context";
 import { SettlementForm, type OpenInvoice, type SettlementFormValue } from "./settlement-form";
 import { TransactionJournal } from "./transaction-journal";
 import { VoidForm } from "./void-form";
+import { TransactionHistory } from "./transaction-history";
+import { loadCorrection, loadHistory } from "@/lib/books/corrections";
 
 type Kind = "receipt" | "payment";
 
@@ -72,6 +74,11 @@ export async function SettlementView({ kind, params, searchParams }: { kind: Kin
     loadAccounts(c.supabase, c.id),
     loadAllocations(c.supabase, s.id),
   ]);
+  const [correction, history, entryStatus] = await Promise.all([
+    s.voided_at ? Promise.resolve(null) : loadCorrection(c.supabase, s.journal_entry_id),
+    loadHistory(c.supabase, "settlement", s.id),
+    s.journal_entry_id ? c.supabase.from("journal_entries").select("status").eq("id", s.journal_entry_id).maybeSingle().then((r) => r.data?.status as string | undefined) : Promise.resolve(undefined),
+  ]);
   const [byOpenItem, invoices] = await Promise.all([
     loadInvoicesByOpenItem(c.supabase, c.id, entry.map((l) => l.openItemId).filter(Boolean) as string[]),
     loadInvoicesById(c.supabase, c.id, allocations.map((a) => a.invoice_id)),
@@ -87,7 +94,7 @@ export async function SettlementView({ kind, params, searchParams }: { kind: Kin
     date,
   });
   const invModule = kind === "receipt" ? "sales-invoices" : "purchase-invoices";
-  const editable = !s.voided_at && !s.legacy && !s.document_id;
+  const editable = !s.voided_at && !s.legacy && !s.document_id && !correction?.closed && !correction?.request;
 
   return (
     <BooksFrame range={c.range} supabase={c.supabase} clientId={c.id} clientName={c.client.name} booksStart={c.books.booksStart} month={c.month} active={k.module} sub={`/${s.id}`}>
@@ -96,7 +103,7 @@ export async function SettlementView({ kind, params, searchParams }: { kind: Kin
         {editable && <LinkButton href={booksHref(c.id, k.module, c.month, {}, `/${s.id}/edit`)} variant="secondary" size="sm">Edit</LinkButton>}
         {s.document_id && <LinkButton href={`/app/documents/${s.document_id}`} variant="secondary" size="sm">Open source document</LinkButton>}
       </div>
-      <TransactionJournal clientName={c.client.name} type={`${k.one}${s.reference ? ` · ${s.reference}` : ""} · ${s.party_name}`} date={date} rows={rows} status={s.voided_at ? <Badge>Void</Badge> : undefined}>
+      <TransactionJournal clientName={c.client.name} type={`${k.one}${s.reference ? ` · ${s.reference}` : ""} · ${s.party_name}`} date={date} rows={rows} status={s.voided_at ? <Badge>{entryStatus === "superseded" ? "Deleted" : "Void"}</Badge> : undefined}>
         {invoices.length > 0 && (
           <div>
             <h3 className="mb-1 text-body-medium text-text-primary">Settles</h3>
@@ -110,15 +117,18 @@ export async function SettlementView({ kind, params, searchParams }: { kind: Kin
             </ul>
           </div>
         )}
-        {s.voided_at && <Notice tone="blocked">Void: {s.void_reason}. Its entry was reversed.</Notice>}
+        {s.voided_at && <Notice tone="blocked">{entryStatus === "superseded" ? `Deleted: ${s.void_reason}. Its entry is out of the books.` : `Void: ${s.void_reason}. Its entry was reversed.`}</Notice>}
         {s.document_id && !s.voided_at && (
           <Notice tone="waiting">
             Posted from an approved document with its invoice. To correct or void it, open the source document in the Inbox and approve it again or take it back; the Books follow.{" "}
             <Link href={`/app/documents/${s.document_id}`} className="text-button-ghost-foreground hover:underline">Open source document</Link>
           </Notice>
         )}
-        {!s.voided_at && !s.document_id && <VoidForm clientId={c.id} target={{ settlementId: s.id, kind }} />}
+        {!s.voided_at && !s.document_id && (
+          <VoidForm clientId={c.id} target={{ settlementId: s.id, kind }} entryId={s.journal_entry_id} minDate={s.settle_date} closed={correction?.closed} pending={correction?.request} />
+        )}
       </TransactionJournal>
+      <TransactionHistory events={history} />
     </BooksFrame>
   );
 }

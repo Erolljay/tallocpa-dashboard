@@ -12,8 +12,10 @@
 -- An entry is superseded rather than reversed only when all of these hold:
 --   * the correction is dated in the entry's own month (a reversal dated in a
 --     later month, such as an accrual reversed on the 1st, is a real entry);
---   * the month is not locked, for this kind of entry or by any filed return;
---   * the month was never reopened (no amendment or approved unlock for it);
+--   * the month is open: no return covering it (for this kind of entry) is
+--     approved by the Owner or filed, the reviewer has not locked it, and it
+--     was never reopened (no amendment or approved unlock for it)
+--     (Owner, 10 December 2026: "owner-approved closes the book");
 --   * the entry is not an opening balance or a year-end closing entry.
 -- Otherwise the entry is reversed as before.
 
@@ -25,7 +27,9 @@ alter table public.journal_entries add constraint journal_entries_status_check
 alter table public.journal_entries
   add column superseded_at timestamptz,
   add column superseded_by uuid,
-  add column supersede_reason text;
+  add column supersede_reason text,
+  -- An entry edited in its open month: the entry that replaced it.
+  add column replaced_by uuid references public.journal_entries (id);
 
 comment on column public.journal_entries.superseded_at is
   'When a correction in its still-open month took the entry out of the books (status superseded).';
@@ -50,8 +54,8 @@ begin
   end if;
   if old.status in ('posted', 'reversed') and new.status = 'superseded'
      and current_setting('books.superseding', true) = 'on'
-     and (to_jsonb(new) - array['status', 'updated_at', 'period', 'superseded_at', 'superseded_by', 'supersede_reason'])
-       = (to_jsonb(old) - array['status', 'updated_at', 'period', 'superseded_at', 'superseded_by', 'supersede_reason']) then
+     and (to_jsonb(new) - array['status', 'updated_at', 'period', 'superseded_at', 'superseded_by', 'supersede_reason', 'replaced_by'])
+       = (to_jsonb(old) - array['status', 'updated_at', 'period', 'superseded_at', 'superseded_by', 'supersede_reason', 'replaced_by']) then
     return new;
   end if;
   if not (old.status = 'posted' and new.status = 'reversed')
@@ -64,45 +68,103 @@ end;
 $$;
 
 -- ── The rule ───────────────────────────────────────────────────────────────
+/**
+ * True when the month of p_date is closed to corrections in place for a kind of
+ * entry: a return covering it (for that kind) is approved by the Owner or filed,
+ * the month is locked, or it was reopened (an amendment or an approved unlock).
+ */
+create or replace function private.books_month_closed(p_client uuid, p_date date, p_doc_type text) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select private.books_locked_by(p_client, p_date) is not null
+      or private.books_locked_by(p_client, p_date, p_doc_type) is not null
+      or exists (
+        select 1 from public.filing_instances f
+        where f.client_id = p_client
+          and f.form = any (private.book_lock_forms(p_doc_type))
+          and p_date between f.period_start and f.period_end
+          and f.status in ('owner_approved', 'filed', 'paid', 'proof_uploaded')
+          and not (f.catch_up and private.in_catch_up(f.client_id)))
+      or exists (
+        select 1 from public.ledger_amendments a
+        where a.client_id = p_client and p_date between a.period_start and a.period_end)
+      or exists (
+        select 1 from public.books_lock_requests r
+        where r.client_id = p_client and r.kind = 'unlock' and r.status = 'approved'
+          and r.month = date_trunc('month', p_date)::date)
+$$;
+
+/** Whether the month of a journal entry is closed (see private.books_month_closed). */
+create or replace function private.entry_month_closed(p_entry uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select private.books_month_closed(j.client_id, j.entry_date, private.entry_doc_type(j.document_id, j.reverses))
+  from public.journal_entries j where j.id = p_entry
+$$;
+
 /** True when a correction of `p_entry` dated `p_date` takes it out instead of reversing it. */
 create or replace function private.supersedes(p_entry uuid, p_date date) returns boolean
 language plpgsql stable security definer set search_path = '' as $$
 declare
   j public.journal_entries;
-  m date;
 begin
   select * into j from public.journal_entries where id = p_entry;
   if j.id is null or j.status <> 'posted' or j.source in ('opening', 'closing', 'reversal') or private.is_closing(j) then
     return false;
   end if;
-  m := date_trunc('month', j.entry_date)::date;
-  if p_date is null or date_trunc('month', p_date)::date <> m then return false; end if;
-  return private.books_locked_by(j.client_id, j.entry_date) is null
-    and private.books_locked_by(j.client_id, j.entry_date, private.entry_doc_type(j.document_id, j.reverses)) is null
-    and not exists (
-      select 1 from public.ledger_amendments a
-      where a.client_id = j.client_id and j.entry_date between a.period_start and a.period_end)
-    and not exists (
-      select 1 from public.books_lock_requests r
-      where r.client_id = j.client_id and r.kind = 'unlock' and r.status = 'approved' and r.month = m);
+  if p_date is null or date_trunc('month', p_date) <> date_trunc('month', j.entry_date) then return false; end if;
+  return not private.entry_month_closed(p_entry);
+end;
+$$;
+
+/**
+ * Whether reversing a posted entry needs an approved reversal request: its month
+ * is closed and no approved request is running (public.request_entry_reversal,
+ * migration 20270204000002, sets books.reversal_approved while it runs). A
+ * year-end closing entry is the Owner's alone and keeps its own rule.
+ */
+create or replace function private.needs_reversal_approval(p_entry uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select current_setting('books.reversal_approved', true) is distinct from 'on'
+     and exists (select 1 from public.journal_entries j
+                 where j.id = p_entry and j.status = 'posted' and j.source not in ('opening', 'closing') and not private.is_closing(j))
+     and private.entry_month_closed(p_entry)
+$$;
+
+create or replace function private.refuse_closed_month() returns void
+language plpgsql set search_path = '' as $$
+begin
+  raise exception 'The books of this month are closed: request a reversal with the reason, for the client''s reviewer to approve'
+    using errcode = '42501';
+end;
+$$;
+
+create or replace function private.require_reversal_approval(p_entry uuid) returns void
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if private.needs_reversal_approval(p_entry) then perform private.refuse_closed_month(); end if;
 end;
 $$;
 
 /** Takes a posted entry out of the books (see private.supersedes), undoing its receivables and payables. */
-create or replace function private.supersede_entry(p_entry uuid, p_reason text) returns void
+create or replace function private.supersede_entry(p_entry uuid, p_reason text, p_replacement uuid default null) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
   perform private.undo_subledger(p_entry);
   perform set_config('books.superseding', 'on', true);
   update public.journal_entries
-     set status = 'superseded', superseded_at = now(), superseded_by = auth.uid(), supersede_reason = btrim(p_reason)
+     set status = 'superseded', superseded_at = now(), superseded_by = auth.uid(), supersede_reason = btrim(p_reason),
+         replaced_by = p_replacement
    where id = p_entry;
   perform set_config('books.superseding', 'off', true);
 end;
 $$;
 
+revoke execute on function private.books_month_closed(uuid, date, text) from public, anon;
+revoke execute on function private.entry_month_closed(uuid) from public, anon;
 revoke execute on function private.supersedes(uuid, date) from public, anon;
-revoke execute on function private.supersede_entry(uuid, text) from public, anon;
+revoke execute on function private.needs_reversal_approval(uuid) from public, anon;
+revoke execute on function private.refuse_closed_month() from public, anon;
+revoke execute on function private.require_reversal_approval(uuid) from public, anon;
+revoke execute on function private.supersede_entry(uuid, text, uuid) from public, anon, authenticated;
 
 -- ── The two ways an entry is reversed ──────────────────────────────────────
 -- Both return the reversal's id, or null when the entry was superseded instead.
@@ -134,6 +196,10 @@ begin
   if private.supersedes(p_entry, p_date) then
     perform private.supersede_entry(p_entry, p_reason);
     return null;
+  end if;
+  -- An invoice, receipt or payment is checked where it is edited or voided.
+  if current_setting('books.reversing', true) is distinct from 'on' then
+    perform private.require_reversal_approval(p_entry);
   end if;
 
   perform private.undo_subledger(p_entry);
@@ -186,8 +252,9 @@ end;
 $$;
 
 -- ── Existing corrections in months still open ──────────────────────────────
--- A reversal pair already posted in a month that is still open (and was never
--- reopened), dated in the original's month, is collapsed: the original and its
+-- A reversal pair already posted in a month that is still open (no return
+-- covering it approved by the Owner or filed, never locked or reopened), dated
+-- in the original's month, is collapsed: the original and its
 -- reversal are both superseded, so the month's books show only what stands.
 -- A pair nets to nil, so no balance, statement or return changes. Only pairs
 -- from November 2026 on: earlier months' loose-leaf pages may already be
@@ -205,13 +272,7 @@ begin
       and o.entry_date >= date '2026-11-01'
       and date_trunc('month', r.entry_date) = date_trunc('month', o.entry_date)
       and o.source not in ('opening', 'closing')
-      and private.books_locked_by(o.client_id, o.entry_date) is null
-      and private.books_locked_by(o.client_id, o.entry_date, private.entry_doc_type(o.document_id, o.reverses)) is null
-      and not exists (select 1 from public.ledger_amendments a
-                      where a.client_id = o.client_id and o.entry_date between a.period_start and a.period_end)
-      and not exists (select 1 from public.books_lock_requests q
-                      where q.client_id = o.client_id and q.kind = 'unlock' and q.status = 'approved'
-                        and q.month = date_trunc('month', o.entry_date)::date)
+      and not private.books_month_closed(o.client_id, o.entry_date, private.entry_doc_type(o.document_id, o.reverses))
   loop
     update public.journal_entries
        set status = 'superseded', superseded_at = now(), supersede_reason = regexp_replace(p.memo, '^Reversal: ', '')

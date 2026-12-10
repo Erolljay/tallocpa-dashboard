@@ -112,15 +112,16 @@ export async function saveOpeningAction(clientId: string, _: OpeningState, form:
   return { ok: `Opening balances saved: ${r.checked.lines.length} accounts, ${r.checked.items.length} open receivables and payables.` };
 }
 
-/** A manual journal entry: `account_<n>`, `description_<n>`, `debit_<n>`, `credit_<n>` for rows 0…rows-1. */
-export async function postEntryAction(clientId: string, _: FormState, form: FormData): Promise<FormState> {
-  const { supabase } = await booksAccess(clientId);
+type EntryLine = { account_id: string; description: string | null; debit: string; credit: string };
+
+/** The lines of the entry form: `account_<n>`, `description_<n>`, `debit_<n>`, `credit_<n>` for rows 0…rows-1. */
+function readEntry(form: FormData): { lines: EntryLine[]; errs: Record<string, string>; error?: string } {
   const v = (k: string) => String(form.get(k) ?? "").trim();
   const rows = Math.min(Number(v("rows")) || 0, 100);
   const errs: Record<string, string> = {};
   if (!/^\d{4}-\d{2}-\d{2}$/.test(v("date"))) errs.date = "Required";
   if (!v("memo")) errs.memo = "Describe the entry";
-  const lines: { account_id: string; description: string | null; debit: string; credit: string }[] = [];
+  const lines: EntryLine[] = [];
   let dr = 0;
   let cr = 0;
   for (let i = 0; i < rows; i++) {
@@ -136,9 +137,18 @@ export async function postEntryAction(clientId: string, _: FormState, form: Form
     cr += c;
     lines.push({ account_id: account, description: v(`description_${i}`) || null, debit: toDecimalString(d), credit: toDecimalString(c) });
   }
-  if (Object.keys(errs).length) return { error: "Check the highlighted fields.", fieldErrors: errs };
-  if (lines.length < 2) return { error: "An entry needs at least two lines." };
-  if (dr !== cr) return { error: `Debits (${toDecimalString(dr)}) and credits (${toDecimalString(cr)}) must be equal.` };
+  if (Object.keys(errs).length) return { lines, errs, error: "Check the highlighted fields." };
+  if (lines.length < 2) return { lines, errs, error: "An entry needs at least two lines." };
+  if (dr !== cr) return { lines, errs, error: `Debits (${toDecimalString(dr)}) and credits (${toDecimalString(cr)}) must be equal.` };
+  return { lines, errs };
+}
+
+/** A manual journal entry. */
+export async function postEntryAction(clientId: string, _: FormState, form: FormData): Promise<FormState> {
+  const { supabase } = await booksAccess(clientId);
+  const v = (k: string) => String(form.get(k) ?? "").trim();
+  const { lines, errs, error: bad } = readEntry(form);
+  if (bad) return { error: bad, fieldErrors: errs };
   // An adjustment is only ever a journal entry (Owner, 25 November 2026), with its kind, reason and support.
   const isAdjustment = form.get("is_adjustment") === "on";
   if (isAdjustment && !v("adjustment_kind")) return { error: "Choose the kind of adjustment.", fieldErrors: { adjustment_kind: "Required" } };
@@ -154,16 +164,56 @@ export async function postEntryAction(clientId: string, _: FormState, form: Form
   redirect(path(clientId));
 }
 
-export async function reverseEntryAction(clientId: string, entryId: string, _: FormState, form: FormData): Promise<FormState> {
+/** Edits a manual entry of an open month: the corrected entry is posted and the old one taken out, with the reason. */
+export async function editEntryAction(clientId: string, entryId: string, _: FormState, form: FormData): Promise<FormState> {
+  const { supabase } = await booksAccess(clientId);
+  const v = (k: string) => String(form.get(k) ?? "").trim();
+  const { lines, errs, error: bad } = readEntry(form);
+  if (!v("reason")) errs.reason = "Say why it is edited";
+  if (bad || errs.reason) return { error: bad ?? "Give the reason for the edit.", fieldErrors: errs };
+  const { data: id, error } = await supabase.rpc("edit_journal_entry", {
+    p_entry: entryId, p_date: v("date"), p_memo: v("memo"), p_reference: v("reference") || null, p_lines: lines, p_reason: v("reason"),
+  });
+  if (error) return { error: `Could not save the entry: ${friendly(error.message)}` };
+  revalidatePath(path(clientId), "layout");
+  redirect(`${path(clientId)}/journal/${id}`);
+}
+
+/** Deletes a manual entry of an open month (it is taken out of the books), with the reason. */
+export async function deleteEntryAction(clientId: string, entryId: string, _: FormState, form: FormData): Promise<FormState> {
+  const { supabase } = await booksAccess(clientId);
+  const reason = String(form.get("reason") ?? "").trim();
+  if (!reason) return { error: "Give the reason." };
+  const { error } = await supabase.rpc("delete_journal_entry", { p_entry: entryId, p_reason: reason });
+  if (error) return { error: friendly(error.message) };
+  revalidatePath(path(clientId), "layout");
+  return { ok: "Deleted: the entry is out of the books. Its history keeps who deleted it and why." };
+}
+
+/** Asks the client's reviewer to approve a reversal of an entry of a closed month. */
+export async function requestReversalAction(clientId: string, entryId: string, _: FormState, form: FormData): Promise<FormState> {
   const { supabase } = await booksAccess(clientId);
   const date = String(form.get("date") ?? "");
   const reason = String(form.get("reason") ?? "").trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { error: "Choose the reversal date." };
   if (!reason) return { error: "Give the reason." };
-  const { data: reversal, error } = await supabase.rpc("reverse_journal_entry", { p_entry: entryId, p_date: date, p_reason: reason });
+  const { data: id, error } = await supabase.rpc("request_entry_reversal", { p_entry: entryId, p_date: date, p_reason: reason });
+  if (error) return { error: friendly(error.message) };
+  const { data: r } = await supabase.from("entry_reversal_requests").select("status").eq("id", id).maybeSingle();
+  revalidatePath(path(clientId), "layout");
+  revalidatePath("/app/documents");
+  return { ok: r?.status === "approved" ? "Reversed." : "Sent to the reviewer for approval." };
+}
+
+/** The reviewer (or the Owner) approves a reversal request, which posts it, or rejects it with a note. */
+export async function decideReversalAction(clientId: string, requestId: string, approve: boolean, _: FormState, form: FormData): Promise<FormState> {
+  const { supabase } = await booksAccess(clientId);
+  const note = String(form.get("note") ?? "").trim();
+  if (!approve && !note) return { error: "Say why it is rejected." };
+  const { error } = await supabase.rpc("decide_entry_reversal", { p_request: requestId, p_approve: approve, p_note: note || null });
   if (error) return { error: friendly(error.message) };
   revalidatePath(path(clientId), "layout");
-  // No reversal comes back when the month is still open: the entry was withdrawn instead.
-  return { ok: reversal ? "Reversed." : "Withdrawn: the month is open, so the entry was taken out of the books." };
+  return { ok: approve ? "Approved: the reversal is posted." : "Rejected." };
 }
 
 /** Confirms one suggested entry (from a document): it is posted and opens or settles receivables and payables. */
