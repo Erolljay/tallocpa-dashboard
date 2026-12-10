@@ -16,6 +16,10 @@ import { cx } from "@/utils/cx";
  *
  * "report": the full statement card (Note column, print friendly).
  * "summary": the compact card of the Books Summary, each line linking to its module (`hrefs`).
+ *
+ * `slots` lines statements up one under another (Owner, December 2026): every amount
+ * column takes the same width, and a statement with fewer columns leaves blank slots
+ * before its last one, so its last column still sits under the others' last column.
  */
 export function StatementTable({
   s,
@@ -24,6 +28,7 @@ export function StatementTable({
   title,
   subtitle,
   hrefs,
+  slots,
 }: {
   s: Statement;
   layout?: "report" | "summary";
@@ -33,6 +38,8 @@ export function StatementTable({
   subtitle?: string;
   /** Summary: where each line leads, by index (null: no link). */
   hrefs?: (string | null)[];
+  /** Amount columns to lay out (at least the statement's own); see above. */
+  slots?: number;
 }) {
   const openable = expandable ? s.lines.flatMap((l, i) => (l.kind === "line" && l.accounts?.length ? [i] : [])) : [];
   const [open, setOpen] = useState<ReadonlySet<number>>(() => new Set());
@@ -46,6 +53,13 @@ export function StatementTable({
     });
   const report = layout === "report";
   const multi = s.columns.length > 1;
+  const width = Math.max(slots ?? 0, s.columns.length);
+  const blanks = width - s.columns.length;
+  const fixed = slots != null;
+  // Amount cells of a statement in line with others: the same width in every table.
+  const amountWidth = fixed ? "w-32" : report ? "w-36" : "";
+  // Blank slots go just before the last column (an empty cell each).
+  const spread = <T,>(cells: T[], blank: (k: number) => T): T[] => (blanks > 0 && cells.length > 0 ? [...cells.slice(0, -1), ...Array.from({ length: blanks }, (_, k) => blank(k)), cells[cells.length - 1]] : cells);
 
   return (
     <section
@@ -66,13 +80,16 @@ export function StatementTable({
         </div>
       </div>
       <div className={cx("overflow-x-auto", report && "-mx-2")}>
-        <table className={cx("w-full text-body-regular", report ? (s.columns.length > 3 ? "min-w-[56rem]" : "min-w-[30rem]") : s.columns.length > 3 ? "min-w-[40rem]" : "min-w-[24rem]")}>
+        <table className={cx("w-full text-body-regular", fixed && "table-fixed", report ? (width > 3 ? "min-w-[56rem]" : "min-w-[30rem]") : width > 3 ? "min-w-[44rem]" : "min-w-[24rem]")}>
           {(report || multi) && (
             <thead className={cx("text-caption-1-medium text-text-tertiary", report && "border-b border-separator-border")}>
               <tr>
                 <th scope="col" className={cx("text-start", report ? "px-2 py-1.5" : "")}><span className="sr-only">Line</span></th>
                 {report && <th scope="col" className="w-12 px-2 py-1.5 text-center">Note</th>}
-                {s.columns.map((c, i) => <th key={`${c}-${i}`} scope="col" className={cx("text-end", report ? "w-36 px-2 py-1.5" : "py-1 ps-3")}>{c}</th>)}
+                {spread(
+                  s.columns.map((c, i) => <th key={`${c}-${i}`} scope="col" className={cx("text-end", amountWidth, report ? "px-2 py-1.5" : "py-1 ps-3")}>{c}</th>),
+                  (k) => <th key={`blank-${k}`} aria-hidden className={amountWidth} />,
+                )}
               </tr>
             </thead>
           )}
@@ -112,28 +129,29 @@ export function StatementTable({
                       )}
                     </td>
                     {report && <td className="w-12 px-2 py-1 text-center text-caption-1-regular text-text-tertiary">{l.note ?? ""}</td>}
-                    {l.amounts.map((a, j) => (
+                    {spread(l.amounts.map((a, j) => (
                       <td
                         key={j}
                         className={cx(
                           "text-end tabular-nums text-text-primary",
-                          report ? "w-36 px-2 py-1" : "py-1.5 ps-3",
+                          amountWidth,
+                          report ? "px-2 py-1" : "py-1.5 ps-3",
                           l.kind === "total" && (report ? "text-body-semibold" : "text-body-medium"),
                           l.kind === "subtotal" && "text-body-medium",
                         )}
                       >
                         {a == null ? "" : formatAmount(a)}
                       </td>
-                    ))}
+                    )), (k) => <td key={`blank-${k}`} aria-hidden />)}
                   </tr>
                   {isOpen &&
                     l.accounts!.map((acc) => (
                       <tr key={`${i}-${acc.label}`} className="text-body-2-regular text-text-tertiary">
                         <td className={cx(report ? "px-2 py-0.5 ps-10" : "py-1 ps-7 pe-3")}>{acc.label}</td>
                         {report && <td className="w-12 px-2 py-0.5" />}
-                        {acc.amounts.map((a, j) => (
-                          <td key={j} className={cx("text-end tabular-nums", report ? "w-36 px-2 py-0.5" : "py-1 ps-3")}>{l.amounts[j] == null ? "" : formatAmount(a)}</td>
-                        ))}
+                        {spread(acc.amounts.map((a, j) => (
+                          <td key={j} className={cx("text-end tabular-nums", amountWidth, report ? "px-2 py-0.5" : "py-1 ps-3")}>{l.amounts[j] == null ? "" : formatAmount(a)}</td>
+                        )), (k) => <td key={`blank-${k}`} aria-hidden />)}
                       </tr>
                     ))}
                 </Fragment>

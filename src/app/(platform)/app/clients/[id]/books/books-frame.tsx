@@ -8,12 +8,14 @@ import { cx } from "@/utils/cx";
 import { ClientTabs } from "../client-tabs";
 import { BooksLockBar } from "./lock-bar";
 import { MonthSelect } from "./month-select";
+import { YearSelect, type YearChoice } from "./year-select";
 
 /**
  * The Books shell (Manager.io style, docs/REWORK.md decision 5): the client tabs, a
  * header with the month (no period switch: the Books run by the taxable year, to the
  * end of the month shown) and the month's lock, and the module list on the start side
- * with counts. Each Books page renders its own content inside.
+ * with counts. Each Books page renders its own content inside. The Summary passes
+ * `year`: it shows the taxable year only, with no month to pick and no month lock.
  */
 export async function BooksFrame({
   supabase,
@@ -26,6 +28,7 @@ export async function BooksFrame({
   at,
   query = {},
   range,
+  year,
   children,
 }: {
   supabase: SupabaseClient;
@@ -42,6 +45,8 @@ export async function BooksFrame({
   query?: Record<string, string | null | undefined>;
   /** What the page covers, named beside the month (no period to choose: the month says how far into the taxable year). */
   range?: BooksRange;
+  /** The taxable year in place of the month (the Summary). */
+  year?: YearChoice;
   children: ReactNode;
 }) {
   const counts = await loadModuleCounts(supabase, clientId, month);
@@ -58,16 +63,22 @@ export async function BooksFrame({
           <ClientPicker clientId={clientId} clientName={clientName} alone="name" className="mt-1" />
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <MonthSelect
-            path={path}
-            month={month}
-            min={startMonth}
-            query={new URLSearchParams(kept).toString()}
-            prevHref={prev >= startMonth ? hrefFor(prev) : null}
-            nextHref={hrefFor(shiftMonth(month, 1))}
-            label={range?.label ?? ""}
-          />
-          <BooksLockBar clientId={clientId} month={month} />
+          {year ? (
+            <YearSelect {...year} />
+          ) : (
+            <>
+              <MonthSelect
+                path={path}
+                month={month}
+                min={startMonth}
+                query={new URLSearchParams(kept).toString()}
+                prevHref={prev >= startMonth ? hrefFor(prev) : null}
+                nextHref={hrefFor(shiftMonth(month, 1))}
+                label={range?.label ?? ""}
+              />
+              <BooksLockBar clientId={clientId} month={month} />
+            </>
+          )}
         </div>
       </div>
       <ClientTabs clientId={clientId} active="books" work />

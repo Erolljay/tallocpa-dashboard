@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { TaxCode } from "./tax-codes";
 import {
+  summaryYear,
   allocateOldestFirst,
   booksHref,
   booksRange,
@@ -247,5 +248,21 @@ describe("report for the header month", () => {
     expect(reportViewForMonth("2026-09", 6)).toBe("quarter");
     expect(reportViewForMonth("2027-06", 6)).toBe("total");
     expect(reportViewForMonth("2026-07", 6)).toBe("ytd");
+  });
+});
+
+describe("summaryYear", () => {
+  it("runs the current calendar year to today's month", () => {
+    expect(summaryYear("2026-03", "2026-12-10", 12, "2024-01-01")).toEqual({ month: "2026-12", yearStart: "2026-01", yearEnd: "2026-12", prev: "2025-12", next: null });
+    expect(summaryYear("2026-03", "2026-07-10", 12, "2024-01-01").month).toBe("2026-07");
+  });
+  it("shows a past year whole and offers the next year", () => {
+    expect(summaryYear("2025-12", "2026-07-10", 12, "2024-01-01")).toEqual({ month: "2025-12", yearStart: "2025-01", yearEnd: "2025-12", prev: "2024-12", next: "2026-01" });
+  });
+  it("stops at the year the books start in", () => {
+    expect(summaryYear("2024-05", "2026-07-10", 12, "2024-03-01").prev).toBeNull();
+  });
+  it("follows a fiscal year", () => {
+    expect(summaryYear("2026-08", "2026-12-10", 6, null)).toEqual({ month: "2026-12", yearStart: "2026-07", yearEnd: "2027-06", prev: "2026-06", next: null });
   });
 });

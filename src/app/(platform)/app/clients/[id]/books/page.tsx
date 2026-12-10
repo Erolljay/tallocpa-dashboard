@@ -6,7 +6,8 @@ import { COA_TEMPLATES } from "@/lib/ledger/coa";
 import { booksAccess, loadQuarterView } from "@/lib/ledger/data";
 import type { Statement } from "@/lib/ledger/statements";
 import { TEMPLATE_FOR_TAXPAYER, TEMPLATES, type TemplateCode } from "@/lib/ledger/types";
-import { booksHref, booksMonth, booksRange, fsLineOfLabel, moduleForFsLine } from "@/lib/books/ui";
+import { booksHref, booksMonth, booksRange, fsLineOfLabel, moduleForFsLine, summaryYear } from "@/lib/books/ui";
+import { taxableYear } from "@/lib/books/cwt-tracker";
 import { manilaToday } from "@/lib/filings/run";
 import { formatAmount } from "@/lib/returns/money";
 import { StatementTable } from "@/components/statement/statement-table";
@@ -26,8 +27,8 @@ export default function BooksSummaryPage(props: PageProps<"/app/clients/[id]/boo
 
 /**
  * Summary (Manager.io style), in fixed columns with no period to choose: the profit and
- * loss by quarter and the total for the year, the balance sheet at the end of Q1 to Q3
- * and of the year. Each line opens its module; staff open each line down to its accounts.
+ * loss by quarter and the total for the year, the balance sheet at the end of Q1 to Q4
+ * and as of the last day covered. Each line opens its module; staff open each line down to its accounts.
  */
 async function Summary({ params, searchParams }: Pick<PageProps<"/app/clients/[id]/books">, "params" | "searchParams">) {
   const { id } = await params;
@@ -47,14 +48,17 @@ async function Summary({ params, searchParams }: Pick<PageProps<"/app/clients/[i
     );
   }
 
-  const month = booksMonth(typeof q.month === "string" ? q.month : "", manilaToday(), books.booksStart);
-  // No period switch: the quarters of the taxable year side by side, to the end of the month shown.
-  const range = booksRange(month, "ytd", client.fiscal_year_end_month, books.booksStart);
+  // No month to pick (Owner, December 2026): the taxable year, to its end or to this month while it runs.
+  const today = manilaToday();
+  const year = summaryYear(booksMonth(typeof q.month === "string" ? q.month : "", today, books.booksStart), today, client.fiscal_year_end_month, books.booksStart);
+  const month = year.month;
+  const range = booksRange(month, month === year.yearEnd ? "total" : "ytd", client.fiscal_year_end_month, books.booksStart);
+  const summaryHref = (m: string | null) => (m ? `/app/clients/${id}/books?month=${m}` : null);
   const [view, suggested] = await Promise.all([loadQuarterView(supabase, client, month, books.booksStart), countSuggested(supabase, id, range.from, range.to)]);
   const off = view.difference.map((d, i) => ({ d, c: view.position.columns[i] })).filter((x) => x.d !== 0);
 
   return (
-    <BooksFrame range={range} supabase={supabase} clientId={id} clientName={client.name} booksStart={books.booksStart} month={month} active="summary">
+    <BooksFrame range={range} supabase={supabase} clientId={id} clientName={client.name} booksStart={books.booksStart} month={month} active="summary" year={{ label: taxableYear(`${month}-01`, client.fiscal_year_end_month).label, detail: range.label, prevHref: summaryHref(year.prev), nextHref: summaryHref(year.next) }}>
       {off.length > 0 && <Notice tone="blocked">Total assets differ from total liabilities and equity ({off.map((x) => `${x.c}: ${formatAmount(x.d)}`).join(", ")}). Check the books.</Notice>}
       {suggested > 0 && (
         <Notice tone="waiting">
@@ -62,8 +66,8 @@ async function Summary({ params, searchParams }: Pick<PageProps<"/app/clients/[i
           <Link href={`/app/clients/${id}/books/tools`} className="font-medium underline">Confirm them</Link>
         </Notice>
       )}
-      <StatementTable layout="summary" expandable title="Profit and Loss" subtitle={range.label} s={view.income} hrefs={lineHrefs(view.income, id, month)} />
-      <StatementTable layout="summary" expandable title="Balance Sheet" subtitle={view.complete ? "As of the end of each quarter and of the year" : `As of the end of each quarter; the year as of the end of ${fmtMonth(month)}`} s={view.position} hrefs={lineHrefs(view.position, id, month)} />
+      <StatementTable layout="summary" slots={5} expandable title="Profit and Loss" subtitle={range.label} s={view.income} hrefs={lineHrefs(view.income, id, month)} />
+      <StatementTable layout="summary" slots={5} expandable title="Balance Sheet" subtitle="As of the end of each quarter, and as of the last day covered" s={view.position} hrefs={lineHrefs(view.position, id, month)} />
       <p className="text-caption-1-regular text-text-tertiary">
         Quarters follow the client&rsquo;s taxable year. Open a line, or Show accounts, to report down to the accounts; clients see the lines only. Full statements, notes and release to the client: <Link href={booksHref(id, "reports", month, {}, "/statements")} className="text-button-ghost-foreground hover:underline">Financial statements</Link>.
       </p>

@@ -126,6 +126,25 @@ export function reportViewForMonth(month: string, fyeMonth: number): BooksView {
   return into === 11 ? "total" : into % 3 === 2 ? "quarter" : "ytd";
 }
 
+/**
+ * The Summary's taxable year (Owner, December 2026: no month to pick there, only the
+ * year). Given any month of the year, returns how far the Summary goes: the year's last
+ * month once it is over (or not yet begun), else today's month; and the months that open
+ * the previous and next years (null before the books start or after today's year).
+ */
+export function summaryYear(month: string, today: string, fyeMonth: number, booksStart: string | null): { month: string; yearStart: string; yearEnd: string; prev: string | null; next: string | null } {
+  const startMonth = (fyeMonth % 12) + 1;
+  const [y, m] = month.split("-").map(Number);
+  const yearStart = `${m >= startMonth ? y : y - 1}-${String(startMonth).padStart(2, "0")}`;
+  const yearEnd = shiftMonth(yearStart, 11);
+  const now = today.slice(0, 7);
+  const through = yearEnd <= now || yearStart > now ? yearEnd : now;
+  const bs = booksStart?.slice(0, 7);
+  const prev = !bs || yearStart > bs ? shiftMonth(yearStart, -1) : null;
+  const nextStart = shiftMonth(yearStart, 12);
+  return { month: through, yearStart, yearEnd, prev, next: nextStart <= now ? nextStart : null };
+}
+
 /** "YYYY-MM" n months from ym (n may be negative). */
 export function shiftMonth(ym: string, n: number): string {
   const [y, m] = ym.split("-").map(Number);

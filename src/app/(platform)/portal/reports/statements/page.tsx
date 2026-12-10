@@ -30,7 +30,7 @@ export default function PortalStatements(props: PageProps<"/portal/reports/state
 /**
  * The client's financial statements in fixed columns (Owner, December 2026), as the
  * Books Summary shows them to staff: the profit and loss Q1 | Q2 | Q3 | Q4 | Total, the
- * balance sheet Q1 | Q2 | Q3 | Balance for the year, by FS line only (no accounts, no
+ * balance sheet Q1 | Q2 | Q3 | Q4 | As of <date>, by FS line only (no accounts, no
  * level of reporting). No month or quarter view: the client picks how far into the year. Only closed months whose returns the client has approved can be chosen
  * (yearToDatePeriods); the database refuses anything else (portal_trial_balance).
  * Months waiting for the client's approval are named, with a link to the return.
@@ -112,8 +112,8 @@ async function Statements({ searchParams }: Pick<PageProps<"/portal/reports/stat
             <p className="text-body-medium text-text-secondary">{yearLabel(month)}, through {monthLabel(month)}</p>
             <div className="flex justify-center print:hidden"><PrintButton /></div>
           </header>
-          <StatementTable layout="summary" title="Profit and Loss" subtitle={view.complete ? "By quarter and for the year" : `By quarter, and the year through ${monthLabel(month)}`} s={view.income} />
-          <StatementTable layout="summary" title="Balance Sheet" subtitle={view.complete ? "As of the end of each quarter and of the year" : `As of the end of each quarter; the year as of the end of ${monthLabel(month)}`} s={view.position} />
+          <StatementTable layout="summary" slots={5} title="Profit and Loss" subtitle={view.complete ? "By quarter and for the year" : `By quarter, and the year through ${monthLabel(month)}`} s={view.income} />
+          <StatementTable layout="summary" slots={5} title="Balance Sheet" subtitle="As of the end of each quarter, and as of the last day covered" s={view.position} />
           <p className="text-center text-caption-1-regular text-text-tertiary">{provisional ? "Provisional: from your books while the quarter is still open. Not for filing or submission." : "Prepared from your books by Tallo CPA, for months we have closed."}</p>
         </div>
       )}

@@ -138,14 +138,14 @@ describe.skipIf(!url)("Google Calendar", () => {
       expect((await db.query(`select stage from public.leads where id = $1`, [lead])).rows[0].stage).toBe("prospect");
       // Held: the link is closed; a new call needs a new link.
       expect((await db.query(`select booking_token from public.leads where id = $1`, [lead])).rows[0].booking_token).toBeNull();
-      await expect(server(`select public.booking_claim($1, '2026-12-10T02:00:00Z', '2026-12-10T02:45:00Z')`, [lead])).rejects.toThrow(/closed/);
+      await expect(server(`select public.booking_claim($1, '2030-12-10T02:00:00Z', '2030-12-10T02:45:00Z')`, [lead])).rejects.toThrow(/closed/);
       await as(REVIEWER, `select public.lead_booking_token($1)`, [lead]);
-      await server(`select public.booking_claim($1, '2026-12-10T02:00:00Z', '2026-12-10T02:45:00Z')`, [lead]);
+      await server(`select public.booking_claim($1, '2030-12-10T02:00:00Z', '2030-12-10T02:45:00Z')`, [lead]);
     });
 
     it("closes once the lead is won or lost", async () => {
       await as(REVIEWER, `select public.mark_lead_lost($1, 'Went elsewhere')`, [lead]);
-      await expect(server(`select public.booking_claim($1, '2026-12-11T02:00:00Z', '2026-12-11T02:45:00Z')`, [lead])).rejects.toThrow(/closed/);
+      await expect(server(`select public.booking_claim($1, '2030-12-11T02:00:00Z', '2030-12-11T02:45:00Z')`, [lead])).rejects.toThrow(/closed/);
       await expect(as(REVIEWER, `select public.lead_booking_token($1)`, [lead])).rejects.toThrow(/Lead or Prospect/);
     });
   });
@@ -154,7 +154,7 @@ describe.skipIf(!url)("Google Calendar", () => {
     it("is with the client's reviewer, for the client's own users", async () => {
       expect((await as(CLIENT_USER, `select full_name, role, connected from public.portal_meeting_host($1)`, [client])).rows).toEqual([{ full_name: "Rhea Reviewer", role: "reviewer", connected: true }]);
       await expect(as(OTHER, `select * from public.portal_meeting_host($1)`, [client])).resolves.toBeTruthy();
-      await expect(as(CLIENT_USER, `select public.client_meeting_claim($1, $2, '2027-01-04T02:00:00Z', '2027-01-04T02:30:00Z', null, $3)`, [client, REVIEWER, CLIENT_USER])).rejects.toThrow(/permission denied/);
+      await expect(as(CLIENT_USER, `select public.client_meeting_claim($1, $2, '2031-01-04T02:00:00Z', '2031-01-04T02:30:00Z', null, $3)`, [client, REVIEWER, CLIENT_USER])).rejects.toThrow(/permission denied/);
       await expect(as(CLIENT_USER, `insert into public.client_meetings (client_id, staff_user_id, starts_at, ends_at, calendar_event_id, booked_by) values ($1, $2, now(), now() + interval '30 minutes', 'e', $3)`, [client, REVIEWER, CLIENT_USER])).rejects.toThrow(/row-level security/);
     });
   });
@@ -164,25 +164,25 @@ describe.skipIf(!url)("Google Calendar", () => {
       server(`select public.client_meeting_claim($1, $2, $3, $4, 'Year-end', $5) as id`, [client, staff, start, end, by]);
 
     it("keeps client meetings off the host's booked discovery call, and each other", async () => {
-      // The lead's call booked on 10 December 02:00–02:45 (UTC) with the same reviewer.
-      await expect(claimMeeting("2026-12-10T02:30:00Z", "2026-12-10T03:00:00Z")).rejects.toThrow(/just taken/);
-      const m = (await claimMeeting("2027-01-04T02:00:00Z", "2027-01-04T02:30:00Z")).rows[0].id;
-      await expect(claimMeeting("2027-01-04T02:00:00Z", "2027-01-04T02:30:00Z")).rejects.toThrow(/just taken/);
+      // The lead's call booked on 10 December 2030 02:00–02:45 (UTC) with the same reviewer.
+      await expect(claimMeeting("2030-12-10T02:30:00Z", "2030-12-10T03:00:00Z")).rejects.toThrow(/just taken/);
+      const m = (await claimMeeting("2031-01-04T02:00:00Z", "2031-01-04T02:30:00Z")).rows[0].id;
+      await expect(claimMeeting("2031-01-04T02:00:00Z", "2031-01-04T02:30:00Z")).rejects.toThrow(/just taken/);
       await server(`select public.client_meeting_confirm($1, 'evt-m1', 'https://meet.google.com/x')`, [m]);
       expect((await as(CLIENT_USER, `select topic, calendar_event_id from public.client_meetings`)).rows).toEqual([{ topic: "Year-end", calendar_event_id: "evt-m1" }]);
     });
 
     it("allows at most two upcoming meetings per client, only with its own team, only for its own users", async () => {
-      await claimMeeting("2027-01-05T02:00:00Z", "2027-01-05T02:30:00Z");
-      await expect(claimMeeting("2027-01-06T02:00:00Z", "2027-01-06T02:30:00Z")).rejects.toThrow(/2 meetings coming up/);
-      await expect(claimMeeting("2027-01-06T02:00:00Z", "2027-01-06T02:30:00Z", OWNER)).rejects.toThrow(/own team/);
-      await expect(claimMeeting("2027-01-06T02:00:00Z", "2027-01-06T02:30:00Z", REVIEWER, OTHER)).rejects.toThrow(/Business not found/);
+      await claimMeeting("2031-01-05T02:00:00Z", "2031-01-05T02:30:00Z");
+      await expect(claimMeeting("2031-01-06T02:00:00Z", "2031-01-06T02:30:00Z")).rejects.toThrow(/2 meetings coming up/);
+      await expect(claimMeeting("2031-01-06T02:00:00Z", "2031-01-06T02:30:00Z", OWNER)).rejects.toThrow(/own team/);
+      await expect(claimMeeting("2031-01-06T02:00:00Z", "2031-01-06T02:30:00Z", REVIEWER, OTHER)).rejects.toThrow(/Business not found/);
     });
 
     it("releases a meeting whose event could not be made", async () => {
       const pending = (await db.query(`select id from public.client_meetings where calendar_event_id is null`)).rows[0].id;
       await server(`select public.client_meeting_confirm($1, null, null)`, [pending]);
-      await claimMeeting("2027-01-06T02:00:00Z", "2027-01-06T02:30:00Z");
+      await claimMeeting("2031-01-06T02:00:00Z", "2031-01-06T02:30:00Z");
     });
   });
 });
