@@ -112,8 +112,8 @@ async function Statements({ searchParams }: Pick<PageProps<"/portal/reports/stat
             <p className="text-body-medium text-text-secondary">{yearLabel(month)}, through {monthLabel(month)}</p>
             <div className="flex justify-center print:hidden"><PrintButton /></div>
           </header>
-          <StatementTable layout="summary" title="Profit and Loss" subtitle={view.complete ? "By quarter and for the year" : `By quarter, and the year through ${monthLabel(month)}`} s={view.income} />
-          <StatementTable layout="summary" title="Balance Sheet" subtitle={view.complete ? "As of the end of each quarter and of the year" : `As of the end of each quarter; the year as of the end of ${monthLabel(month)}`} s={view.position} />
+          <StatementTable layout="summary" slots={5} title="Profit and Loss" subtitle={view.complete ? "By quarter and for the year" : `By quarter, and the year through ${monthLabel(month)}`} s={view.income} />
+          <StatementTable layout="summary" slots={5} title="Balance Sheet" subtitle={view.complete ? "As of the end of each quarter and of the year" : `As of the end of each quarter; the year as of the end of ${monthLabel(month)}`} s={view.position} />
           <p className="text-center text-caption-1-regular text-text-tertiary">{provisional ? "Provisional: from your books while the quarter is still open. Not for filing or submission." : "Prepared from your books by Tallo CPA, for months we have closed."}</p>
         </div>
       )}

@@ -66,8 +66,8 @@ async function Summary({ params, searchParams }: Pick<PageProps<"/app/clients/[i
           <Link href={`/app/clients/${id}/books/tools`} className="font-medium underline">Confirm them</Link>
         </Notice>
       )}
-      <StatementTable layout="summary" expandable title="Profit and Loss" subtitle={range.label} s={view.income} hrefs={lineHrefs(view.income, id, month)} />
-      <StatementTable layout="summary" expandable title="Balance Sheet" subtitle={view.complete ? "As of the end of each quarter and of the year" : `As of the end of each quarter; the year as of the end of ${fmtMonth(month)}`} s={view.position} hrefs={lineHrefs(view.position, id, month)} />
+      <StatementTable layout="summary" slots={5} expandable title="Profit and Loss" subtitle={range.label} s={view.income} hrefs={lineHrefs(view.income, id, month)} />
+      <StatementTable layout="summary" slots={5} expandable title="Balance Sheet" subtitle={view.complete ? "As of the end of each quarter and of the year" : `As of the end of each quarter; the year as of the end of ${fmtMonth(month)}`} s={view.position} hrefs={lineHrefs(view.position, id, month)} />
       <p className="text-caption-1-regular text-text-tertiary">
         Quarters follow the client&rsquo;s taxable year. Open a line, or Show accounts, to report down to the accounts; clients see the lines only. Full statements, notes and release to the client: <Link href={booksHref(id, "reports", month, {}, "/statements")} className="text-button-ghost-foreground hover:underline">Financial statements</Link>.
       </p>
