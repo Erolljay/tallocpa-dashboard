@@ -36,6 +36,23 @@ describe("columnar books", () => {
     expect(crossFoots(b)).toBe(true);
   });
 
+  it("writes a reversal in the book of the entry it reverses, netting it out, and keeps it out of the General Journal", () => {
+    const ap = acct("ap", "2010", "Accounts Payable", "liability", "ap", "credit");
+    const accts = [...accounts, ap];
+    const pay = (id: string): BookEntry => ({ id, date: "2026-11-30", book: "cash_disbursements", reference: "176202", memo: "Payment 176202", lines: [line("ap", 150_000, 0, "FLG"), line("cash", 0, 150_000)] });
+    const rev = (id: string): BookEntry => ({ id, date: "2026-11-30", book: "general_journal", reference: "176202", memo: "Reversal: Document figures corrected", reversesBook: "cash_disbursements", lines: [line("ap", 0, 150_000, "FLG"), line("cash", 150_000)] });
+    const es = [pay("p1"), pay("p2"), rev("r1"), pay("p3"), rev("r2")];
+    const b = columnarBook("cash_disbursements", es, accts);
+    expect(b.rows).toHaveLength(5);
+    expect(b.rows[2].amounts).toEqual({ ap: -150_000, cash: -150_000 });
+    expect(b.rows[2].sundry).toEqual([]);
+    expect(b.totals).toMatchObject({ ap: 150_000, cash: 150_000 });
+    expect(crossFoots(b)).toBe(true);
+    expect(generalJournal(es, accts).rows).toHaveLength(0);
+    const ledger = generalLedger(es, accts, new Map());
+    expect(ledger.find((s) => s.code === "1010")!.lines.every((l) => l.book === "CDB")).toBe(true);
+  });
+
   it("lists general journal entries with their lines", () => {
     const j = generalJournal(entries, accounts);
     expect(j.rows).toHaveLength(1);

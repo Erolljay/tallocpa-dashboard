@@ -207,6 +207,11 @@ export async function loadOpenItems(supabase: SupabaseClient, clientId: string):
   }));
 }
 
+/** The book of the entry a reversal undoes (`reverses_book`), or null for any other entry. */
+function reversedBook(e: Record<string, unknown>): Book | null {
+  return typeof e.reverses_book === "string" ? (e.reverses_book as Book) : null;
+}
+
 /** One journal_entries row with its embedded journal_lines (and their parties), as a book entry. */
 export function bookEntryFromRow(e: Record<string, unknown>): BookEntry {
   return {
@@ -215,6 +220,7 @@ export function bookEntryFromRow(e: Record<string, unknown>): BookEntry {
     book: e.book as Book,
     reference: (e.reference as string | null) ?? null,
     memo: e.memo as string,
+    reversesBook: reversedBook(e),
     lines: ((e.journal_lines ?? []) as Record<string, unknown>[])
       .sort((a, b) => (a.line_no as number) - (b.line_no as number))
       .map((l) => {
@@ -236,7 +242,7 @@ export async function loadBookEntries(supabase: SupabaseClient, clientId: string
   const { data, error } = await allRows((a, b) =>
     supabase
       .from("journal_entries")
-      .select("id, entry_date, book, reference, memo, created_at, journal_lines(line_no, account_id, description, debit, credit, party_name, parties(display_name, tin))")
+      .select("id, entry_date, book, reference, memo, created_at, reverses, journal_lines(line_no, account_id, description, debit, credit, party_name, parties(display_name, tin))")
       .eq("client_id", clientId)
       .in("status", ["posted", "reversed"])
       .gte("entry_date", from)
@@ -247,7 +253,19 @@ export async function loadBookEntries(supabase: SupabaseClient, clientId: string
       .range(a, b),
   );
   if (error) throw new Error(`Could not load the books: ${error.message}`);
-  return (data ?? []).map((e) => bookEntryFromRow(e as Record<string, unknown>));
+  const rows = (data ?? []) as Record<string, unknown>[];
+  // A reversal is written in the book of the entry it reverses, which may be dated before `from`.
+  const reversed = [...new Set(rows.map((e) => e.reverses as string | null).filter((x): x is string => !!x))];
+  if (reversed.length) {
+    const books = new Map<string, string>();
+    for (let i = 0; i < reversed.length; i += 100) {
+      const { data: originals, error: oErr } = await supabase.from("journal_entries").select("id, book").in("id", reversed.slice(i, i + 100));
+      if (oErr) throw new Error(`Could not load the books: ${oErr.message}`);
+      for (const o of originals ?? []) books.set(o.id as string, o.book as string);
+    }
+    for (const e of rows) if (e.reverses) e.reverses_book = books.get(e.reverses as string) ?? null;
+  }
+  return rows.map(bookEntryFromRow);
 }
 
 /** Staff reading a client's books directly (RLS: staff who keep them). */
