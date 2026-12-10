@@ -36,6 +36,37 @@ describe("columnar books", () => {
     expect(crossFoots(b)).toBe(true);
   });
 
+  it("writes a reversal in the book of the entry it reverses, netting it out, and keeps it out of the General Journal", () => {
+    const ap = acct("ap", "2010", "Accounts Payable", "liability", "ap", "credit");
+    const accts = [...accounts, ap];
+    const pay = (id: string): BookEntry => ({ id, date: "2026-11-30", book: "cash_disbursements", reference: "176202", memo: "Payment 176202", lines: [line("ap", 150_000, 0, "FLG"), line("cash", 0, 150_000)] });
+    const rev = (id: string): BookEntry => ({ id, date: "2026-11-30", book: "general_journal", reference: "176202", memo: "Reversal: Document figures corrected", reversesBook: "cash_disbursements", lines: [line("ap", 0, 150_000, "FLG"), line("cash", 150_000)] });
+    const es = [pay("p1"), pay("p2"), rev("r1"), pay("p3"), rev("r2")];
+    const b = columnarBook("cash_disbursements", es, accts);
+    expect(b.rows).toHaveLength(5);
+    expect(b.rows[2].amounts).toEqual({ ap: -150_000, cash: -150_000 });
+    expect(b.rows[2].sundry).toEqual([]);
+    expect(b.totals).toMatchObject({ ap: 150_000, cash: 150_000 });
+    expect(crossFoots(b)).toBe(true);
+    expect(generalJournal(es, accts).rows).toHaveLength(0);
+    const ledger = generalLedger(es, accts, new Map());
+    expect(ledger.find((s) => s.code === "1010")!.lines.every((l) => l.book === "CDB")).toBe(true);
+  });
+
+  it("nets a reversed payroll out of the Cash Disbursements Book, Sundry lines included", () => {
+    const accts = [...accounts, acct("sal", "6010", "Salaries and Wages", "expense"), acct("gov", "6030", "Contributions", "expense"), acct("sss", "2061", "SSS Payable", "liability", null, "credit")];
+    const payroll = (id: string, gov: number, cash: number, sss: number): BookEntry => ({ id, date: "2026-11-30", book: "cash_disbursements", reference: "PAY 2026-11-30", memo: "Payroll November 2026", lines: [line("sal", 8_173_450), line("gov", gov), line("cash", 0, cash), line("sss", 0, sss)] });
+    const first = payroll("p1", 1_127_000, 7_495_950, 1_804_500);
+    const reversal: BookEntry = { ...first, id: "r1", book: "general_journal", memo: "Reversal: Wrong SSS amount", reversesBook: "cash_disbursements", lines: first.lines.map((l) => ({ ...l, debit: l.credit, credit: l.debit })) };
+    const b = columnarBook("cash_disbursements", [first, reversal, payroll("p2", 1_072_000, 7_518_450, 1_727_000)], accts);
+    expect(b.rows[1].amounts).toEqual({ cash: -7_495_950 });
+    expect(b.rows[1].sundry[0]).toEqual({ account: "6010 Salaries and Wages", debit: -8_173_450, credit: 0 });
+    expect(Object.is(b.rows[1].sundry[0].credit, -0)).toBe(false);
+    expect(b.totals.cash).toBe(7_518_450);
+    expect(b.sundryDebit).toBe(8_173_450 + 1_072_000);
+    expect(crossFoots(b)).toBe(true);
+  });
+
   it("lists general journal entries with their lines", () => {
     const j = generalJournal(entries, accounts);
     expect(j.rows).toHaveLength(1);

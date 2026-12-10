@@ -28,7 +28,17 @@ export interface BookEntry {
   reference: string | null;
   memo: string;
   lines: BookLine[];
+  /**
+   * For a reversal, the book of the entry it reverses. A reversal is posted in
+   * the General Journal, but it is written in the book of the entry it undoes,
+   * so that the book's totals net out (a reversed disbursement must not still
+   * count in the Cash Disbursements Book).
+   */
+  reversesBook?: Book | null;
 }
+
+/** The book an entry is written in: a reversal goes in the book of the entry it reverses. */
+export const bookOf = (e: BookEntry): Book => e.reversesBook ?? e.book;
 
 type Matcher = { controls?: Control[]; types?: AccountType[] };
 
@@ -110,15 +120,20 @@ export function columnarBook(kind: Exclude<Book, "general_journal">, entries: Bo
   const byId = new Map(accounts.map((a) => [a.id, a]));
   const columns = COLUMNS[kind];
   const rows: ColumnarRow[] = [];
-  for (const e of entries.filter((x) => x.book === kind)) {
+  for (const e of entries.filter((x) => bookOf(x) === kind)) {
+    // A reversal swaps every line's side; it is written in the original's columns
+    // with the amounts negative, so the book nets the reversed entry out.
+    const sign = e.reversesBook ? -1 : 1;
     const amounts: Record<string, Centavos> = {};
     const sundry: SundryLine[] = [];
     for (const l of e.lines) {
       const a = byId.get(l.accountId);
-      const side = l.debit > 0 ? "debit" : "credit";
+      const actual = l.debit > 0 ? "debit" : "credit";
+      const side = sign < 0 ? (actual === "debit" ? "credit" : "debit") : actual;
+      const amount = actual === "debit" ? l.debit : l.credit;
       const col = a && columns.find((c) => c.side === side && matches(a, c.match));
-      if (col) amounts[col.key] = (amounts[col.key] ?? 0) + (side === "debit" ? l.debit : l.credit);
-      else sundry.push({ account: a ? `${a.code} ${a.name}` : "Unknown account", debit: l.debit, credit: l.credit });
+      if (col) amounts[col.key] = (amounts[col.key] ?? 0) + sign * amount;
+      else sundry.push({ account: a ? `${a.code} ${a.name}` : "Unknown account", debit: sign < 0 ? 0 - l.credit : l.debit, credit: sign < 0 ? 0 - l.debit : l.credit });
     }
     const withParty = e.lines.find((l) => l.partyName || l.partyTin);
     rows.push({ date: e.date, reference: e.reference, party: withParty?.partyName ?? null, tin: withParty?.partyTin ?? null, particulars: e.memo, amounts, sundry });
@@ -150,7 +165,7 @@ export interface JournalRow {
 export function generalJournal(entries: BookEntry[], accounts: LedgerAccount[]): { rows: JournalRow[]; debit: Centavos; credit: Centavos } {
   const byId = new Map(accounts.map((a) => [a.id, a]));
   const rows = entries
-    .filter((e) => e.book === "general_journal")
+    .filter((e) => bookOf(e) === "general_journal")
     .map((e) => ({
       date: e.date,
       reference: e.reference,
@@ -186,7 +201,7 @@ export function generalLedger(entries: BookEntry[], accounts: LedgerAccount[], o
   for (const e of [...entries].sort((a, b) => a.date.localeCompare(b.date))) {
     for (const l of e.lines) {
       const list = lines.get(l.accountId) ?? [];
-      list.push({ date: e.date, book: BOOK_ABBR[e.book], reference: e.reference, particulars: l.description ?? e.memo, debit: l.debit, credit: l.credit, balance: 0 });
+      list.push({ date: e.date, book: BOOK_ABBR[bookOf(e)], reference: e.reference, particulars: l.description ?? e.memo, debit: l.debit, credit: l.credit, balance: 0 });
       lines.set(l.accountId, list);
     }
   }
