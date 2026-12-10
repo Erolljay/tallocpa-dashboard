@@ -8,7 +8,6 @@ import { BOOK_LOCK_FORMS, BOOKS, ENTRY_SOURCES, TEMPLATES } from "@/lib/ledger/t
 import { formatAmount } from "@/lib/returns/money";
 import { OpeningChecklist } from "../opening-checklist";
 import { BooksFrame } from "../books-frame";
-import { booksViewFor } from "../books-context";
 import { booksMonth, booksRange } from "@/lib/books/ui";
 import { manilaToday } from "@/lib/filings/run";
 import { AmendmentDecision, AmendmentRequestForm, ArapDecision, ArapUpload, BookPicker, ConfirmAllButton, ConfirmButton, OpeningUpload, RepostRegisterButton, PermitForm, RelockForm, ReverseForm } from "../forms";
@@ -107,7 +106,7 @@ async function Books({ params, searchParams }: Pick<PageProps<"/app/clients/[id]
   // Cash sales and purchases from the register, still booked in the cash books only.
   const { count: registerCash } = await supabase.from("book_settlements").select("id", { count: "exact", head: true }).eq("client_id", id).eq("legacy", true).is("voided_at", null);
   const month = booksMonth(typeof q.month === "string" ? q.month : "", manilaToday(), books.booksStart);
-  const range = booksRange(month, await booksViewFor(q), client.fiscal_year_end_month, books.booksStart);
+  const range = booksRange(month, "ytd", client.fiscal_year_end_month, books.booksStart);
 
   return (
     <BooksFrame range={range} supabase={supabase} clientId={id} clientName={client.name} booksStart={books.booksStart} month={month} active="settings" at="/tools">

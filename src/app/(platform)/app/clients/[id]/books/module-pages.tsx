@@ -40,7 +40,7 @@ export async function BankAccounts({ params, searchParams }: Props) {
         newLabel="New account"
         search={{ action: booksHref(c.id, "bank-accounts"), q: c.q, keep: { month: c.month } }}
         note={<>Actual balances from the ledger for {c.range.label}. Bank reconciliation is not in the app yet; the general ledger of each account lists its entries.</>}
-        columns={[{ label: "Code" }, { label: "Name" }, { label: c.range.view === "month" ? "Start of month" : "Start of period", align: "end" }, { label: "Received", align: "end" }, { label: "Paid", align: "end" }, { label: "Actual balance", align: "end" }]}
+        columns={[{ label: "Code" }, { label: "Name" }, { label: "Start of period", align: "end" }, { label: "Received", align: "end" }, { label: "Paid", align: "end" }, { label: "Actual balance", align: "end" }]}
         rows={cash.map((a) => {
           const r = row.get(a.id);
           return {

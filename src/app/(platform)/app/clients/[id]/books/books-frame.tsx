@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { ClientPicker } from "@/components/clients/client-picker";
 import { loadModuleCounts } from "@/lib/books/data";
-import { BOOKS_MODULES, booksHref, COUNTED, periodChoices, periodKey, shiftMonth, type BooksModule, type BooksRange } from "@/lib/books/ui";
+import { BOOKS_MODULES, booksHref, COUNTED, shiftMonth, type BooksModule, type BooksRange } from "@/lib/books/ui";
 import { cx } from "@/utils/cx";
 import { ClientTabs } from "../client-tabs";
 import { BooksLockBar } from "./lock-bar";
@@ -11,7 +11,8 @@ import { MonthSelect } from "./month-select";
 
 /**
  * The Books shell (Manager.io style, docs/REWORK.md decision 5): the client tabs, a
- * header with the month and the month's lock, and the module list on the start side
+ * header with the month (no period switch: the Books run by the taxable year, to the
+ * end of the month shown) and the month's lock, and the module list on the start side
  * with counts. Each Books page renders its own content inside.
  */
 export async function BooksFrame({
@@ -39,20 +40,16 @@ export async function BooksFrame({
   at?: string;
   /** Other query kept when the month changes (search, party, kind). */
   query?: Record<string, string | null | undefined>;
-  /** The period the page covers (Month, Q1 to Q4, YTD or Total); the month when omitted. */
+  /** What the page covers, named beside the month (no period to choose: the month says how far into the taxable year). */
   range?: BooksRange;
   children: ReactNode;
 }) {
   const counts = await loadModuleCounts(supabase, clientId, month);
   const startMonth = booksStart.slice(0, 7);
-  const view = range?.view ?? "month";
-  // A quarter moves a quarter at a time, from its first month; Total a year at a time, from the year's first month.
-  const step = view === "quarter" ? 3 : view === "total" ? 12 : 1;
-  const anchor = view === "quarter" && range ? shiftMonth(range.endMonth, -2) : view === "total" && range ? range.yearStart : month;
-  const prev = shiftMonth(anchor, -step);
+  const prev = shiftMonth(month, -1);
   const kept = Object.fromEntries(Object.entries(query).filter(([, v]) => v)) as Record<string, string>;
   const path = at ? `/app/clients/${clientId}/books${at}` : booksHref(clientId, active, null, {}, sub);
-  const hrefFor = (m: string) => `${path}?${new URLSearchParams({ ...kept, month: m, view: range?.view ?? "month" }).toString()}`;
+  const hrefFor = (m: string) => `${path}?${new URLSearchParams({ ...kept, month: m }).toString()}`;
   return (
     <>
       <div className="mb-4 flex flex-wrap items-end justify-between gap-4">
@@ -66,11 +63,8 @@ export async function BooksFrame({
             month={month}
             min={startMonth}
             query={new URLSearchParams(kept).toString()}
-            prevHref={shiftMonth(prev, step - 1) >= startMonth ? hrefFor(prev) : null}
-            nextHref={hrefFor(shiftMonth(anchor, step))}
-            view={view}
-            choices={range ? periodChoices(range, month, booksStart) : undefined}
-            selected={range ? periodKey(range) : "month"}
+            prevHref={prev >= startMonth ? hrefFor(prev) : null}
+            nextHref={hrefFor(shiftMonth(month, 1))}
             label={range?.label ?? ""}
           />
           <BooksLockBar clientId={clientId} month={month} />
