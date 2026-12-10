@@ -18,7 +18,7 @@ import { EstimateCards } from "./_home/estimate-cards";
 import { QuarterCard } from "./_home/quarter-card";
 import { loadOpenQuarter } from "@/lib/portal/quarter";
 import { portalContext, type PortalClient } from "./client-context";
-import { MonthComplete, type SentRow, type StandingRow } from "./month-complete";
+import { MonthComplete, type SentRow, type StandingRow, type StreamRow } from "./month-complete";
 import { standingLine, type StandingKind } from "@/lib/requests/labels";
 
 /**
@@ -352,6 +352,8 @@ function TeamCard({ team, name, bookHref }: { team: TeamMember[]; name: string |
 const shortDay = (iso: string) => new Intl.DateTimeFormat("en-PH", { month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(`${iso.slice(0, 10)}T00:00:00Z`));
 const manilaDay = (ts: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date(ts));
 
+const STREAM_LABEL: Record<StreamRow["key"], string> = { sales: "Sales", purchases: "Purchases and expenses", payroll: "Payroll" };
+
 /** Sent documents by kind, in the order a client thinks of them. */
 const KINDS: { label: string; types: string[] }[] = [
   { label: "Sales invoices", types: ["sales_invoice"] },
@@ -365,7 +367,7 @@ const KINDS: { label: string; types: string[] }[] = [
 async function MonthCard(props: { client: PortalClient; several: boolean; period: string; cutoff: string; today: string; confirmedAt: string | null; confirmedCount: number | null }) {
   const { supabase } = await portalContext();
   const { client, period } = props;
-  const [check, { data: docs }, { data: payroll }, { data: filings }, { data: hols }, { data: standingData }] = await Promise.all([
+  const [check, { data: docs }, { data: payroll }, { data: filings }, { data: hols }, { data: standingData }, { data: streamData }] = await Promise.all([
     supabase.rpc("month_check", { p_client: client.id, p_period: period }),
     supabase.from("documents").select("doc_type, status").eq("client_id", client.id).eq("document_month", period).not("status", "in", "(uploading,split,withdrawn)").not("doc_type", "in", "(filed_return,payment_proof,cor)").limit(5000),
     supabase.from("payroll_submissions").select("status").eq("client_id", client.id).eq("pay_month", period),
@@ -373,7 +375,17 @@ async function MonthCard(props: { client: PortalClient; several: boolean; period
     supabase.from("holidays").select("date").neq("kind", "local"),
     // Standing monthly requests (bank statements, the AR/AP update): shown, never blocking.
     supabase.from("client_requests").select("id, subject, status, standing_kind").eq("client_id", client.id).eq("period", period).not("standing_kind", "is", null).order("standing_kind").order("subject"),
+    // Sales, purchases and payroll, each confirmed on its own.
+    supabase.rpc("month_stream_status", { p_client: client.id, p_period: period }),
   ]);
+  const streams: StreamRow[] = ((streamData ?? []) as { stream: StreamRow["key"]; needed: boolean; sent: number; no_documents: boolean | null; confirmed_at: string | null }[])
+    .filter((r) => r.needed || r.sent > 0 || r.confirmed_at)
+    .map((r) => ({
+      key: r.stream,
+      label: STREAM_LABEL[r.stream],
+      count: r.sent,
+      confirmed: r.confirmed_at ? { on: shortDay(manilaDay(r.confirmed_at)), none: !!r.no_documents } : props.confirmedAt ? { on: shortDay(manilaDay(props.confirmedAt)), none: r.sent === 0 } : null,
+    }));
   const standing: StandingRow[] = ((standingData ?? []) as { id: string; subject: string; status: string; standing_kind: StandingKind }[]).map((r) => ({
     id: r.id,
     label: standingLine(r),
@@ -411,6 +423,8 @@ async function MonthCard(props: { client: PortalClient; several: boolean; period
       readOnly={!canAct(client.access)}
       confirmed={confirmedOn ? { on: shortDay(confirmedOn), count: props.confirmedCount } : null}
       sent={sent}
+      streams={streams}
+      inQuarter={!!quarterCutoff}
       standing={standing}
       ranges={missingRanges(c.missing)}
       cwt={c.cwt}
