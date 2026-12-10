@@ -77,6 +77,36 @@ export async function undoMonthAction(clientId: string, period: string): Promise
   return { ok: `${showMonth(period)} is open again.` };
 }
 
+export type ConfirmStream = "sales" | "purchases" | "payroll";
+
+/**
+ * The client confirms one kind of document for the month: everything is sent, or
+ * (`none`) there was none. Sales answers the missing invoice numbers first. Once every
+ * kind the month needs is confirmed the month is complete and the preparer is told.
+ */
+export async function confirmStreamAction(clientId: string, period: string, stream: ConfirmStream, none: boolean, cancelled: { prefix: string; num: number }[]): Promise<CycleState> {
+  const supabase = await supabaseServer();
+  const { data, error } = await supabase.rpc("confirm_stream_complete", { p_client: clientId, p_period: period, p_stream: stream, p_none: none, p_cancelled: cancelled });
+  if (error) return { error: error.message };
+  refresh();
+  const r = (data ?? {}) as { month_complete?: boolean; nothing_to_submit?: boolean; confirmed_documents?: number | null };
+  if (r.month_complete) {
+    await tellPreparer(clientId, period, r.confirmed_documents ?? null).catch(() => undefined);
+    return { ok: `${showMonth(period)} is complete. Thank you.` };
+  }
+  if (r.nothing_to_submit) return { ok: `Noted: nothing to submit for ${showMonth(period)}.` };
+  return { ok: "Confirmed." };
+}
+
+/** The client undoes one kind's confirmation (until the cutoff), which reopens the month. */
+export async function undoStreamAction(clientId: string, period: string, stream: ConfirmStream): Promise<CycleState> {
+  const supabase = await supabaseServer();
+  const { error } = await supabase.rpc("undo_stream_complete", { p_client: clientId, p_period: period, p_stream: stream });
+  if (error) return { error: error.message };
+  refresh();
+  return { ok: "Open again." };
+}
+
 /** Best effort: an email never blocks the confirmation. */
 async function tellPreparer(clientId: string, period: string, count: number | null) {
   const admin = supabaseAdmin();

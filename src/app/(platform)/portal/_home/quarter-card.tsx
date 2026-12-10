@@ -5,7 +5,7 @@ import { showMonth } from "@/lib/documents/labels";
 import { showDate } from "@/lib/filings/labels";
 import { quarterName } from "@/lib/periods/quarter";
 import { loadOpenQuarter } from "@/lib/portal/quarter";
-import { quarterMonths, type MonthLine } from "@/lib/portal/quarter-progress";
+import { quarterMonths, type MonthLine, type StreamConfirmation } from "@/lib/portal/quarter-progress";
 import { cx } from "@/utils/cx";
 
 /**
@@ -22,17 +22,28 @@ export async function QuarterCard({ supabase, client, several, today, canUpload 
 }) {
   const quarter = await loadOpenQuarter(supabase, client.id);
   if (!quarter) return null;
-  const [{ data: docs }, { data: payroll }, { data: filings }] = await Promise.all([
+  const [{ data: docs }, { data: payroll }, { data: filings }, { data: streams }, { data: cycles }] = await Promise.all([
     supabase.from("documents").select("document_month, doc_type, status").eq("client_id", client.id).gte("document_month", quarter.start).lte("document_month", quarter.end)
       .not("status", "in", "(uploading,split,withdrawn)").not("doc_type", "in", "(filed_return,payment_proof,cor)").limit(5000),
     supabase.from("payroll_submissions").select("pay_month, status").eq("client_id", client.id).gte("pay_month", quarter.start).lte("pay_month", quarter.end),
     supabase.from("filing_instances").select("form, period_end, status").eq("client_id", client.id).in("form", ["0619-E", "1601-C"]).gte("period_end", quarter.start).lte("period_end", quarter.end),
+    // What the client confirmed, kind by kind; a month confirmed whole counts for every kind sent.
+    supabase.from("document_cycle_streams").select("period, stream, no_documents").eq("client_id", client.id).gte("period", quarter.start).lte("period", quarter.end),
+    supabase.from("document_cycles").select("period").eq("client_id", client.id).gte("period", quarter.start).lte("period", quarter.end).not("client_confirmed_at", "is", null),
   ]);
+  const confirmations: StreamConfirmation[] = ((streams ?? []) as { period: string; stream: StreamConfirmation["stream"]; no_documents: boolean }[])
+    .map((r) => ({ period: r.period, stream: r.stream, none: r.no_documents }));
+  for (const y of (cycles ?? []) as { period: string }[]) {
+    for (const stream of ["sales", "purchases", "payroll"] as const) {
+      if (!confirmations.some((c) => c.period === y.period && c.stream === stream)) confirmations.push({ period: y.period, stream, none: false });
+    }
+  }
   const months = quarterMonths({
     quarter, today, cutoffDay: client.submission_cutoff_day,
     documents: (docs ?? []) as { document_month: string; doc_type: string; status: string }[],
     payroll: (payroll ?? []) as { pay_month: string; status: string }[],
     filings: (filings ?? []) as { form: string; period_end: string; status: string }[],
+    confirmations,
   });
   const daysLeft = Math.round((Date.parse(`${quarter.cutoff}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000);
   const ended = quarter.end < today;

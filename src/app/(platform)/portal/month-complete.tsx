@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useActionState, useState } from "react";
 import { Badge, Button, Card, peso } from "@/components/ui";
-import { confirmMonthAction, undoMonthAction, type CycleState } from "@/lib/cycle/actions";
+import { confirmStreamAction, undoMonthAction, undoStreamAction, type ConfirmStream, type CycleState } from "@/lib/cycle/actions";
 import type { MissingRange } from "@/lib/cycle/month";
 import { cx } from "@/utils/cx";
 
@@ -21,6 +21,14 @@ export interface StandingRow {
   state: "open" | "sent" | "done";
 }
 
+/** One kind of document of the month (sales, purchases, payroll) and its confirmation. */
+export interface StreamRow {
+  key: ConfirmStream;
+  label: string;
+  count: number;
+  confirmed: { on: string; none: boolean } | null;
+}
+
 export interface TimelineRow {
   date: string;
   title: string;
@@ -31,7 +39,8 @@ export interface TimelineRow {
 /**
  * "I've sent everything for <month>" (P1; Owner's decisions 18 and 19): what was
  * sent and how far each kind is checked, the missing invoice numbers to answer
- * first, a confirm step, and what happens next. Undo until the cutoff.
+ * first, a confirm step for each kind (sales, purchases, payroll), and what happens
+ * next. The month is complete once every kind is confirmed. Undo until the cutoff.
  */
 export function MonthComplete(props: {
   clientId: string;
@@ -45,6 +54,7 @@ export function MonthComplete(props: {
   readOnly?: boolean;
   confirmed: { on: string; count: number | null } | null;
   sent: SentRow[];
+  streams: StreamRow[];
   standing: StandingRow[];
   ranges: MissingRange[];
   cwt: { party: string; amount: number }[];
@@ -53,9 +63,8 @@ export function MonthComplete(props: {
 }) {
   const [cancelled, setCancelled] = useState<Set<string>>(new Set());
   const [uploading, setUploading] = useState<Set<string>>(new Set());
-  const [asking, setAsking] = useState(false);
   const numbers = props.ranges.filter((r) => cancelled.has(r.key)).flatMap((r) => r.numbers.map((n) => ({ prefix: n.prefix, num: n.num })));
-  const [state, confirm, pending] = useActionState(() => confirmMonthAction(props.clientId, props.period, numbers), {} as CycleState);
+  const salesDone = !!props.streams.find((r) => r.key === "sales")?.confirmed;
   const [undoState, undo, undoing] = useActionState(() => undoMonthAction(props.clientId, props.period), {} as CycleState);
   const open = props.ranges.filter((r) => !cancelled.has(r.key));
   const total = props.sent.reduce((a, r) => a + r.count, 0);
@@ -109,6 +118,28 @@ export function MonthComplete(props: {
           </table>
         </section>
 
+        <section aria-label={`Confirm ${props.month} by kind`} className="space-y-2">
+          <h3 className="text-headline-semibold text-text-primary">Confirm each kind for {props.month}</h3>
+          <p className="text-caption-1-regular text-text-tertiary">
+            Tell us when you&apos;ve sent all of a kind, or that there was none. {props.month} is complete once every kind is confirmed. Anything you send later for a confirmed kind is marked late.
+          </p>
+          <ul className="divide-y divide-separator-border">
+            {props.streams.map((r) => (
+              <StreamLine
+                key={r.key}
+                row={r}
+                clientId={props.clientId}
+                period={props.period}
+                month={props.month}
+                canUndo={props.canUndo}
+                readOnly={!!props.readOnly}
+                blocked={r.key === "sales" && open.length > 0}
+                cancelled={r.key === "sales" ? numbers : []}
+              />
+            ))}
+          </ul>
+        </section>
+
         {props.standing.length > 0 && (
           <section aria-label="Every month we ask for" className="space-y-2">
             <h3 className="text-headline-semibold text-text-primary">Every month we also ask for</h3>
@@ -127,12 +158,12 @@ export function MonthComplete(props: {
         )}
 
         {!props.confirmed && props.readOnly && (
-          <p className="text-body-regular text-text-secondary">Not confirmed yet. A contact with upload access confirms the month once everything is sent.</p>
+          <p className="text-body-regular text-text-secondary">Not confirmed yet. A contact with upload access confirms each kind once everything is sent.</p>
         )}
 
-        {!props.confirmed && !props.readOnly && (
+        {!props.confirmed && !props.readOnly && !salesDone && (
           <section aria-label="Before you confirm" className="space-y-3">
-            <h3 className="text-headline-semibold text-text-primary">Before you confirm</h3>
+            <h3 className="text-headline-semibold text-text-primary">Before you confirm your sales</h3>
             {props.ranges.length === 0 && props.cwt.length === 0 && (
               <p className="text-body-regular text-text-secondary">Nothing missing that we can see{props.reading ? ` so far (${props.reading} sales invoice${props.reading === 1 ? " is" : "s are"} still being read)` : ""}.</p>
             )}
@@ -171,24 +202,7 @@ export function MonthComplete(props: {
               <p className="text-caption-1-regular text-text-tertiary">{props.reading} sales invoice{props.reading === 1 ? " is" : "s are"} still being read and not counted yet.</p>
             )}
 
-            {asking ? (
-              <div className="space-y-3 rounded-2xl border border-accent-500 bg-accent-50 px-4 py-3">
-                <p className="text-body-medium text-text-primary">Confirm {props.month} is complete?</p>
-                <p className="text-body-regular text-text-secondary">You&apos;re confirming {total} document{total === 1 ? "" : "s"} for {props.month}. If you find something later you can still send it; it will be marked late.</p>
-                <form action={confirm} className="flex flex-wrap items-center gap-2">
-                  <Button type="submit" disabled={pending}>{pending ? "Confirming…" : `Yes, ${props.month} is complete`}</Button>
-                  <Button variant="secondary" onClick={() => setAsking(false)}>Not yet</Button>
-                </form>
-                {state.error && <p role="alert" className="text-body-regular text-text-error-primary">{state.error}</p>}
-              </div>
-            ) : (
-              <div className="space-y-1">
-                <Button className="w-full justify-center" disabled={open.length > 0} onClick={() => setAsking(true)}>
-                  I&apos;ve sent everything for {props.month}
-                </Button>
-                {open.length > 0 && <p className="text-center text-caption-1-regular text-text-tertiary">Answer the missing invoices first.</p>}
-              </div>
-            )}
+            {open.length > 0 && <p className="text-caption-1-regular text-text-tertiary">Answer the missing invoices before you confirm your sales.</p>}
           </section>
         )}
 
@@ -208,5 +222,73 @@ export function MonthComplete(props: {
         </section>
       </div>
     </Card>
+  );
+}
+
+const noun = { sales: "sales", purchases: "purchases and expenses", payroll: "payroll" } as const;
+
+/** One kind of the month: confirm all of it is sent (or that there was none), or undo until the cutoff. */
+function StreamLine(props: {
+  row: StreamRow;
+  clientId: string;
+  period: string;
+  month: string;
+  canUndo: boolean;
+  readOnly: boolean;
+  /** Sales waits for the missing invoice numbers to be answered. */
+  blocked: boolean;
+  cancelled: { prefix: string; num: number }[];
+}) {
+  const { row } = props;
+  const none = row.count === 0;
+  const [asking, setAsking] = useState(false);
+  const [state, confirm, pending] = useActionState(() => confirmStreamAction(props.clientId, props.period, row.key, none, props.cancelled), {} as CycleState);
+  const [undoState, undo, undoing] = useActionState(() => undoStreamAction(props.clientId, props.period, row.key), {} as CycleState);
+  const what = noun[row.key];
+  const error = state.error ?? undoState.error;
+
+  return (
+    <li className="space-y-2 py-3 first:pt-0 last:pb-0">
+      <div className="flex items-center justify-between gap-3">
+        <span className="min-w-0">
+          <span className="block text-body-medium text-text-primary">{row.label}</span>
+          <span className="block text-caption-1-regular text-text-secondary">
+            {row.confirmed
+              ? row.confirmed.none ? `You said there was none this month (${row.confirmed.on})` : `You confirmed all ${row.count} sent (${row.confirmed.on})`
+              : none ? "Nothing sent yet" : `${row.count} sent`}
+          </span>
+        </span>
+        {row.confirmed ? (
+          <span className="flex shrink-0 items-center gap-2">
+            <Badge tone="done">{row.confirmed.none ? "None" : "All sent"}</Badge>
+            {!props.readOnly && props.canUndo && (
+              <form action={undo}>
+                <Button type="submit" size="sm" variant="secondary" disabled={undoing}>{undoing ? "Undoing…" : "Undo"}</Button>
+              </form>
+            )}
+          </span>
+        ) : props.readOnly ? (
+          <Badge tone="waiting">Not confirmed</Badge>
+        ) : !asking ? (
+          <Button size="sm" variant={none ? "secondary" : "primary"} className="shrink-0" disabled={props.blocked} onClick={() => setAsking(true)}>
+            {none ? `No ${what} this month` : "All sent"}
+          </Button>
+        ) : null}
+      </div>
+      {asking && !row.confirmed && !props.readOnly && (
+        <div className="space-y-2 rounded-2xl border border-accent-500 bg-accent-50 px-4 py-3">
+          <p className="text-body-regular text-text-primary">
+            {none
+              ? `Confirm there were no ${what} for ${props.month}?`
+              : `Confirm you've sent all your ${what} for ${props.month} (${row.count} document${row.count === 1 ? "" : "s"})? Anything you send later for it is marked late.`}
+          </p>
+          <form action={confirm} className="flex flex-wrap items-center gap-2">
+            <Button type="submit" size="sm" disabled={pending}>{pending ? "Confirming…" : "Yes, confirm"}</Button>
+            <Button size="sm" variant="secondary" onClick={() => setAsking(false)}>Not yet</Button>
+          </form>
+        </div>
+      )}
+      {error && <p role="alert" className="text-caption-1-regular text-text-error-primary">{error}</p>}
+    </li>
   );
 }
