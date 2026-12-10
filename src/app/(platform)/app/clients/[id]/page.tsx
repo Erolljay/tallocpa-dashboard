@@ -143,6 +143,11 @@ async function ClientDetail({ params, searchParams }: Pick<PageProps<"/app/clien
             <dt className="text-text-tertiary">Address</dt><dd className="min-w-0 break-words text-text-primary">{[client.registered_address, client.zip_code].filter(Boolean).join(" ") || "—"}</dd>
             <dt className="text-text-tertiary">Registered</dt><dd className="min-w-0 break-words text-text-primary">{registration.data?.registration_date ? fmtDate(registration.data.registration_date) : "—"}</dd>
             <dt className="text-text-tertiary">Tax types</dt><dd className="min-w-0 break-words text-text-primary">{taxTypes.join(", ") || "—"}</dd>
+            {client.vat_registered_since && (
+              <>
+                <dt className="text-text-tertiary">VAT-registered since</dt><dd className="min-w-0 break-words text-text-primary">{fmtDate(client.vat_registered_since)}</dd>
+              </>
+            )}
             <dt className="text-text-tertiary">Taxable year</dt><dd className="min-w-0 break-words text-text-primary">Ends {months[client.fiscal_year_end_month - 1]}</dd>
             <dt className="text-text-tertiary">Filing</dt><dd className="min-w-0 break-words text-text-primary">{client.filing_channel === "efps" ? `eFPS, Group ${client.efps_group}` : "eBIRForms"}</dd>
             <dt className="text-text-tertiary">Books</dt><dd className="min-w-0 break-words text-text-primary">{client.book_type === "loose_leaf" ? "Loose-leaf" : "Manual"}</dd>

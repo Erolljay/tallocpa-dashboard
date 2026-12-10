@@ -17,6 +17,8 @@ export interface ClientValues {
   rdo_code: string | null;
   registered_address: string | null;
   zip_code: string | null;
+  /** When the client became VAT-registered (the COR); decides the VAT lines on its documents. */
+  vat_registered_since: string | null;
   fiscal_year_end_month: number;
   filing_channel: "ebirforms" | "efps";
   efps_group: string | null;
@@ -114,6 +116,18 @@ export function ClientForm(props: Props) {
             </div>
             {(e.tax_types || previewError) && <p className="mt-2 text-caption-1-regular text-text-error-primary">{e.tax_types ?? previewError}</p>}
           </fieldset>
+          {props.mode === "edit" && taxTypes.includes("vat") && (
+            <div className="mt-4 border-t border-separator-border pt-4">
+              <Field
+                label="VAT-registered since"
+                htmlFor="vat_registered_since"
+                hint="The date on the COR. Its invoices and receipts from this date show the VAT lines, even before the firm tracks its 2550Q."
+                error={e.vat_registered_since}
+              >
+                <Input id="vat_registered_since" name="vat_registered_since" type="date" defaultValue={props.client.vat_registered_since ?? undefined} />
+              </Field>
+            </div>
+          )}
           {taxSetupChanged && (
             <div className="mt-4 border-t border-separator-border pt-4">
               <Field
