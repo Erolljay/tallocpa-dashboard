@@ -1,15 +1,20 @@
 import { Card } from "@/components/ui";
-import { periodTitle, type FinancialStatements, type Statement } from "@/lib/ledger/statements";
+import { clientLevel, periodTitle, type FinancialStatements } from "@/lib/ledger/statements";
 import { formatAmount } from "@/lib/returns/money";
-import { cx } from "@/utils/cx";
 import { PrintButton } from "./print-button";
+import { StatementTable } from "./statement-table";
 
 /**
  * A client's financial statements (spec §3.6 slice 6), for staff on the Books
  * reports page and for the client in the portal once released. Server-rendered
  * and print friendly: each statement is a card, notes follow.
+ *
+ * `expandable` (staff only): each FS line opens down to its accounts. Without it the
+ * statements are at the fixed level clients see, and the accounts behind the lines
+ * are dropped here, before anything reaches the browser.
  */
-export function FinancialStatementsView({ fs, footer }: { fs: FinancialStatements; footer?: React.ReactNode }) {
+export function FinancialStatementsView({ fs: given, footer, expandable = false }: { fs: FinancialStatements; footer?: React.ReactNode; expandable?: boolean }) {
+  const fs = expandable ? given : clientLevel(given);
   return (
     <div className="space-y-6">
       <header className="space-y-1 text-center">
@@ -19,10 +24,10 @@ export function FinancialStatementsView({ fs, footer }: { fs: FinancialStatement
         <p className="text-body-medium text-text-secondary">{periodTitle(fs.kind, fs.periodEnd)}</p>
         <div className="flex justify-center print:hidden"><PrintButton /></div>
       </header>
-      <StatementTable s={fs.position} />
-      <StatementTable s={fs.income} />
-      <StatementTable s={fs.equity} />
-      {fs.cashFlows && <StatementTable s={fs.cashFlows} />}
+      <StatementTable s={fs.position} expandable={expandable} />
+      <StatementTable s={fs.income} expandable={expandable} />
+      <StatementTable s={fs.equity} expandable={expandable} />
+      {fs.cashFlows && <StatementTable s={fs.cashFlows} expandable={expandable} />}
       {fs.notes.length > 0 && (
         <Card title="Notes to the financial statements" className="print:break-before-page print:border-0 print:shadow-none">
           <div className="space-y-6">
@@ -60,55 +65,5 @@ export function FinancialStatementsView({ fs, footer }: { fs: FinancialStatement
       )}
       {footer}
     </div>
-  );
-}
-
-function StatementTable({ s }: { s: Statement }) {
-  return (
-    <Card title={s.title} className="break-inside-avoid print:border-0 print:shadow-none">
-      <div className="-mx-2 overflow-x-auto">
-        <table className={cx("w-full text-body-regular", s.columns.length > 3 ? "min-w-[56rem]" : "min-w-[30rem]")}>
-          <thead className="border-b border-separator-border text-caption-1-medium text-text-tertiary">
-            <tr>
-              <th scope="col" className="px-2 py-1.5 text-start"><span className="sr-only">Line</span></th>
-              <th scope="col" className="w-12 px-2 py-1.5 text-center">Note</th>
-              {s.columns.map((c, i) => <th key={`${c}-${i}`} scope="col" className="w-36 px-2 py-1.5 text-end">{c}</th>)}
-            </tr>
-          </thead>
-          <tbody>
-            {s.lines.map((l, i) => (
-              <tr
-                key={`${l.label}-${i}`}
-                className={cx(
-                  l.kind === "subtotal" && "border-t border-separator-border",
-                  l.kind === "total" && "border-t-2 border-separator-border",
-                )}
-              >
-                <td
-                  className={cx(
-                    "px-2 py-1",
-                    l.kind === "heading" && "pt-4 text-body-semibold text-text-primary",
-                    l.kind === "line" && "ps-6 text-text-secondary",
-                    l.kind === "subtotal" && "text-body-medium text-text-primary",
-                    l.kind === "total" && "text-body-semibold text-text-primary",
-                  )}
-                >
-                  {l.label}
-                </td>
-                <td className="w-12 px-2 py-1 text-center text-caption-1-regular text-text-tertiary">{l.note ?? ""}</td>
-                {l.amounts.map((a, j) => (
-                  <td
-                    key={j}
-                    className={cx("w-36 px-2 py-1 text-end tabular-nums text-text-primary", l.kind === "total" && "text-body-semibold", l.kind === "subtotal" && "text-body-medium")}
-                  >
-                    {a == null ? "" : formatAmount(a)}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </Card>
   );
 }

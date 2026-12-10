@@ -3,13 +3,13 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { FinancialStatementsView } from "@/components/statement/financial-statements-view";
 import { Badge, Card, Notice, Skeleton } from "@/components/ui";
-import { booksAccess, loadReleasedReports, loadStatements } from "@/lib/ledger/data";
+import { booksAccess, loadReleasedReports, loadStatements, reportForView } from "@/lib/ledger/data";
 import { periodTitle, REPORT_KINDS, type ReportKind } from "@/lib/ledger/statements";
 import { formatAmount } from "@/lib/returns/money";
 import { ReleaseReportForm, WithdrawReportButton } from "../../forms";
 import { BooksFrame } from "../../books-frame";
 import { booksViewFor } from "../../books-context";
-import { booksMonth, booksRange } from "@/lib/books/ui";
+import { booksHref, booksMonth, booksRange, type BooksView } from "@/lib/books/ui";
 import { manilaToday } from "@/lib/filings/run";
 
 export default function ReportsPage(props: PageProps<"/app/clients/[id]/books/reports/statements">) {
@@ -24,53 +24,43 @@ export default function ReportsPage(props: PageProps<"/app/clients/[id]/books/re
 
 const fmtDate = (d: string) => new Intl.DateTimeFormat("en-PH", { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${d.slice(0, 10)}T00:00:00Z`));
 
-/** The month before today's, as "YYYY-MM". */
-function lastMonth(): string {
-  const d = new Date();
-  d.setUTCDate(1);
-  d.setUTCMonth(d.getUTCMonth() - 1);
-  return d.toISOString().slice(0, 7);
-}
+/** The Books period that shows a report kind (links from before the period switch: ?kind=&to=). */
+const VIEW_OF_KIND: Record<ReportKind, BooksView> = { monthly: "month", quarterly: "quarter", annual: "total" };
 
 async function Reports({ params, searchParams }: Pick<PageProps<"/app/clients/[id]/books/reports/statements">, "params" | "searchParams">) {
   const { id } = await params;
   const q = await searchParams;
   const { supabase, client, books, me } = await booksAccess(id);
   if (!books) notFound();
-  const kind: ReportKind = typeof q.kind === "string" && q.kind in REPORT_KINDS ? (q.kind as ReportKind) : "monthly";
-  const startMonth = books.booksStart.slice(0, 7);
-  const month = booksMonth(typeof q.month === "string" ? q.month : "", manilaToday(), books.booksStart);
-  const range = booksRange(month, await booksViewFor(q), client.fiscal_year_end_month, books.booksStart);
-  const requested = typeof q.to === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(q.to) ? q.to : typeof q.month === "string" ? month : lastMonth();
-  const endMonth = requested < startMonth ? startMonth : requested;
+  // The period is the Books header's (Month, Q1 to Q4, YTD or Total). An old link (?kind=&to=) picks the same.
+  const legacyKind = typeof q.kind === "string" && q.kind in REPORT_KINDS ? (q.kind as ReportKind) : null;
+  const legacyTo = typeof q.to === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(q.to) ? q.to : null;
+  const month = booksMonth(legacyTo ?? (typeof q.month === "string" ? q.month : ""), manilaToday(), books.booksStart);
+  const view = legacyKind && legacyTo ? VIEW_OF_KIND[legacyKind] : await booksViewFor(q);
+  const range = booksRange(month, view, client.fiscal_year_end_month, books.booksStart);
+  const report = reportForView(range.view, range.endMonth);
+  const { kind, endMonth } = report;
+  // YTD is a view of the monthly report: it is released as the month beside the year to date.
+  const releasable = range.view !== "ytd";
   const owner = me.staff.role === "owner";
 
-  const [result, released] = await Promise.all([loadStatements(supabase, client, kind, endMonth), loadReleasedReports(supabase, id)]);
+  const [result, released] = await Promise.all([loadStatements(supabase, client, kind, endMonth, report.opts), loadReleasedReports(supabase, id)]);
   const current = "error" in result && result.error ? undefined : released.find((r) => r.kind === kind && r.periodEnd === result.fs?.periodEnd);
 
   return (
-    <BooksFrame range={range} supabase={supabase} clientId={id} clientName={client.name} booksStart={books.booksStart} month={month} active="reports" sub="/statements" query={{ kind: q.kind as string | undefined }}>
+    <BooksFrame range={range} supabase={supabase} clientId={id} clientName={client.name} booksStart={books.booksStart} month={month} active="reports" sub="/statements" >
       <div className="print:hidden">
         <h2 className="text-title-2-medium text-text-primary">Financial statements</h2>
         <p className="mt-1 text-body-regular text-text-secondary">From the books, by each account&rsquo;s FS line.</p>
       </div>
       <div className="space-y-6">
         <Card className="print:hidden">
-          <form className="flex flex-wrap items-end gap-3" action={`/app/clients/${id}/books/reports/statements`}>
-            <label className="flex flex-col gap-1.5 text-body-medium text-text-primary">
-              Report
-              <select name="kind" defaultValue={kind} className="h-9 rounded-2lg bg-background-tertiary-default px-2 text-body-regular text-text-primary ring-1 ring-border-button-default ring-inset">
-                {(Object.keys(REPORT_KINDS) as ReportKind[]).map((k) => <option key={k} value={k}>{REPORT_KINDS[k]}</option>)}
-              </select>
-            </label>
-            <label className="flex flex-col gap-1.5 text-body-medium text-text-primary">
-              Ending month
-              <input type="month" name="to" defaultValue={endMonth} min={startMonth} className="h-9 rounded-2lg bg-background-tertiary-default px-2 text-body-regular text-text-primary ring-1 ring-border-button-default ring-inset" />
-            </label>
-            <button type="submit" className="h-9 text-body-medium text-text-primary hover:underline">Show</button>
-          </form>
+          <p className="text-body-regular text-text-secondary">
+            Showing <span className="text-body-medium text-text-primary">{range.label}</span>. Choose Month, Q1 to Q4, YTD or Total in the header above: a month shows beside the year to date, a quarter by month, and Total by quarter.
+            Open any line to see the accounts behind it.
+          </p>
           <p className="mt-3 text-caption-1-regular text-text-tertiary">
-            Quarters and years follow the client&rsquo;s taxable year (year ending month {client.fiscal_year_end_month}). Clients see a report in the portal only after the Owner releases it.
+            Quarters and years follow the client&rsquo;s taxable year (year ending month {client.fiscal_year_end_month}). Clients see a report in the portal only after the Owner releases it, at the line level, without the accounts.
           </p>
         </Card>
 
@@ -102,14 +92,16 @@ async function Reports({ params, searchParams }: Pick<PageProps<"/app/clients/[i
             </div>
 
             <Card title="Release to the client" className="print:hidden" actions={current ? <Badge tone="done">Released {fmtDate(current.releasedAt)}</Badge> : <Badge>Not released</Badge>}>
-              {owner ? (
+              {!releasable ? (
+                <p className="text-body-regular text-text-secondary">YTD is not released on its own. Choose Month to release the monthly report, which shows the year to date beside the month.</p>
+              ) : owner ? (
                 <ReleaseReportForm clientId={id} kind={kind} endMonth={endMonth} released={!!current} />
               ) : (
                 <p className="text-body-regular text-text-secondary">The Owner releases reports to the client&rsquo;s portal. The client sees them exactly as released.</p>
               )}
             </Card>
 
-            <FinancialStatementsView fs={result.fs} />
+            <FinancialStatementsView fs={result.fs} expandable />
           </>
         )}
 
@@ -121,7 +113,7 @@ async function Reports({ params, searchParams }: Pick<PageProps<"/app/clients/[i
               {released.map((r) => (
                 <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
                   <span className="min-w-0">
-                    <Link href={`/app/clients/${id}/books/reports/statements?kind=${r.kind}&to=${r.periodEnd.slice(0, 7)}`} className="text-body-medium text-text-primary hover:underline">
+                    <Link href={booksHref(id, "reports", r.periodEnd.slice(0, 7), { view: VIEW_OF_KIND[r.kind] }, "/statements")} className="text-body-medium text-text-primary hover:underline">
                       {REPORT_KINDS[r.kind]} · {periodTitle(r.kind, r.periodEnd).replace(/^For the /, "")}
                     </Link>
                     <span className="block text-caption-1-regular text-text-tertiary">Released {fmtDate(r.releasedAt)}{r.note ? ` · ${r.note}` : ""}</span>

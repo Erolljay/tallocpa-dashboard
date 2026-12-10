@@ -3,13 +3,13 @@ import { Suspense } from "react";
 import { NotesPanel } from "@/components/notes/notes-panel";
 import { Card, LinkButton, Notice, PageHeader, Skeleton } from "@/components/ui";
 import { COA_TEMPLATES } from "@/lib/ledger/coa";
-import { booksAccess, loadStatements } from "@/lib/ledger/data";
+import { booksAccess, loadStatements, reportForView } from "@/lib/ledger/data";
 import type { Statement } from "@/lib/ledger/statements";
 import { TEMPLATE_FOR_TAXPAYER, TEMPLATES, type TemplateCode } from "@/lib/ledger/types";
 import { booksHref, booksMonth, booksRange, fsLineOfLabel, moduleForFsLine } from "@/lib/books/ui";
 import { manilaToday } from "@/lib/filings/run";
 import { formatAmount } from "@/lib/returns/money";
-import { cx } from "@/utils/cx";
+import { StatementTable } from "@/components/statement/statement-table";
 import { BooksFrame } from "./books-frame";
 import { booksViewFor, fmtMonth } from "./books-context";
 import { SetupForm } from "./forms";
@@ -24,7 +24,11 @@ export default function BooksSummaryPage(props: PageProps<"/app/clients/[id]/boo
   );
 }
 
-/** Summary (Manager.io style): balance sheet and profit and loss side by side for the month; each line opens its module. */
+/**
+ * Summary (Manager.io style): balance sheet and profit and loss side by side for the
+ * period in the header (Month, Q1 to Q4, YTD or Total); each line opens its module,
+ * and staff can open each line down to the accounts behind it.
+ */
 async function Summary({ params, searchParams }: Pick<PageProps<"/app/clients/[id]/books">, "params" | "searchParams">) {
   const { id } = await params;
   const q = await searchParams;
@@ -45,8 +49,10 @@ async function Summary({ params, searchParams }: Pick<PageProps<"/app/clients/[i
 
   const month = booksMonth(typeof q.month === "string" ? q.month : "", manilaToday(), books.booksStart);
   const range = booksRange(month, await booksViewFor(q), client.fiscal_year_end_month, books.booksStart);
-  // A quarter shows the quarter beside the year to date; a month (and the year to date) the month beside it.
-  const result = await loadStatements(supabase, client, range.view === "quarter" ? "quarterly" : "monthly", range.endMonth);
+  // A month shows the month beside the year to date; a quarter its months, the quarter and the year to date;
+  // YTD the year to date alone; Total each quarter and the whole year.
+  const report = reportForView(range.view, range.endMonth);
+  const result = await loadStatements(supabase, client, report.kind, report.endMonth, { ...report.opts, noPrior: true });
 
   return (
     <BooksFrame range={range} supabase={supabase} clientId={id} clientName={client.name} booksStart={books.booksStart} month={month} active="summary">
@@ -62,8 +68,8 @@ async function Summary({ params, searchParams }: Pick<PageProps<"/app/clients/[i
             </Notice>
           )}
           <div className="grid gap-6 @4xl:grid-cols-2">
-            <SummaryCard title="Balance Sheet" subtitle={`As of the end of ${fmtMonth(range.endMonth)}`} statement={result.fs.position} clientId={id} month={month} />
-            <SummaryCard title="Profit and Loss" subtitle={range.label} statement={result.fs.income} clientId={id} month={month} />
+            <StatementTable layout="summary" expandable title="Balance Sheet" subtitle={`As of the end of ${fmtMonth(range.endMonth)}`} s={result.fs.position} hrefs={lineHrefs(result.fs.position, id, month)} />
+            <StatementTable layout="summary" expandable title="Profit and Loss" subtitle={range.label} s={result.fs.income} hrefs={lineHrefs(result.fs.income, id, month)} />
           </div>
           <p className="text-caption-1-regular text-text-tertiary">
             Full statements, notes and release to the client: <Link href={booksHref(id, "reports", month, {}, "/statements")} className="text-button-ghost-foreground hover:underline">Financial statements</Link>.
@@ -75,44 +81,10 @@ async function Summary({ params, searchParams }: Pick<PageProps<"/app/clients/[i
   );
 }
 
-function SummaryCard({ title, subtitle, statement, clientId, month }: { title: string; subtitle: string; statement: Statement; clientId: string; month: string }) {
-  return (
-    <section className="min-w-0 rounded-3xl border border-border-button-default bg-background-primary-default p-5">
-      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-title-3-semibold text-text-primary">{title}</h2>
-        <span className="text-caption-1-regular text-text-tertiary">{subtitle}</span>
-      </div>
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[24rem] text-body-regular">
-          {statement.columns.length > 1 && (
-            <thead className="text-caption-1-medium text-text-tertiary">
-              <tr>
-                <th scope="col"><span className="sr-only">Line</span></th>
-                {statement.columns.map((c) => <th key={c} scope="col" className="py-1 ps-3 text-end">{c}</th>)}
-              </tr>
-            </thead>
-          )}
-          <tbody>
-            {statement.lines.map((l, i) => {
-              const fs = l.kind === "line" ? fsLineOfLabel(l.label) : null;
-              return (
-                <tr key={i} className={cx(l.kind === "total" && "border-t-2 border-separator-border", l.kind === "subtotal" && "border-t border-separator-border")}>
-                  <td className={cx("py-1.5 pe-3", l.kind === "heading" ? "pt-3 text-body-medium text-text-secondary" : l.kind === "line" ? "ps-3" : "text-body-medium text-text-primary")}>
-                    {fs ? (
-                      <Link href={booksHref(clientId, moduleForFsLine(fs), month)} className="text-text-primary hover:underline">{l.label}</Link>
-                    ) : (
-                      l.label
-                    )}
-                  </td>
-                  {l.amounts.map((a, j) => (
-                    <td key={j} className={cx("py-1.5 ps-3 text-end tabular-nums", l.kind === "line" ? "text-text-primary" : "text-body-medium text-text-primary")}>{a == null ? "" : formatAmount(a)}</td>
-                  ))}
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-    </section>
-  );
+/** Where each line of a Summary statement leads: the module that holds its transactions. */
+function lineHrefs(statement: Statement, clientId: string, month: string): (string | null)[] {
+  return statement.lines.map((l) => {
+    const fs = l.kind === "line" ? fsLineOfLabel(l.label) : null;
+    return fs ? booksHref(clientId, moduleForFsLine(fs), month) : null;
+  });
 }
