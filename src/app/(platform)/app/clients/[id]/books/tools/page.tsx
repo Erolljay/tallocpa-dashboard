@@ -415,6 +415,7 @@ async function Books({ params, searchParams }: Pick<PageProps<"/app/clients/[id]
                         <span className="text-caption-1-regular text-text-tertiary">{BOOKS[e.book]} · {ENTRY_SOURCES[e.source]}</span>
                         <span className="tabular-nums text-text-primary">{formatAmount(total)}</span>
                         {e.status === "reversed" && <Badge tone="neutral">Reversed</Badge>}
+                        {e.status === "superseded" && <Badge tone="neutral">Withdrawn</Badge>}
                       </summary>
                       <table className="mt-2 w-full text-body-regular">
                         <tbody>

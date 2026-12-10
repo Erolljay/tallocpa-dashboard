@@ -148,6 +148,20 @@ describe.skipIf(!url)("ledger: period lock and amendments", () => {
     expect((await db.query(`select entry_date::text from public.journal_entries where id = $1`, [r])).rows[0].entry_date).toBe("2027-05-02");
   });
 
+  it("withdraws an open month's entry corrected within the month; a correction dated in a later month reverses it", async () => {
+    const rev = `select public.reverse_journal_entry($1, $2, $3) as id`;
+    const typo = await post("2027-05-03");
+    expect((await as(STAFF, rev, [typo, "2027-05-20", "Typo"])).rows[0].id).toBeNull();
+    expect((await db.query(`select status, supersede_reason from public.journal_entries where id = $1`, [typo])).rows[0]).toEqual({ status: "superseded", supersede_reason: "Typo" });
+    expect((await db.query(`select count(*)::int as n from public.journal_entries where reverses = $1`, [typo])).rows[0].n).toBe(0);
+    // A superseded entry counts nowhere: May's trial balance shows only the entry left standing.
+    const accrual = await post("2027-05-04");
+    expect((await as(STAFF, rev, [accrual, "2027-06-01", "Accrual reversed"])).rows[0].id).toBeTruthy();
+    expect((await db.query(`select status from public.journal_entries where id = $1`, [accrual])).rows[0].status).toBe("reversed");
+    const tb = (await as(STAFF, `select debit from public.trial_balance($1, '2027-05-01', '2027-05-31') where account_id = $2`, [client, acct.representation])).rows[0];
+    expect(tb.debit).toBe("100.00");
+  });
+
   it("information returns do not lock the books", async () => {
     await setStatus("1604-C", "filed");
     expect(await post("2027-06-30")).toBeTruthy();
@@ -191,6 +205,9 @@ describe.skipIf(!url)("ledger: period lock and amendments", () => {
     await as(OWNER, `select public.decide_ledger_amendment($1, true)`, [amendment]);
     const feb = await post("2027-02-10");
     expect(feb).toBeTruthy();
+    // A reopened month was filed once: a correction there shows in the books, reversed, not withdrawn.
+    expect((await as(STAFF, `select public.reverse_journal_entry($1, '2027-02-12', 'Wrong amount') as id`, [feb])).rows[0].id).toBeTruthy();
+    expect((await db.query(`select status from public.journal_entries where id = $1`, [feb])).rows[0].status).toBe("reversed");
     const months = (await as(STAFF, `select month::text, amendment_id from public.books_periods($1, '2027-04-30')`, [client])).rows;
     expect(months.map((m) => m.amendment_id)).toEqual([amendment, amendment, amendment, null]);
     // April (0619-E) stays locked.

@@ -159,10 +159,11 @@ export async function reverseEntryAction(clientId: string, entryId: string, _: F
   const date = String(form.get("date") ?? "");
   const reason = String(form.get("reason") ?? "").trim();
   if (!reason) return { error: "Give the reason." };
-  const { error } = await supabase.rpc("reverse_journal_entry", { p_entry: entryId, p_date: date, p_reason: reason });
+  const { data: reversal, error } = await supabase.rpc("reverse_journal_entry", { p_entry: entryId, p_date: date, p_reason: reason });
   if (error) return { error: friendly(error.message) };
   revalidatePath(path(clientId), "layout");
-  return { ok: "Reversed." };
+  // No reversal comes back when the month is still open: the entry was withdrawn instead.
+  return { ok: reversal ? "Reversed." : "Withdrawn: the month is open, so the entry was taken out of the books." };
 }
 
 /** Confirms one suggested entry (from a document): it is posted and opens or settles receivables and payables. */

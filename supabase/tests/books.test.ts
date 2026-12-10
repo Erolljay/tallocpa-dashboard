@@ -295,16 +295,18 @@ describe.skipIf(!url)("books transactions", () => {
       await expect(as(STAFF, `select public.void_book_settlement($1, '')`, [pay])).rejects.toThrow(/reason/);
       await as(STAFF, `select public.void_book_settlement($1, 'Wrong account')`, [pay]);
       expect((await invoice(rent)).balance_due).toBe("48150.00");
-      expect((await entry(e)).status).toBe("reversed");
+      // March is open: the payment's entry is withdrawn, not reversed.
+      expect((await entry(e)).status).toBe("superseded");
     });
 
-    it("edits an invoice by reversing its entry and posting a new one", async () => {
+    it("edits an invoice in an open month by withdrawing its entry and posting a new one", async () => {
       const before = (await invoice(rent)).journal_entry_id;
       await saveInvoice({ id: rent, kind: "purchase", party_id: party[LANDLORD], reference: "BILL-3", issue_date: "2026-03-01", lines: [{ account_id: acct.rent, amount: "40000", tax_code_id: code["IVAT12-S"] }] });
       const inv = await invoice(rent);
       expect(inv.id).toBe(rent);
       expect(inv.journal_entry_id).not.toBe(before);
-      expect((await entry(before)).status).toBe("reversed");
+      expect((await entry(before)).status).toBe("superseded");
+      expect((await db.query(`select count(*)::int as n from public.journal_entries where reverses = $1`, [before])).rows[0].n).toBe(0);
       expect(inv).toMatchObject({ total: "44800.00", withholding: "0.00", balance_due: "44800.00" });
     });
 

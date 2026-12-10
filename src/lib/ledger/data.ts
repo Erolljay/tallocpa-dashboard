@@ -154,7 +154,7 @@ export interface EntryOut {
   date: string;
   book: Book;
   source: EntrySource;
-  status: "suggested" | "posted" | "reversed";
+  status: "suggested" | "posted" | "reversed" | "superseded";
   reference: string | null;
   memo: string;
   reverses: string | null;

@@ -161,6 +161,8 @@ describe.skipIf(!url)("contribution remittances", () => {
     // The second run is reversed: the amount halves and the PRN no longer fits.
     const run2 = (await db.query(`select entry_id from public.payroll_postings where client_id = $1 and period_end = '2026-11-30'`, [alpha])).rows[0].entry_id;
     await as(STAFF, `select public.reverse_journal_entry($1, '2026-11-30', 'Wrong rates')`, [run2]);
+    // November is open: the run is withdrawn, not reversed, and can be posted again.
+    expect((await db.query(`select status from public.journal_entries where id = $1`, [run2])).rows[0].status).toBe("superseded");
     const back = await remittance(alpha, "sss", "2026-11-01");
     expect(back).toMatchObject({ status: "not_started", prn: null, total: "2270.00" });
     expect(back.note).toMatch(/new PRN/);

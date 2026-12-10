@@ -277,7 +277,7 @@ export function EntryForm({ clientId, accounts, minDate, documents = [] }: { cli
 export function ReverseForm({ clientId, entryId, minDate }: { clientId: string; entryId: string; minDate: string }) {
   const [state, action, pending] = useActionState(reverseEntryAction.bind(null, clientId, entryId), {} as FormState);
   const [open, setOpen] = useState(false);
-  if (state.ok) return <span className="text-caption-1-regular text-text-secondary">Reversed</span>;
+  if (state.ok) return <span className="text-caption-1-regular text-text-secondary">{state.ok}</span>;
   if (!open) return <button type="button" onClick={() => setOpen(true)} className="text-caption-1-regular text-text-secondary hover:underline">Reverse</button>;
   return (
     <form action={action} className="flex flex-wrap items-end gap-2">

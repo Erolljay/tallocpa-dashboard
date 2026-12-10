@@ -159,21 +159,21 @@ export async function JournalList({ params, searchParams }: Props) {
         newHref={`/app/clients/${c.id}/books/journal/new`}
         newLabel="New Journal Entry"
         search={{ action: booksHref(c.id, "journal"), q: c.q, keep: { month: c.month } }}
-        note={<>Adjustments only: invoices, receipts, payments and payslips post their own entries. A posted entry never changes; reverse it and post a new one. Every entry of every kind is in the <Link href={`/app/clients/${c.id}/books/tools#journal`} className="text-button-ghost-foreground hover:underline">ledger tools</Link>.</>}
+        note={<>Adjustments only: invoices, receipts, payments and payslips post their own entries. A posted entry never changes: reverse it and post a new one. While the month is open, a reversal dated in the same month withdraws the entry instead, so the books show only what stands. Every entry of every kind is in the <Link href={`/app/clients/${c.id}/books/tools#journal`} className="text-button-ghost-foreground hover:underline">ledger tools</Link>.</>}
         columns={[{ label: "Date" }, { label: "Reference" }, { label: "Narration" }, { label: "Amount", align: "end" }, { label: "Status" }]}
         rows={rows.map((e) => ({
           key: e.id,
-          muted: e.status === "reversed",
+          muted: e.status === "reversed" || e.status === "superseded",
           viewHref: booksHref(c.id, "journal", c.month, {}, `/${e.id}`),
           cells: [
             <span key="d" className="whitespace-nowrap tabular-nums">{fmtDate(e.entry_date)}</span>,
             e.reference ?? "",
             <span key="m" className="text-text-primary">{e.memo}</span>,
             formatAmount(e.total),
-            e.status === "reversed" ? <Badge key="s">Reversed</Badge> : <Badge key="s" tone="done">Posted</Badge>,
+            e.status === "reversed" ? <Badge key="s">Reversed</Badge> : e.status === "superseded" ? <Badge key="s">Withdrawn</Badge> : <Badge key="s" tone="done">Posted</Badge>,
           ],
         }))}
-        totals={["Total", null, null, formatAmount(rows.filter((e) => e.status !== "reversed").reduce((s, e) => s + e.total, 0)), null]}
+        totals={["Total", null, null, formatAmount(rows.filter((e) => e.status === "posted").reduce((s, e) => s + e.total, 0)), null]}
         empty={c.q ? "Nothing matches the search." : `No journal entries dated in ${c.range.label}.`}
       />
     </BooksFrame>
@@ -199,7 +199,7 @@ export async function JournalView({ params, searchParams }: { params: Promise<{ 
         type={`${BOOKS[e.book as Book]} · ${ENTRY_SOURCES[e.source as EntrySource]}${e.reference ? ` · ${e.reference}` : ""}`}
         date={fmtDate(e.entry_date)}
         rows={rows}
-        status={e.status === "reversed" ? <Badge>Reversed</Badge> : undefined}
+        status={e.status === "reversed" ? <Badge>Reversed</Badge> : e.status === "superseded" ? <Badge>Withdrawn</Badge> : undefined}
       >
         <p className="text-body-regular text-text-secondary">{e.memo}</p>
         {e.status === "posted" && e.source === "manual" && <ReverseForm clientId={c.id} entryId={e.id} minDate={e.entry_date} />}

@@ -68,7 +68,7 @@ export interface Booking {
   /** Where the default came from, for the hint. */
   source: string;
   /** The document's journal entry, if any. */
-  entry: { status: "suggested" | "posted" | "reversed" } | null;
+  entry: { status: "suggested" | "posted" | "reversed" | "superseded" } | null;
   /** Whether cash / charge applies (sales and purchases). */
   terms: boolean;
   booksHref: string;
@@ -351,7 +351,7 @@ export function ReviewForm(props: { documentId: string; docType: string; mode: "
   );
 }
 
-const ENTRY_STATUS = { suggested: "Suggested entry from the old flow, not posted", posted: "Posted to the books", reversed: "Entry reversed" } as const;
+const ENTRY_STATUS = { suggested: "Suggested entry from the old flow, not posted", posted: "Posted to the books", reversed: "Entry reversed", superseded: "Entry withdrawn while the month was open" } as const;
 
 /**
  * The Books side of the approve form: the account title (field `ledger_account`) and,
