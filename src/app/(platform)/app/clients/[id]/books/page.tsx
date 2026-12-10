@@ -27,8 +27,8 @@ export default function BooksSummaryPage(props: PageProps<"/app/clients/[id]/boo
 
 /**
  * Summary (Manager.io style), in fixed columns with no period to choose: the profit and
- * loss by quarter and the total for the year, the balance sheet at the end of Q1 to Q3
- * and of the year. Each line opens its module; staff open each line down to its accounts.
+ * loss by quarter and the total for the year, the balance sheet at the end of Q1 to Q4
+ * and as of the last day covered. Each line opens its module; staff open each line down to its accounts.
  */
 async function Summary({ params, searchParams }: Pick<PageProps<"/app/clients/[id]/books">, "params" | "searchParams">) {
   const { id } = await params;
@@ -67,7 +67,7 @@ async function Summary({ params, searchParams }: Pick<PageProps<"/app/clients/[i
         </Notice>
       )}
       <StatementTable layout="summary" slots={5} expandable title="Profit and Loss" subtitle={range.label} s={view.income} hrefs={lineHrefs(view.income, id, month)} />
-      <StatementTable layout="summary" slots={5} expandable title="Balance Sheet" subtitle={view.complete ? "As of the end of each quarter and of the year" : `As of the end of each quarter; the year as of the end of ${fmtMonth(month)}`} s={view.position} hrefs={lineHrefs(view.position, id, month)} />
+      <StatementTable layout="summary" slots={5} expandable title="Balance Sheet" subtitle="As of the end of each quarter, and as of the last day covered" s={view.position} hrefs={lineHrefs(view.position, id, month)} />
       <p className="text-caption-1-regular text-text-tertiary">
         Quarters follow the client&rsquo;s taxable year. Open a line, or Show accounts, to report down to the accounts; clients see the lines only. Full statements, notes and release to the client: <Link href={booksHref(id, "reports", month, {}, "/statements")} className="text-button-ghost-foreground hover:underline">Financial statements</Link>.
       </p>

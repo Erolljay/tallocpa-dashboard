@@ -19,8 +19,7 @@ import { cx } from "@/utils/cx";
  *
  * `slots` lines statements up one under another (Owner, December 2026): every amount
  * column takes the same width, and a statement with fewer columns leaves blank slots
- * before its last one, so the balance sheet's "Balance for the year" sits under the
- * profit and loss's "Total" and Q1 to Q3 sit under Q1 to Q3.
+ * before its last one, so its last column still sits under the others' last column.
  */
 export function StatementTable({
   s,

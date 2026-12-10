@@ -4,10 +4,10 @@
  *
  *   Profit and loss   Q1 | Q2 | Q3 | Q4 | Total: each quarter's own income and
  *                     expenses, then the year (to the end of the month chosen).
- *   Balance sheet     Q1 | Q2 | Q3 | Balance for the year: as of the end of each of the
- *                     first three quarters, then as of the end of the year (or of the
- *                     month chosen while the year is in progress). Q4 ends with the year,
- *                     so its balance is the year's.
+ *   Balance sheet     Q1 | Q2 | Q3 | Q4 | As of <date>: as of the end of each quarter,
+ *                     then as of the last day the figures cover (Owner, December 2026:
+ *                     the same five columns as the profit and loss). Once the year is
+ *                     over, Q4 and the last column hold the same amounts.
  *
  * Every FS line carries the accounts behind it (`accounts`), for staff to open.
  * Quarters not started yet, and quarters wholly before the books start, have no figures
@@ -113,9 +113,10 @@ export function buildQuarterView(opts: { columns: QuarterColumn[]; quarters: (St
   }
   const ytd = cumulative[3];
 
-  // ── Balance sheet: Q1 to Q3, then the year (Q4 ends with it) ──
-  const shownBs = [shown[0], shown[1], shown[2], shown.some(Boolean)];
-  const pos = cumulative.map((rows) => position(rows));
+  // ── Balance sheet: the end of Q1 to Q4, then as of the last day covered ──
+  const shownBs = [...shown, shown.some(Boolean)];
+  const pos = [...cumulative, ytd].map((rows) => position(rows));
+  const nb = pos.length;
   const mask = (xs: Centavos[]): (Centavos | null)[] => xs.map((x, i) => (shownBs[i] ? x : null));
   const balanceOf = (k: Fs) => pos.map((p) => [...(p.balances.get(k)?.values() ?? [])].reduce((a, v) => a + v, 0));
   const accountsOf = (k: Fs) => [...new Set(pos.flatMap((p, i) => (shownBs[i] ? [...(p.balances.get(k)?.keys() ?? [])] : [])))].sort();
@@ -131,21 +132,21 @@ export function buildQuarterView(opts: { columns: QuarterColumn[]; quarters: (St
   };
   const sfpSection = (section: Section, title: string, totalLabel: string): Centavos[] => {
     const keys = allKeys.filter((k) => sectionOf(k) === section);
-    if (!keys.length) return zero(4);
-    posLines.push({ label: title, amounts: blank(4), kind: "heading" });
-    let total = zero(4);
+    if (!keys.length) return zero(nb);
+    posLines.push({ label: title, amounts: blank(nb), kind: "heading" });
+    let total = zero(nb);
     for (const k of keys) total = add(total, sfpLine(k));
     posLines.push({ label: totalLabel, amounts: mask(total), kind: "subtotal" });
     return total;
   };
-  posLines.push({ label: "ASSETS", amounts: blank(4), kind: "heading" });
+  posLines.push({ label: "ASSETS", amounts: blank(nb), kind: "heading" });
   const assets = add(sfpSection("current_assets", "Current assets", "Total current assets"), sfpSection("noncurrent_assets", "Non-current assets", "Total non-current assets"));
   posLines.push({ label: "TOTAL ASSETS", amounts: mask(assets), kind: "total" });
-  posLines.push({ label: "LIABILITIES AND EQUITY", amounts: blank(4), kind: "heading" });
+  posLines.push({ label: "LIABILITIES AND EQUITY", amounts: blank(nb), kind: "heading" });
   const liabilities = add(sfpSection("current_liabilities", "Current liabilities", "Total current liabilities"), sfpSection("noncurrent_liabilities", "Non-current liabilities", "Total non-current liabilities"));
   if (nonZero(liabilities)) posLines.push({ label: "Total liabilities", amounts: mask(liabilities), kind: "subtotal" });
-  posLines.push({ label: "Equity", amounts: blank(4), kind: "heading" });
-  let equity = zero(4);
+  posLines.push({ label: "Equity", amounts: blank(nb), kind: "heading" });
+  let equity = zero(nb);
   for (const k of allKeys.filter((k) => sectionOf(k) === "equity")) equity = add(equity, sfpLine(k));
   const priorIncome = pos.map((p) => p.priorIncome);
   if (nonZero(priorIncome.map((x, i) => (shownBs[i] ? x : 0)))) {
@@ -201,15 +202,21 @@ export function buildQuarterView(opts: { columns: QuarterColumn[]; quarters: (St
 
   const qLabels = columns.map((c) => c.label);
   const last = [...columns].reverse().find((c) => c.shown);
+  const end = last?.end ?? columns[0].start;
   return {
     yearStart: columns[0].start,
-    end: last?.end ?? columns[0].start,
+    end,
     complete: opts.yearEndMonth,
     quarters: columns,
-    position: { title: "Balance Sheet", columns: [...qLabels.slice(0, 3), "Balance for the year"], lines: posLines },
+    position: { title: "Balance Sheet", columns: [...qLabels, `As of ${asOf(end)}`], lines: posLines },
     income: { title: "Profit and Loss", columns: [...qLabels, "Total"], lines: inc },
-    difference: assets.map((a, i) => ([shown[0], shown[1], shown[2], shown.some(Boolean)][i] ? a - totalLe[i] : 0)),
+    difference: assets.map((a, i) => (shownBs[i] ? a - totalLe[i] : 0)),
   };
+}
+
+/** "Dec 31, 2026" for "2026-12-31". */
+function asOf(date: string): string {
+  return new Date(`${date}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 }
 
 /** The client's copy: the same columns at FS-line level, without the accounts behind each line (no level of reporting). */

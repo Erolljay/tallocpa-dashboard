@@ -74,11 +74,11 @@ describe("buildQuarterView", () => {
     expect(line(view.income, "Operating expenses")?.amounts).toEqual([P(10_000), P(5_000), null, null, P(15_000)]);
   });
 
-  it("shows the balance sheet at the end of Q1 to Q3, then the balance for the year", () => {
-    expect(view.position.columns).toEqual(["Q1", "Q2", "Q3", "Balance for the year"]);
-    expect(line(view.position, "TOTAL ASSETS")?.amounts).toEqual([P(140_000), P(165_000), null, P(165_000)]);
-    expect(line(view.position, "Net income (loss) for the year to date")?.amounts).toEqual([P(40_000), P(65_000), null, P(65_000)]);
-    expect(view.difference).toEqual([0, 0, 0, 0]);
+  it("shows the balance sheet at the end of Q1 to Q4, then as of the last day covered", () => {
+    expect(view.position.columns).toEqual(["Q1", "Q2", "Q3", "Q4", "As of Jun 30, 2026"]);
+    expect(line(view.position, "TOTAL ASSETS")?.amounts).toEqual([P(140_000), P(165_000), null, null, P(165_000)]);
+    expect(line(view.position, "Net income (loss) for the year to date")?.amounts).toEqual([P(40_000), P(65_000), null, null, P(65_000)]);
+    expect(view.difference).toEqual([0, 0, 0, 0, 0]);
   });
 
   it("carries the accounts behind each line for staff, adding up to the line", () => {
@@ -89,12 +89,13 @@ describe("buildQuarterView", () => {
     ]);
   });
 
-  it("closes the year: the balance for the year is as of its end", () => {
+  it("closes the year: Q4 and the last column hold the same balances", () => {
     const q3 = [row("1010", "Cash on Hand", "cash_and_equivalents", 165_000, 1_000), row("4010", "Sales", "revenue", -80_000, -1_000)];
     const q4 = [row("1010", "Cash on Hand", "cash_and_equivalents", 166_000, 2_000), row("4010", "Sales", "revenue", -81_000, -2_000)];
     const full = buildQuarterView({ columns: yearQuarters("2026-12", 12, "2026-01-01"), quarters: [q1, q2, q3, q4], yearEndMonth: true });
     expect(full.complete).toBe(true);
-    expect(line(full.position, "TOTAL ASSETS")?.amounts).toEqual([P(140_000), P(165_000), P(166_000), P(168_000)]);
+    expect(full.position.columns.at(-1)).toBe("As of Dec 31, 2026");
+    expect(line(full.position, "TOTAL ASSETS")?.amounts).toEqual([P(140_000), P(165_000), P(166_000), P(168_000), P(168_000)]);
     expect(line(full.income, "Revenues")?.amounts.at(-1)).toBe(P(83_000));
   });
 
