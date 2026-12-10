@@ -8,14 +8,14 @@ import { Input, LinkButton } from "@/components/ui";
 import { BOOKS_VIEW_COOKIE, type BooksView, type PeriodChoice } from "@/lib/books/ui";
 
 /**
- * The period in the Books header: Month, Q1 to Q4 of the taxable year, YTD or Total
+ * The period in the Books header: Q1 to Q4 of the taxable year, YTD or Total
  * (the whole taxable year), kept for every Books page, then previous / next or pick a
  * month. In a quarter the arrows move a quarter, in Total a year; the month picked
  * chooses the quarter or the year, or where the year to date ends. Moves to the same
  * module with ?month=YYYY-MM&view= (other query kept as given in `query`).
  */
 export function MonthSelect({
-  path, month, min, query, prevHref, nextHref, view, label, choices = [], selected = "month",
+  path, month, min, query, prevHref, nextHref, view, label, choices = [], selected = "ytd",
 }: { path: string; month: string; min: string; query: string; prevHref: string | null; nextHref: string; view: BooksView; label: string; choices?: PeriodChoice[]; selected?: PeriodChoice["key"] }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -53,13 +53,13 @@ export function MonthSelect({
             <RiArrowLeftSLine aria-hidden className="size-4 rtl:-scale-x-100" />
           </LinkButton>
         ) : null}
-        <label htmlFor="books-month" className="sr-only">{view === "ytd" ? "Year to date, up to the end of" : view === "quarter" ? "A month in the quarter" : view === "total" ? "A month in the year" : "Month"}</label>
+        <label htmlFor="books-month" className="sr-only">{view === "quarter" ? "A month in the quarter" : view === "total" ? "A month in the year" : "Year to date, up to the end of"}</label>
         <Input id="books-month" type="month" value={month} min={min} onChange={(e) => go(e.target.value)} className="w-40 tabular-nums" />
         <LinkButton href={nextHref} variant="secondary" size="sm" aria-label={`Next ${unit}`} className="px-1.5">
           <RiArrowRightSLine aria-hidden className="size-4 rtl:-scale-x-100" />
         </LinkButton>
       </div>
-      {view !== "month" && <span className="text-caption-1-regular text-text-tertiary">{label}</span>}
+      {label && <span className="text-caption-1-regular text-text-tertiary">{label}</span>}
     </div>
   );
 }

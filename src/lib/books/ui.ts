@@ -54,13 +54,13 @@ export function monthRange(ym: string): { from: string; to: string } {
 }
 
 /**
- * How much the Books lists and statements cover: the month in the header, a quarter
- * of the client's taxable year (Q1 to Q4 in the header; the quarter that holds the
- * header month), the taxable year to the end of the header month, or the whole
- * taxable year that holds it (Total).
+ * How much the Books lists and statements cover: a quarter of the client's taxable
+ * year (Q1 to Q4 in the header; the quarter that holds the header month), the taxable
+ * year to the end of the header month (the default), or the whole taxable year that
+ * holds it (Total). There is no month view (Owner, December 2026): the header month
+ * only chooses the quarter, the year, or where the year to date ends.
  */
 export const BOOKS_VIEWS = [
-  { key: "month", label: "Month" },
   { key: "quarter", label: "Quarter" },
   { key: "ytd", label: "YTD" },
   { key: "total", label: "Total" },
@@ -69,7 +69,8 @@ export type BooksView = (typeof BOOKS_VIEWS)[number]["key"];
 export const BOOKS_VIEW_COOKIE = "books_view";
 
 export function booksView(raw: unknown): BooksView {
-  return BOOKS_VIEWS.some((v) => v.key === raw) ? (raw as BooksView) : "month";
+  // Anything else (a "month" left in an old link or cookie included) is the year to date.
+  return BOOKS_VIEWS.some((v) => v.key === raw) ? (raw as BooksView) : "ytd";
 }
 
 export interface BooksRange {
@@ -77,13 +78,13 @@ export interface BooksRange {
   /** First and last day covered (never before the books start). */
   from: string;
   to: string;
-  /** The last month covered ("YYYY-MM"): the quarter's or the year's end month, else the header month. */
+  /** The last month covered ("YYYY-MM"): the quarter's or the year's end month, else (the year to date) the header month. */
   endMonth: string;
   /** First month of the taxable year that holds the header month ("YYYY-MM"). */
   yearStart: string;
   /** Which quarter of the taxable year holds the header month (1 to 4). */
   quarter: 1 | 2 | 3 | 4;
-  /** "November 2026", "Q4: Oct – Dec 2026", "Jan – Nov 2026 (year to date)", "Jan – Dec 2026 (whole year)". */
+  /** "Q4: Oct – Dec 2026", "Jan – Nov 2026 (year to date)", "Jan – Dec 2026 (whole year)". */
   label: string;
 }
 
@@ -98,35 +99,31 @@ export function booksRange(month: string, view: BooksView, fyeMonth: number, boo
   const yearStart = `${m >= startMonth ? y : y - 1}-${String(startMonth).padStart(2, "0")}`;
   const idx = (y - Number(yearStart.slice(0, 4))) * 12 + m - startMonth;
   const quarter = (Math.floor(idx / 3) + 1) as 1 | 2 | 3 | 4;
-  let first = month;
+  let first = yearStart;
   let last = month;
   if (view === "quarter") {
     first = shiftMonth(yearStart, (quarter - 1) * 3);
     last = shiftMonth(first, 2);
-  } else if (view === "ytd") {
-    first = yearStart;
   } else if (view === "total") {
-    first = yearStart;
     last = shiftMonth(yearStart, 11);
   }
   const bs = booksStart?.slice(0, 7);
   const shownFirst = bs && first < bs ? bs : first;
   const from = bs && first < bs ? booksStart!.slice(0, 10) : `${first}-01`;
   const label =
-    view === "month" ? longMonth(month)
-    : view === "quarter" ? `Q${quarter}: ${span(shownFirst, last)}`
+    view === "quarter" ? `Q${quarter}: ${span(shownFirst, last)}`
     : `${span(shownFirst, last)} (${view === "ytd" ? "year to date" : "whole year"})`;
   return { view, from, to: monthRange(last).to, endMonth: last, yearStart, quarter, label };
 }
 
 /**
- * The period buttons of the Books header: Month, Q1 to Q4 of the taxable year that
- * holds the header month, YTD and Total. A quarter button keeps the header month when
+ * The period buttons of the Books header: Q1 to Q4 of the taxable year that holds
+ * the header month, YTD and Total. A quarter button keeps the header month when
  * it is in that quarter, else moves to the quarter's last month (so YTD after it runs
  * to the quarter's end); a quarter that ends before the books start is off.
  */
 export interface PeriodChoice {
-  key: "month" | "q1" | "q2" | "q3" | "q4" | "ytd" | "total";
+  key: "q1" | "q2" | "q3" | "q4" | "ytd" | "total";
   label: string;
   view: BooksView;
   month: string;
@@ -142,7 +139,6 @@ export function periodChoices(range: BooksRange, month: string, booksStart: stri
     return { key: `q${n}`, label: `Q${n}`, view: "quarter", month: inside ? month : last, disabled: last < bs };
   });
   return [
-    { key: "month", label: "Month", view: "month", month, disabled: false },
     ...quarters,
     { key: "ytd", label: "YTD", view: "ytd", month, disabled: false },
     { key: "total", label: "Total", view: "total", month, disabled: false },

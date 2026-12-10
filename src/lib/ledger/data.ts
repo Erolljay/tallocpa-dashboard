@@ -359,20 +359,18 @@ export interface StatementOptions {
 }
 
 /**
- * The statements the Books period shows (Month, Q1 to Q4, YTD or Total), as a report
+ * The statements the Books period shows (Q1 to Q4, YTD or Total), as a report
  * kind, its last month and how it is laid out. Every column is its own trial balance
  * over exactly its dates, so each amount ties to the ledger for that period.
  */
-export function reportForView(view: "month" | "quarter" | "ytd" | "total", endMonth: string): { kind: ReportKind; endMonth: string; opts: StatementOptions } {
+export function reportForView(view: "quarter" | "ytd" | "total", endMonth: string): { kind: ReportKind; endMonth: string; opts: StatementOptions } {
   switch (view) {
     case "quarter":
       return { kind: "quarterly", endMonth, opts: {} };
-    case "ytd":
-      return { kind: "monthly", endMonth, opts: { ytdOnly: true } };
     case "total":
       return { kind: "annual", endMonth, opts: { byQuarter: true } };
     default:
-      return { kind: "monthly", endMonth, opts: {} };
+      return { kind: "monthly", endMonth, opts: { ytdOnly: true } };
   }
 }
 

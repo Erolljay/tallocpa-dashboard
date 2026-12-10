@@ -26,7 +26,7 @@ export default function BooksSummaryPage(props: PageProps<"/app/clients/[id]/boo
 
 /**
  * Summary (Manager.io style): balance sheet and profit and loss side by side for the
- * period in the header (Month, Q1 to Q4, YTD or Total); each line opens its module,
+ * period in the header (Q1 to Q4, YTD or Total); each line opens its module,
  * and staff can open each line down to the accounts behind it.
  */
 async function Summary({ params, searchParams }: Pick<PageProps<"/app/clients/[id]/books">, "params" | "searchParams">) {
@@ -49,7 +49,7 @@ async function Summary({ params, searchParams }: Pick<PageProps<"/app/clients/[i
 
   const month = booksMonth(typeof q.month === "string" ? q.month : "", manilaToday(), books.booksStart);
   const range = booksRange(month, await booksViewFor(q), client.fiscal_year_end_month, books.booksStart);
-  // A month shows the month beside the year to date; a quarter its months, the quarter and the year to date;
+  // No month view: a quarter shows its months, the quarter and the year to date;
   // YTD the year to date alone; Total each quarter and the whole year.
   const report = reportForView(range.view, range.endMonth);
   const result = await loadStatements(supabase, client, report.kind, report.endMonth, { ...report.opts, noPrior: true });

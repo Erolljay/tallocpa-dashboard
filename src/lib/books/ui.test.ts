@@ -209,8 +209,8 @@ describe("Inbox tax codes", () => {
 });
 
 describe("booksRange", () => {
-  it("covers the month", () => {
-    expect(booksRange("2026-11", "month", 12, "2026-01-01")).toMatchObject({ from: "2026-11-01", to: "2026-11-30", endMonth: "2026-11", label: "November 2026" });
+  it("covers the year to the end of the header month", () => {
+    expect(booksRange("2026-11", "ytd", 12, "2026-01-01")).toMatchObject({ from: "2026-01-01", to: "2026-11-30", endMonth: "2026-11", label: "Jan – Nov 2026 (year to date)" });
   });
   it("covers the calendar quarter", () => {
     expect(booksRange("2026-11", "quarter", 12, "2026-01-01")).toMatchObject({ from: "2026-10-01", to: "2026-12-31", endMonth: "2026-12" });
@@ -222,8 +222,10 @@ describe("booksRange", () => {
   it("starts the year to date at the books start", () => {
     expect(booksRange("2026-11", "ytd", 12, "2026-10-01")).toMatchObject({ from: "2026-10-01", to: "2026-11-30", label: "Oct – Nov 2026 (year to date)" });
   });
-  it("defaults an unknown view to the month", () => {
-    expect(booksView("week")).toBe("month");
+  it("has no month view: an unknown view, or a month left in an old link, is the year to date", () => {
+    expect(booksView("week")).toBe("ytd");
+    expect(booksView("month")).toBe("ytd");
+    expect(booksView(undefined)).toBe("ytd");
     expect(booksView("ytd")).toBe("ytd");
     expect(booksView("total")).toBe("total");
   });
@@ -238,10 +240,10 @@ describe("booksRange", () => {
 });
 
 describe("period choices", () => {
-  it("offers Month, Q1 to Q4, YTD and Total, and turns on the one shown", () => {
+  it("offers Q1 to Q4, YTD and Total (no Month), and turns on the one shown", () => {
     const range = booksRange("2026-11", "quarter", 12, "2026-05-01");
     const choices = periodChoices(range, "2026-11", "2026-05-01");
-    expect(choices.map((c) => c.label)).toEqual(["Month", "Q1", "Q2", "Q3", "Q4", "YTD", "Total"]);
+    expect(choices.map((c) => c.label)).toEqual(["Q1", "Q2", "Q3", "Q4", "YTD", "Total"]);
     expect(periodKey(range)).toBe("q4");
     // Q1 ended before the books start; Q4 keeps the header month; Q2 moves to its last month.
     expect(choices.find((c) => c.key === "q1")).toMatchObject({ disabled: true });

@@ -39,20 +39,20 @@ export async function BooksFrame({
   at?: string;
   /** Other query kept when the month changes (search, party, kind). */
   query?: Record<string, string | null | undefined>;
-  /** The period the page covers (Month, Q1 to Q4, YTD or Total); the month when omitted. */
+  /** The period the page covers (Q1 to Q4, YTD or Total); the year to date when omitted. */
   range?: BooksRange;
   children: ReactNode;
 }) {
   const counts = await loadModuleCounts(supabase, clientId, month);
   const startMonth = booksStart.slice(0, 7);
-  const view = range?.view ?? "month";
+  const view = range?.view ?? "ytd";
   // A quarter moves a quarter at a time, from its first month; Total a year at a time, from the year's first month.
   const step = view === "quarter" ? 3 : view === "total" ? 12 : 1;
   const anchor = view === "quarter" && range ? shiftMonth(range.endMonth, -2) : view === "total" && range ? range.yearStart : month;
   const prev = shiftMonth(anchor, -step);
   const kept = Object.fromEntries(Object.entries(query).filter(([, v]) => v)) as Record<string, string>;
   const path = at ? `/app/clients/${clientId}/books${at}` : booksHref(clientId, active, null, {}, sub);
-  const hrefFor = (m: string) => `${path}?${new URLSearchParams({ ...kept, month: m, view: range?.view ?? "month" }).toString()}`;
+  const hrefFor = (m: string) => `${path}?${new URLSearchParams({ ...kept, month: m, view }).toString()}`;
   return (
     <>
       <div className="mb-4 flex flex-wrap items-end justify-between gap-4">
@@ -70,7 +70,7 @@ export async function BooksFrame({
             nextHref={hrefFor(shiftMonth(anchor, step))}
             view={view}
             choices={range ? periodChoices(range, month, booksStart) : undefined}
-            selected={range ? periodKey(range) : "month"}
+            selected={range ? periodKey(range) : "ytd"}
             label={range?.label ?? ""}
           />
           <BooksLockBar clientId={clientId} month={month} />

@@ -25,14 +25,14 @@ export default function ReportsPage(props: PageProps<"/app/clients/[id]/books/re
 const fmtDate = (d: string) => new Intl.DateTimeFormat("en-PH", { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${d.slice(0, 10)}T00:00:00Z`));
 
 /** The Books period that shows a report kind (links from before the period switch: ?kind=&to=). */
-const VIEW_OF_KIND: Record<ReportKind, BooksView> = { monthly: "month", quarterly: "quarter", annual: "total" };
+const VIEW_OF_KIND: Record<ReportKind, BooksView> = { monthly: "ytd", quarterly: "quarter", annual: "total" };
 
 async function Reports({ params, searchParams }: Pick<PageProps<"/app/clients/[id]/books/reports/statements">, "params" | "searchParams">) {
   const { id } = await params;
   const q = await searchParams;
   const { supabase, client, books, me } = await booksAccess(id);
   if (!books) notFound();
-  // The period is the Books header's (Month, Q1 to Q4, YTD or Total). An old link (?kind=&to=) picks the same.
+  // The period is the Books header's (Q1 to Q4, YTD or Total). An old link (?kind=&to=) picks the same.
   const legacyKind = typeof q.kind === "string" && q.kind in REPORT_KINDS ? (q.kind as ReportKind) : null;
   const legacyTo = typeof q.to === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(q.to) ? q.to : null;
   const month = booksMonth(legacyTo ?? (typeof q.month === "string" ? q.month : ""), manilaToday(), books.booksStart);
@@ -56,7 +56,7 @@ async function Reports({ params, searchParams }: Pick<PageProps<"/app/clients/[i
       <div className="space-y-6">
         <Card className="print:hidden">
           <p className="text-body-regular text-text-secondary">
-            Showing <span className="text-body-medium text-text-primary">{range.label}</span>. Choose Month, Q1 to Q4, YTD or Total in the header above: a month shows beside the year to date, a quarter by month, and Total by quarter.
+            Showing <span className="text-body-medium text-text-primary">{range.label}</span>. Choose Q1 to Q4, YTD or Total in the header above: a quarter shows by month, YTD the year to date, and Total by quarter.
             Open any line to see the accounts behind it.
           </p>
           <p className="mt-3 text-caption-1-regular text-text-tertiary">

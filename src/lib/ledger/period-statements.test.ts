@@ -9,7 +9,7 @@ import { reportForView, statementsFrom, type TbRowOut } from "./data";
 import { clientLevel, type FinancialStatements, type Statement } from "./statements";
 
 /**
- * A small ledger, then the Books period views (Month, Q1 to Q4, YTD, Total) built from it:
+ * A small ledger, then the Books period views (Q1 to Q4, YTD, Total) built from it:
  * every column must equal the ledger's own movement for exactly its dates, and the accounts
  * behind each line must add up to the line.
  */
@@ -55,7 +55,7 @@ const revenue = (from: string, to: string) => ledgerSum(["4010", "4020"], from, 
 const opex = (from: string, to: string) => ledgerSum(["6010", "6040"], from, to, 1);
 
 const client = { name: "Client A", tin: null, registered_address: null, fiscal_year_end_month: 12 };
-const build = async (view: "month" | "quarter" | "ytd" | "total", endMonth: string) => {
+const build = async (view: "quarter" | "ytd" | "total", endMonth: string) => {
   const r = reportForView(view, endMonth);
   const out = await statementsFrom(tb, client, r.kind, r.endMonth, "2026-01-01", r.opts);
   if (!out.fs) throw new Error(out.error);
@@ -74,15 +74,6 @@ function accountsTie(fs: FinancialStatements) {
 }
 
 describe("Books period views tie to the ledger", () => {
-  it("Month: the month beside the year to date", async () => {
-    const fs = await build("month", "2026-05");
-    expect(fs.income.columns).toEqual(["May 2026", "Year to date"]);
-    expect(line(fs.income, "Revenues")!.amounts).toEqual([revenue("2026-05-01", "2026-05-31"), revenue("2026-01-01", "2026-05-31")]);
-    expect(line(fs.income, "Operating expenses")!.amounts).toEqual([opex("2026-05-01", "2026-05-31"), opex("2026-01-01", "2026-05-31")]);
-    expect(fs.difference).toBe(0);
-    accountsTie(fs);
-  });
-
   it.each([
     [1, "2026-03", "2026-01-01", "2026-03-31"],
     [2, "2026-06", "2026-04-01", "2026-06-30"],
@@ -132,7 +123,7 @@ describe("Books period views tie to the ledger", () => {
 
 describe("detail levels", () => {
   it("staff can open each line down to its accounts", async () => {
-    const fs = await build("month", "2026-05");
+    const fs = await build("ytd", "2026-05");
     expect(line(fs.income, "Revenues")!.accounts!.map((a) => a.label)).toEqual(["4010 Sales", "4020 Service Income"]);
     expect(line(fs.position, "Cash and cash equivalents")!.accounts!.map((a) => a.label)).toEqual(["1010 Cash on Hand", "1020 Cash in Bank"]);
   });
