@@ -283,14 +283,17 @@ export const SAFEGUARDS: { title: string; body: string }[] = [
  * intake to the filed return. OWNER REVIEW: describes the portal as it works today
  * (src/app/portal/**); keep each step true.
  */
-export const HOW_STEPS: { id: string; title: string; body: string }[] = [
-  { id: "calendar", title: "We set up your filing calendar", body: "We read your Certificate of Registration and set up every return you file, with its BIR deadline." },
-  { id: "upload", title: "You upload as the month goes", body: "Snap or choose files by category, any time in the month before the cutoff." },
-  { id: "check", title: "We check and record", body: "We check each document and post it to your books. If something needs fixing, we ask you under Requests." },
-  { id: "confirm", title: "You confirm the month", body: "When everything is in, tap “I've sent everything”. The portal shows anything still missing first." },
+/** A How we work step. `ai` says in one or two short sentences what AI does in the step (left out where it does nothing worth saying); `tour` links the matching client portal screen. */
+export type HowStep = { id: string; title: string; body: string; ai?: string; tour?: string };
+
+export const HOW_STEPS: HowStep[] = [
+  { id: "calendar", title: "We set up your filing calendar", body: "We read your Certificate of Registration and set up every return you file, with its BIR deadline.", ai: "AI does not set your deadlines. They come from tested calculations." },
+  { id: "upload", title: "You upload as the month goes", body: "Snap or choose files by category, any time in the month before the cutoff.", ai: "AI reads each receipt and invoice and flags a wrong TIN, a VAT that isn't 12%, a total that doesn't add up, a duplicate or an odd date.", tour: "/client-portal" },
+  { id: "check", title: "We check and record", body: "We check each document and post it to your books. If something needs fixing, we ask you under Requests.", ai: "AI suggests the account title from your history. Our staff check each flag, then accept, fix or return the document, and post the entries themselves.", tour: "/client-portal" },
+  { id: "confirm", title: "You confirm the month", body: "When everything is in, tap “I've sent everything”. The portal shows anything still missing first.", tour: "/client-portal" },
   { id: "lock", title: "The books are locked", body: "Once the month is checked and confirmed, we lock it. Its books are final." },
-  { id: "approve", title: "You approve each return", body: "Each return waits under Returns with its tax due. Approve it, or ask a question first." },
-  { id: "file", title: "We file and pay before the BIR deadline", body: "Every approval and filing is scheduled months ahead, each with its BIR deadline. The filed copy lands in your portal." },
-  { id: "reports", title: "Your reports stay current", body: "Financial position, the last six months, loose-leaf books, filed returns, and your 2307s and 2316s." },
-  { id: "billing", title: "You pay by QR", body: "Your statement comes to the portal. Pay with your bank or e-wallet app and upload the proof." },
+  { id: "approve", title: "You approve each return", body: "Each return waits under Returns with its tax due. Approve it, or ask a question first.", ai: "AI compares each return with earlier months, your 2307s and the VAT threshold and drafts a memo for our reviewer. After you approve, the CPA gives the final approval.", tour: "/client-portal" },
+  { id: "file", title: "We file and pay before the BIR deadline", body: "Every approval and filing is scheduled months ahead, each with its BIR deadline. The filed copy lands in your portal.", ai: "AI matches BIR confirmations, notices and bank payment emails to the right return. Our staff attach the proof; AI never files or pays." },
+  { id: "reports", title: "Your reports stay current", body: "Financial position, the last six months, loose-leaf books, filed returns, and your 2307s and 2316s.", tour: "/client-portal" },
+  { id: "billing", title: "You pay by QR", body: "Your statement comes to the portal. Pay with your bank or e-wallet app and upload the proof.", ai: "AI drafts payment reminders. The CPA approves every reminder before it goes.", tour: "/client-portal" },
 ];
