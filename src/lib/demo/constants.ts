@@ -11,8 +11,8 @@
  */
 export const DEMO_COOKIE = "tallo_demo";
 export const DEMO_HEADER = "x-tallo-demo";
-/** How long the demo stays on in a browser: one day. */
-export const DEMO_COOKIE_MAX_AGE = 60 * 60 * 24;
+/** How long the demo stays on in a browser: two hours. */
+export const DEMO_COOKIE_MAX_AGE = 60 * 60 * 2;
 
 /** Paths that run on sample data while the demo cookie is set. */
 export const isDemoPath = (path: string) => path === "/portal" || path.startsWith("/portal/");
