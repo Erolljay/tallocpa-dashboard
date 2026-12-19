@@ -27,6 +27,7 @@ export const SITE_PAGES: { path: string; keyword: string; updated: string; prior
   { path: "/services", keyword: "accounting and tax services Philippines", updated: "2026-11-26", priority: 0.9 },
   { path: "/how-we-work", keyword: "how bookkeeping and BIR compliance work", updated: "2026-11-26", priority: 0.9 },
   { path: "/bir-filing-calendar", keyword: "BIR filing calendar, tax deadlines", updated: "2026-11-26", priority: 0.9 },
+  { path: "/client-portal", keyword: "accounting client portal Philippines", updated: "2026-12-19", priority: 0.9 },
   { path: "/about", keyword: "Iloilo CPA", updated: "2026-11-26", priority: 0.6 },
   { path: "/faq", keyword: "BIR deadlines and onboarding questions", updated: "2026-11-26", priority: 0.7 },
   { path: "/contact", keyword: "Accountant in Iloilo City", updated: "2026-11-26", priority: 0.7 },
