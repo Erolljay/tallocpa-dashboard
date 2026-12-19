@@ -15,7 +15,7 @@
  */
 import { addDays } from "@/lib/deadlines/dates";
 import { isAuditItem, isLegacySchedule, LEGACY_CATCH_UP_CODE } from "./template";
-import { isProposalOnly, type Billing, type ClientProfile, type ComponentLetter, type Conditions, type FeeItem, type Range, type ScheduleSettings, type TaxOnFee } from "./types";
+import { businessTaxOf, isProposalOnly, withholdsOf, type Billing, type ClientProfile, type ComponentLetter, type Conditions, type FeeItem, type Range, type ScheduleSettings, type TaxOnFee } from "./types";
 
 export interface QuoteLine {
   code: string;
@@ -124,6 +124,9 @@ export function matches(c: Conditions, p: ClientProfile): boolean {
   // Bookkeeping levels belong to schedules made before 26 Nov 2026; no profile has one now.
   if (c.bookkeeping !== undefined) return false;
   if (c.complexity === "any" ? p.complexity.length === 0 : c.complexity && !p.complexity.includes(c.complexity)) return false;
+  if (c.business_tax !== undefined && c.business_tax !== businessTaxOf(p)) return false;
+  if (c.withholding !== undefined && c.withholding !== withholdsOf(p)) return false;
+  if (c.books !== undefined && c.books !== (p.keepsBooks !== false)) return false;
   return true;
 }
 

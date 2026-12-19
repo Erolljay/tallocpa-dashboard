@@ -1,9 +1,9 @@
 "use client";
 
 import { useActionState, useRef, useState, useTransition } from "react";
-import { Button, Field, Input, Notice, Select, Textarea } from "@/components/ui";
+import { Button, Field, Input, LinkButton, Notice, Select, Textarea } from "@/components/ui";
 import { fromPage } from "@/lib/marketing/attribution";
-import { EWT_CHOICES } from "@/lib/fees/params";
+import { BUSINESS_TAX_CHOICES, EWT_CHOICES } from "@/lib/fees/params";
 import type { InstantQuote } from "@/lib/fees/quote";
 import type { StartPrefill } from "@/lib/site/intake";
 import { cx } from "@/utils/cx";
@@ -52,7 +52,7 @@ export function StartForm({ prefill }: { prefill?: StartPrefill } = {}) {
     top();
   };
 
-  if (state.name) return <Thanks name={state.name} quote={state.quote ?? null} />;
+  if (state.name) return <Thanks name={state.name} quote={state.quote ?? null} proposalSent={state.proposalSent} bookingUrl={state.bookingUrl} />;
   return (
     <form
       ref={formRef}
@@ -81,6 +81,11 @@ export function StartForm({ prefill }: { prefill?: StartPrefill } = {}) {
           <Field label="Documents a month" htmlFor="s-docs" hint="Sales invoices, receipts, purchases and 2307s, about how many a month.">
             <Input id="s-docs" name="documents" type="number" min={0} defaultValue={30} className="tabular-nums" />
           </Field>
+          <Field label="Business tax" htmlFor="s-tax" hint="Your Certificate of Registration (BIR Form 2303) lists your tax types.">
+            <Select id="s-tax" name="business_tax" defaultValue={prefill?.vat === true ? "vat" : "percentage_tax"}>
+              {BUSINESS_TAX_CHOICES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+            </Select>
+          </Field>
           <Field label="Do you withhold tax on payments to others?" htmlFor="s-ewt" hint="Expanded withholding: 0619-E, 1601-EQ and the 2307s you issue.">
             <Select id="s-ewt" name="ewt" defaultValue={prefill?.ewt ?? "none"}>
               {EWT_CHOICES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
@@ -93,7 +98,6 @@ export function StartForm({ prefill }: { prefill?: StartPrefill } = {}) {
           </Field>
           <div className="flex flex-col justify-end gap-2 text-body-regular sm:col-span-2">
             <label className="flex items-center gap-2"><input type="checkbox" name="new_business" value="1" className={checkbox} /> Not registered yet: we need the business registered (DTI or SEC, City Hall, BIR)</label>
-            <label className="flex items-center gap-2"><input type="checkbox" name="vat" value="1" defaultChecked={prefill?.vat === true} className={checkbox} /> VAT-registered</label>
             <label className="flex items-center gap-2"><input type="checkbox" name="contributions" value="1" className={checkbox} /> We remit SSS, PhilHealth, Pag-IBIG</label>
           </div>
         </fieldset>
@@ -147,12 +151,22 @@ export function StartForm({ prefill }: { prefill?: StartPrefill } = {}) {
 }
 
 /** After the request: the quote again, and what happens next. */
-function Thanks({ name, quote: q }: { name: string; quote: InstantQuote | null }) {
+function Thanks({ name, quote: q, proposalSent, bookingUrl }: { name: string; quote: InstantQuote | null; proposalSent?: boolean; bookingUrl?: string | null }) {
   return (
     <div className="space-y-4">
       <h2 className="text-title-2-medium text-text-primary">Thank you, {name}.</h2>
       {q ? <QuoteDetails quote={q} /> : <p className="text-body-regular text-text-secondary">We will work out your fee and send it with the proposal.</p>}
-      <p className="text-body-regular text-text-primary">We will email your proposal within one working day. You can accept it online.</p>
+      {proposalSent ? (
+        <p className="text-body-regular text-text-primary">Your formal proposal is on its way to your email. You can read it and accept it online.</p>
+      ) : (
+        <p className="text-body-regular text-text-primary">We will email your proposal within one working day. You can accept it online.</p>
+      )}
+      {bookingUrl && (
+        <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-background-secondary-default p-4">
+          <p className="flex-1 text-body-regular text-text-secondary">Want to talk it through first? Book a 45-minute discovery call on Google Meet.</p>
+          <LinkButton href={bookingUrl}>Book a discovery call</LinkButton>
+        </div>
+      )}
     </div>
   );
 }

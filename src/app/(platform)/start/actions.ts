@@ -2,11 +2,12 @@
 
 import { cookies } from "next/headers";
 import type { InstantQuote } from "@/lib/fees/quote";
+import { autoProposal } from "@/lib/funnel/auto-proposal";
 import { FUNNEL_BRAND, funnelOpen, instantQuote } from "@/lib/funnel/public";
 import { ATTR_COOKIE, firstTouch, parseAttrCookie, sanitize, type Attribution } from "@/lib/marketing/attribution";
 import { supabaseServer } from "@/lib/supabase/server";
 
-export type StartState = { error?: string; quote?: InstantQuote | null; name?: string };
+export type StartState = { error?: string; quote?: InstantQuote | null; name?: string; proposalSent?: boolean; bookingUrl?: string | null };
 export type PreviewState = { error?: string; quote?: InstantQuote | null };
 
 const SERVICES = ["tax_compliance", "bookkeeping", "business_registration"];
@@ -35,13 +36,16 @@ export async function requestQuoteAction(_: StartState, form: FormData): Promise
   const attribution = firstTouch(parseAttrCookie((await cookies()).get(ATTR_COOKIE)?.value), pageAttribution(form));
 
   const supabase = await supabaseServer();
-  const { error } = await supabase.rpc("submit_lead", {
+  const { data: leadId, error } = await supabase.rpc("submit_lead", {
     p_brand_code: FUNNEL_BRAND,
     p_lead: { ...lead, profile, ...(attribution ? { attribution } : {}) },
     p_quote: quote,
   });
   if (error) return { error: error.message === "Not found" ? "Quote requests are not open yet." : "We could not record your request. Please try again." };
-  return { quote: view, name: lead.contact_name };
+  // When the Owner has switched it on (Leads → The funnel), the formal proposal is emailed
+  // now with a link to book the discovery call; otherwise staff send it from the lead page.
+  const auto = typeof leadId === "string" && quote ? await autoProposal(leadId, quote, lead.services) : null;
+  return { quote: view, name: lead.contact_name, proposalSent: auto?.sent ?? false, bookingUrl: auto?.bookingUrl ?? null };
 }
 
 /**
@@ -63,11 +67,12 @@ function servicesOf(form: FormData): string[] {
   return services;
 }
 
-/** The same fields as the Owner's quote preview (src/lib/fees/params.ts). Every client is
- *  charged bookkeeping by documents a month, so there is no bookkeeping question. */
+/** The same fields as the Owner's quote preview (src/lib/fees/params.ts). Bookkeeping is
+ *  the Bookkeeping service ticked (books): schedules from 19 Dec 2026 charge it only then. */
 function quoteFields(form: FormData): Record<string, string | string[]> {
   const q: Record<string, string | string[]> = {};
-  for (const k of ["taxpayer_type", "vat", "ewt", "employees", "contributions", "documents", "branches", "behind"]) q[k] = String(form.get(k) ?? "").trim().slice(0, 20);
+  for (const k of ["taxpayer_type", "business_tax", "vat", "ewt", "employees", "contributions", "documents", "branches", "behind"]) q[k] = String(form.get(k) ?? "").trim().slice(0, 20);
+  q.books = servicesOf(form).includes("bookkeeping") ? "1" : "0";
   q.complexity = form.getAll("complexity").map(String);
   return q;
 }

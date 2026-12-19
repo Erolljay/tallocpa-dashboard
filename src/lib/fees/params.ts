@@ -3,12 +3,13 @@
  * profile. The preview form is a plain GET form so a quote can be bookmarked or
  * shared with staff.
  *
- * Fields: taxpayer_type, vat, ewt (none, rental, tamp_regular), employees, contributions, documents (a month),
- * complexity (repeated), branches, behind (months of backlog).
+ * Fields: taxpayer_type, business_tax (vat, percentage_tax, none; older links send vat=1),
+ * ewt (none, rental, tamp_regular), employees, contributions, documents (a month), books (1 or 0:
+ * takes bookkeeping; absent reads as yes), complexity (repeated), branches, behind (months of backlog).
  */
 import { TAXPAYER_TYPES, type TaxpayerType } from "@/lib/clients/obligations";
 import { LEGACY_CATCH_UP_CODE } from "./template";
-import { COMPLEXITY_FLAGS, EWT_KINDS, type ClientProfile, type ComplexityFlag, type EwtKind } from "./types";
+import { COMPLEXITY_FLAGS, EWT_KINDS, type BusinessTax, type ClientProfile, type ComplexityFlag, type EwtKind } from "./types";
 
 export type QuerySource = Record<string, string | string[] | undefined>;
 
@@ -26,6 +27,27 @@ export const EWT_CHOICES: readonly { value: EwtKind; label: string }[] = [
   { value: "tamp_regular", label: "Yes, we are a Top Withholding Agent (TAMP)" },
 ];
 
+/** The website's business tax question, in plain words. */
+export const BUSINESS_TAX_CHOICES: readonly { value: BusinessTax; label: string }[] = [
+  { value: "percentage_tax", label: "Non-VAT: percentage tax (2551Q)" },
+  { value: "vat", label: "VAT-registered (2550Q)" },
+  { value: "none", label: "None: 8% rate or exempt" },
+];
+
+/** business_tax when given, else the older vat=1 checkbox (non-VAT then reads as percentage tax). */
+function businessTaxFields(q: QuerySource): Pick<ClientProfile, "vatRegistered" | "percentageTax"> {
+  const raw = first(q.business_tax);
+  if (raw === "vat") return { vatRegistered: true };
+  if (raw === "percentage_tax" || raw === "none") return { vatRegistered: false, percentageTax: raw === "percentage_tax" };
+  return { vatRegistered: first(q.vat) === "1" };
+}
+
+/** books=1 / books=0 when the form asks; absent keeps the reading before 19 Dec 2026 (bookkeeping for everyone). */
+const booksField = (q: QuerySource): Pick<ClientProfile, "keepsBooks"> => {
+  const b = first(q.books);
+  return b === "1" ? { keepsBooks: true } : b === "0" ? { keepsBooks: false } : {};
+};
+
 /** Months of backlog a quote takes at most. */
 export const MAX_MONTHS_BEHIND = 120;
 
@@ -42,7 +64,7 @@ export function profileFromQuery(q: QuerySource): { profile: ClientProfile; subm
   const submitted = first(q.q) === "1";
   const profile: ClientProfile = {
     taxpayerType: pick<TaxpayerType>(first(q.taxpayer_type), TAXPAYER_TYPES, "individual"),
-    vatRegistered: first(q.vat) === "1",
+    ...businessTaxFields(q),
     ewt: pick<EwtKind>(first(q.ewt), EWT_KINDS, "none"),
     employees: count(q.employees),
     remitsContributions: first(q.contributions) === "1",
@@ -50,6 +72,7 @@ export function profileFromQuery(q: QuerySource): { profile: ClientProfile; subm
     complexity: complexity(all(q.complexity)),
     branches: count(q.branches, 1000),
     monthsBehind: count(q.behind ?? q[`once.${LEGACY_CATCH_UP_CODE}`], MAX_MONTHS_BEHIND),
+    ...booksField(q),
   };
   return { profile, submitted };
 }
@@ -75,5 +98,7 @@ export function profileFromStored(raw: unknown): ClientProfile {
     complexity: complexity(Array.isArray(r.complexity) ? r.complexity : []),
     branches: whole(r.branches, 1000),
     monthsBehind: whole(r.monthsBehind ?? legacyBehind, MAX_MONTHS_BEHIND),
+    ...(typeof r.percentageTax === "boolean" ? { percentageTax: r.percentageTax } : {}),
+    ...(typeof r.keepsBooks === "boolean" ? { keepsBooks: r.keepsBooks } : {}),
   };
 }

@@ -4,10 +4,10 @@ import { Badge, Button, Card, Field, Input, Notice, PageHeader, peso, Select, Sk
 import { requireOwner } from "@/lib/auth";
 import { TAXPAYER_TYPES } from "@/lib/clients/obligations";
 import { manilaToday } from "@/lib/filings/run";
-import { profileFromQuery } from "@/lib/fees/params";
+import { BUSINESS_TAX_CHOICES, profileFromQuery } from "@/lib/fees/params";
 import { buildQuote, NOT_INCLUDED_NOTE, notIncludedName, type Quote, type QuoteLine } from "@/lib/fees/quote";
 import { toSettings } from "@/lib/fees/schedule";
-import { COMPLEXITY_FLAGS, type ClientProfile } from "@/lib/fees/types";
+import { businessTaxOf, COMPLEXITY_FLAGS, type ClientProfile } from "@/lib/fees/types";
 import { supabaseServer } from "@/lib/supabase/server";
 import { cx } from "@/utils/cx";
 import { loadItems, loadSchedules, loadTaxOnFee, longDate } from "../data";
@@ -91,9 +91,11 @@ function ProfileForm({ profile, scheduleId, schedules }: { profile: ClientProfil
           {TAXPAYER_TYPES.map((t) => <option key={t} value={t}>{TAXPAYER_LABEL[t]}</option>)}
         </Select>
       </Field>
-      <label className="flex items-center gap-2 text-body-regular text-text-primary">
-        <input type="checkbox" name="vat" value="1" defaultChecked={profile.vatRegistered} className={checkbox} /> VAT-registered
-      </label>
+      <Field label="Business tax" htmlFor="qp-tax">
+        <Select id="qp-tax" name="business_tax" defaultValue={businessTaxOf(profile)}>
+          {BUSINESS_TAX_CHOICES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+        </Select>
+      </Field>
       <Field label="Expanded withholding" htmlFor="qp-ewt">
         <Select id="qp-ewt" name="ewt" defaultValue={profile.ewt}>
           <option value="none">None</option>
@@ -112,6 +114,12 @@ function ProfileForm({ profile, scheduleId, schedules }: { profile: ClientProfil
       <label className="flex items-center gap-2 text-body-regular text-text-primary">
         <input type="checkbox" name="contributions" value="1" defaultChecked={profile.remitsContributions} className={checkbox} /> We remit SSS, PhilHealth, Pag-IBIG
       </label>
+      <Field label="Bookkeeping" htmlFor="qp-books" hint="Schedules from 19 Dec 2026 charge bookkeeping only when the client takes it.">
+        <Select id="qp-books" name="books" defaultValue={profile.keepsBooks === false ? "0" : "1"}>
+          <option value="1">Takes bookkeeping</option>
+          <option value="0">Tax compliance only</option>
+        </Select>
+      </Field>
       <div className="grid grid-cols-2 gap-3">
         <Field label="Branches" htmlFor="qp-branches">
           <Input id="qp-branches" name="branches" type="number" min={0} defaultValue={profile.branches} className="tabular-nums" />

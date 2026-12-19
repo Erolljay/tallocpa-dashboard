@@ -51,3 +51,13 @@ describe("proposalEmail", () => {
     expect(text).toContain("You are receiving this because you asked Tallo CPA for a proposal.");
   });
 });
+
+describe("the automatic proposal's booking link", () => {
+  it("offers the discovery call on Google Meet when a booking link is given", () => {
+    const base = { brandName: "Tallo CPA", businessName: "Ama Blu Corporation", contactName: "Marian Gue", monthlyRetainer: 3000, validUntil: "2027-01-18", url: "https://app.example/proposal/abc" };
+    expect(proposalEmail(base).bodyText).not.toContain("discovery call");
+    const body = proposalEmail({ ...base, bookingUrl: "https://app.example/book/xyz" }).bodyText;
+    expect(body).toContain("Book a 45-minute discovery call on Google Meet");
+    expect(body).toContain("https://app.example/book/xyz");
+  });
+});
