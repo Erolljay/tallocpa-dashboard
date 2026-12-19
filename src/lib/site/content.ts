@@ -326,6 +326,19 @@ export const AI_SPLIT: { step: string; ai: string; people: string }[] = [
   },
 ];
 
+/**
+ * The /client-portal tour: the portal's screens in the order a client meets them, each
+ * opened in the demo (src/lib/demo). OWNER REVIEW: describes the portal as it works today.
+ */
+export const PORTAL_TOUR: { href: string; title: string; body: string }[] = [
+  { href: "/portal", title: "Home", body: "Everything that needs you this month in one list: returns to approve, what we asked you for, what you owe, and how your books stand." },
+  { href: "/portal/upload", title: "Upload", body: "Snap a receipt or choose a file, or send it by Telegram. AI reads it; our staff check it." },
+  { href: "/portal/billing", title: "Billing", body: "Your statement, paid by bank or e-wallet. Upload your proof and we match it to your statement." },
+  { href: "/portal/returns", title: "Returns", body: "Each return waits for your approval before we file it. Filed returns and SSS, PhilHealth and Pag-IBIG contributions are here too." },
+  { href: "/portal/reports", title: "Reports", body: "Your financial statements, books of account in the BIR loose-leaf format, 2307s, 2316s and filed returns, ready when you need them." },
+  { href: "/portal/requests", title: "Requests", body: "Questions go here, and so do our requests to you, instead of a long email thread." },
+];
+
 /** How the platform works, from receipt to filed return. OWNER REVIEW: describes the portal as it works today. */
 export const PLATFORM_FLOW: { verb: string; body: string }[] = [
   { verb: "Upload", body: "Receipts and bank statements, from your phone." },

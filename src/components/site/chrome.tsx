@@ -17,6 +17,7 @@ export const NAV = [
   { href: "/services", label: "Services" },
   { href: "/ai", label: "How we use AI" },
   { href: "/bir-filing-calendar", label: "BIR calendar" },
+  { href: "/client-portal", label: "Client portal" },
   { href: "/faq", label: "FAQ" },
   { href: "/contact", label: "Contact" },
 ];
