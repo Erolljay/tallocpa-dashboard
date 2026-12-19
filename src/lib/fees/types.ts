@@ -57,6 +57,13 @@ export const LEGACY_BOOKKEEPING_LEVELS = ["light", "standard", "heavy"] as const
 export const PROPOSAL_ONLY_BILLINGS = ["annual", "one_time"] as const;
 export const isProposalOnly = (i: { billing: Billing }) => (PROPOSAL_ONLY_BILLINGS as readonly string[]).includes(i.billing);
 
+/**
+ * The business tax a client files (19 Dec 2026, Owner's packages): VAT (2550Q),
+ * percentage tax (2551Q, non-VAT) or none (8% rate or exempt).
+ */
+export const BUSINESS_TAXES = ["vat", "percentage_tax", "none"] as const;
+export type BusinessTax = (typeof BUSINESS_TAXES)[number];
+
 export const COMPLEXITY_FLAGS = ["inventory", "manufacturing", "construction"] as const;
 export type ComplexityFlag = (typeof COMPLEXITY_FLAGS)[number];
 
@@ -88,6 +95,18 @@ export interface Conditions {
   bookkeeping?: (typeof LEGACY_BOOKKEEPING_LEVELS)[number] | "any";
   /** "any" = at least one of inventory, manufacturing, construction (a flat add-on, once). */
   complexity?: ComplexityFlag | "any";
+  /**
+   * The business tax filed (19 Dec 2026): "percentage_tax" separates a non-VAT
+   * client who files 2551Q from one with no business tax (8% rate or exempt).
+   */
+  business_tax?: BusinessTax;
+  /**
+   * true = the client withholds: expanded withholding (rent, suppliers) or
+   * employees on payroll. One withholding price covers both (19 Dec 2026).
+   */
+  withholding?: boolean;
+  /** true = only when the client takes bookkeeping. Without it a document band applies to every client, as before 19 Dec 2026. */
+  books?: boolean;
   /** per_unit_monthly: what is counted. */
   per?: "employee" | "branch";
   /** per employee: only employees above this number are counted. */
@@ -145,4 +164,18 @@ export interface ClientProfile {
   monthsBehind: number;
   /** Annual gross sales in pesos, when known (not asked on /start yet). */
   annualSales?: number | null;
+  /**
+   * Not VAT-registered: false = no business tax (8% rate or exempt). Unset or true
+   * = percentage tax (2551Q), the reading before 19 Dec 2026.
+   */
+  percentageTax?: boolean;
+  /** Takes the bookkeeping service. Unset = yes, the reading before 19 Dec 2026. */
+  keepsBooks?: boolean;
 }
+
+/** The business tax a profile files. */
+export const businessTaxOf = (p: Pick<ClientProfile, "vatRegistered" | "percentageTax">): BusinessTax =>
+  p.vatRegistered ? "vat" : p.percentageTax === false ? "none" : "percentage_tax";
+
+/** Withholds: expanded withholding, or employees on payroll. */
+export const withholdsOf = (p: Pick<ClientProfile, "ewt" | "employees">): boolean => p.ewt !== "none" || p.employees > 0;

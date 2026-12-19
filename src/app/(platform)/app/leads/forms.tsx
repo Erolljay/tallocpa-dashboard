@@ -20,6 +20,7 @@ import {
   recordCallAction,
   reopenLeadAction,
   sendProposalAction,
+  setAutoProposalAction,
   setFunnelOpenAction,
   setNewBusinessAction,
   type LeadState,
@@ -38,6 +39,17 @@ export function FunnelSwitch({ open }: { open: boolean }) {
   return (
     <form action={action} className="flex flex-wrap items-center gap-3">
       <Button type="submit" variant={open ? "secondary" : "primary"} disabled={pending}>{pending ? "Saving…" : open ? "Close the funnel" : "Open the funnel to the public"}</Button>
+      {state.error && <span className="text-caption-1-regular text-text-error-primary">{state.error}</span>}
+    </form>
+  );
+}
+
+/** The Owner switches the automatic proposal on or off. */
+export function AutoProposalSwitch({ on }: { on: boolean }) {
+  const [state, action, pending] = useActionState(async () => setAutoProposalAction(!on), {} as LeadState);
+  return (
+    <form action={action} className="flex flex-wrap items-center gap-3">
+      <Button type="submit" variant="secondary" disabled={pending}>{pending ? "Saving…" : on ? "Stop the automatic proposal" : "Email the proposal automatically"}</Button>
       {state.error && <span className="text-caption-1-regular text-text-error-primary">{state.error}</span>}
     </form>
   );

@@ -31,6 +31,16 @@ const refresh = (id?: string) => {
 const text = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
 const uuidOrNull = (v: string) => (/^[0-9a-f-]{36}$/i.test(v) ? v : null);
 
+/** The Owner's switch for the automatic proposal (src/lib/funnel/auto-proposal.ts). */
+export async function setAutoProposalAction(on: boolean): Promise<LeadState> {
+  await requireOwner();
+  const supabase = await supabaseServer();
+  const { error } = await supabase.rpc("set_auto_proposal", { p_on: on });
+  if (error) return { error: error.message };
+  refresh();
+  return { ok: on ? "Fully priced quote requests now get their proposal by email at once." : "Proposals are sent from the lead page again." };
+}
+
 export async function setFunnelOpenAction(open: boolean): Promise<LeadState> {
   await requireOwner();
   const supabase = await supabaseServer();

@@ -8,7 +8,7 @@ import { leadSourceLabel, type LeadSourceRow } from "@/lib/marketing/links";
 import { SERVICE_LABELS } from "@/lib/funnel/terms";
 import { supabaseServer } from "@/lib/supabase/server";
 import { cx } from "@/utils/cx";
-import { FunnelSwitch } from "./forms";
+import { AutoProposalSwitch, FunnelSwitch } from "./forms";
 
 export default function LeadsPage(props: PageProps<"/app/leads">) {
   return (
@@ -49,7 +49,7 @@ async function Leads({ searchParams }: Pick<PageProps<"/app/leads">, "searchPara
   const list = view === "list";
   const supabase = await supabaseServer();
   const [{ data: brand }, { data: leads }, { data: staff }] = await Promise.all([
-    supabase.from("brands").select("funnel_open").eq("id", me.staff.brandId).single(),
+    supabase.from("brands").select("funnel_open, auto_proposal").eq("id", me.staff.brandId).single(),
     supabase
       .from("leads")
       .select("id, business_name, contact_name, services, quote, stage, test, new_business, reviewer_id, lost_reason, created_at, stage_changed_at, source, utm_source, utm_campaign, referrer, marketing_links(label, platform, campaign, code)")
@@ -61,6 +61,7 @@ async function Leads({ searchParams }: Pick<PageProps<"/app/leads">, "searchPara
   const nameOf = new Map((staff ?? []).map((s) => [s.user_id as string, s.full_name as string]));
   const byStage = new Map(LEAD_STAGE_ORDER.map((s) => [s, rows.filter((r) => r.stage === s)]));
   const open = Boolean(brand?.funnel_open);
+  const autoProposal = Boolean(brand?.auto_proposal);
   const unassigned = rows.filter((r) => !r.reviewer_id && (r.stage === "lead" || r.stage === "prospect")).length;
 
   return (
@@ -74,6 +75,12 @@ async function Leads({ searchParams }: Pick<PageProps<"/app/leads">, "searchPara
                 : "Not live: /start and proposal links answer signed-in staff only. Try the whole flow; leads made now are marked as tests."}
             </Notice>
             <FunnelSwitch open={open} />
+            <p className="text-body-regular text-text-secondary">
+              {autoProposal
+                ? "Automatic proposal is on: when a quote request is fully priced (nothing on request, under the monthly cap), the client gets the formal proposal by email at once, with a link to book the discovery call on Google Meet. You become the lead's reviewer if no one is."
+                : "Automatic proposal is off: you send each proposal from the lead page."}
+            </p>
+            <AutoProposalSwitch on={autoProposal} />
           </div>
         </Card>
       )}

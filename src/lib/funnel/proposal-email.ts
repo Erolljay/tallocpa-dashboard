@@ -16,6 +16,8 @@ export interface ProposalEmailInput {
   validUntil: string;
   /** Absolute link to the proposal. */
   url: string;
+  /** The discovery-call booking page (Google Meet), when the email offers it. */
+  bookingUrl?: string | null;
   /** The Owner's short personal note, if any. */
   note?: string | null;
   /** Who sends it, for the sign-off. */
@@ -44,6 +46,7 @@ export function proposalEmail(p: ProposalEmailInput): EmailContent {
     `Here is our proposal for ${p.businessName}.`,
     [fee, `- Valid until: ${proposalDate(p.validUntil)}`].join("\n"),
     "Open the proposal to read the full scope of work and the terms of engagement. When you are ready, you can accept it online at the same link.",
+    ...(p.bookingUrl ? [`Want to talk it through first? Book a 45-minute discovery call on Google Meet at a time that suits you:\n${p.bookingUrl}`] : []),
     "Reply to this email if you have any questions.",
     [p.senderName?.trim(), p.brandName].filter(Boolean).join("\n"),
   ];
