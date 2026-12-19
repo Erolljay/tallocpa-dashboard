@@ -52,6 +52,50 @@
   animation: number-fade 220ms ease-out;
 }
 
+/* The website quote form's question cards (src/app/(platform)/start/form.tsx): the
+ * next card slides in from the right, Back brings the previous one in from the left.
+ * Reduced motion keeps only the fade. */
+@keyframes card-in {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes card-back {
+  from {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes card-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.animate-card-in {
+  animation: card-in 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.animate-card-back {
+  animation: card-back 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-card-in,
+  .animate-card-back {
+    animation: card-fade 160ms ease-out;
+  }
+}
+
 /* Recharts' accessibility layer makes the chart surface and its shapes
  * (bars, sectors, dots) keyboard-focusable, and Chrome paints the UA focus
  * outline around whichever one you click - a blue box around a ring segment

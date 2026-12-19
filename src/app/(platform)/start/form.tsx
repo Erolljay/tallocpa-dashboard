@@ -1,152 +1,178 @@
 "use client";
 
-import { useActionState, useRef, useState, useTransition } from "react";
-import { Button, Field, Input, LinkButton, Notice, Select, Textarea } from "@/components/ui";
+import { useActionState, useEffect, useRef, useState } from "react";
+import { RiArrowLeftLine, RiArrowRightSLine, RiCheckLine } from "@remixicon/react";
+import { Button, Field, Input, LinkButton, Notice } from "@/components/ui";
 import { fromPage } from "@/lib/marketing/attribution";
-import { BUSINESS_TAX_CHOICES, EWT_CHOICES } from "@/lib/fees/params";
 import type { InstantQuote } from "@/lib/fees/quote";
+import { QUESTIONS, answered, answersFromPrefill, fieldsFrom, titleOf, validMobile, type Answers, type QuestionId } from "@/lib/funnel/quote-steps";
 import type { StartPrefill } from "@/lib/site/intake";
 import { cx } from "@/utils/cx";
-import { previewQuoteAction, requestQuoteAction, type PreviewState, type StartState } from "./actions";
+import { requestQuoteAction, type StartState } from "./actions";
 
 const php = new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP" });
-const checkbox = "size-4 rounded border-border-button-default accent-accent-600";
+const checkbox = "mt-0.5 size-5 shrink-0 rounded border-border-button-default accent-accent-600";
 
 /**
- * Two steps. "details": the business and services, then "See my fee" prices them
- * without recording anything (previewQuoteAction). "review": the fee, a way back to
- * change the answers and price them again, and the contact details that send the
- * request (requestQuoteAction records the lead). The step 1 fields stay mounted,
- * only hidden, so the answers survive going back and are sent with the request.
+ * One question card at a time (src/lib/funnel/quote-steps.ts): tapping an answer
+ * slides in the next card, and Back returns to the one before with the answer kept.
+ * The last card takes the contact details and the Data Privacy Act consent, and
+ * "See my quote" sends everything to requestQuoteAction, which prices it with the
+ * active fee schedule and records the lead, exactly as before. Nothing is recorded
+ * until then.
  *
- * `prefill` comes from the website's "Tell us about your business" picker (src/lib/site/intake.ts): default values only.
+ * `prefill` comes from the website's "Tell us about your business" picker (src/lib/site/intake.ts): preselected cards only.
  */
 export function StartForm({ prefill }: { prefill?: StartPrefill } = {}) {
-  const services = prefill?.services.length ? prefill.services : ["tax_compliance"];
-  const formRef = useRef<HTMLFormElement>(null);
-  const [step, setStep] = useState<"details" | "review">("details");
-  const [preview, setPreview] = useState<PreviewState>({});
-  const [previewing, startPreview] = useTransition();
+  const [answers, setAnswers] = useState<Answers>(() => answersFromPrefill(prefill));
+  const [step, setStep] = useState(0);
+  const [dir, setDir] = useState<"forward" | "back">("forward");
+  const [mobileError, setMobileError] = useState<string | null>(null);
   const [state, dispatch, pending] = useActionState(requestQuoteAction, {} as StartState);
-  // Where the visitor came from (the page's utm_* and ref, and the referrer), sent with the request.
+  const heading = useRef<HTMLHeadingElement>(null);
+  const moved = useRef(false);
+  const total = QUESTIONS.length + 1;
+  const question = QUESTIONS[step];
+
+  // After a move, the new card's heading takes focus so screen readers announce it.
+  useEffect(() => {
+    if (moved.current) heading.current?.focus({ preventScroll: true });
+  }, [step]);
+
+  const go = (to: number) => {
+    moved.current = true;
+    setDir(to > step ? "forward" : "back");
+    setStep(to);
+    heading.current?.closest("form")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+  const pick = (id: QuestionId, value: string) => {
+    const next = { ...answers, [id]: value };
+    setAnswers(next);
+    if (answered(id, next)) go(step + 1);
+  };
   const action = (form: FormData) => {
+    const mobile = String(form.get("mobile") ?? "");
+    if (!validMobile(mobile)) {
+      setMobileError("Enter an 11-digit number starting with 09, or +63.");
+      return;
+    }
+    setMobileError(null);
+    for (const [k, v] of fieldsFrom(answers)) form.append(k, v);
+    // Where the visitor came from (the page's utm_* and ref, and the referrer), sent with the request.
     const { search, pathname, hostname } = window.location;
     form.set("attribution", JSON.stringify(fromPage({ search, pathname, hostname, referrer: document.referrer })));
     dispatch(form);
   };
-  const top = () => formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-  const seeFee = () => {
-    const form = formRef.current;
-    if (!form || !form.reportValidity()) return;
-    startPreview(async () => {
-      const r = await previewQuoteAction(new FormData(form));
-      setPreview(r);
-      if (!r.error) {
-        setStep("review");
-        top();
-      }
-    });
-  };
-  const back = () => {
-    setStep("details");
-    top();
-  };
 
   if (state.name) return <Thanks name={state.name} quote={state.quote ?? null} proposalSent={state.proposalSent} bookingUrl={state.bookingUrl} />;
   return (
-    <form
-      ref={formRef}
-      action={action}
-      // Enter in a step 1 field prices the answers instead of sending an incomplete request.
-      onSubmit={(e) => {
-        if (step === "details") {
-          e.preventDefault();
-          seeFee();
-        }
-      }}
-      className="scroll-mt-6 space-y-5"
-    >
-      <div className={cx("space-y-5", step === "review" && "hidden")}>
-        <fieldset className="grid gap-4 sm:grid-cols-2">
-          <legend className="mb-2 text-headline-medium text-text-primary">Your business</legend>
-          <Field label="Type" htmlFor="s-type">
-            <Select id="s-type" name="taxpayer_type" defaultValue={prefill?.taxpayerType ?? "individual"}>
-              <option value="individual">Sole proprietor or professional</option>
-              <option value="opc">One Person Corporation</option>
-              <option value="partnership">Partnership</option>
-              <option value="corporation">Corporation</option>
-              <option value="non_stock">Non-stock, non-profit</option>
-            </Select>
-          </Field>
-          <Field label="Documents a month" htmlFor="s-docs" hint="Sales invoices, receipts, purchases and 2307s, about how many a month.">
-            <Input id="s-docs" name="documents" type="number" min={0} defaultValue={30} className="tabular-nums" />
-          </Field>
-          <Field label="Business tax" htmlFor="s-tax" hint="Your Certificate of Registration (BIR Form 2303) lists your tax types.">
-            <Select id="s-tax" name="business_tax" defaultValue={prefill?.vat === true ? "vat" : "percentage_tax"}>
-              {BUSINESS_TAX_CHOICES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
-            </Select>
-          </Field>
-          <Field label="Do you withhold tax on payments to others?" htmlFor="s-ewt" hint="Expanded withholding: 0619-E, 1601-EQ and the 2307s you issue.">
-            <Select id="s-ewt" name="ewt" defaultValue={prefill?.ewt ?? "none"}>
-              {EWT_CHOICES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
-            </Select>
-          </Field>
-          <Field label="Employees" htmlFor="s-emp"><Input id="s-emp" name="employees" type="number" min={0} defaultValue={0} className="tabular-nums" /></Field>
-          <Field label="Branches besides the main office" htmlFor="s-br"><Input id="s-br" name="branches" type="number" min={0} defaultValue={0} className="tabular-nums" /></Field>
-          <Field label="Months behind" htmlFor="s-behind" hint="Months of books and returns not done yet. 0 if you are up to date.">
-            <Input id="s-behind" name="behind" type="number" min={0} max={120} defaultValue={0} className="tabular-nums" />
-          </Field>
-          <div className="flex flex-col justify-end gap-2 text-body-regular sm:col-span-2">
-            <label className="flex items-center gap-2"><input type="checkbox" name="new_business" value="1" className={checkbox} /> Not registered yet: we need the business registered (DTI or SEC, City Hall, BIR)</label>
-            <label className="flex items-center gap-2"><input type="checkbox" name="contributions" value="1" className={checkbox} /> We remit SSS, PhilHealth, Pag-IBIG</label>
-          </div>
-        </fieldset>
-
-        <fieldset className="space-y-2">
-          <legend className="mb-2 text-headline-medium text-text-primary">Services</legend>
-          <label className="flex items-center gap-2 text-body-regular"><input type="checkbox" name="services" value="tax_compliance" defaultChecked={services.includes("tax_compliance")} className={checkbox} /> Tax compliance (BIR returns)</label>
-          <label className="flex items-center gap-2 text-body-regular"><input type="checkbox" name="services" value="bookkeeping" defaultChecked={services.includes("bookkeeping")} className={checkbox} /> Bookkeeping</label>
-          <label className="flex items-center gap-2 text-body-regular"><input type="checkbox" name="services" value="business_registration" className={checkbox} /> Business registration</label>
-          <div className="flex flex-wrap gap-4 text-body-regular">
-            <label className="flex items-center gap-2"><input type="checkbox" name="complexity" value="inventory" defaultChecked={prefill?.complexity.includes("inventory")} className={checkbox} /> Inventory</label>
-            <label className="flex items-center gap-2"><input type="checkbox" name="complexity" value="manufacturing" defaultChecked={prefill?.complexity.includes("manufacturing")} className={checkbox} /> Manufacturing</label>
-            <label className="flex items-center gap-2"><input type="checkbox" name="complexity" value="construction" defaultChecked={prefill?.complexity.includes("construction")} className={checkbox} /> Construction</label>
-          </div>
-        </fieldset>
-
-        <p className="text-caption-1-regular text-text-secondary">You see your fee before you give us any contact details. Nothing is sent yet.</p>
-        <Button type="button" onClick={seeFee} disabled={previewing}>{previewing ? "Working it out…" : "See my fee"}</Button>
-        {preview.error && step === "details" && <Notice tone="blocked">{preview.error}</Notice>}
+    <form action={action} className="scroll-mt-6 space-y-5">
+      <div className="space-y-2">
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-caption-1-medium text-text-secondary tabular-nums" aria-live="polite">Step {step + 1} of {total}</p>
+          {step > 0 && (
+            <Button variant="ghost" size="sm" onClick={() => go(step - 1)}>
+              <RiArrowLeftLine aria-hidden className="size-4" /> Back
+            </Button>
+          )}
+        </div>
+        <div className="h-1.5 overflow-hidden rounded-full bg-background-tertiary-default" aria-hidden>
+          <div className="h-full rounded-full bg-accent-600 transition-[width] duration-300 ease-out motion-reduce:transition-none" style={{ width: `${((step + 1) / total) * 100}%` }} />
+        </div>
       </div>
 
-      {step === "review" && (
-        <>
-          <section className="space-y-4">
-            <h2 className="text-headline-medium text-text-primary">Your fee</h2>
-            {preview.quote ? <QuoteDetails quote={preview.quote} /> : <p className="text-body-regular text-text-secondary">We will work out your fee and send it with the proposal.</p>}
-            <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-background-secondary-default p-4">
-              <p className="flex-1 text-body-regular text-text-secondary">Over your budget? Change your answers, such as the services or documents a month, and see the fee again.</p>
-              <Button type="button" variant="secondary" onClick={back}>Change my answers</Button>
+      <div key={step} className={dir === "forward" ? "animate-card-in" : "animate-card-back"}>
+        {question ? (
+          <fieldset className="space-y-4">
+            <legend className="contents">
+              <h2 ref={heading} tabIndex={-1} className="text-title-2-medium text-text-primary outline-none">{titleOf(question, answers)}</h2>
+            </legend>
+            {question.hint && <p className="-mt-2 text-body-regular text-text-secondary">{question.hint}</p>}
+            <div role="radiogroup" aria-label={titleOf(question, answers)} className="grid gap-2">
+              {question.choices.map((c) => {
+                const on = answers[question.id] === c.value;
+                return (
+                  <button
+                    key={c.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={on}
+                    onClick={() => pick(question.id, c.value)}
+                    className={cx(
+                      "pressable flex min-h-14 w-full items-center gap-3 rounded-2xl border px-4 py-3 text-start outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring",
+                      on ? "border-accent-500 bg-button-ghost-background shadow-xs" : "border-separator-border bg-background-primary-default hover:bg-background-secondary-hover",
+                    )}
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-headline-medium text-text-primary">{c.label}</span>
+                      {c.hint && <span className="block text-caption-1-regular text-text-tertiary">{c.hint}</span>}
+                    </span>
+                    {on ? <RiCheckLine aria-hidden className="size-5 shrink-0 text-button-ghost-foreground" /> : <RiArrowRightSLine aria-hidden className="size-5 shrink-0 text-foreground-icon-tertiary" />}
+                  </button>
+                );
+              })}
             </div>
-          </section>
-
-          <fieldset className="grid gap-4 sm:grid-cols-2">
-            <legend className="mb-2 text-headline-medium text-text-primary">Send this quote to us</legend>
-            <Field label="Business name" htmlFor="s-biz"><Input id="s-biz" name="business_name" required autoComplete="organization" /></Field>
+            {question.id === "staff" && answers.staff === "more" && (
+              <NumberStep id="s-emp" label="How many employees?" min={51} max={100000} value={answers.employees} onChange={(n) => setAnswers({ ...answers, employees: n })} onNext={() => answered("staff", answers) && go(step + 1)} />
+            )}
+            {question.id === "status" && answers.status === "behind" && (
+              <NumberStep id="s-behind" label="About how many months behind?" min={1} max={120} value={answers.behind} onChange={(n) => setAnswers({ ...answers, behind: n })} onNext={() => answered("status", answers) && go(step + 1)} />
+            )}
+          </fieldset>
+        ) : (
+          <div className="space-y-4">
+            <h2 ref={heading} tabIndex={-1} className="text-title-2-medium text-text-primary outline-none">Where should we send your quote?</h2>
+            <p className="-mt-2 text-body-regular text-text-secondary">You see your monthly fee on the next screen, and we email you the formal proposal.</p>
+            <Field label={answers.status === "new" ? "Business name (or the name you plan to register)" : "Business name"} htmlFor="s-biz">
+              <Input id="s-biz" name="business_name" required autoComplete="organization" />
+            </Field>
             <Field label="Your name" htmlFor="s-name"><Input id="s-name" name="contact_name" required autoComplete="name" /></Field>
             <Field label="Email" htmlFor="s-email"><Input id="s-email" name="email" type="email" required autoComplete="email" /></Field>
-            <Field label="Mobile (optional)" htmlFor="s-mobile"><Input id="s-mobile" name="mobile" type="tel" autoComplete="tel" /></Field>
-            <div className="sm:col-span-2">
-              <Field label="Anything we should know (optional)" htmlFor="s-msg"><Textarea id="s-msg" name="message" rows={3} defaultValue={prefill?.message} /></Field>
-            </div>
-          </fieldset>
-
-          <p className="text-caption-1-regular text-text-secondary">We use these details only to prepare your quote and proposal (Data Privacy Act of 2012).</p>
-          <Button type="submit" disabled={pending}>{pending ? "Sending…" : "Send my request"}</Button>
-          {state.error && <Notice tone="blocked">{state.error}</Notice>}
-        </>
-      )}
+            <Field label="Cellphone number" htmlFor="s-mobile" hint="11 digits starting with 09, or +63." error={mobileError ?? undefined}>
+              <Input id="s-mobile" name="mobile" type="tel" inputMode="tel" required autoComplete="tel" placeholder="09XX XXX XXXX" aria-invalid={mobileError ? true : undefined} onInput={() => mobileError && setMobileError(null)} />
+            </Field>
+            {prefill?.message && <input type="hidden" name="message" value={prefill.message} />}
+            <label className="flex items-start gap-3 text-body-regular text-text-secondary">
+              <input type="checkbox" name="consent" value="1" required className={checkbox} />
+              <span>I agree that Tallo CPA may use my name, email and cellphone number to prepare this quote and contact me about it, under the Data Privacy Act of 2012 (Republic Act No. 10173).</span>
+            </label>
+            <Button type="submit" disabled={pending} className="w-full sm:w-auto">{pending ? "Working out your quote…" : "See my quote"}</Button>
+            {state.error && <Notice tone="blocked">{state.error}</Notice>}
+          </div>
+        )}
+      </div>
     </form>
+  );
+}
+
+/** The number a card needs beside its answer ("More than 50" employees, months behind), then Continue. */
+function NumberStep({ id, label, min, max, value, onChange, onNext }: { id: string; label: string; min: number; max: number; value?: number; onChange: (n?: number) => void; onNext: () => void }) {
+  const ok = value !== undefined && Number.isInteger(value) && value >= min && value <= max;
+  return (
+    <div className="flex flex-col gap-3 rounded-2xl bg-background-secondary-default p-4 sm:flex-row sm:items-end">
+      <div className="flex-1">
+        <Field label={label} htmlFor={id}>
+          <Input
+            id={id}
+            type="number"
+            inputMode="numeric"
+            min={min}
+            max={max}
+            autoFocus
+            value={value ?? ""}
+            onChange={(e) => onChange(e.target.value === "" ? undefined : Number(e.target.value))}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                if (ok) onNext();
+              }
+            }}
+            className="tabular-nums"
+          />
+        </Field>
+      </div>
+      <Button onClick={onNext} disabled={!ok}>Continue</Button>
+    </div>
   );
 }
 

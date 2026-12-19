@@ -39,7 +39,7 @@ async function Start({ searchParams }: { searchParams: PageProps<"/start">["sear
       {!live && <Notice tone="waiting">Preview: the funnel is not live. Only signed-in staff can see this page, and requests made here are marked as tests.</Notice>}
       <div className="rounded-3xl border border-border-button-default bg-background-primary-default p-6 shadow-xs">
         <h1 className="text-title-1-medium text-text-primary">Get a quote</h1>
-        <p className="mt-1 mb-6 text-body-regular text-text-secondary">Bookkeeping and BIR compliance for your business. Tell us about it and see your fee right away.</p>
+        <p className="mt-1 mb-6 text-body-regular text-text-secondary">Bookkeeping and BIR compliance for your business. Answer a few quick questions and see your monthly fee.</p>
         <StartForm prefill={prefill} />
       </div>
     </>
