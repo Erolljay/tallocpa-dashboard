@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { moduleForPath, moduleLabel, parseModuleAccess, requestAllowed } from "@/lib/access/modules";
+import { DEMO_COOKIE, DEMO_COOKIE_MAX_AGE, DEMO_HEADER, isDemoPath } from "@/lib/demo/constants";
 import { IDLE_COOKIE, IDLE_COOKIE_MAX_AGE, formatIdleCookie, idleAudienceFor, isIdle } from "@/lib/session/idle";
 
 const PROTECTED = ["/app", "/portal"];
@@ -12,9 +13,14 @@ const PROTECTED = ["/app", "/portal"];
  * row-level security.
  */
 export async function proxy(request: NextRequest) {
+  // The demo marker is set here only; never take it from the visitor.
+  request.headers.delete(DEMO_HEADER);
+  const demo = demoRoute(request);
+  if (demo) return demo;
+
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-  if (!url || !key) return NextResponse.next();
+  if (!url || !key) return NextResponse.next({ request });
 
   let response = NextResponse.next({ request });
   const supabase = createServerClient(url, key, {
@@ -83,6 +89,33 @@ export async function proxy(request: NextRequest) {
     }
   }
   return response;
+}
+
+/**
+ * The website's portal tour (src/lib/demo/constants.ts). /demo turns it on and opens the
+ * portal; /demo/exit turns it off. With it on, /portal runs on the sample business: no
+ * sign-in, and nothing can be changed.
+ */
+function demoRoute(request: NextRequest): NextResponse | null {
+  const path = request.nextUrl.pathname;
+  const secure = request.nextUrl.protocol === "https:";
+  if (path === "/demo") {
+    const res = NextResponse.redirect(new URL("/portal", request.url));
+    res.cookies.set(DEMO_COOKIE, "1", { path: "/", sameSite: "lax", secure, httpOnly: true, maxAge: DEMO_COOKIE_MAX_AGE });
+    return res;
+  }
+  if (path === "/demo/exit") {
+    const res = NextResponse.redirect(new URL("/", request.url));
+    res.cookies.delete(DEMO_COOKIE);
+    return res;
+  }
+  if (request.cookies.get(DEMO_COOKIE)?.value !== "1" || !isDemoPath(path)) return null;
+  if (request.method !== "GET" && request.method !== "HEAD") {
+    return new NextResponse("This is a demo of the client portal: nothing is saved.", { status: 403 });
+  }
+  const headers = new Headers(request.headers);
+  headers.set(DEMO_HEADER, "1");
+  return NextResponse.next({ request: { headers } });
 }
 
 function redirectKeepingCookies(request: NextRequest, from: NextResponse, to: string) {
