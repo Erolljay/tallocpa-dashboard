@@ -1,14 +1,14 @@
 "use server";
 
 import { cookies } from "next/headers";
+import { validMobile } from "@/lib/funnel/quote-steps";
 import type { InstantQuote } from "@/lib/fees/quote";
 import { autoProposal } from "@/lib/funnel/auto-proposal";
-import { FUNNEL_BRAND, funnelOpen, instantQuote } from "@/lib/funnel/public";
+import { FUNNEL_BRAND, instantQuote } from "@/lib/funnel/public";
 import { ATTR_COOKIE, firstTouch, parseAttrCookie, sanitize, type Attribution } from "@/lib/marketing/attribution";
 import { supabaseServer } from "@/lib/supabase/server";
 
 export type StartState = { error?: string; quote?: InstantQuote | null; name?: string; proposalSent?: boolean; bookingUrl?: string | null };
-export type PreviewState = { error?: string; quote?: InstantQuote | null };
 
 const SERVICES = ["tax_compliance", "bookkeeping", "business_registration"];
 
@@ -28,6 +28,8 @@ export async function requestQuoteAction(_: StartState, form: FormData): Promise
   };
   if (!lead.business_name || !lead.contact_name) return { error: "Enter the business name and your name." };
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(lead.email)) return { error: "Enter a valid email address, so we can send the proposal." };
+  if (!validMobile(lead.mobile)) return { error: "Enter your cellphone number: 11 digits starting with 09, or +63." };
+  if (form.get("consent") !== "1") return { error: "Tick the box so we can prepare your quote (Data Privacy Act of 2012)." };
   if (lead.services.length === 0) return { error: "Choose at least one service." };
 
   const { profile, quote, view } = await instantQuote(quoteFields(form));
@@ -46,18 +48,6 @@ export async function requestQuoteAction(_: StartState, form: FormData): Promise
   // now with a link to book the discovery call; otherwise staff send it from the lead page.
   const auto = typeof leadId === "string" && quote ? await autoProposal(leadId, quote, lead.services) : null;
   return { quote: view, name: lead.contact_name, proposalSent: auto?.sent ?? false, bookingUrl: auto?.bookingUrl ?? null };
-}
-
-/**
- * Step 1 of the form: the fee for the answers so far, before any contact details.
- * Nothing is recorded, so the visitor can change the answers and see the fee again
- * until it fits their budget. Gated like the page, since the schedule is read with the secret key.
- */
-export async function previewQuoteAction(form: FormData): Promise<PreviewState> {
-  if (!(await funnelOpen())) return { error: "Quote requests are not open yet." };
-  if (servicesOf(form).length === 0) return { error: "Choose at least one service." };
-  const { view } = await instantQuote(quoteFields(form));
-  return { quote: view };
 }
 
 /** The services ticked; a business not registered yet also asks for Business Registration. */
