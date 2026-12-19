@@ -17,6 +17,16 @@ const HOW = [
   { title: "Clients", body: "Individuals, one person corporations, partnerships, corporations and non-stock organizations across the Philippines." },
   { title: "Fees", body: "From our fee schedule, confirmed in an engagement letter." },
   { title: "Working together", body: "Documents, approvals, filed returns, statements and payments, all in one client portal." },
+  { title: "AI and people", body: "AI does the first pass on your documents. Our staff review the work, and a CPA gives the final approval on every return." },
+];
+
+/** OWNER REVIEW: names and roles as the Owner gave them (Dec 19, 2026); confirm each person agrees to be named before publishing. */
+const TEAM = [
+  { name: "Eroll Jay C. Tallo, CPA", role: "Owner. Gives the final approval on every return." },
+  { name: "Ina Maureen Detayson, CPA", role: "Supervisor" },
+  { name: "Don Dino Claud", role: "Tax Specialist" },
+  { name: "Sheila Mae Isubal", role: "Tax Specialist" },
+  { name: "Erick Tallo", role: "Administration" },
 ];
 
 export default async function AboutPage() {
@@ -67,6 +77,23 @@ export default async function AboutPage() {
               </dl>
             </aside>
           )}
+        </div>
+      </Section>
+
+      {/* The people: names and roles, plain. */}
+      <Section labelledBy="team" tone="wash">
+        <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-8">
+          <h2 id="team" className={cx(H2, "lg:col-span-4")}>
+            Our team
+          </h2>
+          <dl className="flex flex-col border-t border-separator-border lg:col-span-8">
+            {TEAM.map((t) => (
+              <div key={t.name} className="grid grid-cols-1 gap-2 border-b border-separator-border py-6 md:grid-cols-[minmax(0,3fr)_minmax(0,4fr)] md:gap-8">
+                <dt className="text-title-2-semibold text-text-primary">{t.name}</dt>
+                <dd className="text-body-regular text-text-secondary">{t.role}</dd>
+              </div>
+            ))}
+          </dl>
         </div>
       </Section>
 

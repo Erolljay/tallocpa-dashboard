@@ -8,7 +8,7 @@ import { FilingCalendar } from "@/components/site/filing-calendar";
 import { PortalPreview } from "@/components/site/portal-preview";
 import { getSiteBrand, quoteTarget } from "@/lib/site/brand";
 import { PRACTITIONER, signInHref } from "@/lib/site/config";
-import { PLATFORM_FLOW, SAFEGUARDS, SERVICES, SERVICE_GROUPS, type ServiceGroup } from "@/lib/site/content";
+import { AI_SPLIT, PLATFORM_FLOW, SAFEGUARDS, SERVICES, SERVICE_GROUPS, type ServiceGroup } from "@/lib/site/content";
 import { pageMetadata } from "@/lib/site/metadata";
 import { cx } from "@/utils/cx";
 
@@ -16,7 +16,7 @@ import { cx } from "@/utils/cx";
 export const metadata = pageMetadata({
   title: "Tallo CPA | Accountant and CPA in Iloilo City",
   description:
-    "A CPA firm in Iloilo City for bookkeeping, BIR tax compliance and audit, serving businesses nationwide. Approve returns and pay in one client portal.",
+    "An AI-native CPA firm in Iloilo City for bookkeeping, BIR tax compliance and audit, serving businesses nationwide. AI does the first pass; a CPA gives the final approval.",
   path: "/",
 });
 
@@ -33,10 +33,12 @@ export default async function HomePage() {
         <Container className="grid grid-cols-1 items-center gap-10 py-12 lg:min-h-[calc(100dvh-4.5rem)] lg:grid-cols-2 lg:gap-14 lg:py-12">
           <div className="flex min-w-0 flex-col gap-6">
             <h1 id="hero" className={cx(H1, "text-text-white lg:text-display-1-semibold")}>
-              BIR compliance, in one portal.
+              Clear numbers, clean compliance.
             </h1>
-            <p className="max-w-[40ch] text-title-3-regular text-accent-200">
-              A CPA firm in Iloilo City, serving businesses across the Philippines, keeps your books and files your returns. You approve online.
+            <p className="max-w-[40ch] text-title-2-semibold text-text-white">Your AI-native accounting firm, on the cloud and on your phone.</p>
+            <p className="max-w-[48ch] text-title-3-regular text-accent-200">
+              AI reads every document you upload and checks it against your books. Our staff review the work, you approve each return in your portal, and a CPA
+              gives the final approval. A CPA firm in Iloilo City, serving businesses across the Philippines.
             </p>
             <div className="flex flex-wrap gap-3">
               <CtaLink href={quote.href} className="h-12 px-5">
@@ -86,8 +88,33 @@ export default async function HomePage() {
         </div>
       </Section>
 
+      {/* AI and people: the first three rows of the split, linked to the full page. */}
+      <Section labelledBy="ai-split" tone="wash">
+        <SectionHeading id="ai-split" title="AI does the first pass. People sign off." />
+        <dl className="mt-12 grid grid-cols-1 gap-8 lg:grid-cols-3 lg:gap-6">
+          {AI_SPLIT.slice(0, 3).map((r) => (
+            <div key={r.step} className="flex flex-col gap-3 border-t-2 border-accent-500 pt-5">
+              <dt className="text-title-3-semibold text-text-primary">{r.step}</dt>
+              <dd className="text-body-regular text-text-secondary">
+                <span className="text-body-semibold text-text-primary">AI: </span>
+                {r.ai}
+              </dd>
+              <dd className="text-body-regular text-text-secondary">
+                <span className="text-body-semibold text-text-primary">People: </span>
+                {r.people}
+              </dd>
+            </div>
+          ))}
+        </dl>
+        <div className="mt-10">
+          <ButtonLink href="/ai" variant="secondary" className="h-12 px-5">
+            How we use AI
+          </ButtonLink>
+        </div>
+      </Section>
+
       {/* Services, grouped by kind of work; the names are the links. */}
-      <Section labelledBy="services" tone="wash">
+      <Section labelledBy="services">
         <SectionHeading id="services" title="Services" />
         <div className="mt-12 grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-8">
           {(Object.keys(SERVICE_GROUPS) as ServiceGroup[]).map((g) => (
