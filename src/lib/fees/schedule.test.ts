@@ -89,3 +89,22 @@ describe("settingsSchema", () => {
     expect(settingsSchema.safeParse({ ...ok, effective_from: "soon" }).success).toBe(false);
   });
 });
+
+describe("the 2027 packages' conditions (19 Dec 2026)", () => {
+  const row = (conditions: unknown) => ({
+    id: "x", code: "C.withholding_individual", component: "C", label: "Withholding", band_label: null, billing: "monthly",
+    price: "1000.00", is_custom_quote: false, unit_label: null, conditions, sort_order: 80,
+  });
+
+  it("reads business tax, withholding and bookkeeping from a stored item, as the live schedule has them", () => {
+    expect(toFeeItem(row({ withholding: true, taxpayer_types: ["individual"] }) as never).conditions).toEqual({ withholding: true, taxpayer_types: ["individual"] });
+    expect(toFeeItem(row({ vat: false, business_tax: "percentage_tax", taxpayer_types: ["individual"] }) as never).conditions).toMatchObject({ business_tax: "percentage_tax" });
+    expect(toFeeItem(row({ books: true, documents: { min: 0, max: 150 } }) as never).conditions).toMatchObject({ books: true });
+  });
+
+  it("still refuses a condition it does not know", () => {
+    expect(() => toFeeItem(row({ business_tax: "excise" }) as never)).toThrow();
+    expect(() => toFeeItem(row({ withholding: "yes" }) as never)).toThrow();
+    expect(() => toFeeItem(row({ surprise: true }) as never)).toThrow();
+  });
+});
