@@ -42,6 +42,17 @@ function StepText({ id, onNavy = false, className }: { id: string; onNavy?: bool
         {s.title}
       </h2>
       <p className={cx("max-w-[52ch] text-body-regular", onNavy ? "text-accent-200" : "text-text-secondary")}>{s.body}</p>
+      {s.ai && (
+        <p className={cx("max-w-[52ch] text-body-2-regular", onNavy ? "text-accent-200" : "text-text-secondary")}>
+          <span className={cx("text-body-2-semibold", onNavy ? "text-text-white" : "text-text-primary")}>AI: </span>
+          {s.ai}
+        </p>
+      )}
+      {s.tour && (
+        <p className="text-body-2-regular">
+          <TextLink href={s.tour}>See it in the portal</TextLink>
+        </p>
+      )}
     </div>
   );
 }
