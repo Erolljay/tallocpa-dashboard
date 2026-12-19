@@ -5,7 +5,7 @@ import { pageMetadata } from "@/lib/site/metadata";
 
 export const metadata = pageMetadata({
   title: "Privacy Notice | Tallo CPA",
-  description: "How Tallo CPA collects, uses, keeps and protects the personal information sent through its website, under the Data Privacy Act of 2012.",
+  description: "How Tallo CPA collects, uses, keeps and protects personal information from its website and client portal, including document reading by AI, under the Data Privacy Act of 2012.",
   path: "/privacy",
 });
 
@@ -27,7 +27,7 @@ export default async function PrivacyPage() {
           { name: "Privacy notice", path: "/privacy" },
         ]}
         title="Privacy notice"
-        lede={`How ${controller} handles the personal information you send through this website, under the Data Privacy Act of 2012 (Republic Act No. 10173).`} />
+        lede={`How ${controller} handles the personal information you send through this website and, once you are a client, through the client portal, under the Data Privacy Act of 2012 (Republic Act No. 10173).`} />
       <Section labelledBy="privacy-body">
         <h2 id="privacy-body" className="sr-only">
           The notice
@@ -51,6 +51,28 @@ export default async function PrivacyPage() {
               Our staff who handle quotes and onboarding. The information is stored with the service providers that host our systems
               (database, website and email), under agreements that bind them to protect it. We do not sell it or share it for others&apos;
               marketing.
+            </p>
+          </Part>
+          <Part title="When you are our client: documents and AI">
+            <p>
+              As a client, you send us receipts, invoices, payroll and other records through the client portal. Software reads each
+              document (optical character recognition) and AI tools working for us suggest its type, period and account title, and flag
+              possible errors such as a wrong TIN, a VAT that is not 12%, a total that does not add up or a duplicate.
+            </p>
+            <p>
+              People decide. Our staff check every document and every flag, post the entries to your books and prepare your returns.
+              AI never files, pays, approves or signs anything, and it never sets a tax due, deadline or total: those come from tested
+              calculations in our system. Each return waits for your approval in the portal, and a CPA gives the final approval before
+              it is filed.
+            </p>
+            <p>
+              The OCR and AI services act only on our instructions, to do your work, under agreements that bind them to protect your
+              information. Some of our service providers keep or process data outside the Philippines; they are held to the same
+              protection.
+            </p>
+            <p>
+              You may ask that a person, not AI, reads your documents, or ask us to explain and review any result an AI tool flagged.
+              Send the request the same way as the rights below.
             </p>
           </Part>
           <Part title="How long we keep it">

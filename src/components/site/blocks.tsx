@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Breadcrumb, BreadcrumbItem } from "@/components/base/breadcrumb/breadcrumb";
+import { ButtonLink } from "@/components/base/buttons/button";
 import { quoteTarget, type SiteBrand } from "@/lib/site/brand";
 import { cx } from "@/utils/cx";
 import { Container } from "./chrome";
@@ -114,6 +115,9 @@ export function QuoteBand({ brand, title = "Tell us about your business.", onCon
           <CtaLink href={quote.href} className="h-12 px-5">
             {onContactPage && !quote.toFunnel ? "Email us for a quote" : QUOTE_LABEL}
           </CtaLink>
+          <ButtonLink href="/client-portal" variant="secondary" className="h-12 px-5">
+            See the client portal
+          </ButtonLink>
         </div>
       </Container>
     </section>
