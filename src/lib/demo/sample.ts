@@ -6,6 +6,7 @@
  * Dates are worked out from "today" so the demo always shows a current month.
  * OWNER REVIEW: the sample figures and labels.
  */
+import { buildStatements, type StatementRow } from "@/lib/ledger/statements";
 import type { Rpcs, Tables } from "./fake-supabase";
 
 export const DEMO_CLIENT_ID = "00000000-0000-4000-8000-0000000d0001";
@@ -22,6 +23,66 @@ const monthStart = (day: string, back = 0) => iso(Number(day.slice(0, 4)), Numbe
 const monthEnd = (day: string, back = 0) => iso(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - back + 1, 0);
 const addDays = (day: string, n: number) => iso(Number(day.slice(0, 4)), Number(day.slice(5, 7)), Number(day.slice(8, 10)) + n);
 const monthName = (day: string) => new Intl.DateTimeFormat("en-PH", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${day}T00:00:00Z`));
+
+/** A trial-balance line in pesos, for the sample statements (amounts are kept in centavos). */
+const tb = (code: string, name: string, fsLine: string, opening: number, debit: number, credit: number): StatementRow => ({
+  code, name, fsLine, opening: opening * 100, debit: debit * 100, credit: credit * 100, closing: (opening + debit - credit) * 100,
+});
+
+/** The demo's released quarterly financial statements: a small, balanced set of made-up books. */
+function sampleStatements(periodEnd: string) {
+  const periodStart = monthStart(periodEnd, 2);
+  return buildStatements({
+    kind: "quarterly",
+    periodStart,
+    periodEnd,
+    yearStart: `${periodEnd.slice(0, 4)}-01-01`,
+    client: { name: DEMO_BUSINESS, tin: "000-000-000-00000", address: "Sample address, Iloilo City" },
+    year: [
+      tb("1010", "Cash in bank", "cash_and_equivalents", 300000, 1200000, 1013500),
+      tb("1100", "Accounts receivable", "receivables", 0, 74200, 0),
+      tb("1500", "Store equipment", "ppe", 215000, 0, 0),
+      tb("2010", "Accounts payable", "accounts_payable", 0, 0, 58300),
+      tb("2100", "Accrued expenses", "accrued_liabilities", 0, 0, 21400),
+      tb("3000", "Owner's capital", "owners_capital", -515000, 0, 0),
+      tb("4000", "Sales", "revenue", 0, 0, 1274200),
+      tb("5000", "Operating expenses", "operating_expenses", 0, 1093200, 0),
+    ],
+  });
+}
+
+/** The demo's 2307 lines: two made-up suppliers with expanded withholding tax. */
+function sample2307Rows(months: string[]) {
+  const supplier = (n: number, name: string, kind: "individual" | "non_individual") => ({
+    tin: `00000000${n}`, branch_code: "00000", kind, name, registered_address: "Sample address, Iloilo City", zip_code: "5000",
+  });
+  return months.flatMap((m, i) => [
+    {
+      invoice_id: `ewt-${m}-a`, issue_date: `${m.slice(0, 8)}12`, reference: `SI-${1040 + i}`, party_id: "sup-a", party_name: "Sample Supplier A (demo)", party_tin: "000-000-000-00000",
+      atc: "WI158", tax_code: "WI158", tax_code_name: "Income payments made by top withholding agents to local suppliers of goods", tax_code_rate: "1",
+      income_payment: String(48000 + i * 2500), withholding: String((48000 + i * 2500) / 100), payee: supplier(1, "Sample Supplier A (demo)", "individual"),
+    },
+    {
+      invoice_id: `ewt-${m}-b`, issue_date: `${m.slice(0, 8)}20`, reference: `OR-${220 + i}`, party_id: "sup-b", party_name: "Sample Services Inc. (demo)", party_tin: "000-000-000-00000",
+      atc: "WC160", tax_code: "WC160", tax_code_name: "Income payments made by top withholding agents to local suppliers of services", tax_code_rate: "2",
+      income_payment: String(15000), withholding: String(300), payee: supplier(2, "Sample Services Inc. (demo)", "non_individual"),
+    },
+  ]);
+}
+
+/** The demo's books_2307_data(): only the two locked months have invoices, as a client user sees it. */
+function sample2307(from: string, to: string, locked: string[]) {
+  const months: string[] = [];
+  for (let m = monthStart(from); m <= to; m = monthStart(monthEnd(m), -1)) months.push(m);
+  return {
+    client: { id: DEMO_CLIENT_ID, name: DEMO_BUSINESS, tin: "000-000-000-00000", rdo_code: "074", registered_address: "Sample address, Iloilo City", taxpayer_type: "individual" },
+    settings: { zip_code: "5000", signatory_name: "Sample Owner", signatory_title: "Owner" },
+    books_start: locked[0] ?? null,
+    months: months.map((m) => ({ month: m, locked: locked.includes(m) })),
+    locked_months: locked.map((m) => m.slice(0, 7)),
+    rows: sample2307Rows(locked.filter((m) => m >= monthStart(from) && m <= to)),
+  };
+}
 
 /** The sample tables and database functions, as of `today` (YYYY-MM-DD, Manila). */
 export function demoData(today: string): { tables: Tables; rpcs: Rpcs } {
@@ -119,7 +180,7 @@ export function demoData(today: string): { tables: Tables; rpcs: Rpcs } {
     registration_cases: [],
     registration_steps: [],
     registration_step_files: [],
-    client_reports: [{ id: "fs1", client_id: c, kind: "quarterly", period_end: monthEnd(quarterStart, 1), note: null, released_at: `${quarterStart}T00:00:00Z`, statements: null }],
+    client_reports: [{ id: "fs1", client_id: c, kind: "quarterly", period_end: monthEnd(quarterStart, 1), note: null, released_at: `${quarterStart}T00:00:00Z`, statements: sampleStatements(monthEnd(quarterStart, 1)) }],
     payroll_2316_releases: [],
     client_meetings: [],
     telegram_links: [],
@@ -165,6 +226,16 @@ export function demoData(today: string): { tables: Tables; rpcs: Rpcs } {
       { role: "reviewer", full_name: "Tallo CPA reviewer", email: null, photo_url: null },
     ],
     portal_meeting_host: () => null,
+    books_2307_data: (args) => sample2307(String(args.p_from), String(args.p_to), [twoBack, lastMonth]),
+    payroll_2316_data: () => ({
+      client: { id: c, name: DEMO_BUSINESS, tin: "000-000-000-00000", rdo_code: "074", registered_address: "Sample address, Iloilo City" },
+      settings: { employer_zip_code: "5000", signatory_name: "Sample Owner", signatory_title: "Owner" },
+      release: null,
+      employees: [],
+      items: [],
+      entries: [],
+      prior_employers: [],
+    }),
     portal_tax_estimates: () => ({
       quarter_start: quarterStart,
       quarter_end: quarterEnd,
