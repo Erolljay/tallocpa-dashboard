@@ -4,7 +4,7 @@
  * these give the Owner a clear sentence before a save is attempted.
  */
 import { z } from "zod";
-import { BILLINGS, COMPONENT_LETTERS, COMPLEXITY_FLAGS, isProposalOnly, type Conditions, type FeeItem, type ScheduleSettings } from "./types";
+import { BILLINGS, BUSINESS_TAXES, COMPONENT_LETTERS, COMPLEXITY_FLAGS, isProposalOnly, type Conditions, type FeeItem, type ScheduleSettings } from "./types";
 
 export type ScheduleStatus = "draft" | "active" | "retired";
 
@@ -56,6 +56,10 @@ export const conditionsSchema = z
     ewt: z.enum(["rental", "tamp_regular", "any"]).optional(),
     employees: range.optional(),
     remits_contributions: z.boolean().optional(),
+    /** Schedules from 19 Dec 2026 (src/lib/fees/types.ts): business tax, withholding of any kind, bookkeeping taken. */
+    business_tax: z.enum(BUSINESS_TAXES).optional(),
+    withholding: z.boolean().optional(),
+    books: z.boolean().optional(),
     documents: range.optional(),
     annual_sales: range.optional(),
     /** Schedules made before 26 Nov 2026 only (component G). */
