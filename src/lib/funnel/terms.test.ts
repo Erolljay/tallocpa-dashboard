@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { acceptedQuote, canonicalContent, defaultTerms } from "./terms";
+import { acceptedQuote, canonicalContent, defaultTerms, startClause } from "./terms";
 
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 
@@ -51,5 +51,19 @@ describe("default terms", () => {
     expect(t).toMatch(/by the 5th of the following month/);
     expect(t).toMatch(/BIR Form 2307/);
     expect(t).toMatch(/RA 8792/);
+  });
+});
+
+describe("engagement start and term", () => {
+  it("starts in January 2027 for a proposal made before then, billed monthly in advance, for one year", () => {
+    const t = defaultTerms("EJ Tallo Cloud Accounting", ["tax_compliance"], new Date("2026-12-19T12:00:00Z"));
+    expect(t).toMatch(/starts on 1 January 2027, or on the first day of the month after you accept this proposal if that is later, and runs for one year \(12 months\)/);
+    expect(t).toMatch(/billed monthly in advance/);
+    expect(t).not.toMatch(/month to month/);
+  });
+
+  it("uses Manila time at the turn of the year", () => {
+    expect(startClause(new Date("2026-12-31T15:59:00Z"))).toMatch(/1 January 2027/);
+    expect(startClause(new Date("2026-12-31T16:00:00Z"))).toBe("This engagement starts on the first day of the month after you accept this proposal");
   });
 });
