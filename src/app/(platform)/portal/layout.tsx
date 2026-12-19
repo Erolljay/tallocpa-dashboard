@@ -8,6 +8,7 @@ import { ThemeToggle } from "@/components/application/theme/theme-toggle";
 import { Lockup } from "@/components/brand/lockup";
 import { Notice } from "@/components/ui";
 import { canAct } from "@/lib/contacts/access";
+import { isDemoRequest } from "@/lib/demo/mode";
 import { showDate } from "@/lib/filings/labels";
 import { BusinessSwitcher } from "./business/business-switcher";
 import { portalContext } from "./client-context";
@@ -63,6 +64,9 @@ export default function PortalLayout({ children }: LayoutProps<"/portal">) {
           <PortalApp />
         </Suspense>
         <Suspense fallback={null}>
+          <DemoNotice />
+        </Suspense>
+        <Suspense fallback={null}>
           <ClosingNotice />
         </Suspense>
         {children}
@@ -97,6 +101,24 @@ async function Nav({ variant }: { variant: "top" | "bottom" }) {
  * set day (two months after the client was marked inactive; see
  * supabase/migrations/20270106000001_inactive_client_portal.sql).
  */
+/** The website's portal tour (src/lib/demo/constants.ts): say plainly that the business and figures are made up. */
+async function DemoNotice() {
+  if (!(await isDemoRequest())) return null;
+  return (
+    <div className="mb-6 print:hidden">
+      <Notice tone="waiting">
+        <p className="text-body-medium">This is a demo of the Tallo CPA client portal.</p>
+        <p className="mt-1 text-text-secondary">
+          Sample business, sample figures. Nothing you do here is saved.{" "}
+          <a href="/demo/exit" className="text-body-medium text-text-primary underline underline-offset-4">
+            Leave the demo
+          </a>
+        </p>
+      </Notice>
+    </div>
+  );
+}
+
 async function ClosingNotice() {
   const { all } = await portalContext();
   const closing = all.filter((c) => c.accessEndsOn);
