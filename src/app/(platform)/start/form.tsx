@@ -5,7 +5,7 @@ import { RiArrowLeftLine, RiArrowRightSLine, RiCheckLine } from "@remixicon/reac
 import { Button, Field, Input, LinkButton, Notice } from "@/components/ui";
 import { fromPage } from "@/lib/marketing/attribution";
 import type { InstantQuote } from "@/lib/fees/quote";
-import { QUESTIONS, answered, answersFromPrefill, fieldsFrom, titleOf, validMobile, type Answers, type QuestionId } from "@/lib/funnel/quote-steps";
+import { QUESTIONS, answered, answersFromPrefill, fieldsFrom, registrationOnly, validMobile, type Answers, type QuestionId } from "@/lib/funnel/quote-steps";
 import type { StartPrefill } from "@/lib/site/intake";
 import { cx } from "@/utils/cx";
 import { requestQuoteAction, type StartState } from "./actions";
@@ -31,7 +31,6 @@ export function StartForm({ prefill }: { prefill?: StartPrefill } = {}) {
   const [state, dispatch, pending] = useActionState(requestQuoteAction, {} as StartState);
   const heading = useRef<HTMLHeadingElement>(null);
   const moved = useRef(false);
-  const total = QUESTIONS.length + 1;
   const question = QUESTIONS[step];
 
   // After a move, the new card's heading takes focus so screen readers announce it.
@@ -48,8 +47,13 @@ export function StartForm({ prefill }: { prefill?: StartPrefill } = {}) {
   const pick = (id: QuestionId, value: string) => {
     const next = { ...answers, [id]: value };
     setAnswers(next);
-    if (answered(id, next)) go(step + 1);
+    // Not registered yet: Business Registration is a separate service, so the questions stop here.
+    if (registrationOnly(next)) go(QUESTIONS.length);
+    else if (answered(id, next)) go(step + 1);
   };
+  const statusStep = QUESTIONS.findIndex((q) => q.id === "status");
+  const back = () => go(step === QUESTIONS.length && registrationOnly(answers) ? statusStep : step - 1);
+  const registration = registrationOnly(answers);
   const action = (form: FormData) => {
     const mobile = String(form.get("mobile") ?? "");
     if (!validMobile(mobile)) {
@@ -64,20 +68,23 @@ export function StartForm({ prefill }: { prefill?: StartPrefill } = {}) {
     dispatch(form);
   };
 
-  if (state.name) return <Thanks name={state.name} quote={state.quote ?? null} proposalSent={state.proposalSent} bookingUrl={state.bookingUrl} />;
+  const total = registration ? statusStep + 2 : QUESTIONS.length + 1;
+  const shown = registration && step === QUESTIONS.length ? total - 1 : step;
+
+  if (state.name) return <Thanks name={state.name} quote={state.quote ?? null} proposalSent={state.proposalSent} bookingUrl={state.bookingUrl} registration={registration} />;
   return (
     <form action={action} className="scroll-mt-6 space-y-5">
       <div className="space-y-2">
         <div className="flex items-center justify-between gap-3">
-          <p className="text-caption-1-medium text-text-secondary tabular-nums" aria-live="polite">Step {step + 1} of {total}</p>
+          <p className="text-caption-1-medium text-text-secondary tabular-nums" aria-live="polite">Step {shown + 1} of {total}</p>
           {step > 0 && (
-            <Button variant="ghost" size="sm" onClick={() => go(step - 1)}>
+            <Button variant="ghost" size="sm" onClick={back}>
               <RiArrowLeftLine aria-hidden className="size-4" /> Back
             </Button>
           )}
         </div>
         <div className="h-1.5 overflow-hidden rounded-full bg-background-tertiary-default" aria-hidden>
-          <div className="h-full rounded-full bg-accent-600 transition-[width] duration-300 ease-out motion-reduce:transition-none" style={{ width: `${((step + 1) / total) * 100}%` }} />
+          <div className="h-full rounded-full bg-accent-600 transition-[width] duration-300 ease-out motion-reduce:transition-none" style={{ width: `${((shown + 1) / total) * 100}%` }} />
         </div>
       </div>
 
@@ -85,10 +92,10 @@ export function StartForm({ prefill }: { prefill?: StartPrefill } = {}) {
         {question ? (
           <fieldset className="space-y-4">
             <legend className="contents">
-              <h2 ref={heading} tabIndex={-1} className="text-title-2-medium text-text-primary outline-none">{titleOf(question, answers)}</h2>
+              <h2 ref={heading} tabIndex={-1} className="text-title-2-medium text-text-primary outline-none">{question.title}</h2>
             </legend>
             {question.hint && <p className="-mt-2 text-body-regular text-text-secondary">{question.hint}</p>}
-            <div role="radiogroup" aria-label={titleOf(question, answers)} className="grid gap-2">
+            <div role="radiogroup" aria-label={question.title} className="grid gap-2">
               {question.choices.map((c) => {
                 const on = answers[question.id] === c.value;
                 return (
@@ -121,9 +128,13 @@ export function StartForm({ prefill }: { prefill?: StartPrefill } = {}) {
           </fieldset>
         ) : (
           <div className="space-y-4">
-            <h2 ref={heading} tabIndex={-1} className="text-title-2-medium text-text-primary outline-none">Where should we send your quote?</h2>
-            <p className="-mt-2 text-body-regular text-text-secondary">You see your monthly fee on the next screen, and we email you the formal proposal.</p>
-            <Field label={answers.status === "new" ? "Business name (or the name you plan to register)" : "Business name"} htmlFor="s-biz">
+            <h2 ref={heading} tabIndex={-1} className="text-title-2-medium text-text-primary outline-none">{registration ? "Let's register your business first" : "Where should we send your quote?"}</h2>
+            <p className="-mt-2 text-body-regular text-text-secondary">
+              {registration
+                ? "Business registration (DTI or SEC, City Hall and BIR) is a separate service. Leave your details and we will send you the steps and our fee. Once you are registered, we can quote your monthly package."
+                : "You see your monthly fee on the next screen, and we email you the formal proposal."}
+            </p>
+            <Field label={registration ? "Business name (or the name you plan to register)" : "Business name"} htmlFor="s-biz">
               <Input id="s-biz" name="business_name" required autoComplete="organization" />
             </Field>
             <Field label="Your name" htmlFor="s-name"><Input id="s-name" name="contact_name" required autoComplete="name" /></Field>
@@ -136,7 +147,7 @@ export function StartForm({ prefill }: { prefill?: StartPrefill } = {}) {
               <input type="checkbox" name="consent" value="1" required className={checkbox} />
               <span>I agree that Tallo CPA may use my name, email and cellphone number to prepare this quote and contact me about it, under the Data Privacy Act of 2012 (Republic Act No. 10173).</span>
             </label>
-            <Button type="submit" disabled={pending} className="w-full sm:w-auto">{pending ? "Working out your quote…" : "See my quote"}</Button>
+            <Button type="submit" disabled={pending} className="w-full sm:w-auto">{pending ? "Sending…" : registration ? "Send my details" : "See my quote"}</Button>
             {state.error && <Notice tone="blocked">{state.error}</Notice>}
           </div>
         )}
@@ -177,7 +188,15 @@ function NumberStep({ id, label, min, max, value, onChange, onNext }: { id: stri
 }
 
 /** After the request: the quote again, and what happens next. */
-function Thanks({ name, quote: q, proposalSent, bookingUrl }: { name: string; quote: InstantQuote | null; proposalSent?: boolean; bookingUrl?: string | null }) {
+function Thanks({ name, quote: q, proposalSent, bookingUrl, registration }: { name: string; quote: InstantQuote | null; proposalSent?: boolean; bookingUrl?: string | null; registration?: boolean }) {
+  if (registration) {
+    return (
+      <div className="space-y-4">
+        <h2 className="text-title-2-medium text-text-primary">Thank you, {name}.</h2>
+        <p className="text-body-regular text-text-primary">We will email you within one working day about registering your business: what we need from you, the steps and our fee.</p>
+      </div>
+    );
+  }
   return (
     <div className="space-y-4">
       <h2 className="text-title-2-medium text-text-primary">Thank you, {name}.</h2>

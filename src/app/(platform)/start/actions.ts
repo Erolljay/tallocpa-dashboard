@@ -2,6 +2,7 @@
 
 import { cookies } from "next/headers";
 import { validMobile } from "@/lib/funnel/quote-steps";
+import { profileFromQuery } from "@/lib/fees/params";
 import type { InstantQuote } from "@/lib/fees/quote";
 import { autoProposal } from "@/lib/funnel/auto-proposal";
 import { FUNNEL_BRAND, instantQuote } from "@/lib/funnel/public";
@@ -32,7 +33,9 @@ export async function requestQuoteAction(_: StartState, form: FormData): Promise
   if (form.get("consent") !== "1") return { error: "Tick the box so we can prepare your quote (Data Privacy Act of 2012)." };
   if (lead.services.length === 0) return { error: "Choose at least one service." };
 
-  const { profile, quote, view } = await instantQuote(quoteFields(form));
+  // Not registered yet: Business Registration only, priced in its own proposal, so no monthly quote.
+  const registrationOnly = lead.services.length === 1 && lead.services[0] === "business_registration";
+  const { profile, quote, view } = registrationOnly ? { profile: profileFromQuery(quoteFields(form)).profile, quote: null, view: null } : await instantQuote(quoteFields(form));
 
   // Where the lead came from: the first-touch cookie a campaign link set, else this page's utm_*, ref and referrer.
   const attribution = firstTouch(parseAttrCookie((await cookies()).get(ATTR_COOKIE)?.value), pageAttribution(form));

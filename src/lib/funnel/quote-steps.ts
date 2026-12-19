@@ -36,10 +36,8 @@ export const QUESTIONS: readonly Question[] = [
     id: "who",
     title: "Who is the business registered to?",
     choices: [
-      { value: "individual", label: "Sole proprietor or professional", hint: "Registered with DTI, or practising your profession" },
-      { value: "corporation", label: "Corporation or One Person Corporation", hint: "Registered with the SEC" },
-      { value: "partnership", label: "Partnership", hint: "Registered with the SEC" },
-      { value: "non_stock", label: "Non-stock, non-profit", hint: "Foundation, association or cooperative-like" },
+      { value: "individual", label: "Individual", hint: "Sole proprietor or professional" },
+      { value: "non_individual", label: "Non-individual", hint: "Corporation, One Person Corporation, partnership or non-stock" },
     ],
   },
   {
@@ -48,7 +46,7 @@ export const QUESTIONS: readonly Question[] = [
     choices: [
       { value: "current", label: "Yes, and our filings are up to date" },
       { value: "behind", label: "Yes, but some filings are behind", hint: "We catch them up for you" },
-      { value: "new", label: "Not yet", hint: "We can register it for you" },
+      { value: "new", label: "Not yet", hint: "Business registration is a separate service" },
     ],
   },
   {
@@ -96,12 +94,6 @@ export const QUESTIONS: readonly Question[] = [
   },
 ];
 
-/** A question's title as the visitor reads it: a business not registered yet expects its tax. */
-export function titleOf(q: Question, a: Answers): string {
-  if (q.id === "tax" && a.status === "new") return "What business tax do you expect to pay?";
-  return q.title;
-}
-
 /** Whether an answer completes its card: "More than 50" and "behind" also need their number. */
 export function answered(id: QuestionId, a: Answers): boolean {
   const v = a[id];
@@ -115,7 +107,7 @@ export function answered(id: QuestionId, a: Answers): boolean {
 export function answersFromPrefill(p?: StartPrefill): Answers {
   const a: Answers = {};
   if (!p) return a;
-  if (p.taxpayerType) a.who = p.taxpayerType === "opc" ? "corporation" : p.taxpayerType;
+  if (p.taxpayerType) a.who = p.taxpayerType === "individual" ? "individual" : "non_individual";
   if (p.vat === true) a.tax = "vat";
   if (p.ewt) a.ewt = p.ewt;
   return a;
@@ -123,10 +115,14 @@ export function answersFromPrefill(p?: StartPrefill): Answers {
 
 /** The form fields requestQuoteAction reads, from the answers. */
 export function fieldsFrom(a: Answers): [string, string][] {
+  // Monthly packages price every non-individual the same; staff confirm the exact type.
+  const taxpayerType = a.who === "non_individual" ? "corporation" : "individual";
+  // Not registered yet: Business Registration only, a separate service with its own proposal.
+  if (registrationOnly(a)) return [["taxpayer_type", taxpayerType], ["services", "business_registration"], ["new_business", "1"]];
   const employees = a.staff === "more" ? (a.employees ?? 51) : Number(a.staff ?? 0);
   const documents = Number(a.books ?? 0);
   const f: [string, string][] = [
-    ["taxpayer_type", a.who ?? "individual"],
+    ["taxpayer_type", taxpayerType],
     ["business_tax", a.tax ?? "percentage_tax"],
     ["ewt", a.ewt ?? "none"],
     ["employees", String(employees)],
@@ -138,8 +134,12 @@ export function fieldsFrom(a: Answers): [string, string][] {
   // The withholding price covers SSS, PhilHealth and Pag-IBIG for the employees.
   if (employees > 0) f.push(["contributions", "1"]);
   if (documents > 0) f.push(["services", "bookkeeping"]);
-  if (a.status === "new") f.push(["new_business", "1"]);
   return f;
+}
+
+/** "Not yet" registered: the form ends there and asks only for contact details. */
+export function registrationOnly(a: Answers): boolean {
+  return a.status === "new";
 }
 
 /** A Philippine mobile number: 09XXXXXXXXX or +639XXXXXXXXX, spaces and dashes allowed. */

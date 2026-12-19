@@ -3,7 +3,7 @@ import { OWNER_SETTINGS } from "@/lib/fees/owner-prices.fixture";
 import { PACKAGE_CAP, PACKAGE_ITEMS } from "@/lib/fees/packages.fixture";
 import { profileFromQuery } from "@/lib/fees/params";
 import { buildQuote } from "@/lib/fees/quote";
-import { QUESTIONS, answered, answersFromPrefill, fieldsFrom, titleOf, validMobile, type Answers } from "./quote-steps";
+import { QUESTIONS, answered, answersFromPrefill, fieldsFrom, registrationOnly, validMobile, type Answers } from "./quote-steps";
 
 /** The fields as requestQuoteAction reads them (quoteFields), priced with the 2027 packages. */
 function retainer(a: Answers) {
@@ -30,7 +30,8 @@ describe("quote form cards", () => {
     expect(retainer({ ...base, tax: "none" })).toBe(1000);
     expect(retainer(base)).toBe(2000);
     expect(retainer({ ...base, tax: "vat" })).toBe(2500);
-    expect(retainer({ ...base, who: "corporation", tax: "vat", ewt: "rental" })).toBe(5500);
+    expect(retainer({ ...base, who: "non_individual", tax: "vat", ewt: "rental" })).toBe(5500);
+    expect(retainer({ ...base, who: "non_individual" })).toBe(3000);
     // Up to 10 employees are covered by the withholding price; then the payroll bands.
     expect(retainer({ ...base, staff: "10" })).toBe(3000);
     expect(retainer({ ...base, staff: "30" })).toBe(3500);
@@ -40,13 +41,24 @@ describe("quote form cards", () => {
     expect(retainer({ ...base, books: "300" })).toBe(4500);
   });
 
-  it("sends employees with contributions, bookkeeping as a service, and a new business", () => {
-    const f = fieldsFrom({ ...base, staff: "10", books: "150", status: "new" });
+  it("sends employees with contributions, and bookkeeping as a service", () => {
+    const f = fieldsFrom({ ...base, staff: "10", books: "150" });
     expect(f).toContainEqual(["contributions", "1"]);
     expect(f.filter(([k]) => k === "services")).toEqual([["services", "tax_compliance"], ["services", "bookkeeping"]]);
-    expect(f).toContainEqual(["new_business", "1"]);
     expect(fieldsFrom({ ...base, status: "behind", behind: 6 })).toContainEqual(["behind", "6"]);
     expect(fieldsFrom(base)).not.toContainEqual(["contributions", "1"]);
+  });
+
+  it("asks only Individual or Non-individual first", () => {
+    expect(QUESTIONS[0].choices.map((c) => c.value)).toEqual(["individual", "non_individual"]);
+    expect(fieldsFrom({ ...base, who: "non_individual" })).toContainEqual(["taxpayer_type", "corporation"]);
+  });
+
+  it("ends at Business Registration when the business is not registered yet", () => {
+    const a = { who: "non_individual", status: "new" };
+    expect(registrationOnly(a)).toBe(true);
+    expect(fieldsFrom(a)).toEqual([["taxpayer_type", "corporation"], ["services", "business_registration"], ["new_business", "1"]]);
+    expect(registrationOnly(base)).toBe(false);
   });
 
   it("needs the number with More than 50 and Behind", () => {
@@ -58,14 +70,9 @@ describe("quote form cards", () => {
     expect(answered("tax", {})).toBe(false);
   });
 
-  it("asks a business not registered yet what tax it expects", () => {
-    const tax = QUESTIONS.find((q) => q.id === "tax")!;
-    expect(titleOf(tax, { status: "new" })).toMatch(/expect/);
-    expect(titleOf(tax, { status: "current" })).toBe(tax.title);
-  });
-
   it("preselects what the website's picker already said", () => {
-    expect(answersFromPrefill({ taxpayerType: "opc", vat: true, ewt: "rental", complexity: [], services: [] })).toEqual({ who: "corporation", tax: "vat", ewt: "rental" });
+    expect(answersFromPrefill({ taxpayerType: "opc", vat: true, ewt: "rental", complexity: [], services: [] })).toEqual({ who: "non_individual", tax: "vat", ewt: "rental" });
+    expect(answersFromPrefill({ taxpayerType: "individual", complexity: [], services: [] })).toEqual({ who: "individual" });
     expect(answersFromPrefill(undefined)).toEqual({});
   });
 
