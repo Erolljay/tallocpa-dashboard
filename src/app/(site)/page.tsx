@@ -44,8 +44,8 @@ export default async function HomePage() {
               <CtaLink href={quote.href} className="h-12 px-5">
                 {QUOTE_LABEL}
               </CtaLink>
-              <ButtonLink href="#how" variant="secondary" className="h-12 px-5">
-                How it works
+              <ButtonLink href="/client-portal" variant="secondary" className="h-12 px-5">
+                See the client portal
               </ButtonLink>
             </div>
           </div>
