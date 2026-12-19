@@ -24,6 +24,10 @@ export interface Service {
   forWhom: string;
   /** Plain notes that matter (scope limits, independence). */
   notes?: string[];
+  /** Where AI helps on this service: only what the firm's system does today. */
+  aiHelps: string[];
+  /** What stays with people on this service. */
+  peopleDo: string[];
   /** SEO: the page's primary search phrase, its title (60 characters at most), meta description (155 at most) and H1. */
   keyword: string;
   seoTitle: string;
@@ -65,6 +69,14 @@ export const SERVICES: Service[] = [
       "Year-end closing and the schedules your annual return needs",
     ],
     forWhom: "Self-employed professionals, sole proprietors, partnerships and corporations that want the books kept by a CPA firm rather than in-house.",
+    aiHelps: [
+      "Reads each receipt and invoice you upload and flags a wrong TIN, a VAT that is not 12%, a total that does not add up, a duplicate or an odd date.",
+      "Suggests the account title for each entry from your own history.",
+    ],
+    peopleDo: [
+      "Staff check each flag and accept the document, fix it or return it to you.",
+      "Staff post the entries. Posted entries cannot be changed.",
+    ],
   },
   {
     slug: "tax-compliance",
@@ -89,6 +101,14 @@ export const SERVICES: Service[] = [
       "A filing calendar built from your Certificate of Registration",
     ],
     forWhom: "Any registered taxpayer: individuals in business, OPCs, partnerships, corporations and non-stock organizations.",
+    aiHelps: [
+      "Compares each return with earlier months, your 2307s and the VAT threshold, and drafts a review memo.",
+      "Matches BIR confirmations, BIR notices and bank payment emails to the right return.",
+    ],
+    peopleDo: [
+      "A reviewer reviews each return, you approve it in the client portal, and the CPA gives the final approval.",
+      "Staff attach the proof of filing and payment. The firm files and pays.",
+    ],
   },
   {
     slug: "accounting-outsourcing",
@@ -112,6 +132,14 @@ export const SERVICES: Service[] = [
       "Coordination with your auditor at year-end",
     ],
     forWhom: "Growing businesses and corporations that need a complete accounting function without hiring for each role.",
+    aiHelps: [
+      "Reads the documents you upload and flags problems such as a wrong TIN, a duplicate or a total that does not add up.",
+      "Suggests the account title for each entry from your own history.",
+    ],
+    peopleDo: [
+      "Staff check each flag and post the entries. Posted entries cannot be changed.",
+      "Staff do the reconciliations, the monthly close and the reports.",
+    ],
   },
   {
     slug: "audit",
@@ -135,6 +163,14 @@ export const SERVICES: Service[] = [
     ],
     forWhom: "Businesses whose gross sales or receipts require audited financial statements, and organizations that need an audit for lenders or members.",
     notes: ["To stay independent, we do not audit financial statements we prepared or books we keep."],
+    aiHelps: [
+      "Helps read and organize the documents you provide.",
+      "Helps prepare the working papers from them.",
+    ],
+    peopleDo: [
+      "People plan the audit and perform the audit procedures.",
+      "The CPA applies professional judgment, forms the opinion and signs the auditor's report.",
+    ],
   },
   {
     slug: "cas-implementation",
@@ -158,6 +194,14 @@ export const SERVICES: Service[] = [
       "Training for the people who will use it",
     ],
     forWhom: "Businesses moving off manual books, and those the BIR requires to keep computerized records or issue system-generated invoices.",
+    aiHelps: [
+      "Helps read and sort your existing records during set-up.",
+      "Helps organize the records your opening balances are drawn from.",
+    ],
+    peopleDo: [
+      "People design the chart of accounts and set up the system.",
+      "People train the staff who will use it.",
+    ],
   },
   {
     slug: "agreed-upon-procedures",
@@ -179,6 +223,14 @@ export const SERVICES: Service[] = [
       "A report of factual findings, under the Philippine standard on related services",
     ],
     forWhom: "Organizations asked by a lender, grantor, franchisor, landlord or regulator for a report on specific figures or controls.",
+    aiHelps: [
+      "Helps read and organize the records the procedures cover.",
+      "Helps prepare the working papers from them.",
+    ],
+    peopleDo: [
+      "People agree the procedures with you and the intended users, and perform them.",
+      "The CPA reviews the findings and issues the report of factual findings.",
+    ],
   },
 ];
 
