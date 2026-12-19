@@ -24,6 +24,10 @@ export interface Service {
   forWhom: string;
   /** Plain notes that matter (scope limits, independence). */
   notes?: string[];
+  /** Where AI helps on this service: only what the firm's system does today. */
+  aiHelps: string[];
+  /** What stays with people on this service. */
+  peopleDo: string[];
   /** SEO: the page's primary search phrase, its title (60 characters at most), meta description (155 at most) and H1. */
   keyword: string;
   seoTitle: string;
@@ -65,6 +69,14 @@ export const SERVICES: Service[] = [
       "Year-end closing and the schedules your annual return needs",
     ],
     forWhom: "Self-employed professionals, sole proprietors, partnerships and corporations that want the books kept by a CPA firm rather than in-house.",
+    aiHelps: [
+      "Reads each receipt and invoice you upload and flags a wrong TIN, a VAT that is not 12%, a total that does not add up, a duplicate or an odd date.",
+      "Suggests the account title for each entry from your own history.",
+    ],
+    peopleDo: [
+      "Staff check each flag and accept the document, fix it or return it to you.",
+      "Staff post the entries. Posted entries cannot be changed.",
+    ],
   },
   {
     slug: "tax-compliance",
@@ -89,6 +101,14 @@ export const SERVICES: Service[] = [
       "A filing calendar built from your Certificate of Registration",
     ],
     forWhom: "Any registered taxpayer: individuals in business, OPCs, partnerships, corporations and non-stock organizations.",
+    aiHelps: [
+      "Compares each return with earlier months, your 2307s and the VAT threshold, and drafts a review memo.",
+      "Matches BIR confirmations, BIR notices and bank payment emails to the right return.",
+    ],
+    peopleDo: [
+      "A reviewer reviews each return, you approve it in the client portal, and the CPA gives the final approval.",
+      "Staff attach the proof of filing and payment. The firm files and pays.",
+    ],
   },
   {
     slug: "accounting-outsourcing",
@@ -112,6 +132,14 @@ export const SERVICES: Service[] = [
       "Coordination with your auditor at year-end",
     ],
     forWhom: "Growing businesses and corporations that need a complete accounting function without hiring for each role.",
+    aiHelps: [
+      "Reads the documents you upload and flags problems such as a wrong TIN, a duplicate or a total that does not add up.",
+      "Suggests the account title for each entry from your own history.",
+    ],
+    peopleDo: [
+      "Staff check each flag and post the entries. Posted entries cannot be changed.",
+      "Staff do the reconciliations, the monthly close and the reports.",
+    ],
   },
   {
     slug: "audit",
@@ -135,6 +163,14 @@ export const SERVICES: Service[] = [
     ],
     forWhom: "Businesses whose gross sales or receipts require audited financial statements, and organizations that need an audit for lenders or members.",
     notes: ["To stay independent, we do not audit financial statements we prepared or books we keep."],
+    aiHelps: [
+      "Helps read and organize the documents you provide.",
+      "Helps prepare the working papers from them.",
+    ],
+    peopleDo: [
+      "People plan the audit and perform the audit procedures.",
+      "The CPA applies professional judgment, forms the opinion and signs the auditor's report.",
+    ],
   },
   {
     slug: "cas-implementation",
@@ -158,6 +194,14 @@ export const SERVICES: Service[] = [
       "Training for the people who will use it",
     ],
     forWhom: "Businesses moving off manual books, and those the BIR requires to keep computerized records or issue system-generated invoices.",
+    aiHelps: [
+      "Helps read and sort your existing records during set-up.",
+      "Helps organize the records your opening balances are drawn from.",
+    ],
+    peopleDo: [
+      "People design the chart of accounts and set up the system.",
+      "People train the staff who will use it.",
+    ],
   },
   {
     slug: "agreed-upon-procedures",
@@ -179,6 +223,14 @@ export const SERVICES: Service[] = [
       "A report of factual findings, under the Philippine standard on related services",
     ],
     forWhom: "Organizations asked by a lender, grantor, franchisor, landlord or regulator for a report on specific figures or controls.",
+    aiHelps: [
+      "Helps read and organize the records the procedures cover.",
+      "Helps prepare the working papers from them.",
+    ],
+    peopleDo: [
+      "People agree the procedures with you and the intended users, and perform them.",
+      "The CPA reviews the findings and issues the report of factual findings.",
+    ],
   },
 ];
 
@@ -361,14 +413,17 @@ export const SAFEGUARDS: { title: string; body: string }[] = [
  * intake to the filed return. OWNER REVIEW: describes the portal as it works today
  * (src/app/portal/**); keep each step true.
  */
-export const HOW_STEPS: { id: string; title: string; body: string }[] = [
-  { id: "calendar", title: "We set up your filing calendar", body: "We read your Certificate of Registration and set up every return you file, with its BIR deadline." },
-  { id: "upload", title: "You upload as the month goes", body: "Snap or choose files by category, any time in the month before the cutoff." },
-  { id: "check", title: "We check and record", body: "We check each document and post it to your books. If something needs fixing, we ask you under Requests." },
-  { id: "confirm", title: "You confirm the month", body: "When everything is in, tap “I've sent everything”. The portal shows anything still missing first." },
+/** A How we work step. `ai` says in one or two short sentences what AI does in the step (left out where it does nothing worth saying); `tour` links the matching client portal screen. */
+export type HowStep = { id: string; title: string; body: string; ai?: string; tour?: string };
+
+export const HOW_STEPS: HowStep[] = [
+  { id: "calendar", title: "We set up your filing calendar", body: "We read your Certificate of Registration and set up every return you file, with its BIR deadline.", ai: "AI does not set your deadlines. They come from tested calculations." },
+  { id: "upload", title: "You upload as the month goes", body: "Snap or choose files by category, any time in the month before the cutoff.", ai: "AI reads each receipt and invoice and flags a wrong TIN, a VAT that isn't 12%, a total that doesn't add up, a duplicate or an odd date.", tour: "/client-portal" },
+  { id: "check", title: "We check and record", body: "We check each document and post it to your books. If something needs fixing, we ask you under Requests.", ai: "AI suggests the account title from your history. Our staff check each flag, then accept, fix or return the document, and post the entries themselves.", tour: "/client-portal" },
+  { id: "confirm", title: "You confirm the month", body: "When everything is in, tap “I've sent everything”. The portal shows anything still missing first.", tour: "/client-portal" },
   { id: "lock", title: "The books are locked", body: "Once the month is checked and confirmed, we lock it. Its books are final." },
-  { id: "approve", title: "You approve each return", body: "Each return waits under Returns with its tax due. Approve it, or ask a question first." },
-  { id: "file", title: "We file and pay before the BIR deadline", body: "Every approval and filing is scheduled months ahead, each with its BIR deadline. The filed copy lands in your portal." },
-  { id: "reports", title: "Your reports stay current", body: "Financial position, the last six months, loose-leaf books, filed returns, and your 2307s and 2316s." },
-  { id: "billing", title: "You pay by QR", body: "Your statement comes to the portal. Pay with your bank or e-wallet app and upload the proof." },
+  { id: "approve", title: "You approve each return", body: "Each return waits under Returns with its tax due. Approve it, or ask a question first.", ai: "AI compares each return with earlier months, your 2307s and the VAT threshold and drafts a memo for our reviewer. After you approve, the CPA gives the final approval.", tour: "/client-portal" },
+  { id: "file", title: "We file and pay before the BIR deadline", body: "Every approval and filing is scheduled months ahead, each with its BIR deadline. The filed copy lands in your portal.", ai: "AI matches BIR confirmations, notices and bank payment emails to the right return. Our staff attach the proof; AI never files or pays." },
+  { id: "reports", title: "Your reports stay current", body: "Financial position, the last six months, loose-leaf books, filed returns, and your 2307s and 2316s.", tour: "/client-portal" },
+  { id: "billing", title: "You pay by QR", body: "Your statement comes to the portal. Pay with your bank or e-wallet app and upload the proof.", ai: "AI drafts payment reminders. The CPA approves every reminder before it goes.", tour: "/client-portal" },
 ];

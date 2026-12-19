@@ -104,6 +104,39 @@ async function Service({ params }: { params: Promise<{ slug: string }> }) {
         </div>
       </Section>
 
+      <Section labelledBy="ai">
+        <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-8">
+          <div className="flex flex-col gap-4 lg:col-span-5">
+            <h2 id="ai" className={H2}>
+              How we use AI on this service
+            </h2>
+            <p className="max-w-[44ch] text-body-regular text-text-secondary">
+              AI never files, pays, signs or approves anything. Tax due, deadlines and totals come from tested calculations in the system.
+            </p>
+            <p className="max-w-[44ch] text-body-regular text-text-secondary">
+              <TextLink href="/ai">How we use AI</TextLink>
+            </p>
+          </div>
+          <div className="grid grid-cols-1 gap-10 md:grid-cols-2 md:gap-8 lg:col-span-7">
+            {[
+              { title: "AI does", items: service.aiHelps },
+              { title: "People do", items: service.peopleDo },
+            ].map((col) => (
+              <div key={col.title} className="flex flex-col gap-4">
+                <h3 className="text-title-2-semibold text-text-secondary">{col.title}</h3>
+                <ul className="flex flex-col divide-y divide-separator-border">
+                  {col.items.map((item) => (
+                    <li key={item} className="py-4 text-body-regular text-text-primary first:pt-0">
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </div>
+      </Section>
+
       <Section id="tell-us" labelledBy="intake" tone="wash">
         <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-8">
           <div className="flex flex-col gap-4 lg:col-span-5">
