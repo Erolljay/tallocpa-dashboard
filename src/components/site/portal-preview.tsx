@@ -42,9 +42,8 @@ export function PortalPreview({ className, onNavy = false }: { className?: strin
           </div>
           <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-x-4 gap-y-1">
             <span className="figure text-title-2-semibold text-text-primary">0619-E</span>
-            <span className="figure text-title-2-semibold text-text-primary">₱12,480.00</span>
-            <span className="text-body-2-regular text-text-secondary">Expanded withholding, November</span>
             <span className="figure text-body-2-regular text-text-secondary">due Dec 10</span>
+            <span className="col-span-2 text-body-2-regular text-text-secondary">Expanded withholding, November</span>
           </div>
           <div className="flex gap-2">
             <Button size="small" variant="secondary" leadingIcon={RiFileTextLine} tabIndex={-1}>
@@ -90,7 +89,7 @@ export function PortalPreview({ className, onNavy = false }: { className?: strin
         </div>
       </div>
       <figcaption className={cx("mt-3 text-caption-1-regular", onNavy ? "text-accent-200" : "text-text-secondary")}>
-        Illustration of the client portal with sample figures: a return awaiting approval, the month&apos;s documents, and a statement you pay by QR code.
+        Illustration of the client portal with sample data: a return awaiting approval, the month&apos;s documents, and a statement you pay by QR code.
       </figcaption>
     </figure>
   );

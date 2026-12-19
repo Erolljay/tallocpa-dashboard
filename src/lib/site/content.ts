@@ -259,6 +259,71 @@ export const FAQ_GROUPS: { title: string; items: Faq[] }[] = [
       },
     ],
   },
+  {
+    title: "AI and your records",
+    items: [
+      {
+        q: "Does AI file my returns?",
+        a: [
+          "No. AI reads the documents you upload and flags possible errors. Our staff check the work and prepare each return, you approve it in the portal, and a CPA gives the final approval before it is filed.",
+          "AI never files, pays, approves or signs anything, and it never sets a tax due, deadline or total. Those come from tested calculations in our system.",
+        ],
+      },
+      {
+        q: "Who sees my documents?",
+        a: [
+          "You see your own business only. Our staff access is set by role and enforced by the database. The OCR and AI services that read documents act only on our instructions, to do your work. Our privacy notice explains how your information is handled.",
+        ],
+      },
+      {
+        q: "Can I ask that a person, not AI, reads my documents?",
+        a: ["Yes, you can ask. Send a data privacy request, as our privacy notice explains, and we will agree with you how your documents are handled."],
+      },
+      {
+        q: "What happens if AI gets something wrong?",
+        a: [
+          "Every AI suggestion is checked by our staff before it reaches your books, and every return is reviewed before you see it. If you spot something wrong, ask us under Requests in the portal and we will review it.",
+        ],
+      },
+    ],
+  },
+];
+
+/**
+ * What AI does and what people do, step by step (the /ai page; the first rows on the
+ * home page). OWNER REVIEW: describes TalloCPA OS as it works today; keep each row true.
+ */
+export const AI_SPLIT: { step: string; ai: string; people: string }[] = [
+  {
+    step: "Documents you upload",
+    ai: "Reads each receipt and invoice, and flags a wrong TIN, a VAT that is not 12%, a total that does not add up, a duplicate or an odd date.",
+    people: "Our staff check each flag and accept, fix or return the document to you.",
+  },
+  {
+    step: "Your books",
+    ai: "Suggests the account title from your own history.",
+    people: "Our staff post the entries. Posted entries cannot be changed.",
+  },
+  {
+    step: "Your returns",
+    ai: "Compares the return with earlier months, your 2307s and the VAT threshold, and drafts a review memo.",
+    people: "A reviewer reviews it, you approve it, and a CPA gives the final approval.",
+  },
+  {
+    step: "BIR mail and payments",
+    ai: "Matches BIR confirmations, notices and bank payment emails to the right return.",
+    people: "Our staff attach the proof. We file and pay.",
+  },
+  {
+    step: "Billing",
+    ai: "Drafts payment reminders.",
+    people: "The CPA approves every reminder before it is sent.",
+  },
+  {
+    step: "Figures",
+    ai: "Never types a tax due, deadline or total.",
+    people: "Tax due, deadlines and totals come from tested calculations in our system.",
+  },
 ];
 
 /**
@@ -279,7 +344,7 @@ export const PLATFORM_FLOW: { verb: string; body: string }[] = [
   { verb: "Upload", body: "Receipts and bank statements, from your phone." },
   { verb: "Record", body: "Posted to your books every month." },
   { verb: "Prepare", body: "Returns and alphalists, from your books." },
-  { verb: "Approve", body: "Check each return, then approve it." },
+  { verb: "Approve", body: "You approve each return, then a CPA gives the final approval." },
   { verb: "File", body: "Filed with the BIR, the copy in your portal." },
 ];
 
