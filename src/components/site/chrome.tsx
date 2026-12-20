@@ -152,11 +152,6 @@ export function SiteFooter({ brand }: { brand: SiteBrand }) {
               </li>
             ))}
             <li>
-              <a href="https://blog.tallocpa.com" rel="noopener" target="_blank" className={cx(LINK, "inline-flex min-h-8 items-center hover:text-text-primary")}>
-                Blog
-              </a>
-            </li>
-            <li>
               <a href={signInHref()} className={cx(LINK, "inline-flex min-h-8 items-center hover:text-text-primary")}>
                 Client and staff sign-in
               </a>

@@ -54,5 +54,7 @@ a machine. Rewrite the source fully in our words. Never copy its wording.
 - Keep it short. Most updates fit in 300 to 600 words.
 - Close every post the same way the page already does: general information, not advice for a particular case. You don't need to write that line yourself.
 
+When Claude drafts a post, it uses Jay's my-writing-style skill as the voice guide, then checks the draft against this list.
+
 Read the draft out loud before you send it. If a sentence sounds like something nobody
 would say to a client, cut it or say it plainer.
