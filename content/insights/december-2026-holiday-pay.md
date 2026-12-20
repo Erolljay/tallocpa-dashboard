@@ -1,6 +1,6 @@
 ---
 title: December 2026 holiday pay, day by day
-date: 2026-12-21
+date: 2026-12-20
 summary: DOLE has set the pay rules for this month's holidays. Here is what to pay your staff on December 24, 25, 30 and 31.
 tags: [DOLE, Payroll, Employees]
 source: DOLE Labor Advisory No. 25, Series of 2026

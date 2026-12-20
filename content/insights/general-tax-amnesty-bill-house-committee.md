@@ -1,6 +1,6 @@
 ---
 title: General tax amnesty bill clears a House committee
-date: 2026-12-21
+date: 2026-12-20
 summary: A House committee approved a general tax amnesty bill on December 7, 2026. It is not a law yet. Here is where it stands and what you can do now.
 tags: [BIR, Tax amnesty]
 source: House of Representatives, House Bill No. 11107; The Philippine Star, December 8, 2026
