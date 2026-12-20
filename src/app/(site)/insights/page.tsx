@@ -9,6 +9,7 @@ export const metadata = pageMetadata({
   title: "Insights: The Bit and Credit | Tallo CPA",
   description: "Tax and compliance updates from Tallo CPA in plain English: BIR, SEC, payroll and more, each with the issuance it comes from.",
   path: "/insights",
+  image: { path: "/insights/card", alt: "The Bit and Credit: tax and compliance updates from Tallo CPA" },
 });
 
 export default async function InsightsPage() {

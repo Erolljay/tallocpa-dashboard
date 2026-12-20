@@ -12,6 +12,7 @@ export function pageMetadata({
   path,
   article,
   noindex = false,
+  image: ogImage,
 }: {
   title: string;
   description: string;
@@ -20,9 +21,13 @@ export function pageMetadata({
   article?: { publishedTime: string; tags: string[] };
   /** Keep the page out of search engines (sample and draft posts). */
   noindex?: boolean;
+  /** The link preview's picture (1200 x 630), a path on the site; the firm's own card when not given. */
+  image?: { path: string; alt: string };
 }): Metadata {
   const url = siteUrl(path);
-  const image = { url: siteUrl("/opengraph-image"), width: 1200, height: 630, alt: `${BRAND_NAME}: Clear Numbers. Clean Compliance.` };
+  const image = ogImage
+    ? { url: siteUrl(ogImage.path), width: 1200, height: 630, alt: ogImage.alt }
+    : { url: siteUrl("/opengraph-image"), width: 1200, height: 630, alt: `${BRAND_NAME}: Clear Numbers. Clean Compliance.` };
   const shared = { locale: "en_PH", siteName: BRAND_NAME, title, description, url, images: [image] };
   return {
     title: { absolute: title },

@@ -1,18 +1,24 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { RiExternalLinkLine, RiFilePdf2Line } from "@remixicon/react";
 import { Chip } from "@/components/base/badges/chip";
+import { ButtonLink } from "@/components/base/buttons/button";
 import { PageIntro, QuoteBand, Section, TextLink } from "@/components/site/blocks";
 import { JsonLd } from "@/components/site/json-ld";
-import { PostBody, TagLink } from "@/components/site/insights";
+import { PostBody, PostPicture, TagLink, postImage } from "@/components/site/insights";
 import { getSiteBrand } from "@/lib/site/brand";
 import { formatPostDate } from "@/lib/site/insights/markdown";
 import { getPost, getPosts } from "@/lib/site/insights/posts";
 import { pageMetadata } from "@/lib/site/metadata";
 import { blogPostingLd } from "@/lib/site/structured-data";
 
+/** Before the first post there is nothing to prerender; one placeholder keeps the build valid and answers 404. */
+const NO_POSTS_YET = "no-posts-yet";
+
 export async function generateStaticParams() {
-  return (await getPosts()).map((p) => ({ slug: p.slug }));
+  const posts = await getPosts();
+  return posts.length ? posts.map((p) => ({ slug: p.slug })) : [{ slug: NO_POSTS_YET }];
 }
 
 export async function generateMetadata(props: PageProps<"/insights/[slug]">): Promise<Metadata> {
@@ -25,6 +31,7 @@ export async function generateMetadata(props: PageProps<"/insights/[slug]">): Pr
     description: post.summary.length <= 155 ? post.summary : `${post.summary.slice(0, 152).trimEnd()}...`,
     path: `/insights/${post.slug}`,
     article: { publishedTime: post.date, tags: post.tags },
+    image: { path: postImage(post).src, alt: post.imageAlt ?? `${post.title}: The Bit and Credit, Tallo CPA` },
     /* Sample and draft posts stay out of search engines. */
     noindex: post.sample || post.draft,
   });
@@ -44,10 +51,12 @@ async function InsightPost({ params }: { params: Promise<{ slug: string }> }) {
   const [post, brand] = await Promise.all([getPost(slug), getSiteBrand()]);
   if (!post) notFound();
   const hasSource = Boolean(post.source) || post.issuances.length > 0;
+  const hasIssuance = Boolean(post.issuancePdf || post.officialUrl) || post.fullText.length > 0;
+  const issuanceTitle = post.fullTextTitle ?? (post.fullText.length > 0 ? "Full text of the issuance" : "The issuance");
 
   return (
     <>
-      {!post.sample && !post.draft && <JsonLd data={blogPostingLd(post)} />}
+      {!post.sample && !post.draft && <JsonLd data={blogPostingLd({ ...post, image: postImage(post).src })} />}
       <PageIntro
         title={post.title}
         lede={post.summary}
@@ -74,6 +83,7 @@ async function InsightPost({ params }: { params: Promise<{ slug: string }> }) {
       <Section>
         <div className="grid grid-cols-1 gap-12 lg:grid-cols-12 lg:gap-8">
           <article className="flex min-w-0 flex-col gap-8 lg:col-span-8">
+            <PostPicture post={post} priority />
             {(post.sample || post.draft) && (
               <p className="flex flex-wrap items-center gap-2 rounded-3xl border border-border-button-default p-4 text-body-regular text-text-secondary">
                 <Chip variant="caption" color={post.sample ? "yellow" : "orange"}>
@@ -85,6 +95,34 @@ async function InsightPost({ params }: { params: Promise<{ slug: string }> }) {
               </p>
             )}
             <PostBody blocks={post.blocks} />
+            {hasIssuance && (
+              <section aria-labelledby="issuance" className="flex flex-col gap-5 rounded-3xl border border-border-button-default p-5 md:p-8">
+                <h2 id="issuance" className="text-title-1-semibold text-text-primary">
+                  {issuanceTitle}
+                </h2>
+                {(post.issuancePdf || post.officialUrl) && (
+                  <div className="flex flex-wrap gap-3">
+                    {post.issuancePdf && (
+                      <ButtonLink href={post.issuancePdf} download leadingIcon={RiFilePdf2Line} className="h-11 px-4">
+                        Download the PDF
+                      </ButtonLink>
+                    )}
+                    {post.officialUrl && (
+                      <ButtonLink href={post.officialUrl} rel="noopener" target="_blank" variant="secondary" trailingIcon={RiExternalLinkLine} className="h-11 px-4">
+                        Official source
+                      </ButtonLink>
+                    )}
+                  </div>
+                )}
+                {post.issuancePdf && (
+                  /* The PDF in the page on larger screens; phones open it from the button above. */
+                  <object data={post.issuancePdf} type="application/pdf" aria-label={issuanceTitle} className="hidden h-[80vh] w-full rounded-xl border border-border-button-default md:block">
+                    <p className="p-4 text-body-regular text-text-secondary">This browser can't show the PDF here. Use Download the PDF above.</p>
+                  </object>
+                )}
+                {post.fullText.length > 0 && <PostBody blocks={post.fullText} compact />}
+              </section>
+            )}
             <p className="max-w-[68ch] border-t border-separator-border pt-6 text-body-2-regular text-text-secondary">
               General information, not advice for your particular case. For your own situation, talk to us first.{" "}
               <TextLink href="/insights">All posts</TextLink>

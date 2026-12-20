@@ -1,11 +1,12 @@
 /**
  * Insights posts ("The Bit and Credit"), one Markdown file each in content/insights/.
  * Read from disk and cached; every post page is prerendered at build, and next.config.ts
- * traces the folder into the /insights functions. A post that does not parse fails the
+ * traces the folder into the /insights functions. With no posts yet, the list and topic
+ * pages show an empty state. A post that does not parse fails the
  * build, so a mistake shows on the pull request rather than on tallocpa.com.
  */
 import "server-only";
-import { readdir, readFile } from "node:fs/promises";
+import { access, readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { cacheLife } from "next/cache";
 import { parsePost, tagSlug, type Post } from "./markdown";
@@ -27,7 +28,21 @@ export async function getPosts(): Promise<Post[]> {
     return [];
   }
   const files = names.filter((n) => n.endsWith(".md") && n !== "README.md" && !n.startsWith("_"));
-  const posts = await Promise.all(files.map(async (n) => parsePost(n, await readFile(path.join(dir, n), "utf8"))));
+  const posts = await Promise.all(
+    files.map(async (n) => {
+      const post = parsePost(n, await readFile(path.join(dir, n), "utf8"));
+      // A picture or PDF named in a post must be in public/, or the build stops here.
+      for (const file of [post.image, post.issuancePdf]) {
+        if (!file) continue;
+        try {
+          await access(path.join(process.cwd(), "public", file));
+        } catch {
+          throw new Error(`Post "${n}" names ${file}, but public${file} is not in the repository.`);
+        }
+      }
+      return post;
+    }),
+  );
   return posts
     .filter((p) => !p.draft || showDrafts())
     .sort((a, b) => (a.date === b.date ? a.title.localeCompare(b.title) : b.date.localeCompare(a.date)));

@@ -186,43 +186,67 @@ export function splitFrontmatter(file: string): { data: Record<string, FrontValu
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-export const frontmatterSchema = z.object({
-  title: z.string().min(1).max(120),
-  date: z.string().regex(DATE, "date must be YYYY-MM-DD"),
-  summary: z.string().min(1).max(300),
-  tags: z.array(z.string().min(1)).min(1, "give the post at least one tag"),
-  /** Who the update came from, e.g. "DMD weekly tax update". */
-  source: z.string().min(1).optional(),
-  /** Optional https link to the source. */
-  sourceUrl: z.string().refine((u) => /^https:\/\//.test(u), "sourceUrl must start with https://").optional(),
-  /** The issuances the post rests on, e.g. "RR No. 1-2027, …". */
-  issuances: z.array(z.string().min(1)).default([]),
-  /** A placeholder post: labelled on the page, kept out of search engines and the sitemap. */
-  sample: z.boolean().default(false),
-  /** Not ready: shown on preview deployments and locally, never on tallocpa.com. */
-  draft: z.boolean().default(false),
-});
+/** Post images live in public/insights/images/, issuance PDFs in public/insights/issuances/. */
+export const IMAGE_PATH = /^\/insights\/images\/[a-z0-9]+(?:-[a-z0-9]+)*\.(?:jpg|jpeg|png|webp)$/;
+export const PDF_PATH = /^\/insights\/issuances\/[a-z0-9]+(?:-[a-z0-9]+)*\.pdf$/;
+const https = (field: string) => z.string().refine((u) => /^https:\/\/[^\s/]+\.[^\s]+$/.test(u), `${field} must be a full https:// link`);
+
+export const frontmatterSchema = z
+  .object({
+    title: z.string().min(1).max(120),
+    date: z.string().regex(DATE, "date must be YYYY-MM-DD"),
+    summary: z.string().min(1).max(300),
+    tags: z.array(z.string().min(1)).min(1, "give the post at least one tag"),
+    /** Who the update came from, e.g. "DMD weekly tax update". */
+    source: z.string().min(1).optional(),
+    /** Optional https link to the source. */
+    sourceUrl: https("sourceUrl").optional(),
+    /** The issuances the post rests on, e.g. "RR No. 1-2027, …". */
+    issuances: z.array(z.string().min(1)).default([]),
+    /** The post's picture (1200 x 630), e.g. /insights/images/new-ewt-rates.jpg. Without one, the branded card is used. */
+    image: z.string().regex(IMAGE_PATH, "image must be /insights/images/<lowercase-name>.jpg (or .png, .webp)").optional(),
+    /** What the picture shows, for screen readers. Required with an image. */
+    imageAlt: z.string().min(1).optional(),
+    /** The issuance itself as a PDF, e.g. /insights/issuances/rr-1-2027.pdf: shown below the post with a download link. */
+    issuancePdf: z.string().regex(PDF_PATH, "issuancePdf must be /insights/issuances/<lowercase-name>.pdf").optional(),
+    /** The issuance on the agency's own website (BIR, SEC, …). */
+    officialUrl: https("officialUrl").optional(),
+    /** The heading over the issuance's full text (the part of the body after <!-- full text -->). */
+    fullTextTitle: z.string().min(1).optional(),
+    /** A placeholder post: labelled on the page, kept out of search engines and the sitemap. */
+    sample: z.boolean().default(false),
+    /** Not ready: shown on preview deployments and locally, never on tallocpa.com. */
+    draft: z.boolean().default(false),
+  })
+  .refine((d) => !d.image || Boolean(d.imageAlt), { message: "give imageAlt, a short description of the picture", path: ["imageAlt"] });
 
 export type PostMeta = z.infer<typeof frontmatterSchema>;
 
-export type Post = PostMeta & { slug: string; blocks: Block[] };
+/** blocks: Jay's post; fullText: the issuance's own text, when the post carries it. */
+export type Post = PostMeta & { slug: string; blocks: Block[]; fullText: Block[] };
+
+/** The line that starts the issuance's full text inside a post's body. */
+const FULL_TEXT = /^[ \t]*<!--\s*full text\s*-->[ \t]*$/im;
 
 /** File names become web addresses: lowercase words joined by hyphens. */
 export const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 /** Paths under /insights that a post may not take. */
-const RESERVED = new Set(["tags"]);
+const RESERVED = new Set(["tags", "card", "images", "issuances"]);
 
 export function parsePost(fileName: string, file: string): Post {
   const slug = fileName.replace(/\.md$/, "");
   if (!SLUG.test(slug) || RESERVED.has(slug)) {
-    throw new Error(`Post file name "${fileName}" must be lowercase words joined by hyphens (and not "tags").`);
+    throw new Error(`Post file name "${fileName}" must be lowercase words joined by hyphens (and not "tags", "card", "images" or "issuances").`);
   }
   const { data, body } = splitFrontmatter(file);
   const parsed = frontmatterSchema.safeParse(data);
   if (!parsed.success) {
     throw new Error(`Post "${fileName}": ${parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}`);
   }
-  return { ...parsed.data, slug, blocks: parseMarkdown(body) };
+  const split = FULL_TEXT.exec(body);
+  const own = split ? body.slice(0, split.index) : body;
+  const fullText = split ? parseMarkdown(body.slice(split.index + split[0].length)) : [];
+  return { ...parsed.data, slug, blocks: parseMarkdown(own), fullText };
 }
 
 /** A tag's web address part: "Payroll" → "payroll", "Firm news" → "firm-news". */

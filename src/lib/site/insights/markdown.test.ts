@@ -41,9 +41,24 @@ describe("Insights posts", () => {
   it("refuses a bad file name, a reserved one, or missing fields", () => {
     expect(() => parsePost("Plain Title.md", POST)).toThrow(/file name/);
     expect(() => parsePost("tags.md", POST)).toThrow(/file name/);
+    expect(() => parsePost("card.md", POST)).toThrow(/file name/);
     expect(() => parsePost("x.md", POST.replace("date: 2027-01-05\n", ""))).toThrow(/date/);
     expect(() => parsePost("x.md", POST.replace("tags: [BIR, Payroll]", "tags: []"))).toThrow(/tag/);
     expect(() => parsePost("x.md", "no frontmatter")).toThrow(/frontmatter/);
+  });
+
+  it("splits off the issuance's full text and checks the picture and PDF fields", () => {
+    const withText = POST.replace("tags: [BIR, Payroll]", "tags: [BIR]\nimage: /insights/images/ewt.jpg\nimageAlt: A chart\nissuancePdf: /insights/issuances/rr-1-2027.pdf\nofficialUrl: https://bir.gov.ph/rr-1-2027")
+      .concat("\n<!-- full text -->\n\nSECTION 1. Scope.\n");
+    const post = parsePost("with-text.md", withText);
+    expect(post.blocks.map((b) => b.type)).toEqual(["paragraph", "heading", "list"]);
+    expect(post.fullText.map((b) => b.type)).toEqual(["paragraph"]);
+    expect(post.image).toBe("/insights/images/ewt.jpg");
+    expect(post.issuancePdf).toBe("/insights/issuances/rr-1-2027.pdf");
+    expect(parsePost("plain.md", POST).fullText).toEqual([]);
+    expect(() => parsePost("x.md", POST.replace("tags: [BIR, Payroll]", "tags: [BIR]\nimage: /insights/images/ewt.jpg"))).toThrow(/imageAlt/);
+    expect(() => parsePost("x.md", POST.replace("tags: [BIR, Payroll]", "tags: [BIR]\nimage: https://example.com/a.jpg\nimageAlt: A"))).toThrow(/image/);
+    expect(() => parsePost("x.md", POST.replace("tags: [BIR, Payroll]", "tags: [BIR]\nissuancePdf: /insights/issuances/RR 1.pdf"))).toThrow(/issuancePdf/);
   });
 
   it("parses inline marks and keeps only safe links", () => {

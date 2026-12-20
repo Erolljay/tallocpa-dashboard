@@ -112,7 +112,7 @@ export function serviceLd(s: Service) {
 }
 
 /** BlogPosting for an Insights post; the firm is its author and publisher. */
-export function blogPostingLd(p: { slug: string; title: string; summary: string; date: string; tags: string[] }) {
+export function blogPostingLd(p: { slug: string; title: string; summary: string; date: string; tags: string[]; image: string }) {
   const url = siteUrl(`/insights/${p.slug}`);
   return {
     "@context": "https://schema.org",
@@ -125,6 +125,7 @@ export function blogPostingLd(p: { slug: string; title: string; summary: string;
     mainEntityOfPage: url,
     inLanguage: "en-PH",
     keywords: p.tags.join(", "),
+    image: siteUrl(p.image),
     author: { "@id": FIRM_ID },
     publisher: { "@id": FIRM_ID },
     isPartOf: { "@id": WEBSITE_ID },

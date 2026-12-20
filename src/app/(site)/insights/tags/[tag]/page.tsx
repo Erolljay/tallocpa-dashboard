@@ -7,8 +7,10 @@ import { getSiteBrand } from "@/lib/site/brand";
 import { getPostsByTag, getTags } from "@/lib/site/insights/posts";
 import { pageMetadata } from "@/lib/site/metadata";
 
+/** Before the first post there are no topics; one placeholder keeps the build valid and answers 404. */
 export async function generateStaticParams() {
-  return (await getTags()).map((t) => ({ tag: t.slug }));
+  const tags = await getTags();
+  return tags.length ? tags.map((t) => ({ tag: t.slug })) : [{ tag: "no-topics-yet" }];
 }
 
 export async function generateMetadata(props: PageProps<"/insights/tags/[tag]">): Promise<Metadata> {
@@ -20,6 +22,7 @@ export async function generateMetadata(props: PageProps<"/insights/tags/[tag]">)
     title: long.length <= 60 ? long : `${found.tag.label} updates | Tallo CPA`,
     description: `Posts on ${found.tag.label} from Tallo CPA's Insights, each with the source and the issuance it comes from.`,
     path: `/insights/tags/${found.tag.slug}`,
+    image: { path: "/insights/card", alt: `${INSIGHTS_NAME}: tax and compliance updates from Tallo CPA` },
     /* A topic that holds only sample or draft posts stays out of search engines. */
     noindex: found.posts.every((p) => p.sample || p.draft),
   });
