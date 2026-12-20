@@ -56,6 +56,8 @@ describe("Insights posts", () => {
     expect(post.image).toBe("/insights/images/ewt.jpg");
     expect(post.issuancePdf).toBe("/insights/issuances/rr-1-2027.pdf");
     expect(parsePost("plain.md", POST).fullText).toEqual([]);
+    const noteOnly = parsePost("note-only.md", `${POST}\n<!-- full text -->\n\n<!--\n**[Note for the editor]**\n-->\n`);
+    expect(noteOnly.fullText).toEqual([]);
     expect(() => parsePost("x.md", POST.replace("tags: [BIR, Payroll]", "tags: [BIR]\nimage: /insights/images/ewt.jpg"))).toThrow(/imageAlt/);
     expect(() => parsePost("x.md", POST.replace("tags: [BIR, Payroll]", "tags: [BIR]\nimage: https://example.com/a.jpg\nimageAlt: A"))).toThrow(/image/);
     expect(() => parsePost("x.md", POST.replace("tags: [BIR, Payroll]", "tags: [BIR]\nissuancePdf: /insights/issuances/RR 1.pdf"))).toThrow(/issuancePdf/);

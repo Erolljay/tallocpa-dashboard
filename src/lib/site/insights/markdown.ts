@@ -6,7 +6,8 @@
  * Markdown supported: paragraphs, "## " and "### " headings ("# " counts as "## ",
  * since the post title is the page's only h1), "- " lists, "1. " lists, "> " quotes,
  * **bold**, *italic*, `code` and [links](https://…). Links must be https or a path on
- * this site; anything else stays plain text. No raw HTML is ever rendered.
+ * this site; anything else stays plain text. No raw HTML is ever rendered, and notes
+ * between <!-- and --> are dropped.
  */
 import { z } from "zod";
 
@@ -84,7 +85,9 @@ export function parseInline(src: string): Inline[] {
   return out;
 }
 
-export function parseMarkdown(src: string): Block[] {
+export function parseMarkdown(markdown: string): Block[] {
+  // Notes between <!-- and --> are for whoever edits the file; they never show on the page.
+  const src = markdown.replace(/<!--[\s\S]*?-->/g, "");
   const blocks: Block[] = [];
   let para: string[] = [];
   let quote: string[] = [];

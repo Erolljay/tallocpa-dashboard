@@ -56,6 +56,9 @@ in a box headed "The issuance" (or `fullTextTitle`). Use any of these:
 
   Everything below that line shows in the box, under `fullTextTitle` (for example "Full text of RR No. 1-2027"). Copy the text exactly as issued; this is the one place where the original wording belongs.
 
+  A note for the editor goes between `<!--` and `-->`; it never shows on the page. A box
+  that holds only such a note, with no PDF or official link, is not shown at all.
+
 ## Pictures
 
 Every post gets a picture at the top of the post, as its thumbnail on the list, and as its
