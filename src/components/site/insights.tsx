@@ -179,7 +179,7 @@ function EmptyInsights() {
     <div className="flex max-w-[60ch] flex-col gap-3 rounded-3xl border border-border-button-default p-6 md:p-8">
       <p className="text-title-2-semibold text-text-primary">First posts coming soon.</p>
       <p className="text-body-regular text-text-secondary">
-        We'll post BIR, SEC, payroll and other compliance updates here, each in plain English, with what it means for your business and the issuance it comes from.
+        {"We'll post BIR, SEC, payroll and other compliance updates here, each in plain English, with what it means for your business and the issuance it comes from."}
       </p>
     </div>
   );

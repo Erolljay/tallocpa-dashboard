@@ -117,7 +117,7 @@ async function InsightPost({ params }: { params: Promise<{ slug: string }> }) {
                 {post.issuancePdf && (
                   /* The PDF in the page on larger screens; phones open it from the button above. */
                   <object data={post.issuancePdf} type="application/pdf" aria-label={issuanceTitle} className="hidden h-[80vh] w-full rounded-xl border border-border-button-default md:block">
-                    <p className="p-4 text-body-regular text-text-secondary">This browser can't show the PDF here. Use Download the PDF above.</p>
+                    <p className="p-4 text-body-regular text-text-secondary">{"This browser can't show the PDF here. Use Download the PDF above."}</p>
                   </object>
                 )}
                 {post.fullText.length > 0 && <PostBody blocks={post.fullText} compact />}
