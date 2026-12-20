@@ -13,6 +13,7 @@ import { CtaLink } from "./cta-link";
 import { JsonLd } from "./json-ld";
 import { MobileMenu } from "./mobile-menu";
 
+/* The full menu shows from 1280px wide (xl): below that its seven labels wrap, so the menu button takes over. */
 export const NAV = [
   { href: "/services", label: "Services" },
   { href: "/ai", label: "How we use AI" },
@@ -36,13 +37,13 @@ export function SiteHeader({ brand }: { brand: SiteBrand }) {
     <header className="sticky top-0 z-30 border-b border-separator-border bg-background-full">
       <Container className="relative flex h-18 items-center justify-between gap-4">
         <Link href="/" aria-label={`${brand.displayName}, home`} className={cx(LINK, "min-w-0")}>
-          <Lockup taglineClassName="text-text-secondary max-sm:hidden lg:max-xl:hidden" />
+          <Lockup taglineClassName="text-text-secondary max-sm:hidden xl:hidden" />
         </Link>
-        <nav aria-label="Site" className="max-lg:hidden">
+        <nav aria-label="Site" className="max-xl:hidden">
           <ul className="flex items-center gap-0.5">
             {NAV.map((l) => (
               <li key={l.href}>
-                <Link href={l.href} className={cx(LINK, "flex h-11 items-center rounded-lg px-3 text-body-medium text-text-secondary hover:bg-background-secondary-default hover:text-text-primary active:bg-background-secondary-hover")}>
+                <Link href={l.href} className={cx(LINK, "flex h-11 items-center whitespace-nowrap rounded-lg px-2.5 text-body-medium text-text-secondary hover:bg-background-secondary-default hover:text-text-primary active:bg-background-secondary-hover")}>
                   {l.label}
                 </Link>
               </li>

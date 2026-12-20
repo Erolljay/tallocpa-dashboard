@@ -49,7 +49,7 @@ export async function insightsCard({ title, kicker }: { title: string; kicker: s
   const footer = "tallocpa.com/insights";
   const [bold, semi] = await Promise.all([
     montserrat(700, `${wordmark}${title}`),
-    montserrat(600, `${INSIGHTS_CARD_NAME}${kicker}${footer}${INSIGHTS_CARD_TAGLINE}`),
+    montserrat(600, `${INSIGHTS_CARD_NAME}${kicker.toUpperCase()}${footer}${INSIGHTS_CARD_TAGLINE}`),
   ]);
   const fonts = [
     ...(bold ? [{ name: "Montserrat", data: bold, weight: 700 as const, style: "normal" as const }] : []),
