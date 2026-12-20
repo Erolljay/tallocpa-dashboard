@@ -44,6 +44,11 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/app/settings/firm-wiki": ["./docs/AI-WORKFORCE.md", "./docs/SECOND-MEMORY.md", "./docs/DECISIONS.md", "./docs/ai-desks/**/*.md"],
     "/api/mcp/[ai]": ["./docs/AI-WORKFORCE.md", "./docs/SECOND-MEMORY.md", "./docs/DECISIONS.md", "./docs/ai-desks/**/*.md"],
+    // The website's Insights posts (src/lib/site/insights/posts.ts) are Markdown files read from disk.
+    "/insights": ["./content/insights/*.md"],
+    "/insights/[slug]": ["./content/insights/*.md"],
+    "/insights/tags/[tag]": ["./content/insights/*.md"],
+    "/sitemap.xml": ["./content/insights/*.md"],
   },
   experimental: {
     // Keep a visited page in the browser for 30 seconds, so going back to a tab you just
