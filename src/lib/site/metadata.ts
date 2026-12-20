@@ -6,15 +6,36 @@ import { BRAND_NAME, siteUrl } from "./config";
  * (155 at most), canonical on SITE_URL with an en-PH hreflang self-reference, Open
  * Graph and Twitter card. The link-preview image is src/app/opengraph-image.tsx.
  */
-export function pageMetadata({ title, description, path }: { title: string; description: string; path: string }): Metadata {
+export function pageMetadata({
+  title,
+  description,
+  path,
+  article,
+  noindex = false,
+  image: ogImage,
+}: {
+  title: string;
+  description: string;
+  path: string;
+  /** An Insights post: its link preview is an article, with its date and topics. */
+  article?: { publishedTime: string; tags: string[] };
+  /** Keep the page out of search engines (sample and draft posts). */
+  noindex?: boolean;
+  /** The link preview's picture (1200 x 630), a path on the site; the firm's own card when not given. */
+  image?: { path: string; alt: string };
+}): Metadata {
   const url = siteUrl(path);
-  const image = { url: siteUrl("/opengraph-image"), width: 1200, height: 630, alt: `${BRAND_NAME}: Clear Numbers. Clean Compliance.` };
+  const image = ogImage
+    ? { url: siteUrl(ogImage.path), width: 1200, height: 630, alt: ogImage.alt }
+    : { url: siteUrl("/opengraph-image"), width: 1200, height: 630, alt: `${BRAND_NAME}: Clear Numbers. Clean Compliance.` };
+  const shared = { locale: "en_PH", siteName: BRAND_NAME, title, description, url, images: [image] };
   return {
     title: { absolute: title },
     description,
     alternates: { canonical: url, languages: { "en-PH": url, "x-default": url } },
-    openGraph: { type: "website", locale: "en_PH", siteName: BRAND_NAME, title, description, url, images: [image] },
+    openGraph: article ? { ...shared, type: "article", publishedTime: article.publishedTime, tags: article.tags } : { ...shared, type: "website" },
     twitter: { card: "summary_large_image", title, description, images: [image.url] },
+    ...(noindex ? { robots: { index: false, follow: true } } : {}),
   };
 }
 
@@ -31,6 +52,7 @@ export const SITE_PAGES: { path: string; keyword: string; updated: string; prior
   { path: "/client-portal", keyword: "accounting client portal Philippines", updated: "2026-12-19", priority: 0.9 },
   { path: "/about", keyword: "Iloilo CPA", updated: "2026-12-19", priority: 0.6 },
   { path: "/faq", keyword: "BIR deadlines and onboarding questions", updated: "2026-12-19", priority: 0.7 },
+  { path: "/insights", keyword: "BIR tax updates Philippines", updated: "2026-12-20", priority: 0.7 },
   { path: "/contact", keyword: "Accountant in Iloilo City", updated: "2026-11-26", priority: 0.7 },
   { path: "/privacy", keyword: "privacy notice", updated: "2026-12-19", priority: 0.2 },
 ];

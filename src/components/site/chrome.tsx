@@ -18,6 +18,7 @@ export const NAV = [
   { href: "/ai", label: "How we use AI" },
   { href: "/bir-filing-calendar", label: "BIR calendar" },
   { href: "/client-portal", label: "Client portal" },
+  { href: "/insights", label: "Insights" },
   { href: "/faq", label: "FAQ" },
   { href: "/contact", label: "Contact" },
 ];
@@ -150,11 +151,6 @@ export function SiteFooter({ brand }: { brand: SiteBrand }) {
                 </Link>
               </li>
             ))}
-            <li>
-              <a href="https://blog.tallocpa.com" rel="noopener" target="_blank" className={cx(LINK, "inline-flex min-h-8 items-center hover:text-text-primary")}>
-                Blog
-              </a>
-            </li>
             <li>
               <a href={signInHref()} className={cx(LINK, "inline-flex min-h-8 items-center hover:text-text-primary")}>
                 Client and staff sign-in
