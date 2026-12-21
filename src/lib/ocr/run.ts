@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isSplittable, MAX_BUNDLE_PAGES, pdfPageCount, planRead, tooManyPagesMessage, type ReadPlan } from "./bundle";
+import { booksMonthLabel, withBooksYear } from "./dates";
 import type { OcrOutput } from "./fields";
 import { ocrProviderFromEnv } from "./gemini";
 import type { OcrProvider } from "./provider";
@@ -46,7 +47,7 @@ export async function runOcr(
   documentId: string,
   provider: OcrProvider | null = ocrProviderFromEnv(),
 ): Promise<{ ok: true; invoices?: number } | { skipped: string } | { error: string }> {
-  const { data: doc, error } = await admin.from("documents").select("id, storage_path, mime_type, doc_type, status, bundle_id").eq("id", documentId).single();
+  const { data: doc, error } = await admin.from("documents").select("id, storage_path, mime_type, doc_type, status, bundle_id, document_month, period").eq("id", documentId).single();
   if (error || !doc) return { error: `Document not found: ${error?.message ?? documentId}` };
   // Read now: it no longer waits for the night's batch (a late batch reply is then ignored).
   await admin.from("ocr_queue").delete().eq("document_id", documentId);
@@ -63,6 +64,8 @@ export async function runOcr(
 
   const { data: prior } = await admin.from("extractions").select("attempts").eq("document_id", documentId).maybeSingle();
   const attempts = (prior?.attempts ?? 0) + 1;
+  // The month of the books it was sent for: a date with no year, or a misread year, takes its year (./dates).
+  const booksMonth: string | null = doc.document_month ?? doc.period ?? null;
   await admin.from("extractions").upsert({
     document_id: documentId, status: "pending", provider: provider.name, model: provider.model, attempts, started_at: new Date().toISOString(), error: null,
   });
@@ -74,6 +77,7 @@ export async function runOcr(
       bytes: new Uint8Array(await file.arrayBuffer()),
       mimeType: doc.mime_type,
       docTypeHint: DOC_TYPES[doc.doc_type as DocType] ?? doc.doc_type,
+      booksMonth: booksMonthLabel(booksMonth),
     };
     let plan: ReadPlan;
     if (provider.extractMany && isSplittable(doc.doc_type, doc.mime_type)) {
@@ -89,7 +93,7 @@ export async function runOcr(
     // Several invoices, or a bundle read again: its lines are replaced in one go.
     if (plan.kind === "split" || doc.status === "split") {
       const parts = plan.kind === "split" ? plan.parts : [{ ...plan.read, page: 1, position: null }];
-      const filled = await withDirectory(admin, parts);
+      const filled = (await withDirectory(admin, parts)).map((p) => withBooksYear(p, booksMonth));
       const { error: splitError } = await admin.rpc("split_document", {
         p_document: documentId,
         p_pages: plan.kind === "split" ? plan.pages : null,
@@ -102,7 +106,7 @@ export async function runOcr(
     }
 
     const out = plan.read;
-    const [{ fields, confidence }] = await withDirectory(admin, [out]);
+    const [{ fields, confidence }] = (await withDirectory(admin, [out])).map((r) => withBooksYear(r, booksMonth));
     await admin.from("extractions").update({ status: "done", model: out.model ?? provider.model, fields, confidence, finished_at: new Date().toISOString() }).eq("document_id", documentId);
     if (doc.status === "received") await admin.from("documents").update({ status: "under_review" }).eq("id", documentId).eq("status", "received");
     return { ok: true as const };
