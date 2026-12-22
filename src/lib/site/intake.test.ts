@@ -1,38 +1,53 @@
 import { describe, expect, it } from "vitest";
-import { prefillFromQuery, startHref } from "./intake";
+import { REQUEST_SERVICES, prefillFromQuery, requestHref, startHref } from "./intake";
+
+const none = { industry: null, who: null, status: null, tax: null, service: null };
 
 describe("startHref", () => {
   it("builds the /start link from the picker's answers", () => {
-    expect(startHref({ industry: "retail", taxpayerType: "corporation", taxes: ["it", "vat", "wc"], service: "tax_compliance" })).toBe(
-      "/start?service=tax_compliance&taxpayer_type=corporation&industry=retail&tax=vat&tax=wc&tax=it",
+    expect(startHref({ industry: "retail", who: "non_individual", status: "current", tax: "vat", service: "tax_compliance" })).toBe(
+      "/start?service=tax_compliance&who=non_individual&status=current&tax=vat&industry=retail",
     );
   });
+  it("sends no business tax for a business not registered yet", () => {
+    expect(startHref({ ...none, who: "individual", status: "new", tax: "vat" })).toBe("/start?who=individual&status=new");
+  });
   it("is plain /start with no answers", () => {
-    expect(startHref({ industry: null, taxpayerType: null, taxes: [], service: null })).toBe("/start");
+    expect(startHref(none)).toBe("/start");
   });
 });
 
 describe("prefillFromQuery", () => {
-  it("maps the answers onto /start's existing fields", () => {
-    const p = prefillFromQuery({ taxpayer_type: "corporation", industry: "retail", tax: ["vat", "wc", "ewt"], service: "bookkeeping" });
-    expect(p.taxpayerType).toBe("corporation");
-    expect(p.vat).toBe(true);
-    expect(p.complexity).toEqual(["inventory"]);
-    expect(p.services).toEqual(["bookkeeping"]);
-    expect(p.ewt).toBe("rental");
-    expect(p.message).toBe("Industry: Retail or trading. Tax types on our COR: VAT (2550Q); Withholding on compensation (1601-C).");
+  it("reads the picker's answers as the quote form's cards", () => {
+    const p = prefillFromQuery({ who: "non_individual", status: "behind", tax: "percentage_tax", industry: "retail", service: "bookkeeping" });
+    expect(p).toEqual({ who: "non_individual", status: "behind", tax: "percentage_tax", services: ["bookkeeping"], message: "Industry: Retail or trading." });
   });
-  it("treats percentage tax as non-VAT", () => {
-    expect(prefillFromQuery({ tax: "pt" }).vat).toBe(false);
+  it("drops the business tax when the business is not registered yet", () => {
+    expect(prefillFromQuery({ who: "individual", status: "new", tax: "vat" })).toEqual({ who: "individual", status: "new", services: [] });
   });
-  it("leaves the withholding answer to the visitor when the picker did not tick it", () => {
-    const p = prefillFromQuery({ tax: ["pt", "it"] });
-    expect(p.ewt).toBeUndefined();
-    expect(p.message).toBe("Tax types on our COR: Percentage tax (2551Q); Income tax (1701Q/1701 or 1702Q/1702).");
-    expect(prefillFromQuery({ tax: "ewt" })).toEqual({ ewt: "rental", complexity: [], services: [] });
+  it("still reads links made by the earlier picker", () => {
+    expect(prefillFromQuery({ taxpayer_type: "opc", tax: ["pt", "ewt", "it"] })).toEqual({ who: "non_individual", tax: "percentage_tax", ewt: "rental", services: [] });
+    expect(prefillFromQuery({ taxpayer_type: "individual", tax: "vat" })).toEqual({ who: "individual", tax: "vat", services: [] });
   });
   it("ignores unknown values", () => {
-    const p = prefillFromQuery({ taxpayer_type: "alien", industry: "<script>", tax: ["x"], service: "audit" });
-    expect(p).toEqual({ complexity: [], services: [] });
+    expect(prefillFromQuery({ who: "alien", status: "x", industry: "<script>", tax: ["x"], service: "audit", request: "tax-compliance" })).toEqual({ services: [] });
+  });
+});
+
+describe("simple requests", () => {
+  it("offers every service without a package price, then something else", () => {
+    const ids = REQUEST_SERVICES.map((s) => s.id);
+    expect(ids).not.toContain("tax-compliance");
+    expect(ids).not.toContain("bookkeeping");
+    expect(ids).toContain("audit");
+    expect(ids.at(-1)).toBe("other");
+  });
+  it("carries the service and message to /start", () => {
+    expect(requestHref("audit", "  Audit for 2026  ")).toBe("/start?request=audit&note=Audit+for+2026");
+    expect(requestHref("audit", "")).toBe("/start?request=audit");
+    expect(prefillFromQuery({ request: "audit", note: "Audit for 2026", who: "individual" })).toEqual({ services: [], request: "audit", note: "Audit for 2026" });
+  });
+  it("keeps the message to 1,000 characters", () => {
+    expect(prefillFromQuery({ request: "other", note: "x".repeat(1500) }).note).toHaveLength(1000);
   });
 });

@@ -6,7 +6,9 @@ import { Notice, Skeleton } from "@/components/ui";
 import { funnelLive, funnelOpen } from "@/lib/funnel/public";
 import { getSiteBrand, phoneLinks } from "@/lib/site/brand";
 import { signInHref } from "@/lib/site/config";
-import { prefillFromQuery } from "@/lib/site/intake";
+import { prefillFromQuery, type StartPrefill } from "@/lib/site/intake";
+import { QuoteChooser } from "./chooser";
+import { RequestForm } from "./request-form";
 import { StartForm } from "./form";
 
 export const metadata: Metadata = { title: "Get a quote · Tallo CPA", robots: { index: false, follow: false } };
@@ -29,6 +31,9 @@ export default function StartPage(props: PageProps<"/start">) {
   );
 }
 
+/** Answers from a tax compliance or bookkeeping page's picker: those visitors already chose the package questions. */
+const fromPicker = (p: StartPrefill) => Boolean(p.who || p.status || p.tax || p.ewt || p.services.length || p.message);
+
 async function Start({ searchParams }: { searchParams: PageProps<"/start">["searchParams"] }) {
   if (!(await funnelOpen())) return <QuotesClosed />;
   // Answers from the website's picker on the service pages, as default values only.
@@ -39,8 +44,22 @@ async function Start({ searchParams }: { searchParams: PageProps<"/start">["sear
       {!live && <Notice tone="waiting">Preview: the funnel is not live. Only signed-in staff can see this page, and requests made here are marked as tests.</Notice>}
       <div className="rounded-3xl border border-border-button-default bg-background-primary-default p-6 shadow-xs">
         <h1 className="text-title-1-medium text-text-primary">Get a quote</h1>
-        <p className="mt-1 mb-6 text-body-regular text-text-secondary">Bookkeeping and BIR compliance for your business. Answer a few quick questions and see your monthly fee.</p>
-        <StartForm prefill={prefill} />
+        {prefill.request ? (
+          <>
+            <p className="mt-1 mb-6 text-body-regular text-text-secondary">Tell us how to reach you and what you need. We reply with a quote.</p>
+            <RequestForm service={prefill.request} note={prefill.note} />
+          </>
+        ) : fromPicker(prefill) ? (
+          <>
+            <p className="mt-1 mb-6 text-body-regular text-text-secondary">Bookkeeping and BIR compliance for your business. Answer a few quick questions and see your monthly fee.</p>
+            <StartForm prefill={prefill} />
+          </>
+        ) : (
+          <>
+            <p className="mt-1 mb-6 text-body-regular text-text-secondary">Answer a few quick questions. For tax compliance and bookkeeping, you see your monthly fee right away.</p>
+            <QuoteChooser prefill={prefill} />
+          </>
+        )}
       </div>
     </>
   );
