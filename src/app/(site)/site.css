@@ -95,3 +95,29 @@ body {
   background: radial-gradient(closest-side, color-mix(in oklab, var(--site-blue) 45%, transparent), transparent);
   filter: blur(24px);
 }
+
+/*
+ * The /ai diagrams (src/components/site/ai-diagrams.tsx): one tone per lane, from the
+ * theme's own tokens so dark mode follows. AI is the brand blue; Our team is the plain
+ * card; You is a dashed outline, the client's own steps.
+ */
+.site .ai-card-ai {
+  background-color: color-mix(in oklab, var(--color-accent-500) 9%, var(--color-background-full));
+  border-color: color-mix(in oklab, var(--color-accent-500) 38%, transparent);
+}
+.site .ai-card-team {
+  background-color: var(--color-background-primary-default);
+  border-color: var(--color-border-button-default);
+}
+.site .ai-card-you {
+  background-color: var(--color-background-full);
+  border-color: var(--color-border-button-hover);
+  border-style: dashed;
+}
+/* The lane columns behind the swimlane. */
+.site .ai-lane {
+  background-color: color-mix(in oklab, var(--color-text-primary) 3%, transparent);
+}
+.site .ai-lane-ai {
+  background-color: color-mix(in oklab, var(--color-accent-500) 6%, transparent);
+}

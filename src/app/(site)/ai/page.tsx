@@ -1,7 +1,7 @@
 import { ButtonLink } from "@/components/base/buttons/button";
-import { H2, PageIntro, QuoteBand, Section, TextLink } from "@/components/site/blocks";
+import { AiHandoff, AiNever, AiSwimlane } from "@/components/site/ai-diagrams";
+import { H2, PageIntro, QuoteBand, Section, SectionHeading, TextLink } from "@/components/site/blocks";
 import { getSiteBrand } from "@/lib/site/brand";
-import { AI_SPLIT } from "@/lib/site/content";
 import { pageMetadata } from "@/lib/site/metadata";
 import { cx } from "@/utils/cx";
 
@@ -38,55 +38,36 @@ export default async function AiPage() {
         ]}
       />
 
-      {/* The split, step by step: what AI does beside what people do. */}
-      <Section labelledBy="split">
+      {/* The month as a swimlane: who does each step, in order. */}
+      <Section labelledBy="flow">
         <div className="flex flex-col gap-10">
-          <h2 id="split" className={H2}>
-            What AI does, and what people do
-          </h2>
-          <div className="flex flex-col border-t border-separator-border">
-            <div className="grid grid-cols-1 gap-2 border-b border-separator-border py-4 max-md:hidden md:grid-cols-[minmax(0,2fr)_minmax(0,4fr)_minmax(0,4fr)] md:gap-8" aria-hidden>
-              <span className="text-body-2-semibold text-text-secondary">Step</span>
-              <span className="text-body-2-semibold text-text-secondary">AI</span>
-              <span className="text-body-2-semibold text-text-secondary">People</span>
-            </div>
-            <dl>
-              {AI_SPLIT.map((r) => (
-                <div key={r.step} className="grid grid-cols-1 gap-3 border-b border-separator-border py-6 md:grid-cols-[minmax(0,2fr)_minmax(0,4fr)_minmax(0,4fr)] md:gap-8">
-                  <dt className="text-title-3-semibold text-text-primary">{r.step}</dt>
-                  <dd className="text-body-regular text-text-secondary">
-                    <span className="text-body-semibold text-text-primary md:sr-only">AI: </span>
-                    {r.ai}
-                  </dd>
-                  <dd className="text-body-regular text-text-secondary">
-                    <span className="text-body-semibold text-text-primary md:sr-only">People: </span>
-                    {r.people}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          </div>
+          <SectionHeading
+            id="flow"
+            title="How a month of your work moves"
+            lede="Every step sits in the lane of whoever does it. AI reads and checks; people decide; nothing is filed until you and a CPA approve."
+          />
+          <AiSwimlane />
+        </div>
+      </Section>
+
+      {/* The split: AI's first pass, then the person who decides. */}
+      <Section labelledBy="split" tone="wash">
+        <div className="flex flex-col gap-10">
+          <SectionHeading id="split" title="What AI does, and what people do" />
+          <AiHandoff />
         </div>
       </Section>
 
       {/* Limits: what AI never does. */}
-      <Section labelledBy="never" tone="wash">
-        <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-8">
-          <h2 id="never" className={cx(H2, "lg:col-span-4")}>
-            What AI never does
-          </h2>
-          <ul className="flex flex-col border-t border-separator-border lg:col-span-8">
-            {NEVER.map((n) => (
-              <li key={n} className="border-b border-separator-border py-5 text-title-3-regular text-text-primary">
-                {n}
-              </li>
-            ))}
-          </ul>
+      <Section labelledBy="never">
+        <div className="flex flex-col gap-10">
+          <SectionHeading id="never" title="What AI never does" />
+          <AiNever items={NEVER} />
         </div>
       </Section>
 
       {/* Data: how records are handled, and the client's choices. */}
-      <Section labelledBy="data">
+      <Section labelledBy="data" tone="wash">
         <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-8">
           <h2 id="data" className={cx(H2, "lg:col-span-4")}>
             Your records
@@ -106,6 +87,9 @@ export default async function AiPage() {
               </ButtonLink>
               <ButtonLink href="/faq" variant="secondary" className="h-12 px-5">
                 Questions about AI
+              </ButtonLink>
+              <ButtonLink href="/services/ai-and-business-automation" variant="secondary" className="h-12 px-5">
+                AI and business automation for your team
               </ButtonLink>
             </div>
           </div>

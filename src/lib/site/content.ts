@@ -387,6 +387,49 @@ export const AI_SPLIT: { step: string; ai: string; people: string }[] = [
 ];
 
 /**
+ * The /ai swimlane: one month of work in order, each step in the lane of whoever does it.
+ * OWNER REVIEW: every step restates AI_SPLIT or HOW_STEPS above; keep them in step.
+ * `signoff` marks the two approvals a return needs before it is filed.
+ */
+export type AiFlowLane = "you" | "ai" | "team";
+export const AI_FLOW: { phase: string; steps: { lane: AiFlowLane; text: string; signoff?: boolean }[] }[] = [
+  {
+    phase: "Your documents",
+    steps: [
+      { lane: "you", text: "Upload receipts and invoices from your phone, any time before the monthly cutoff." },
+      { lane: "ai", text: "Reads each one and flags a wrong TIN, a VAT that isn't 12%, a total that doesn't add up, a duplicate or an odd date." },
+      { lane: "team", text: "Checks each flag, then accepts, fixes or returns the document to you." },
+    ],
+  },
+  {
+    phase: "Your books",
+    steps: [
+      { lane: "ai", text: "Suggests the account title from your own history." },
+      { lane: "team", text: "Posts the entries. Posted entries can't be changed." },
+      { lane: "you", text: "Confirm the month when everything is in." },
+      { lane: "team", text: "Locks the month. Its books are final." },
+    ],
+  },
+  {
+    phase: "Your return",
+    steps: [
+      { lane: "ai", text: "Compares the return with earlier months, your 2307s and the VAT threshold, and drafts a memo for our reviewer." },
+      { lane: "team", text: "A reviewer reviews the return." },
+      { lane: "you", text: "Approve the return, or ask a question first.", signoff: true },
+      { lane: "team", text: "The CPA gives the final approval.", signoff: true },
+    ],
+  },
+  {
+    phase: "Filing and proof",
+    steps: [
+      { lane: "team", text: "We file and pay before the BIR deadline." },
+      { lane: "ai", text: "Matches the BIR confirmation and the bank payment email to the right return." },
+      { lane: "team", text: "Attaches the proof. The filed copy lands in your portal." },
+    ],
+  },
+];
+
+/**
  * The /client-portal tour: the portal's screens in the order a client meets them, each
  * opened in the demo (src/lib/demo). OWNER REVIEW: describes the portal as it works today.
  */
