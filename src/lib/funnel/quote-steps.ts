@@ -107,10 +107,23 @@ export function answered(id: QuestionId, a: Answers): boolean {
 export function answersFromPrefill(p?: StartPrefill): Answers {
   const a: Answers = {};
   if (!p) return a;
-  if (p.taxpayerType) a.who = p.taxpayerType === "individual" ? "individual" : "non_individual";
-  if (p.vat === true) a.tax = "vat";
+  if (p.who) a.who = p.who;
+  if (p.status) a.status = p.status;
+  if (p.tax && p.status !== "new") a.tax = p.tax;
   if (p.ewt) a.ewt = p.ewt;
   return a;
+}
+
+/**
+ * The card the form opens on: the first one the picker did not answer, so a visitor
+ * coming from a service page does not click through answers they already gave (Back
+ * still shows them). A business not yet registered goes straight to the contact card
+ * once "who" is known, as it does when picked in the form.
+ */
+export function firstOpenStep(a: Answers): number {
+  if (registrationOnly(a) && answered("who", a)) return QUESTIONS.length;
+  const i = QUESTIONS.findIndex((q) => !answered(q.id, a));
+  return i === -1 ? QUESTIONS.length : i;
 }
 
 /** The form fields requestQuoteAction reads, from the answers. */

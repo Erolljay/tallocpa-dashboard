@@ -3,7 +3,7 @@ import { OWNER_SETTINGS } from "@/lib/fees/owner-prices.fixture";
 import { PACKAGE_CAP, PACKAGE_ITEMS } from "@/lib/fees/packages.fixture";
 import { profileFromQuery } from "@/lib/fees/params";
 import { buildQuote } from "@/lib/fees/quote";
-import { QUESTIONS, answered, answersFromPrefill, fieldsFrom, registrationOnly, validMobile, type Answers } from "./quote-steps";
+import { QUESTIONS, answered, answersFromPrefill, fieldsFrom, firstOpenStep, registrationOnly, validMobile, type Answers } from "./quote-steps";
 
 /** The fields as requestQuoteAction reads them (quoteFields), priced with the 2027 packages. */
 function retainer(a: Answers) {
@@ -71,9 +71,17 @@ describe("quote form cards", () => {
   });
 
   it("preselects what the website's picker already said", () => {
-    expect(answersFromPrefill({ taxpayerType: "opc", vat: true, ewt: "rental", complexity: [], services: [] })).toEqual({ who: "non_individual", tax: "vat", ewt: "rental" });
-    expect(answersFromPrefill({ taxpayerType: "individual", complexity: [], services: [] })).toEqual({ who: "individual" });
+    expect(answersFromPrefill({ who: "non_individual", status: "current", tax: "vat", ewt: "rental", services: [] })).toEqual({ who: "non_individual", status: "current", tax: "vat", ewt: "rental" });
+    expect(answersFromPrefill({ who: "individual", status: "new", tax: "vat", services: [] })).toEqual({ who: "individual", status: "new" });
     expect(answersFromPrefill(undefined)).toEqual({});
+  });
+
+  it("opens on the first card the picker left open", () => {
+    expect(firstOpenStep({})).toBe(0);
+    expect(firstOpenStep({ who: "individual", status: "current", tax: "vat" })).toBe(3);
+    expect(firstOpenStep({ who: "individual", status: "behind", tax: "vat" })).toBe(1);
+    expect(firstOpenStep({ who: "individual", status: "new" })).toBe(QUESTIONS.length);
+    expect(firstOpenStep({ status: "new" })).toBe(0);
   });
 
   it("accepts a Philippine mobile number only", () => {

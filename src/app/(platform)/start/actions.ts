@@ -7,6 +7,7 @@ import type { InstantQuote } from "@/lib/fees/quote";
 import { autoProposal } from "@/lib/funnel/auto-proposal";
 import { FUNNEL_BRAND, instantQuote } from "@/lib/funnel/public";
 import { ATTR_COOKIE, firstTouch, parseAttrCookie, sanitize, type Attribution } from "@/lib/marketing/attribution";
+import { requestServiceLabel } from "@/lib/site/intake";
 import { supabaseServer } from "@/lib/supabase/server";
 
 export type StartState = { error?: string; quote?: InstantQuote | null; name?: string; proposalSent?: boolean; bookingUrl?: string | null };
@@ -51,6 +52,45 @@ export async function requestQuoteAction(_: StartState, form: FormData): Promise
   // now with a link to book the discovery call; otherwise staff send it from the lead page.
   const auto = typeof leadId === "string" && quote ? await autoProposal(leadId, quote, lead.services) : null;
   return { quote: view, name: lead.contact_name, proposalSent: auto?.sent ?? false, bookingUrl: auto?.bookingUrl ?? null };
+}
+
+/**
+ * A simple request from a service page without a package price (audit, AUP, outsourcing,
+ * automation): recorded as a lead with no package service and no quote, its service and
+ * message in the lead's note. Staff reply with a quote.
+ */
+export async function requestServiceAction(_: StartState, form: FormData): Promise<StartState> {
+  const text = (k: string, max = 200) => String(form.get(k) ?? "").trim().slice(0, max);
+  const service = requestServiceLabel(text("request", 60));
+  const note = text("note", 1000);
+  const who = text("who", 20);
+  const lead = {
+    business_name: text("business_name"),
+    contact_name: text("contact_name"),
+    email: text("email"),
+    mobile: text("mobile", 40),
+    // Requests price every non-individual the same way as the quote form; staff confirm the exact type.
+    taxpayer_type: who === "non_individual" ? "corporation" : "individual",
+    message: service ? `Service asked for: ${service}.${note ? `\n\n${note}` : ""}` : "",
+    services: [] as string[],
+    new_business: false,
+  };
+  if (!service) return { error: "Choose the service you need." };
+  if (who !== "individual" && who !== "non_individual") return { error: "Choose who the business is registered to." };
+  if (!lead.business_name || !lead.contact_name) return { error: "Enter the business name and your name." };
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(lead.email)) return { error: "Enter a valid email address, so we can send the quote." };
+  if (!validMobile(lead.mobile)) return { error: "Enter your cellphone number: 11 digits starting with 09, or +63." };
+  if (form.get("consent") !== "1") return { error: "Tick the box so we can prepare your quote (Data Privacy Act of 2012)." };
+
+  const attribution = firstTouch(parseAttrCookie((await cookies()).get(ATTR_COOKIE)?.value), pageAttribution(form));
+  const supabase = await supabaseServer();
+  const { error } = await supabase.rpc("submit_lead", {
+    p_brand_code: FUNNEL_BRAND,
+    p_lead: { ...lead, ...(attribution ? { attribution } : {}) },
+    p_quote: null,
+  });
+  if (error) return { error: error.message === "Not found" ? "Quote requests are not open yet." : "We could not record your request. Please try again." };
+  return { name: lead.contact_name, quote: null };
 }
 
 /** The services ticked; a business not registered yet also asks for Business Registration. */

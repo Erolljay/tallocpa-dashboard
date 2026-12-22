@@ -6,9 +6,8 @@ import { H2, PageIntro, QUOTE_LABEL, Section, TextLink } from "@/components/site
 import { JsonLd } from "@/components/site/json-ld";
 import { serviceLd } from "@/lib/site/structured-data";
 import { IntakePicker } from "@/components/site/intake-picker";
-import type { PickerService } from "@/lib/site/intake";
-
-const PICKER_SERVICE: Record<string, PickerService> = { "tax-compliance": "tax_compliance", bookkeeping: "bookkeeping" };
+import { RequestPicker } from "@/components/site/request-picker";
+import { PACKAGE_PAGES } from "@/lib/site/intake";
 import { ButtonLink } from "@/components/base/buttons/button";
 import { getSiteBrand, quoteTarget } from "@/lib/site/brand";
 import { SERVICES, serviceBySlug } from "@/lib/site/content";
@@ -40,6 +39,7 @@ async function Service({ params }: { params: Promise<{ slug: string }> }) {
   if (!service) notFound();
   const brand = await getSiteBrand();
   const quote = quoteTarget(brand);
+  const packaged = PACKAGE_PAGES[service.slug] ?? null;
   const related = service.related.map(serviceBySlug).filter((r): r is NonNullable<typeof r> => Boolean(r));
 
   return (
@@ -141,12 +141,20 @@ async function Service({ params }: { params: Promise<{ slug: string }> }) {
         <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-8">
           <div className="flex flex-col gap-4 lg:col-span-5">
             <h2 id="intake" className={H2}>
-              Tell us about your business
+              {packaged ? "Tell us about your business" : "Tell us what you need"}
             </h2>
-            <p className="max-w-[44ch] text-body-regular text-text-secondary">Pick your industry and the taxes you file. The quote form starts from your answers.</p>
+            <p className="max-w-[44ch] text-body-regular text-text-secondary">
+              {packaged
+                ? "Tell us who the business is registered to and the tax it pays. The quote form picks up from your answers."
+                : "Pick the service and write a short message. We reply with a quote."}
+            </p>
           </div>
           <div className="lg:col-span-7">
-            <IntakePicker service={PICKER_SERVICE[service.slug] ?? null} toFunnel={quote.toFunnel} fallbackHref={quote.href} />
+            {packaged ? (
+              <IntakePicker service={packaged} toFunnel={quote.toFunnel} fallbackHref={quote.href} />
+            ) : (
+              <RequestPicker defaultService={service.slug} toFunnel={quote.toFunnel} fallbackHref={quote.href} />
+            )}
           </div>
         </div>
       </Section>

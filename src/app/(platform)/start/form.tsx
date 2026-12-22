@@ -5,7 +5,7 @@ import { RiArrowLeftLine, RiArrowRightSLine, RiCheckLine } from "@remixicon/reac
 import { Button, Field, Input, LinkButton, Notice } from "@/components/ui";
 import { fromPage } from "@/lib/marketing/attribution";
 import type { InstantQuote } from "@/lib/fees/quote";
-import { QUESTIONS, answered, answersFromPrefill, fieldsFrom, registrationOnly, validMobile, type Answers, type QuestionId } from "@/lib/funnel/quote-steps";
+import { QUESTIONS, answered, answersFromPrefill, fieldsFrom, firstOpenStep, registrationOnly, validMobile, type Answers, type QuestionId } from "@/lib/funnel/quote-steps";
 import type { StartPrefill } from "@/lib/site/intake";
 import { cx } from "@/utils/cx";
 import { requestQuoteAction, type StartState } from "./actions";
@@ -25,7 +25,7 @@ const checkbox = "mt-0.5 size-5 shrink-0 rounded border-border-button-default ac
  */
 export function StartForm({ prefill }: { prefill?: StartPrefill } = {}) {
   const [answers, setAnswers] = useState<Answers>(() => answersFromPrefill(prefill));
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(() => firstOpenStep(answersFromPrefill(prefill)));
   const [dir, setDir] = useState<"forward" | "back">("forward");
   const [mobileError, setMobileError] = useState<string | null>(null);
   const [state, dispatch, pending] = useActionState(requestQuoteAction, {} as StartState);
