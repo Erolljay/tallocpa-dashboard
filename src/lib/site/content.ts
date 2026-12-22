@@ -371,7 +371,7 @@ export const AI_SPLIT: { step: string; ai: string; people: string }[] = [
   },
   {
     step: "BIR mail and payments",
-    ai: "Matches BIR confirmations, notices and bank payment emails to the right return.",
+    ai: "Matches BIR confirmations, notices and bank payment emails to the right return, and flags urgent notices such as a Letter of Authority.",
     people: "Our staff attach the proof. We file and pay.",
   },
   {
@@ -380,9 +380,62 @@ export const AI_SPLIT: { step: string; ai: string; people: string }[] = [
     people: "The CPA approves every reminder before it is sent.",
   },
   {
+    step: "New clients",
+    ai: "Drafts the setup checklist for a new client: engagement, chart of accounts and opening balances.",
+    people: "Our staff check and complete each draft before it is used.",
+  },
+  {
+    step: "BIR registration",
+    ai: "Drafts the registration forms (1901, 1903 or 1905), lists the requirements still missing, and tracks how long each step is taking.",
+    people: "Our staff check the forms before anything is submitted.",
+  },
+  {
     step: "Figures",
     ai: "Never types a tax due, deadline or total.",
     people: "Tax due, deadlines and totals come from tested calculations in our system.",
+  },
+];
+
+/**
+ * The /ai swimlane: one month of work in order, each step in the lane of whoever does it.
+ * OWNER REVIEW: every step restates AI_SPLIT or HOW_STEPS above; keep them in step.
+ * `signoff` marks the two approvals a return needs before it is filed.
+ */
+export type AiFlowLane = "you" | "ai" | "team";
+export const AI_FLOW: { phase: string; steps: { lane: AiFlowLane; text: string; signoff?: boolean }[] }[] = [
+  {
+    phase: "Your documents",
+    steps: [
+      { lane: "you", text: "Upload receipts and invoices from your phone, any time before the monthly cutoff." },
+      { lane: "ai", text: "Reads each one and flags a wrong TIN, a VAT that isn't 12%, a total that doesn't add up, a duplicate or an odd date." },
+      { lane: "team", text: "Checks each flag, then accepts, fixes or returns the document to you." },
+    ],
+  },
+  {
+    phase: "Your books",
+    steps: [
+      { lane: "ai", text: "Suggests the account title from your own history." },
+      { lane: "team", text: "Posts the entries. Posted entries can't be changed." },
+      { lane: "you", text: "Confirm the month when everything is in." },
+      { lane: "team", text: "Locks the month. Its books are final." },
+    ],
+  },
+  {
+    phase: "Your return",
+    steps: [
+      { lane: "ai", text: "Compares the return with earlier months, your 2307s and the VAT threshold, and drafts a memo for our reviewer." },
+      { lane: "team", text: "A reviewer reviews the return." },
+      { lane: "you", text: "Approve the return, or ask a question first.", signoff: true },
+      { lane: "team", text: "The CPA gives the final approval.", signoff: true },
+    ],
+  },
+  {
+    phase: "Filing and proof",
+    steps: [
+      { lane: "team", text: "We file and pay before the BIR deadline." },
+      { lane: "ai", text: "Matches the BIR confirmation and the bank payment email to the right return." },
+      { lane: "team", text: "Attaches the proof. The filed copy lands in your portal." },
+    ],
   },
 ];
 
