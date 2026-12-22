@@ -252,7 +252,7 @@ export const RULES: Rule[] = [
     category: "annual",
     rule: "Covered taxpayers have until April 30, 2027 to comply, moved from December 31, 2026.",
     basis: "NIRC Sec. 237, as amended by RA 11976 (EOPT); RR 11-2025, as amended by RR 26-2025; RMC 123-2026",
-    dates: [{ due: iso(4, 30), period: "Compliance deadline" }],
+    dates: [{ due: iso(4, 30), period: "Deadline for covered taxpayers" }],
   },
   {
     id: "dst",
