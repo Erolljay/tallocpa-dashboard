@@ -7,7 +7,7 @@ import { pageMetadata } from "@/lib/site/metadata";
 /* Primary search phrase: "accounting and tax services Philippines". */
 export const metadata = pageMetadata({
   title: "Accounting and Tax Services, Philippines | Tallo CPA",
-  description: "Accounting and tax services in the Philippines: bookkeeping, BIR tax compliance, accounting outsourcing, audit, CAS implementation and AUP.",
+  description: "Accounting and tax services in the Philippines: bookkeeping, BIR tax compliance, accounting outsourcing, audit, AI and business automation, and AUP.",
   path: "/services",
 });
 

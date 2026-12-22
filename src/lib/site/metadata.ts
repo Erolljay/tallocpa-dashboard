@@ -56,4 +56,4 @@ export const SITE_PAGES: { path: string; keyword: string; updated: string; prior
   { path: "/contact", keyword: "Accountant in Iloilo City", updated: "2026-11-26", priority: 0.7 },
   { path: "/privacy", keyword: "privacy notice", updated: "2026-12-19", priority: 0.2 },
 ];
-export const SERVICES_UPDATED = "2026-11-26";
+export const SERVICES_UPDATED = "2026-12-22";
