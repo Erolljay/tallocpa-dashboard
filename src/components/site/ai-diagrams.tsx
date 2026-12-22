@@ -8,11 +8,13 @@ import {
   RiFileList3Line,
   RiFileTextLine,
   RiForbid2Line,
+  RiGovernmentLine,
   RiMailCheckLine,
   RiShieldCheckLine,
   RiSparkling2Line,
   RiStore2Line,
   RiTeamLine,
+  RiUserAddLine,
 } from "@remixicon/react";
 import { AI_FLOW, AI_SPLIT, type AiFlowLane } from "@/lib/site/content";
 import { cx } from "@/utils/cx";
@@ -129,7 +131,17 @@ export function AiSwimlane() {
   );
 }
 
-const SPLIT_ICONS: RemixiconComponentType[] = [RiFileTextLine, RiBook2Line, RiFileList3Line, RiMailCheckLine, RiBillLine, RiCalculatorLine];
+/* Icons by step name, so a new AI_SPLIT row only needs an entry here (unknown steps get the document icon). */
+const SPLIT_ICONS: Record<string, RemixiconComponentType> = {
+  "Documents you upload": RiFileTextLine,
+  "Your books": RiBook2Line,
+  "Your returns": RiFileList3Line,
+  "BIR mail and payments": RiMailCheckLine,
+  Billing: RiBillLine,
+  "New clients": RiUserAddLine,
+  "BIR registration": RiGovernmentLine,
+  Figures: RiCalculatorLine,
+};
 
 /** Each area of the work: AI's first pass, an arrow, and the person who decides. */
 export function AiHandoff() {
@@ -142,8 +154,8 @@ export function AiHandoff() {
         <LaneChip lane="team" className="text-body-2-semibold" />
       </div>
       <ul className="flex flex-col gap-4">
-        {AI_SPLIT.map((r, i) => {
-          const Icon = SPLIT_ICONS[i] ?? RiFileTextLine;
+        {AI_SPLIT.map((r) => {
+          const Icon = SPLIT_ICONS[r.step] ?? RiFileTextLine;
           return (
             <li
               key={r.step}

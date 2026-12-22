@@ -78,6 +78,9 @@ export default async function AiPage() {
               instructions, to do your work, under the Data Privacy Act of 2012 (Republic Act No. 10173).
             </p>
             <p>
+              Each AI tool has one narrow job, and every step it takes is logged under its own name, so we can always show who did what.
+            </p>
+            <p>
               You may ask that a person, not AI, reads your documents, or ask us to explain and review any result an AI tool flagged. Our{" "}
               <TextLink href="/privacy">privacy notice</TextLink> says how.
             </p>

@@ -371,13 +371,23 @@ export const AI_SPLIT: { step: string; ai: string; people: string }[] = [
   },
   {
     step: "BIR mail and payments",
-    ai: "Matches BIR confirmations, notices and bank payment emails to the right return.",
+    ai: "Matches BIR confirmations, notices and bank payment emails to the right return, and flags urgent notices such as a Letter of Authority.",
     people: "Our staff attach the proof. We file and pay.",
   },
   {
     step: "Billing",
     ai: "Drafts payment reminders.",
     people: "The CPA approves every reminder before it is sent.",
+  },
+  {
+    step: "New clients",
+    ai: "Drafts the setup checklist for a new client: engagement, chart of accounts and opening balances.",
+    people: "Our staff check and complete each draft before it is used.",
+  },
+  {
+    step: "BIR registration",
+    ai: "Drafts the registration forms (1901, 1903 or 1905), lists the requirements still missing, and tracks how long each step is taking.",
+    people: "Our staff check the forms before anything is submitted.",
   },
   {
     step: "Figures",
