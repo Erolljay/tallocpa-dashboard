@@ -31,7 +31,7 @@ export default async function BirCalendarPage() {
         ]}
       >
         <div>
-          <ButtonLink href="/bir-tax-calendar-2027" variant="secondary" className="h-12 px-5">
+          <ButtonLink href="/resources/bir-tax-calendar-2027" variant="secondary" className="h-12 px-5">
             See the 2027 dates
           </ButtonLink>
         </div>

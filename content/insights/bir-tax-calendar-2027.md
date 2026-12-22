@@ -13,7 +13,9 @@ imageAlt: Tallo CPA card listing the first BIR deadlines of 2027, from January 1
 draft: false
 ---
 
-We have put every 2027 BIR deadline on one page: the [BIR tax calendar 2027](/bir-tax-calendar-2027). It lists each return month by month, the period it covers, who files it, and the Tax Code section or BIR issuance behind the date. You can show only withholding tax, VAT and percentage tax, income tax, documentary stamp tax, or the year-start requirements.
+We have put every 2027 BIR deadline on one page: the [BIR tax calendar 2027](/resources/bir-tax-calendar-2027). It lists each return month by month, the period it covers, who files it, and the Tax Code section or BIR issuance behind the date. You can show only withholding tax, VAT and percentage tax, income tax, documentary stamp tax, or the year-start requirements.
+
+The calendar sits in our new [Resources](/resources) section, together with the [SSS contribution table](/resources/sss-contribution-table) and the [BIR withholding tax table](/resources/withholding-tax-table) for monthly, semi-monthly, weekly and daily payroll.
 
 ## The dates are already moved
 

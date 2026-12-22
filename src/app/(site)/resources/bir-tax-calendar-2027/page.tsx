@@ -13,7 +13,7 @@ export const metadata = pageMetadata({
   title: "BIR Tax Calendar 2027: Deadlines by Month | Tallo CPA",
   description:
     "Every 2027 BIR filing and payment deadline, month by month, already moved for weekends and holidays, with the Tax Code section and BIR rule for each.",
-  path: "/bir-tax-calendar-2027",
+  path: "/resources/bir-tax-calendar-2027",
 });
 
 const P = "max-w-[68ch] text-body-regular text-text-secondary";
@@ -29,8 +29,8 @@ export default async function BirTaxCalendar2027Page() {
         lede="Every BIR filing and payment deadline for 2027, month by month. Dates that land on a weekend or holiday are already moved to the next working day."
         crumbs={[
           { name: "Home", path: "/" },
-          { name: "BIR filing calendar", path: "/bir-filing-calendar" },
-          { name: "BIR tax calendar 2027", path: "/bir-tax-calendar-2027" },
+          { name: "Resources", path: "/resources" },
+          { name: "BIR tax calendar 2027", path: "/resources/bir-tax-calendar-2027" },
         ]}
       />
 

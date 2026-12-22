@@ -1,5 +1,5 @@
 /**
- * The 2027 BIR tax calendar (/bir-tax-calendar-2027): every recurring BIR filing and
+ * The 2027 BIR tax calendar (/resources/bir-tax-calendar-2027): every recurring BIR filing and
  * payment deadline that falls in calendar year 2027, already moved for weekends and
  * holidays, with the legal basis for each. The evergreen /bir-filing-calendar stays
  * year-free and is built from src/lib/site/calendar.ts.
