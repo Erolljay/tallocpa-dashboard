@@ -13,8 +13,8 @@
  *   service  → which service page the visitor came from
  *
  * Every other service (audit, AUP, outsourcing, automation) has no package price, so
- * its page shows a simple request instead: the service and a message, sent on to
- * /start as request= and note=, where the visitor adds their contact details.
+ * its page links to /start?request=<service>, which asks only for the contact details
+ * and a message.
  *
  * Links made by the earlier picker (taxpayer_type=, tax=vat|pt|ewt) still preselect
  * what they can. Nothing is submitted for the visitor: these are answers they can change.
@@ -74,7 +74,7 @@ export const requestServiceLabel = (id: string) => REQUEST_SERVICES.find((s) => 
 export const NOTE_MAX = 1000;
 
 /** The /start link for a simple request (attribution is added by the CTA link). */
-export function requestHref(service: string, note: string): string {
+export function requestHref(service: string, note = ""): string {
   const q = new URLSearchParams({ request: service });
   const n = note.trim().slice(0, NOTE_MAX);
   if (n) q.set("note", n);

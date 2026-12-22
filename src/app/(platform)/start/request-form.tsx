@@ -4,17 +4,19 @@ import { useActionState, useState } from "react";
 import { Button, Field, Input, Notice, Select, Textarea } from "@/components/ui";
 import { fromPage } from "@/lib/marketing/attribution";
 import { validMobile } from "@/lib/funnel/quote-steps";
-import { NOTE_MAX, REQUEST_SERVICES, WHO_CHOICES } from "@/lib/site/intake";
+import { NOTE_MAX, REQUEST_SERVICES, WHO_CHOICES, requestServiceLabel } from "@/lib/site/intake";
 import { requestServiceAction, type StartState } from "./actions";
 
 const checkbox = "mt-0.5 size-5 shrink-0 rounded border-border-button-default accent-accent-600";
 
 /**
- * The simple request from a service page without a package price: the service and the
- * message the visitor wrote there (both still editable), who the business is registered
- * to, and the contact details. Staff reply with a quote; nothing is priced here.
+ * The simple request for a service without a package price. From that service's page
+ * the service is already known, so the form asks only for the contact details and a
+ * message; from Get a quote it asks for the service first. Staff reply with a quote;
+ * nothing is priced here.
  */
-export function RequestForm({ service, note }: { service: string; note?: string }) {
+export function RequestForm({ service, note }: { service?: string; note?: string } = {}) {
+  const fixed = service ? requestServiceLabel(service) : null;
   const [state, dispatch, pending] = useActionState(requestServiceAction, {} as StartState);
   const [mobileError, setMobileError] = useState<string | null>(null);
 
@@ -39,18 +41,27 @@ export function RequestForm({ service, note }: { service: string; note?: string 
   }
   return (
     <form action={action} className="space-y-5">
-      <Field label="Service" htmlFor="r-service">
-        <Select id="r-service" name="request" defaultValue={service} required>
-          {REQUEST_SERVICES.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.label}
+      {fixed && service ? (
+        <>
+          <input type="hidden" name="request" value={service} />
+          <p className="text-body-regular text-text-secondary">
+            Service: <span className="text-body-medium text-text-primary">{fixed}</span>
+          </p>
+        </>
+      ) : (
+        <Field label="Which service?" htmlFor="r-service">
+          <Select id="r-service" name="request" defaultValue="" required>
+            <option value="" disabled>
+              Choose one
             </option>
-          ))}
-        </Select>
-      </Field>
-      <Field label="What do you need?" htmlFor="r-note">
-        <Textarea id="r-note" name="note" rows={4} maxLength={NOTE_MAX} defaultValue={note ?? ""} />
-      </Field>
+            {REQUEST_SERVICES.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.label}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      )}
       <Field label="Who is the business registered to?" htmlFor="r-who">
         <Select id="r-who" name="who" defaultValue="" required>
           <option value="" disabled>
@@ -74,6 +85,9 @@ export function RequestForm({ service, note }: { service: string; note?: string 
       </Field>
       <Field label="Cellphone number" htmlFor="r-mobile" hint="11 digits starting with 09, or +63." error={mobileError ?? undefined}>
         <Input id="r-mobile" name="mobile" type="tel" inputMode="tel" required autoComplete="tel" placeholder="09XX XXX XXXX" aria-invalid={mobileError ? true : undefined} onInput={() => mobileError && setMobileError(null)} />
+      </Field>
+      <Field label="What do you need?" htmlFor="r-note">
+        <Textarea id="r-note" name="note" rows={4} required maxLength={NOTE_MAX} defaultValue={note ?? ""} />
       </Field>
       <label className="flex items-start gap-3 text-body-regular text-text-secondary">
         <input type="checkbox" name="consent" value="1" required className={checkbox} />

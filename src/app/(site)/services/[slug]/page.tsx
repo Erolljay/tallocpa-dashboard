@@ -146,14 +146,14 @@ async function Service({ params }: { params: Promise<{ slug: string }> }) {
             <p className="max-w-[44ch] text-body-regular text-text-secondary">
               {packaged
                 ? "Tell us who the business is registered to and the tax it pays. The quote form picks up from your answers."
-                : "Pick the service and write a short message. We reply with a quote."}
+                : "Leave your details and a short message about what you need. We reply with a quote."}
             </p>
           </div>
           <div className="lg:col-span-7">
             {packaged ? (
               <IntakePicker service={packaged} toFunnel={quote.toFunnel} fallbackHref={quote.href} />
             ) : (
-              <RequestPicker defaultService={service.slug} toFunnel={quote.toFunnel} fallbackHref={quote.href} />
+              <RequestPicker service={service.slug} toFunnel={quote.toFunnel} fallbackHref={quote.href} />
             )}
           </div>
         </div>
