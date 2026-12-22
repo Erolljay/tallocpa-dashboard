@@ -1,10 +1,9 @@
 import { RiCheckDoubleLine, RiFileList3Line, RiLoginBoxLine, RiSendPlaneLine, RiStackLine, RiUploadCloud2Line } from "@remixicon/react";
 import Link from "next/link";
 import { ButtonLink } from "@/components/base/buttons/button";
-import { H1, H2_ON_NAVY, QUOTE_LABEL, QuoteBand, Section, SectionHeading } from "@/components/site/blocks";
+import { H1, QUOTE_LABEL, QuoteBand, Section, SectionHeading } from "@/components/site/blocks";
 import { Container } from "@/components/site/chrome";
 import { CtaLink } from "@/components/site/cta-link";
-import { FilingCalendar } from "@/components/site/filing-calendar";
 import { PortalPreview } from "@/components/site/portal-preview";
 import { getSiteBrand, quoteTarget } from "@/lib/site/brand";
 import { PRACTITIONER, signInHref } from "@/lib/site/config";
@@ -134,24 +133,6 @@ export default async function HomePage() {
               </ul>
             </div>
           ))}
-        </div>
-      </Section>
-
-      {/* Data: the BIR year as a matrix, linked to the full guide. */}
-      <Section labelledBy="calendar" tone="navy">
-        <div className="flex flex-col gap-10">
-          <div className="flex flex-col gap-4">
-            <h2 id="calendar" className={H2_ON_NAVY}>
-              The BIR year, by due day
-            </h2>
-            <p className="max-w-[56ch] text-title-3-regular text-accent-200">Common returns for a calendar-year business, and the day each is due.</p>
-          </div>
-          <FilingCalendar onNavy />
-          <div>
-            <ButtonLink href="/bir-filing-calendar" variant="secondary" className="h-12 px-5">
-              Open the BIR filing calendar
-            </ButtonLink>
-          </div>
         </div>
       </Section>
 
