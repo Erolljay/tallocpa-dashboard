@@ -17,7 +17,7 @@ import { MobileMenu } from "./mobile-menu";
 export const NAV = [
   { href: "/services", label: "Services" },
   { href: "/ai", label: "How we use AI" },
-  { href: "/bir-filing-calendar", label: "BIR calendar" },
+  { href: "/resources", label: "Resources" },
   { href: "/client-portal", label: "Client portal" },
   { href: "/insights", label: "Insights" },
   { href: "/faq", label: "FAQ" },

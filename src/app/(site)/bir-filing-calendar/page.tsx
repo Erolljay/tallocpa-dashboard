@@ -1,3 +1,4 @@
+import { ButtonLink } from "@/components/base/buttons/button";
 import { H2, PageIntro, QuoteBand, Section, TextLink } from "@/components/site/blocks";
 import { FilingCalendar } from "@/components/site/filing-calendar";
 import { getSiteBrand } from "@/lib/site/brand";
@@ -28,7 +29,13 @@ export default async function BirCalendarPage() {
           { name: "Home", path: "/" },
           { name: "BIR filing calendar", path: "/bir-filing-calendar" },
         ]}
-      />
+      >
+        <div>
+          <ButtonLink href="/resources/bir-tax-calendar-2027" variant="secondary" className="h-12 px-5">
+            See the 2027 dates
+          </ButtonLink>
+        </div>
+      </PageIntro>
 
       <Section labelledBy="year">
         <div className="flex flex-col gap-8">
