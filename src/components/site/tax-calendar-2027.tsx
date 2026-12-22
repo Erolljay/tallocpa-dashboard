@@ -78,7 +78,7 @@ export function TaxCalendar2027() {
                           <span className="text-body-medium text-text-primary">{d.title}</span>
                         </p>
                         <p className="text-body-2-regular text-text-secondary">
-                          For {d.period.charAt(0).toLowerCase() + d.period.slice(1)} · {d.who}
+                          {d.period} · {d.who}
                         </p>
                         {d.moved && <p className="text-body-2-medium text-accent-600">{d.moved}.</p>}
                         <details className="group">
