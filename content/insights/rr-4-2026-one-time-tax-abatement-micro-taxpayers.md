@@ -1,20 +1,31 @@
 ---
-title: Micro taxpayers have until December 31, 2026 to clear old BIR cases for ₱5,000
-date: 2026-12-21
-summary: Under RR No. 4-2026, micro taxpayers can close BIR cases of up to ₱80,000 a year for a ₱5,000 fee. Applications close December 31, 2026. Here is who qualifies and how to file in time.
+title: Micro taxpayers now have until June 30, 2027 to clear old BIR cases for ₱5,000
+date: 2026-12-24
+summary: RR No. 8-2026 extends the one-time abatement for micro taxpayers to June 30, 2027. You can still close BIR cases of up to ₱80,000 a year for a ₱5,000 fee. Here is who qualifies, how to file, and what to watch in early January.
 tags: [BIR, Tax relief]
-source: BIR Revenue Regulations No. 4-2026 and Revenue Memorandum Circular No. 84-2026
+source: BIR Revenue Regulations No. 4-2026, Revenue Regulations No. 8-2026 and Revenue Memorandum Circular No. 84-2026
 issuances:
   - RR No. 4-2026, Prescribing the Guidelines and Procedures for the Availment of a One-Time Abatement of Taxes and/or Penalties for Micro Taxpayers, dated June 18, 2026
+  - RR No. 8-2026, Amending Section 8 of Revenue Regulations No. 004-2026 Relative to the Period of Availment Thereof, dated December 21, 2026
   - RMC No. 84-2026, Clarifying Certain Provisions of Revenue Regulations No. 4-2026, dated July 23, 2026
-image: /insights/images/rr-4-2026-one-time-tax-abatement-micro-taxpayers.png
-imageAlt: Timeline showing December 29, 2026 as our suggested last day to file, December 31, 2026 as the end of the program, and the ₱5,000 fee per taxable year
+image: /insights/images/rr-8-2026-micro-taxpayer-abatement-extended.png
+imageAlt: Timeline showing the old closing date of December 31, 2026 crossed out, the new closing date of June 30, 2027, and the ₱5,000 fee per taxable year
+officialUrl: https://bir-cdn.bir.gov.ph/BIR/pdf/RR%20No.%208-2026_redacted.pdf
+fullTextTitle: RR No. 8-2026
 draft: false
 ---
 
-If your business sells less than ₱3 million a year and you still have an old BIR case hanging over you, you can close it for a ₱5,000 fee. This is the one-time abatement program for micro taxpayers under Revenue Regulations No. 4-2026, dated June 18, 2026. The BIR explained the details in Revenue Memorandum Circular No. 84-2026, dated July 23, 2026. Applications close on December 31, 2026, and no extension has been announced.
+*Updated December 24, 2026: the BIR extended the program to June 30, 2027 under RR No. 8-2026. We first posted this on December 21, when the deadline was still December 31, 2026.*
+
+If your business sells less than ₱3 million a year and you still have an old BIR case hanging over you, you can close it for a ₱5,000 fee. This is the one-time abatement program for micro taxpayers under Revenue Regulations No. 4-2026, dated June 18, 2026. The BIR explained the details in Revenue Memorandum Circular No. 84-2026, dated July 23, 2026. Applications were due to close on December 31, 2026. Revenue Regulations No. 8-2026, dated December 21, 2026, moved the closing date to June 30, 2027.
 
 The program rests on the Commissioner's power under Section 204(B) of the Tax Code to abate taxes and penalties.
+
+## What RR No. 8-2026 changes
+
+It changes one thing: the period of availment in Section 8 of RR No. 4-2026. You can now apply until June 30, 2027. The Secretary of Finance can extend it again, on the Commissioner's recommendation.
+
+Everything else stays the same. You still need to have been a micro taxpayer as of December 31, 2025, and the tax you want abated still has to be a liability that existed as of that date. A case from 2026 doesn't become eligible because the window is longer.
 
 ## Who can apply
 
@@ -43,16 +54,18 @@ One application and one ₱5,000 fee cover one taxable year. If your application
 
 Once you file with complete documents, BIR collection on that taxable year stops while your application is pending. Filing does not trigger a field audit. It also does not stop audits or assessments for years or cases outside your application. And a Certificate of Availment does not close your business registration. If you have stopped operating, you still need to apply for closure separately.
 
-## Watch the holidays
+## Watch the first week of January
 
-December 24 and 31 are special non-working days, and December 25 and 30 are regular holidays. That makes December 28 and 29 the last working days before the program closes. We suggest you file by December 29 and ask your RDO for your CEOTL this week, since you need it first.
+RR No. 8-2026 takes effect 15 days after it is published in the Official Gazette or on the BIR website, whichever comes first. The BIR lists it on its website with a December 22, 2026 date. If that is the day it was published, it takes effect on January 6, 2027.
 
-Only the Secretary of Finance can extend the deadline, on the Commissioner's recommendation. Please don't plan around an extension that may not come.
+That leaves a few days in early January after the old December 31 date has passed and before the extension is in force. The regulation doesn't say how RDOs should treat applications filed in those days. If your papers are ready now, we suggest you still file by December 29, the last working day before the holidays. If not, call your RDO before you go in during the first week of January.
 
 ## What we suggest you do now
 
-If you have an old assessment, an open stop-filer case or a delinquent account from 2025 or earlier, check today whether you are a micro taxpayer and whether your yearly total stays within ₱80,000. Paying ₱5,000 to close a case is usually far cheaper than settling the tax with interest and surcharges.
+You have six more months, but we don't suggest waiting until June. You need a CEOTL from your RDO before you can file, and April is annual income tax return season, when RDOs are at their busiest. If you have an old assessment, an open stop-filer case or a delinquent account from 2025 or earlier, check now whether you are a micro taxpayer and whether your yearly total stays within ₱80,000, then ask for your CEOTL in January or February.
+
+Paying ₱5,000 to close a case is usually far cheaper than settling the tax with interest and surcharges.
 
 If you are not sure whether you qualify, message us and we will look at your records with you.
 
-Source: BIR Revenue Regulations No. 4-2026 and Revenue Memorandum Circular No. 84-2026.
+Source: BIR Revenue Regulations No. 4-2026, Revenue Regulations No. 8-2026 and Revenue Memorandum Circular No. 84-2026.
