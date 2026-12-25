@@ -119,7 +119,7 @@ describe("2551Q", () => {
     });
     const result = form2551Q.compute(ctx);
     const att = form2551Q.attachments!(ctx, result);
-    expect(att.map((a) => a.kind)).toEqual(["sawt_dat_2026-02", "sawt_dat_2026-03", "sawt_csv"]);
+    expect(att.map((a) => a.kind)).toEqual(["sawt_dat_2026-02", "sawt_dat_2026-03", "sawt_xlsx", "sawt_csv"]);
     const feb = att[0].build();
     expect(feb.fileName).toBe("12345678900000220262551Q.DAT");
     expect(feb.body).toBe(
@@ -130,7 +130,7 @@ describe("2551Q", () => {
         "",
       ].join("\r\n"),
     );
-    const sheet = att[2].build().body.split("\r\n");
+    const sheet = att[3].build().body.split("\r\n");
     expect(sheet[0]).toBe("﻿BIR FORM 2551Q");
     expect(sheet[2]).toBe("FOR THE PERIOD JANUARY 2026 TO MARCH 2026");
     expect(sheet[5]).toBe("TIN : 123-456-789-0000");

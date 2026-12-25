@@ -20,6 +20,7 @@
 import { plainLetters } from "@/lib/parties/plain-letters";
 import { branchOfTin, payeeKeyOf, tin9, tinHasBranch } from "@/lib/parties/tin";
 import { lookupAtc } from "../../atc";
+import { ALPHALIST_PARTY_COLUMNS, type BirCell, type BirColumn, type BirSheet } from "../../bir-sheets";
 import { toDecimalString } from "../../money";
 import type { AttachmentFile, Centavos, WorksheetContext } from "../../types";
 import { tinDashed } from "./agent";
@@ -267,6 +268,47 @@ export function qapCsv(rows: QapRow[], agent: QapAgent, quarterStart: string, pe
     contentType: "text/csv; charset=utf-8",
     // BOM so Excel reads the file as UTF-8 (ñ in names).
     body: "﻿" + data.map((row) => row.map(csvCell).join(",")).join("\r\n") + "\r\n",
+  };
+}
+
+/** The QAP as an Excel list that looks like the Alphalist Data Entry program's export: a payee and ATC on one line, its three months side by side. */
+export function qapSheet(rows: QapRow[], agent: QapAgent, quarterStart: string): BirSheet {
+  const qEnd = quarterMonths(quarterStart)[2];
+  const month = (band: string, first: number): BirColumn[] => [
+    { heading: [band, "AMOUNT OF", "INCOME PAYMENT", "", `(${first})`], total: true },
+    { heading: ["", "TAX RATE", "", "", `(${first + 1})`] },
+    { heading: ["", "AMOUNT OF", "TAX WITHHELD", "", `(${first + 2})`], total: true },
+  ];
+  return {
+    name: "QAP",
+    title: [
+      "Attachment to BIR Form 1601-EQ",
+      "QUARTERLY ALPHABETICAL LIST OF PAYEES SUBJECTED TO EXPANDED WITHHOLDING TAX & PAYEES WHOSE INCOME PAYMENTS ARE EXEMPT",
+      `FOR THE QUARTER ENDING ${MONTH_NAMES[Number(qEnd.slice(5, 7)) - 1]}, ${qEnd.slice(0, 4)}`,
+      "", "",
+      `TIN : ${tin9(agent.tin)}-${branchOfTin(agent.tin)}`,
+      `WITHHOLDING AGENT'S NAME: ${agent.name.toUpperCase()}`,
+    ],
+    columns: [
+      ...ALPHALIST_PARTY_COLUMNS,
+      ...month("1ST MONTH OF THE QUARTER", 6),
+      ...month("2ND MONTH OF THE QUARTER", 9),
+      ...month("3RD MONTH OF THE QUARTER", 12),
+      { heading: ["TOTAL FOR THE QUARTER", "TOTAL", "INCOME PAYMENT", "", "(15)"], total: true, sumOf: [6, 9, 12] },
+      { heading: ["", "TOTAL", "TAX WITHHELD", "", "(16)"], total: true, sumOf: [8, 11, 14] },
+    ],
+    rows: rows.map((r, i) => [
+      { number: i + 1 },
+      `${tinDashed(r.tin)}-${r.branchCode}`,
+      r.individual ? "" : r.name.toUpperCase(),
+      r.individual ? `${r.individual.lastName}, ${[r.individual.firstName, r.individual.middleName].filter(Boolean).join(" ")}`.toUpperCase() : "",
+      r.atc,
+      r.desc,
+      ...r.months.flatMap((m): BirCell[] => [{ amount: m.base }, { rate: m.base || m.withheld ? r.rate : 0 }, { amount: m.withheld }]),
+      { amount: r.base },
+      { amount: r.withheld },
+    ]),
+    style: "alphalist",
   };
 }
 

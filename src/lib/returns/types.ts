@@ -11,6 +11,7 @@
 
 import type { FinancialStatements } from "@/lib/ledger/statements";
 import type { PayrollContext } from "@/lib/payroll/types";
+import type { BirSheet } from "./bir-sheets";
 
 export type Centavos = number;
 
@@ -279,6 +280,8 @@ export interface AttachmentFile {
   fileName: string;
   contentType: string;
   body: string;
+  /** An Excel list: the download route writes the workbook from these sheets, and `body` is empty. */
+  sheets?: BirSheet[];
 }
 
 export interface FormModule {

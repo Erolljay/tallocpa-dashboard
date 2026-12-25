@@ -287,10 +287,10 @@ describe("2550Q", () => {
     const ctx = quarter();
     const att = form2550Q.attachments!(ctx, form2550Q.compute(ctx));
     expect(att.map((a) => a.kind)).toEqual([
-      "sls_dat_2026-01", "sls_dat_2026-02", "sls_csv",
+      "sls_dat_2026-01", "sls_dat_2026-02", "sls_xlsx", "sls_csv",
       // March has only the hardware receipt, which has no supplier TIN: no SLP for March.
-      "slp_dat_2026-01", "slp_dat_2026-02", "slp_csv",
-      "sawt_dat_2026-03", "sawt_csv",
+      "slp_dat_2026-01", "slp_dat_2026-02", "slp_xlsx", "slp_csv",
+      "sawt_dat_2026-03", "sawt_xlsx", "sawt_csv",
     ]);
     const get = (k: string) => att.find((a) => a.kind === k)!.build();
 

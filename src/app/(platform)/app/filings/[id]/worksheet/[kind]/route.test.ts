@@ -51,6 +51,28 @@ describe("GET /app/filings/[id]/worksheet/[kind]", () => {
     expect((await get()).status).toBe(404);
   });
 
+  it("refuses the Excel list the same way", async () => {
+    session.claims = null;
+    await expect(get("sls_xlsx")).rejects.toThrow("redirect /login");
+    session.claims = { sub: "u2" };
+    session.identity = { user_id: "u2", staff: null, clients: [{ client_id: "c1", full_name: "Client", client_name: "Sample Trading" }] };
+    await expect(get("sls_xlsx")).rejects.toThrow("redirect /portal");
+    expect(load.loadWorksheet).not.toHaveBeenCalled();
+    session.identity = { user_id: "u1", staff: { full_name: "Staff", role: "staff", brand_id: "b1" }, clients: [] };
+    load.loadWorksheet.mockResolvedValue(null);
+    expect((await get("sls_xlsx")).status).toBe(404);
+  });
+
+  it("gives assigned staff the Excel list as a workbook, never cached", async () => {
+    const res = await get("sls_xlsx");
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Content-Disposition")).toBe('attachment; filename="SLS_2026-01_2026-03.xlsx"');
+    expect(res.headers.get("Content-Type")).toBe("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    expect(res.headers.get("Cache-Control")).toBe("private, no-store");
+    // An .xlsx file is a zip archive.
+    expect([...new Uint8Array(await res.arrayBuffer()).slice(0, 2)]).toEqual([0x50, 0x4b]);
+  });
+
   it("gives assigned staff the file, never cached", async () => {
     const res = await get();
     expect(res.status).toBe(200);

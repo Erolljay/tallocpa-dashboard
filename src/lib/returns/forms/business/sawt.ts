@@ -10,6 +10,7 @@
  * D…, C…), with the return period the fiscal year-end month (MM/YYYY).
  */
 import { branchOfTin, payeeKeyOf } from "@/lib/parties/tin";
+import { ALPHALIST_PARTY_COLUMNS, amounts, xlsxFile, type BirSheet } from "../../bir-sheets";
 import { grossUp } from "../../money";
 import { withholdingEntries } from "../../source";
 import type { AttachmentFile, Centavos, SourceDocument, WorksheetContext, WorksheetSchedule } from "../../types";
@@ -209,10 +210,41 @@ export function sawtCsv(ctx: WorksheetContext, form: SawtForm | SawtAnnualForm, 
   return { fileName: `SAWT_${form}_${start.slice(0, 7)}_${end.slice(0, 7)}.csv`, contentType: "text/csv; charset=utf-8", body: csv(data) };
 }
 
-/** Attachment entries: one DAT per month of the period with withholding, plus the period CSV. */
+/**
+ * One month of the SAWT as an Excel list, a sheet like the one the BIR's Alphalist Data
+ * Entry program exports (its export steps; not yet compared with a real export).
+ */
+export function sawtSheet(ctx: WorksheetContext, form: SawtForm | SawtAnnualForm, mk: string, rows: SawtRow[]): BirSheet {
+  const f = filerOf(ctx);
+  const month = `${MONTH_NAMES[Number(mk.slice(5, 7)) - 1]} ${mk.slice(0, 4)}`;
+  return {
+    name: month,
+    title: [
+      `BIR FORM ${form}`,
+      "SUMMARY ALPHALIST OF WITHHOLDING TAXES (SAWT)",
+      `FOR THE MONTH OF ${month.toUpperCase().replace(" ", ", ")}`,
+      "", "",
+      `TIN : ${f.tin9}-0000`,
+      `PAYEE'S NAME: ${f.name.toUpperCase()}`,
+    ],
+    columns: [
+      ...ALPHALIST_PARTY_COLUMNS,
+      { heading: ["", "AMOUNT OF", "INCOME PAYMENT", "", "(6)"], total: true },
+      { heading: ["", "TAX RATE", "", "", "(7)"] },
+      { heading: ["", "AMOUNT OF", "TAX WITHHELD", "", "(8)"], total: true },
+    ],
+    rows: rows.map((r, i) => [
+      { number: i + 1 }, `${tinDashed(r.partyTin)}-${branchOfTin(r.partyTin)}`, r.partyName.toUpperCase(), "", r.atc, r.desc, { amount: r.base }, { rate: r.rate }, { amount: r.withheld },
+    ]),
+    style: "alphalist",
+  };
+}
+
+/** Attachment entries: one DAT per month of the period with withholding, the same months as sheets of one Excel file, plus the period CSV. */
 export function sawtAttachments(ctx: WorksheetContext, form: SawtForm, sawt: SawtResult, start: string, end: string) {
   if (!sawt.rows.length) return [];
   const out: { kind: string; label: string; build(): AttachmentFile }[] = [];
+  const sheets: (() => BirSheet)[] = [];
   for (const mk of monthsBetween(start, end)) {
     const mRows = sawt.rows
       .map((r) => ({ ...r, base: r.months[mk]?.base ?? 0, withheld: r.months[mk]?.withheld ?? 0 }))
@@ -220,8 +252,10 @@ export function sawtAttachments(ctx: WorksheetContext, form: SawtForm, sawt: Saw
     if (!mRows.length) continue;
     const name = `${MONTH_NAMES[Number(mk.slice(5, 7)) - 1]} ${mk.slice(0, 4)}`;
     out.push({ kind: `sawt_dat_${mk}`, label: `SAWT DAT — ${name}`, build: () => sawtDat(ctx, form, mk, mRows) });
+    sheets.push(() => sawtSheet(ctx, form, mk, mRows));
   }
-  out.push({ kind: "sawt_csv", label: "SAWT (Excel CSV)", build: () => sawtCsv(ctx, form, start, end, sawt.rows) });
+  if (sheets.length) out.push({ kind: "sawt_xlsx", label: "SAWT Excel", build: () => xlsxFile(`SAWT_${form}_${start.slice(0, 7)}_${end.slice(0, 7)}`, sheets.map((s) => s())) });
+  out.push({ kind: "sawt_csv", label: "SAWT (CSV)", build: () => sawtCsv(ctx, form, start, end, sawt.rows) });
   return out;
 }
 
@@ -237,6 +271,7 @@ export function sawtAnnualAttachments(ctx: WorksheetContext, form: SawtAnnualFor
   const name = `${MONTH_NAMES[Number(mk.slice(5, 7)) - 1]} ${mk.slice(0, 4)}`;
   return [
     { kind: `sawt_dat_${mk}`, label: `SAWT DAT — year ended ${name}`, build: () => sawtDat(ctx, form, mk, rows) },
-    { kind: "sawt_csv", label: "SAWT (Excel CSV)", build: () => sawtCsv(ctx, form, start, yearEnd, rows) },
+    { kind: "sawt_xlsx", label: "SAWT Excel", build: () => xlsxFile(`SAWT_${form}_${start.slice(0, 7)}_${mk}`, [sawtSheet(ctx, form, mk, rows)]) },
+    { kind: "sawt_csv", label: "SAWT (CSV)", build: () => sawtCsv(ctx, form, start, yearEnd, rows) },
   ];
 }

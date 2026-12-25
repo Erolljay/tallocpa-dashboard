@@ -110,7 +110,7 @@ describe("2550Q from the Books", () => {
   it("writes the SLS DAT per month in the existing layout", () => {
     const c = ctx("2550Q", "2026-01-01", "2026-03-31", docs, { vatCarryOver: null });
     const att = form2550Q.attachments!(c, form2550Q.compute(c));
-    expect(att.map((a) => a.kind)).toEqual(["sls_dat_2026-01", "sls_dat_2026-02", "sls_csv", "slp_dat_2026-01", "slp_dat_2026-03", "slp_csv", "sawt_dat_2026-02", "sawt_csv"]);
+    expect(att.map((a) => a.kind)).toEqual(["sls_dat_2026-01", "sls_dat_2026-02", "sls_xlsx", "sls_csv", "slp_dat_2026-01", "slp_dat_2026-03", "slp_xlsx", "slp_csv", "sawt_dat_2026-02", "sawt_xlsx", "sawt_csv"]);
     const jan = att[0].build();
     expect(jan.fileName).toBe("123456789S012026.DAT");
     expect(jan.body).toBe(

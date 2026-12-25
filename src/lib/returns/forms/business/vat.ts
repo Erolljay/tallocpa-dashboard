@@ -10,6 +10,7 @@
  * a WV ATC.
  */
 import type { AttachmentFile, Centavos, FormModule, ManualInput, SourceDocument, WorksheetContext, WorksheetResult } from "../../types";
+import { amounts, xlsxFile, type BirColumn, type BirSheet } from "../../bir-sheets";
 import { vatRate } from "../../rates";
 import { purchaseCategoryAmounts, type CategoryAmounts } from "../../source";
 import { buildSawt, sawtAttachments, sawtSchedule } from "./sawt";
@@ -419,11 +420,54 @@ export function slDat(ctx: WorksheetContext, type: "sls" | "slp", mk: string, ro
   return { fileName: `${f.tin9}${type === "sls" ? "S" : "P"}${mk.slice(5, 7)}${mk.slice(0, 4)}.DAT`, contentType: "text/plain", body: crlf(lines) };
 }
 
+const ownerNameOf = (f: ReturnType<typeof filerOf>) =>
+  f.isIndividual && f.lastName ? [f.lastName, [f.firstName, f.middleName].filter(Boolean).join(" ")].filter(Boolean).join(", ") : f.name;
+
+/** Columns F on of the SLS and SLP lists, in the order of `slAmounts`. */
+const SL_AMOUNTS = {
+  sls: ["GROSS SALES", "EXEMPT SALES", "ZERO RATED SALES", "TAXABLE SALES", "OUTPUT TAX", "GROSS TAXABLE SALES"],
+  slp: ["GROSS PURCHASE", "EXEMPT PURCHASE", "ZERO-RATED PURCHASE", "TAXABLE PURCHASE", "PURCHASE OF SERVICES", "PURCHASE OF CAPITAL GOODS", "PURCHASE OF GOODS OTHER THAN CAPITAL GOODS", "INPUT TAX", "GROSS TAXABLE PURCHASE"],
+};
+
+function slAmounts(r: SlsRow | SlpRow): Centavos[] {
+  if ("taxable" in r) return [r.exempt + r.zeroRated + r.taxable, r.exempt, r.zeroRated, r.taxable, r.vat, r.taxable + r.vat];
+  const taxable = r.services + r.capGoods + r.otherGoods;
+  return [r.exempt + r.zeroRated + taxable, r.exempt, r.zeroRated, taxable, r.services, r.capGoods, r.otherGoods, r.vat, taxable + r.vat];
+}
+
+/** The SLS or SLP as an Excel list that looks like RELIEF's own export; a walk-in keeps a blank TIN. */
+export function slSheet(ctx: WorksheetContext, type: "sls" | "slp", rows: (SlsRow | SlpRow)[]): BirSheet {
+  const f = filerOf(ctx);
+  const party = type === "sls" ? "CUSTOMER" : "SUPPLIER";
+  const text: BirColumn[] = [
+    { heading: ["", "TAXABLE", "MONTH", "", "(1)"] },
+    { heading: ["", "TAXPAYER", "IDENTIFICATION", "NUMBER", "(2)"] },
+    { heading: ["", "REGISTERED NAME", "", "", "(3)"], wide: true },
+    { heading: ["", `NAME OF ${party}`, "(Last Name, First Name, Middle Name)", "", "(4)"], wide: true },
+    { heading: ["", `${party}'S ADDRESS`, "", "", "(5)"], wide: true },
+  ];
+  return {
+    name: type.toUpperCase(),
+    title: [
+      type === "sls" ? "SALES TRANSACTION" : "PURCHASE TRANSACTION",
+      "RECONCILIATION OF LISTING FOR ENFORCEMENT",
+      "", "", "",
+      `TIN : ${f.tin9}`,
+      `OWNER'S NAME: ${ownerNameOf(f).toUpperCase()}`,
+      `OWNER'S TRADE NAME : ${f.name.toUpperCase()}`,
+      `OWNER'S ADDRESS: ${f.address.toUpperCase()}`,
+    ],
+    columns: [...text, ...SL_AMOUNTS[type].map((h, i): BirColumn => ({ heading: ["", "AMOUNT OF", h, "", `(${i + 6})`], total: true }))],
+    rows: rows.map((r) => [{ date: r.date }, r.tin ? tinDashed(r.tin) : "", r.name.toUpperCase(), "", r.address.toUpperCase(), ...amounts(...slAmounts(r))]),
+    style: "relief",
+  };
+}
+
 /** The Excel layout of the SLS or SLP ("Reconciliation of Listing for Enforcement"), as CSV. */
 export function slCsv(ctx: WorksheetContext, type: "sls" | "slp", rows: (SlsRow | SlpRow)[]): AttachmentFile {
   const f = filerOf(ctx);
   const isSLS = type === "sls";
-  const ownerName = f.isIndividual && f.lastName ? [f.lastName, [f.firstName, f.middleName].filter(Boolean).join(" ")].filter(Boolean).join(", ") : f.name;
+  const ownerName = ownerNameOf(f);
   const data: (string | number | null)[][] = [
     [isSLS ? "SALES TRANSACTION" : "PURCHASE TRANSACTION"],
     ["RECONCILIATION OF LISTING FOR ENFORCEMENT"],
@@ -442,7 +486,7 @@ export function slCsv(ctx: WorksheetContext, type: "sls" | "slp", rows: (SlsRow 
     data.push(["", "NUMBER", "", "", "", "", "", "", "", "", ""]);
     data.push(["(1)", "(2)", "(3)", "(4)", "(5)", "(6)", "(7)", "(8)", "(9)", "(10)", "(11)"]);
     for (const r of rows as SlsRow[]) {
-      const vals = [r.exempt + r.zeroRated + r.taxable, r.exempt, r.zeroRated, r.taxable, r.vat, r.taxable + r.vat];
+      const vals = slAmounts(r);
       add(vals);
       data.push([datDate(r.date), r.tin ? tinDashed(r.tin) : "", r.name.toUpperCase(), "", r.address.toUpperCase(), ...vals.map(plain)]);
     }
@@ -453,8 +497,7 @@ export function slCsv(ctx: WorksheetContext, type: "sls" | "slp", rows: (SlsRow 
     data.push(["", "NUMBER", "", "", "", "", "", "", "", "", "", "", "", ""]);
     data.push(["(1)", "(2)", "(3)", "(4)", "(5)", "(6)", "(7)", "(8)", "(9)", "(10)", "(11)", "(12)", "(13)", "(14)"]);
     for (const r of rows as SlpRow[]) {
-      const taxable = r.services + r.capGoods + r.otherGoods;
-      const vals = [r.exempt + r.zeroRated + taxable, r.exempt, r.zeroRated, taxable, r.services, r.capGoods, r.otherGoods, r.vat, taxable + r.vat];
+      const vals = slAmounts(r);
       add(vals);
       data.push([datDate(r.date), tinDashed(r.tin), r.name.toUpperCase(), "", r.address.toUpperCase(), ...vals.map(plain)]);
     }
@@ -475,7 +518,8 @@ function slAttachments(ctx: WorksheetContext, type: "sls" | "slp", rows: (SlsRow
       label: `${label} DAT — ${MONTH_NAMES[Number(mk.slice(5, 7)) - 1]} ${mk.slice(0, 4)}`,
       build: () => slDat(ctx, type, mk, rows.filter((r) => r.monthKey === mk)),
     })),
-    { kind: `${type}_csv`, label: `${label} (Excel CSV)`, build: () => slCsv(ctx, type, rows) },
+    { kind: `${type}_xlsx`, label: `${label} Excel`, build: () => xlsxFile(`${label}_${ctx.filing.periodStart.slice(0, 7)}_${ctx.filing.periodEnd.slice(0, 7)}`, [slSheet(ctx, type, rows)]) },
+    { kind: `${type}_csv`, label: `${label} (CSV)`, build: () => slCsv(ctx, type, rows) },
   ];
 }
 

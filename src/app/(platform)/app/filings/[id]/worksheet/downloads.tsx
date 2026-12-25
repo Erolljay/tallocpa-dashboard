@@ -45,6 +45,12 @@ export function WorksheetDownloads({ filingId, ebir, dats, blocked }: { filingId
                   ))}
                 </ul>
                 <p className="text-text-secondary">Run each DAT file through the BIR&rsquo;s validation module before sending it. Their layout was compared with accepted files, but these have not been through the module yet.</p>
+                {dats.some((d) => d.kind.endsWith("_xlsx")) && (
+                  <p className="text-text-secondary">
+                    The Excel files hold the same rows, laid out like the BIR&rsquo;s own exports.
+                    {dats.some((d) => d.kind === "sawt_xlsx") && " The SAWT one has not been compared with a real export yet."}
+                  </p>
+                )}
               </div>
             )}
           </div>

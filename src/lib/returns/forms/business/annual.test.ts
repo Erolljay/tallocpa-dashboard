@@ -107,7 +107,8 @@ describe("1702-RT SAWT DAT", () => {
     const att = form1702RT.attachments!(ctx, form1702RT.compute(ctx));
     expect(att.map((a) => [a.kind, a.label])).toEqual([
       ["sawt_dat_2026-12", "SAWT DAT — year ended December 2026"],
-      ["sawt_csv", "SAWT (Excel CSV)"],
+      ["sawt_xlsx", "SAWT Excel"],
+      ["sawt_csv", "SAWT (CSV)"],
     ]);
     const dat = att[0].build();
     expect(dat.fileName).toBe("000123456000012" + "20261702.DAT");
@@ -117,7 +118,7 @@ describe("1702-RT SAWT DAT", () => {
         'DSAWT,D1702,2,555555555,0000,"TOP WA",,,,12/2026,,WC158,1.00,300000.00,3000.00\r\n' +
         "CSAWT,C1702,000123456,0000,12/2026,350000.00,4000.00\r\n",
     );
-    expect(att[1].build().body).toContain("FOR THE PERIOD JANUARY 2026 TO DECEMBER 2026");
+    expect(att[2].build().body).toContain("FOR THE PERIOD JANUARY 2026 TO DECEMBER 2026");
   });
 
   it("fiscal year: the return period is the fiscal year-end month", () => {
@@ -183,7 +184,7 @@ describe("1701 / 1701A", () => {
         documents: [cert2307({ month: "2026-11", atc: "WI010", total: 20_000, withholding: 1_000, partyName: "Client B, Inc.", partyTin: "333-444-555-00000" })],
       });
       const att = form1701.attachments!(ctx, form1701.compute(ctx));
-      expect(att.map((a) => a.kind)).toEqual(["sawt_dat_2026-12", "sawt_csv"]);
+      expect(att.map((a) => a.kind)).toEqual(["sawt_dat_2026-12", "sawt_xlsx", "sawt_csv"]);
       const dat = att[0].build();
       expect(dat.fileName).toBe("123456789000012" + "20261701.DAT");
       expect(dat.body).toBe(
