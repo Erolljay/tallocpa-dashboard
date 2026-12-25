@@ -73,7 +73,7 @@ describe("the SAWT Excel list", () => {
     const csv = f.sawt_csv.body.split("\r\n").find((l) => l.startsWith("Grand Total :"))!.split(",");
     expect(sheets.map(totals).reduce(add)).toEqual([centavos(csv[6]), centavos(csv[8])]);
     expect(sheets[0].title[1]).toBe("SUMMARY ALPHALIST OF WITHHOLDING TAXES (SAWT)");
-    expect(sheets[0].rows[0]).toEqual([{ number: 1 }, "555-666-777-0000", "CITY AGENCY", "", "WV010", expect.any(String), { amount: 2_000_000 }, { rate: 5 }, { amount: 100_000 }]);
+    expect(sheets[0].rows[0]).toEqual([{ number: 1 }, "555-666-777-0000", "CITY AGENCY", "", "WV010", "VAT withholding on purchase of goods (government)", { amount: 2_000_000 }, { rate: 5 }, { amount: 100_000 }]);
   });
 });
 
