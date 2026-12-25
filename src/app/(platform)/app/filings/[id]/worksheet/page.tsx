@@ -5,13 +5,16 @@ import { Badge, Card, Notice, PageHeader, Skeleton } from "@/components/ui";
 import { requireStaff } from "@/lib/auth";
 import { DOC_TYPES, showMonth, type DocType } from "@/lib/documents/labels";
 import { filingStatusLabel, filingStatusTone } from "@/lib/filings/labels";
+import { manilaToday } from "@/lib/filings/run";
 import type { FilingStatus } from "@/lib/filings/sign-off";
+import { ebirFile } from "@/lib/ebirforms/returns";
 import { LOCKED_STATUSES, loadWorksheet } from "@/lib/returns/load";
 import { booksCover } from "@/lib/returns/forms/business/income";
 import { formatAmount, formatPeso } from "@/lib/returns/money";
 import { flattenFigures } from "@/lib/returns/source";
 import type { WorksheetLine, WorksheetResult, WorksheetSchedule } from "@/lib/returns/types";
 import { supabaseServer } from "@/lib/supabase/server";
+import { WorksheetDownloads } from "./downloads";
 import { FollowUpForm, WorksheetInputsForm } from "./forms";
 
 export default function WorksheetPage(props: PageProps<"/app/filings/[id]/worksheet">) {
@@ -177,6 +180,8 @@ async function Worksheet({ params }: { params: PageProps<"/app/filings/[id]/work
   const stale = !locked && saved?.result != null && !sameFigures(flattenFigures(saved.result), flattenFigures(live));
   const used = new Set(shown.documentIds);
   const attachments = form.attachments?.(ctx, shown) ?? [];
+  // Here for its name and notes; the download fills in the firm's contact details.
+  const ebir = ebirFile(ctx, shown, { phone: null, email: null }, manilaToday());
   const fromBooks = ctx.source === "books" || (!!form.usesLedger && booksCover(ctx));
   // Decision 12: CWT claimed without the customer's 2307 yet, to follow up.
   // An invoice with several ATCs comes as one row per ATC: shown once, its ATCs and income tax withheld together.
@@ -192,6 +197,7 @@ async function Worksheet({ params }: { params: PageProps<"/app/filings/[id]/work
   return (
     <>
       {header}
+      <WorksheetDownloads filingId={filing.id} ebir={ebir} blocked={shown.errors.length > 0} />
       {/* data-wide: the worksheet takes the full width of the browser (as the Books and the Approved table do), so its schedules grow when the sidebar collapses. */}
       <div data-wide className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem] 2xl:grid-cols-[minmax(0,1fr)_26rem]">
         <div className="min-w-0 space-y-6">
