@@ -51,7 +51,7 @@ The DBCC also reviews the suspension within 15 days of the order and every month
 
 ## What we suggest
 
-If your business uses a lot of LPG, keep your supplier invoices from before and after the suspension so you can see how much of the savings actually reached you. Plan your costs for the regular rates coming back around the end of March 2027, or sooner if crude prices fall.
+If your business uses a lot of LPG, keep your supplier invoices from before and after the suspension so you can see how much of the savings actually reached you. Plan your costs for the regular rates coming back in late March 2027, or sooner if crude prices fall.
 
 If you sell or store LPG or kerosene and aren't sure what you need to file, message us and we'll go through it with you.
 
