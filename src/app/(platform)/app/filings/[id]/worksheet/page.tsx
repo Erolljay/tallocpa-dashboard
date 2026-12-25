@@ -8,6 +8,7 @@ import { filingStatusLabel, filingStatusTone } from "@/lib/filings/labels";
 import { manilaToday } from "@/lib/filings/run";
 import type { FilingStatus } from "@/lib/filings/sign-off";
 import { ebirFile } from "@/lib/ebirforms/returns";
+import { topDatFiles } from "@/lib/returns/dat-files";
 import { LOCKED_STATUSES, loadWorksheet } from "@/lib/returns/load";
 import { booksCover } from "@/lib/returns/forms/business/income";
 import { formatAmount, formatPeso } from "@/lib/returns/money";
@@ -197,7 +198,7 @@ async function Worksheet({ params }: { params: PageProps<"/app/filings/[id]/work
   return (
     <>
       {header}
-      <WorksheetDownloads filingId={filing.id} ebir={ebir} blocked={shown.errors.length > 0} />
+      <WorksheetDownloads filingId={filing.id} ebir={ebir} dats={topDatFiles(attachments).map(({ kind, label }) => ({ kind, label }))} blocked={shown.errors.length > 0} />
       {/* data-wide: the worksheet takes the full width of the browser (as the Books and the Approved table do), so its schedules grow when the sidebar collapses. */}
       <div data-wide className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem] 2xl:grid-cols-[minmax(0,1fr)_26rem]">
         <div className="min-w-0 space-y-6">
