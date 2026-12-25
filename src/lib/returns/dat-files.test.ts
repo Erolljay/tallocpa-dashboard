@@ -3,6 +3,7 @@ import { topDatFiles } from "./dat-files";
 import { cert2307, ctxFor, doc, purchase, sale } from "./forms/business/testing";
 import { form2550Q } from "./forms/business/vat";
 import { form1601EQ } from "./forms/withholding/form-1601eq";
+import { form1604E } from "./forms/withholding/form-1604e";
 
 const Q1 = { periodStart: "2026-01-01", periodEnd: "2026-03-31" };
 
@@ -20,10 +21,14 @@ describe("DAT files at the top of a worksheet", () => {
     expect(topDatFiles(all).map((a) => a.kind)).toEqual(["sls_dat_2026-01", "slp_dat_2026-02", "sawt_dat_2026-03"]);
   });
 
-  it("leave the QAP under Attachments for now", () => {
+  it("are the QAP of each month on the 1601-EQ", () => {
     const ctx = ctxFor({ form: "1601-EQ", ...Q1, documents: [doc("bir_2307_issued", { month: "2026-01", partyName: "Lessor", partyTin: "333-444-555-00000", atc: "WC100", total: 1_000, withholding: 50 })] });
     const all = form1601EQ.attachments!(ctx, form1601EQ.compute(ctx));
-    expect(all.length).toBeGreaterThan(0);
-    expect(topDatFiles(all)).toEqual([]);
+    expect(topDatFiles(all).map((a) => a.kind)).toEqual(["qap_dat_2026-01"]);
+  });
+
+  it("are the yearly alphalist of the 1604-E, not its CSV", () => {
+    const ctx = ctxFor({ form: "1604-E", periodStart: "2026-01-01", periodEnd: "2026-12-31", documents: [doc("bir_2307_issued", { month: "2026-01", partyName: "Lessor", partyTin: "333-444-555-00000", atc: "WC100", total: 1_000, withholding: 50 })] });
+    expect(topDatFiles(form1604E.attachments!(ctx, form1604E.compute(ctx))).map((a) => a.kind)).toEqual(["alphalist_dat"]);
   });
 });

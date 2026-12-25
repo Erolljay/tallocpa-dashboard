@@ -5,6 +5,7 @@
  * (company) name; an individual has last / first / middle name columns and an
  * empty registered-name column.
  */
+import { plainLetters } from "./plain-letters";
 import { partyKeyOf } from "./tin";
 
 export const PARTY_KINDS = { non_individual: "Non-individual", individual: "Individual" } as const;
@@ -58,7 +59,7 @@ export const partyTinLabel = (p: Pick<Party, "tin" | "branch_code">) => partyKey
 export const fullAddress = (p: Pick<Party, "registered_address" | "zip_code">) => [p.registered_address, p.zip_code].filter(Boolean).join(" ");
 
 /** BIR's Validation Module rejects other characters in names and addresses (taxify `stripSpecial`). */
-export const stripSpecial = (v: string | null | undefined) => (v ?? "").replace(/[^A-Za-z0-9\s.\-/]/g, "");
+export const stripSpecial = (v: string | null | undefined) => plainLetters(v).replace(/[^A-Za-z0-9\s.\-/]/g, "");
 
 /**
  * The two name columns of the SLS / SLP / QAP / SAWT listings (Excel):

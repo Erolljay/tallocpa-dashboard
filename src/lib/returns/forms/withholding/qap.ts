@@ -3,10 +3,9 @@
  * (RMC No. 15-2025, Annex A). Ported from taxify.ph reports/qap-report.js:
  *   - rows: one per payee per ATC, with the three months of the quarter
  *     (`buildQAPRows`), sorted by payee name then ATC;
- *   - DAT: `exportQAPDat` (Header HQAP / Details D1 / Control C1, CRLF lines);
+ *   - DAT: header HQAP, details D1, control C1, CRLF lines, one file per month (see
+ *     qapDat; taxify wrote the three months side by side in one file);
  *   - Excel: `exportQAPExcel` Sheet1, written as CSV (Excel opens it).
- * Field order, quoting, padding and defaults are kept exactly as taxify writes
- * them, since that output has been accepted by the BIR validation module.
  *
  * What this OS does not capture (taxify read it from Manager's supplier card):
  *   - the payee's branch code: taken from the TIN's digits after the 9th
@@ -18,6 +17,7 @@
  *     before the comma, the rest as first name); otherwise the name goes in
  *     the registered-name column.
  */
+import { plainLetters } from "@/lib/parties/plain-letters";
 import { branchOfTin, payeeKeyOf, tin9, tinHasBranch } from "@/lib/parties/tin";
 import { lookupAtc } from "../../atc";
 import { toDecimalString } from "../../money";
@@ -111,6 +111,9 @@ export function quarterMonths(quarterStart: string): string[] {
   });
 }
 
+/** "2026-03-01" → "March 2026". */
+const monthLabel = (iso: string) => `${MONTH_NAMES[Number(iso.slice(5, 7)) - 1].charAt(0)}${MONTH_NAMES[Number(iso.slice(5, 7)) - 1].slice(1).toLowerCase()} ${iso.slice(0, 4)}`;
+
 /** "2026-03-01" → "03/2026". */
 const mmYYYY = (iso: string) => `${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
 
@@ -119,7 +122,7 @@ export { tin9 };
 
 /** taxify stripSpecial: the validation module rejects names with commas and most symbols. */
 export function stripSpecial(v: string | null | undefined): string {
-  return (v ?? "").replace(/[^A-Za-z0-9\s.\-/]/g, "");
+  return plainLetters(v).replace(/[^A-Za-z0-9\s.\-/]/g, "");
 }
 
 /** taxify qd: D1 detail rows leave blank fields empty (no quotes); only quote when present. */
@@ -146,44 +149,52 @@ export function qapWarnings(rows: QapRow[]): string[] {
   return out;
 }
 
-/** taxify exportQAPDat: the QAP DAT file for the quarter starting `quarterStart`. */
-export function qapDat(rows: QapRow[], agent: QapAgent, quarterStart: string): AttachmentFile {
+/**
+ * The QAP DAT file of one month (first day of it), in the layout of the files the BIR's
+ * validation module accepted for the firm's clients in 2025 and 2026: a file per month, not
+ * per quarter, with 14 fields to a payee and ATC. Null when nothing was paid that month.
+ */
+export function qapDat(rows: QapRow[], agent: QapAgent, quarterStart: string, month: string): AttachmentFile | null {
+  const idx = quarterMonths(quarterStart).indexOf(month);
+  const paid = rows.filter((r) => r.months[idx].base !== 0 || r.months[idx].withheld !== 0);
+  if (!paid.length) return null;
   const ourTin = tin9(agent.tin);
+  const ourBranch = branchOfTin(agent.tin);
   const rdo = (agent.rdoCode ?? "").padStart(3, "0").substring(0, 3);
-  const monthsInQ = quarterMonths(quarterStart).map(mmYYYY);
-  const agentName = stripSpecial(agent.name).toUpperCase();
-
-  const lines: string[] = [];
-  lines.push(["HQAP", `H${FORM_TYPE}`, ourTin, "0000", `"${agentName}"`, monthsInQ[0], rdo].join(","));
-
+  const period = mmYYYY(month);
+  const lines: string[] = [["HQAP", `H${FORM_TYPE}`, ourTin, ourBranch, `"${stripSpecial(agent.name).toUpperCase()}"`, period, rdo].join(",")];
   let totBase = 0;
   let totEwt = 0;
-  rows.forEach((r, i) => {
-    totBase += r.base;
-    totEwt += r.withheld;
-    const corpName = stripSpecial(r.individual ? "" : r.name).toUpperCase();
-    const ln = stripSpecial(r.individual?.lastName).toUpperCase();
-    const fn = stripSpecial(r.individual?.firstName).toUpperCase();
-    const mn = stripSpecial(r.individual?.middleName).toUpperCase();
-    const m = r.months;
+  paid.forEach((r, i) => {
+    const { base, withheld } = r.months[idx];
+    totBase += base;
+    totEwt += withheld;
     lines.push(
       [
         "D1", FORM_TYPE, i + 1, tin9(r.tin), r.branchCode,
-        qd(corpName), qd(ln), qd(fn), qd(mn),
-        monthsInQ[0], r.atc, r.rate.toFixed(2), toDecimalString(m[0].base), toDecimalString(m[0].withheld),
-        monthsInQ[1], toDecimalString(m[1].base), toDecimalString(m[1].withheld),
-        monthsInQ[2], toDecimalString(m[2].base), toDecimalString(m[2].withheld),
+        qd(stripSpecial(r.individual ? "" : r.name).toUpperCase()),
+        qd(stripSpecial(r.individual?.lastName).toUpperCase()),
+        qd(stripSpecial(r.individual?.firstName).toUpperCase()),
+        qd(stripSpecial(r.individual?.middleName).toUpperCase()),
+        period, r.atc, r.rate.toFixed(2), toDecimalString(base), toDecimalString(withheld),
       ].join(","),
     );
   });
-  lines.push(["C1", FORM_TYPE, ourTin, "0000", monthsInQ[2], toDecimalString(totBase), toDecimalString(totEwt)].join(","));
-
-  const qEnd = quarterMonths(quarterStart)[2];
+  lines.push(["C1", FORM_TYPE, ourTin, ourBranch, period, toDecimalString(totBase), toDecimalString(totEwt)].join(","));
   return {
-    fileName: `${ourTin}0000${qEnd.slice(5, 7)}${qEnd.slice(0, 4)}${FORM_TYPE}.DAT`,
+    fileName: `${ourTin}${ourBranch}${month.slice(5, 7)}${month.slice(0, 4)}${FORM_TYPE}.DAT`,
     contentType: "text/plain; charset=utf-8",
     body: lines.join("\r\n") + "\r\n",
   };
+}
+
+/** The quarter's QAP DAT files, one per month with payees. */
+export function qapDatFiles(rows: QapRow[], agent: QapAgent, quarterStart: string) {
+  return quarterMonths(quarterStart).flatMap((month) =>
+    qapDat(rows, agent, quarterStart, month)
+      ? [{ kind: `qap_dat_${month.slice(0, 7)}`, label: `QAP DAT — ${monthLabel(month)}`, build: () => qapDat(rows, agent, quarterStart, month)! }]
+      : [],
+  );
 }
 
 /** One CSV cell: numbers as is, text quoted when it has a comma, quote or line break. */

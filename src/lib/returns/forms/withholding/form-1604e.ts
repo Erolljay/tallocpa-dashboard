@@ -11,12 +11,13 @@
  *             total remitted, and the filing and payment references;
  *   Schedule  the annual alphalist of payees: payee × ATC for the whole year.
  *
- * The DAT for eSubmission follows the Alphalist Data Entry layout of the 1604-C DAT
- * (src/lib/payroll/alphalist.ts): header H1604E, one D3 line per payee and ATC, control
- * C3, file <TIN9><branch4>1231<year>1604E.DAT. Field order within D3 follows the QAP's
- * D1 (ATC, rate, income payment, tax withheld). It has not yet been run through the BIR
- * validation module: the worksheet says so until the Owner confirms a file was accepted.
+ * The DAT for eSubmission has the layout of a file the BIR's validation module accepted
+ * (compared 25 December 2026): header H1604E with N,0 before the RDO, one D3 line per payee
+ * and ATC ending in income payment, rate, tax withheld, and control C3 with the tax withheld
+ * only; file <TIN9><branch4>1231<year>1604E.DAT. The worksheet keeps saying to validate it
+ * until the Owner confirms one of its own files was accepted.
  */
+import { branchOfTin } from "@/lib/parties/tin";
 import { backgroundLines } from "../../inputs";
 import { formatAmount, toDecimalString } from "../../money";
 import type { AttachmentFile, Centavos, FormModule, WorksheetContext, WorksheetLine, WorksheetResult } from "../../types";
@@ -52,14 +53,12 @@ const qd = (v: string) => (v ? `"${v}"` : "");
 /** The 1604-E alphalist DAT for the calendar year `year`. */
 export function form1604eDat(rows: AnnualPayeeRow[], agent: QapAgent, year: number): AttachmentFile {
   const ourTin = tin9(agent.tin);
-  const branch = "0000";
+  const branch = branchOfTin(agent.tin);
   const asOf = `12/31/${year}`;
   const rdo = (agent.rdoCode ?? "").padStart(3, "0").substring(0, 3);
-  const lines: string[] = [["H1604E", ourTin, branch, asOf, rdo].join(",")];
-  let totBase = 0;
+  const lines: string[] = [["H1604E", ourTin, branch, asOf, "N", 0, rdo].join(",")];
   let totWithheld = 0;
   rows.forEach((r, i) => {
-    totBase += r.base;
     totWithheld += r.withheld;
     lines.push(
       [
@@ -68,11 +67,11 @@ export function form1604eDat(rows: AnnualPayeeRow[], agent: QapAgent, year: numb
         qd(stripSpecial(r.individual?.lastName).toUpperCase()),
         qd(stripSpecial(r.individual?.firstName).toUpperCase()),
         qd(stripSpecial(r.individual?.middleName).toUpperCase()),
-        r.atc, r.rate.toFixed(2), toDecimalString(r.base), toDecimalString(r.withheld),
+        r.atc, toDecimalString(r.base), r.rate.toFixed(2), toDecimalString(r.withheld),
       ].join(","),
     );
   });
-  lines.push(["C3", "1604E", ourTin, branch, asOf, toDecimalString(totBase), toDecimalString(totWithheld)].join(","));
+  lines.push(["C3", "1604E", ourTin, branch, asOf, toDecimalString(totWithheld)].join(","));
   return {
     fileName: `${ourTin}${branch}1231${year}1604E.DAT`,
     contentType: "text/plain; charset=utf-8",
@@ -222,7 +221,7 @@ export const form1604E: FormModule = {
     const agent = qapAgent(ctx);
     const year = yearOf(ctx);
     return [
-      { kind: "alphalist-dat", label: "1604-E alphalist · DAT file for eSubmission", build: () => form1604eDat(rows, agent, year) },
+      { kind: "alphalist_dat", label: "1604-E alphalist DAT", build: () => form1604eDat(rows, agent, year) },
       { kind: "alphalist-csv", label: "1604-E alphalist · spreadsheet (CSV)", build: () => form1604eCsv(rows, agent, year) },
     ];
   },

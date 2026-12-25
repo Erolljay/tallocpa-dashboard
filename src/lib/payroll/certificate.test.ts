@@ -192,8 +192,9 @@ describe("BIR 2316 — employee with a previous employer in the year", () => {
     expect([c.c15a, c.c15b]).toEqual([P(8000), P(18000)]);
     expect(c.c17a - c.c17b).toBe(a["24"] - P(26000));
     const dat = alphalistDat(list, { tin: employer.tin, name: employer.name }, 2025).body.split("\r\n");
-    expect(dat[1].split(",").slice(12, 23)).toEqual(["230000.00", "30000.00", "0.00", "0.00", "0.00", "0.00", "30000.00", "0.00", "0.00", "200000.00", "200000.00"]);
-    expect(dat[2].split(",").slice(5, 16)).toEqual(["230000.00", "30000.00", "0.00", "0.00", "0.00", "0.00", "30000.00", "0.00", "0.00", "200000.00", "200000.00"]);
+    const previous = ["230000.00", "0.00", "0.00", "0.00", "0.00", "30000.00", "30000.00", "0.00", "0.00", "200000.00", "200000.00"];
+    expect(dat[1].split(",").slice(12, 23)).toEqual(previous);
+    expect(dat[2].split(",").slice(5, 16)).toEqual(previous);
   });
 });
 
