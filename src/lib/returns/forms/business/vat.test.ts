@@ -148,8 +148,28 @@ describe("2550Q", () => {
     // Both walk-in sales are one SLS line for January.
     const sls = form2550Q.attachments!(ctx, r).find((a) => /^sls.*dat/i.test(a.kind))!.build().body.split("\r\n").filter((l) => l.startsWith("D,S"));
     expect(sls).toHaveLength(1);
-    expect(sls[0]).toContain('"VARIOUS CUSTOMERS"');
+    // With a blank TIN: the BIR's validation module refuses one of zeros.
+    expect(sls[0].startsWith('D,S,"","VARIOUS CUSTOMERS",')).toBe(true);
     expect(sls[0]).toContain("15000.00,1800.00");
+  });
+
+  it("never writes a TIN of zeros on the SLS: a customer typed with one is a walk-in, and other customers keep theirs", () => {
+    const ctx = ctxFor({
+      form: "2550Q", periodStart: "2026-01-01", periodEnd: "2026-03-31", client: { vatRegistered: true },
+      documents: [
+        sale({ month: "2026-01", number: "S-1", total: 11_200, partyName: "Walk-in" }),
+        sale({ month: "2026-01", number: "S-2", total: 5_600, partyName: "Counter", partyTin: "000-000-000-00000" }),
+        sale({ month: "2026-01", number: "S-3", total: 1_120, partyName: "Sample Buyer", partyTin: "222-333-444-00000" }),
+      ],
+    });
+    const files = form2550Q.attachments!(ctx, form2550Q.compute(ctx));
+    const body = (kind: string) => files.find((a) => a.kind === kind)!.build().body.split("\r\n");
+    const dat = body("sls_dat_2026-01").filter((l) => l.startsWith("D,S"));
+    expect(dat.map((l) => l.split(",").slice(2, 4))).toEqual([['"222333444"', '"SAMPLE BUYER"'], ['""', '"VARIOUS CUSTOMERS"']]);
+    expect(dat[1]).toContain("15000.00,1800.00");
+    const csv = body("sls_csv").join("\n");
+    expect(csv).toContain("222-333-444");
+    expect(csv).not.toContain("000-000-000");
   });
 
   it("leaves purchases with no supplier TIN and no VAT off the SLP and 48A/49A, with a warning", () => {

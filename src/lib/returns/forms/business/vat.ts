@@ -100,7 +100,7 @@ function groupByPartyMonth(splits: Split[], various = false) {
     if (s.vatable + s.exempt + s.zeroRated === 0) continue;
     const mk = monthKeyOf(s.doc);
     const tin = tinDigits(s.doc.partyTin).substring(0, 9);
-    const walkIn = various && tin.length < 9;
+    const walkIn = various && (tin.length < 9 || tin === "000000000");
     const key = walkIn ? `various|${mk}` : `${tin || "n:" + (s.doc.partyName ?? "").trim().toUpperCase()}|${mk}`;
     const doc = walkIn ? { ...s.doc, partyName: VARIOUS_CUSTOMERS, partyTin: null, partyAddress: null } : s.doc;
     const g = groups.get(key) ?? { monthKey: mk, doc, vatable: 0, vat: 0, exempt: 0, zeroRated: 0, txnCount: 0, cap: 0, svc: 0 };
@@ -395,7 +395,8 @@ export function slDat(ctx: WorksheetContext, type: "sls" | "slp", mk: string, ro
   const addr2 = f.zip;
   const dateStr = datDate(monthEnd(mk));
   const lines: string[] = [];
-  const party = (r: SlsRow | SlpRow) => [`"${tin9(r.tin)}"`, qd(stripSpecial(r.name).toUpperCase()), "", "", "", qd(stripSpecial(withoutZip(r.address, r.zip)).toUpperCase()), qd(r.zip)];
+  // The walk-in line of the SLS carries no TIN: the BIR's validation module refuses one of zeros (Owner, 25 December 2026).
+  const party = (r: SlsRow | SlpRow) => [type === "sls" && !r.tin ? '""' : `"${tin9(r.tin)}"`, qd(stripSpecial(r.name).toUpperCase()), "", "", "", qd(stripSpecial(withoutZip(r.address, r.zip)).toUpperCase()), qd(r.zip)];
   if (type === "sls") {
     const rs = rows as SlsRow[];
     lines.push(
@@ -443,7 +444,7 @@ export function slCsv(ctx: WorksheetContext, type: "sls" | "slp", rows: (SlsRow 
     for (const r of rows as SlsRow[]) {
       const vals = [r.exempt + r.zeroRated + r.taxable, r.exempt, r.zeroRated, r.taxable, r.vat, r.taxable + r.vat];
       add(vals);
-      data.push([datDate(r.date), tinDashed(r.tin), r.name.toUpperCase(), "", r.address.toUpperCase(), ...vals.map(plain)]);
+      data.push([datDate(r.date), r.tin ? tinDashed(r.tin) : "", r.name.toUpperCase(), "", r.address.toUpperCase(), ...vals.map(plain)]);
     }
     data.push(["", "", "", "", "Grand Total :", ...tot.slice(0, 6).map(plain)]);
   } else {

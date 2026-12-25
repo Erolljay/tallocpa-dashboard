@@ -1,0 +1,29 @@
+import { describe, expect, it } from "vitest";
+import { topDatFiles } from "./dat-files";
+import { cert2307, ctxFor, doc, purchase, sale } from "./forms/business/testing";
+import { form2550Q } from "./forms/business/vat";
+import { form1601EQ } from "./forms/withholding/form-1601eq";
+
+const Q1 = { periodStart: "2026-01-01", periodEnd: "2026-03-31" };
+
+describe("DAT files at the top of a worksheet", () => {
+  it("are the monthly SLS, SLP and SAWT, not the CSVs", () => {
+    const ctx = ctxFor({
+      form: "2550Q", ...Q1, client: { vatRegistered: true },
+      documents: [
+        sale({ month: "2026-01", partyName: "Walk-in", total: 11_200 }),
+        purchase({ month: "2026-02", partyName: "Supplier", partyTin: "333-444-555-00000", vatable: 1_000, vat: 120, total: 1_120, slpCategory: "other_goods" }),
+        cert2307({ month: "2026-03", partyName: "Agency", partyTin: "222-333-444-00000", atc: "WV010", total: 1_000, withholding: 50 }),
+      ],
+    });
+    const all = form2550Q.attachments!(ctx, form2550Q.compute(ctx));
+    expect(topDatFiles(all).map((a) => a.kind)).toEqual(["sls_dat_2026-01", "slp_dat_2026-02", "sawt_dat_2026-03"]);
+  });
+
+  it("leave the QAP under Attachments for now", () => {
+    const ctx = ctxFor({ form: "1601-EQ", ...Q1, documents: [doc("bir_2307_issued", { month: "2026-01", partyName: "Lessor", partyTin: "333-444-555-00000", atc: "WC100", total: 1_000, withholding: 50 })] });
+    const all = form1601EQ.attachments!(ctx, form1601EQ.compute(ctx));
+    expect(all.length).toBeGreaterThan(0);
+    expect(topDatFiles(all)).toEqual([]);
+  });
+});
