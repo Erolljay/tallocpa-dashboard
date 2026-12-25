@@ -108,6 +108,25 @@ describe.skipIf(!url)("return worksheets database", () => {
     ).rejects.toThrow(/check constraint/);
   });
 
+  it("shows the filing behind the worksheet and its downloads to the Owner and the client's staff only", async () => {
+    // Every worksheet download starts from this read (loadWorksheet): no row, no file.
+    const seen = (user: string) => as(user, async () => (await db.query(`select id from public.filing_instances where id = $1`, [filing])).rowCount);
+    expect(await seen(OWNER)).toBe(1);
+    expect(await seen(STAFF)).toBe(1);
+    expect(await seen(REVIEWER)).toBe(1);
+    expect(await seen(OTHER_STAFF)).toBe(0);
+    // Signed out: no user behind the request.
+    await db.query("begin");
+    try {
+      await db.query("savepoint s");
+      const anon = await db.query("set local role anon").then(() => db.query(`select id from public.filing_instances where id = $1`, [filing])).then((r) => r.rowCount, (e: Error) => e.message);
+      if (typeof anon === "number") expect(anon).toBe(0);
+      else expect(anon).toMatch(/permission denied/);
+    } finally {
+      await db.query("rollback");
+    }
+  });
+
   describe("with a saved worksheet", () => {
     beforeAll(async () => {
       await db.query(`select set_config('request.jwt.claim.sub', $1, false)`, [OWNER]);
