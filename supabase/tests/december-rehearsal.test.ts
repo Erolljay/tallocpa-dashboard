@@ -718,11 +718,11 @@ describe.skipIf(!url)("December 2026 rehearsal: one client's month, end to end",
 
     it("gives the Owner's approval once each return's own item is paid", async () => {
       await on("2027-01-08");
-      // The SLS and SLP of each month go with the 2550Q, the QAP with the 1601-EQ; the 1601-C has none.
+      // The SLS and SLP of each month go with the 2550Q, the QAP of each month with payees with the 1601-EQ; the 1601-C has none.
       expect(dat).toEqual({
         "1601-C": [],
         "2550Q": ["123456789S102026.DAT", "123456789S112026.DAT", "123456789S122026.DAT", "123456789P102026.DAT", "123456789P112026.DAT", "123456789P122026.DAT"],
-        "1601-EQ": ["12345678900001220261601EQ.DAT"],
+        "1601-EQ": ["12345678900001020261601EQ.DAT", "12345678900001220261601EQ.DAT"],
       });
       for (const form of ["1601-C", "2550Q", "1601-EQ"]) {
         expect(await step(OWNER, filing[`${form} 2026-12-31`], "owner_approve", { dat_files: dat[form] })).toEqual({ status: "owner_approved" });
