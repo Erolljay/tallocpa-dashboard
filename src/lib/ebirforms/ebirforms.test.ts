@@ -87,7 +87,7 @@ describe("the save file", () => {
 });
 
 const employee = (over: Partial<Employee>): Employee => ({
-  id: "e1", employeeNo: "1", lastName: "Santos", firstName: "Ana", middleName: null, tin: "222-333-444", tinBranch: "00000", birthDate: null, address: null, zipCode: null, region: null,
+  id: "e1", employeeNo: "1", lastName: "Santos", firstName: "Ana", middleName: null, tin: "222-333-444", tinBranch: "00000", birthDate: null, address: null, zipCode: null, region: "VI",
   nationality: "Filipino", employmentStatus: "R", isMwe: false, mweDailyRate: null, mweMonthlyRate: null, hireDate: "2020-01-01", separationDate: null, separationReason: null, substitutedFiling: true, active: true, needsDetails: false, ...over,
 });
 const pay = (payMonth: string, over: Partial<PayAmounts>): PayrollEntry => ({ ...(Object.fromEntries(AMOUNT_FIELDS.map((k) => [k, 0])) as PayAmounts), employeeId: "e1", payMonth, note: null, ...over });

@@ -10,7 +10,7 @@
  */
 import { formatAmount } from "../../money";
 import type { FormModule, WorksheetContext, WorksheetResult, WorksheetSchedule } from "../../types";
-import { alphaCols, alphalistCsv, alphalistDat, buildAlphalist, tinDashed, type Alphalist, type AlphalistRow } from "@/lib/payroll/alphalist";
+import { alphaCols, alphalistCsv, alphalistDat, alphalistRegion, buildAlphalist, tinDashed, type Alphalist, type AlphalistRow } from "@/lib/payroll/alphalist";
 import { buildYear, displayName } from "@/lib/payroll/year";
 import { agentLines, agentProblems, emptyResult, PAYROLL_NOT_LOADED } from "./common";
 
@@ -96,6 +96,9 @@ export const form1604C: FormModule = {
     for (const r of all) {
       const name = displayName(r.employee);
       if (!r.employee.tin) errors.push(`${name} has no TIN: the alphalist needs every employee's TIN.`);
+      if (!alphalistRegion(r.employee.region)) errors.push(`${name}: ${r.employee.region ? `the BIR's alphalist module does not know the region “${r.employee.region}”` : "no region of work"}. Enter one it takes on the employee's record (I to XIII, IV-A, IV-B, NCR, CAR or ARMM).`);
+      if (r.employee.isMwe && !r.employee.mweDailyRate) errors.push(`${name} has no daily minimum wage: the alphalist needs it for minimum wage earners.`);
+      if (r.employee.isMwe && !r.employee.mweMonthlyRate) warnings.push(`${name}: without the monthly minimum wage on the employee's record, the alphalist shows zero for the wage per month and per year and the days a year.`);
       if (r.employee.needsDetails) errors.push(`${name} was added from an uploaded register: complete their details on the Payroll page before the alphalist is filed.`);
       if (r.under > 100) warnings.push(`${name}: tax due ${formatAmount(r.taxDue)} is ${formatAmount(r.under)} more than withheld — the year-end adjustment was not fully withheld.`);
       if (r.over > 100) warnings.push(`${name}: ${formatAmount(r.over)} over-withheld — refund it to the employee (enter it as a negative adjustment).`);

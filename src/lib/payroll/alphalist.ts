@@ -1,27 +1,22 @@
 /**
  * BIR Form 1604-C alphalist of employees: Schedule 1 (other than minimum wage
- * earners) and Schedule 2 (MWEs), the DAT file and the Excel layout. Ported from
- * taxify.ph reports/alphalist-report.js (`generateAlphalist`, `alphaCols`,
- * `exportAlphalistDat`, `exportAlphalistExcel`). The DAT field order, quoting,
- * defaults and CRLF line ends are taxify's, which the BIR validation module has
- * accepted. Deliberate differences, each marked "(differs from taxify)":
+ * earners) and Schedule 2 (MWEs), the DAT file and the Excel layout. The rows and the
+ * spreadsheet were ported from taxify.ph reports/alphalist-report.js; the DAT follows the
+ * BIR's own module instead (see alphalistDat), since taxify's put the tax columns one place
+ * early and the minimum wage earners in Schedule 1. Deliberate differences from taxify in
+ * the columns, each marked "(differs from taxify)":
  *   - column 7b is the non-taxable 13th month pay (up to the ceiling), not the
  *     whole 13th month pay, so 7a = 7f + 7j still holds when it exceeds ₱90,000;
- *   - the DAT carries the employee's region and TIN branch (taxify left the region
- *     empty and wrote branch 0000);
  *   - tax withheld (15b) includes the entries' adjustments (refunds and corrections);
  *   - the Excel rows fill columns 13 and 15a, which taxify skipped, so every
  *     figure sits under its heading;
  *   - an employee's previous employer within the year (employee_prior_employers)
  *     fills the previous-employer columns: 13 = 7j + 12j, tax due (14) on that,
- *     15a its tax withheld, 17a/17b against 15a + 15b. taxify always wrote zeros.
- *     In the DAT the eleven previous-employer fields are written in the same order
- *     as the present employer's eleven (12a, 12e, 12b, 12c, 12d, 0.00, 12f, 12g,
- *     12h, 12i, 12j), with the non-taxable total in 12e/12f and the taxable total
- *     in 12i/12j, since only those totals are captured. Validate the DAT in the BIR
- *     module when a previous employer is present.
+ *     15a its tax withheld, 17a/17b against 15a + 15b. Only the totals of its
+ *     non-taxable and taxable pay are captured: they are in 12e/12f and 12i/12j.
  * The Excel workbook is written as one CSV per schedule (Excel opens them).
  */
+import { plainLetters } from "@/lib/parties/plain-letters";
 import { branch4 as branch4Of, branchOfTin, tin9, tinDashed } from "@/lib/parties/tin";
 import { toDecimalString } from "@/lib/returns/money";
 import type { AttachmentFile, Centavos } from "@/lib/returns/types";
@@ -52,6 +47,8 @@ export interface AlphalistRow extends AnnualSummary {
   contributions: Centavos;
   /** Previous employer within the year: non-taxable compensation (taxable and withheld are in the summary). */
   priorNonTaxable: Centavos;
+  /** Tax withheld (with adjustments) before the last month paid: the rest is "withheld in December or last salary". */
+  withheldBeforeLast: Centavos;
 }
 
 export interface Alphalist {
@@ -90,6 +87,7 @@ export function buildAlphalist(years: EmployeeYear[], year: number): Alphalist {
       directorFee: cat("directorFee"),
       contributions: sumLines("l19"),
       priorNonTaxable: y.prior?.nonTaxable ?? 0,
+      withheldBeforeLast: y.lines.slice(0, Math.max(0, y.lines.findLastIndex((l) => l.hasEntry))).reduce((a, l) => a + l.l25 + l.l26, 0),
     };
     (y.employee.isMwe ? schedule2 : schedule1).push(row);
   }
@@ -127,10 +125,6 @@ export function alphaCols(r: AlphalistRow): AlphaCols {
   };
 }
 
-/** The eleven previous-employer DAT fields, in the order of the present employer's eleven. */
-const prevDat = (c: Pick<AlphaCols, "c12a" | "c12b" | "c12c" | "c12d" | "c12e" | "c12f" | "c12g" | "c12h" | "c12i" | "c12j">) =>
-  [c.c12a, c.c12e, c.c12b, c.c12c, c.c12d, 0, c.c12f, c.c12g, c.c12h, c.c12i, c.c12j].map(toDecimalString);
-
 /** The withholding agent (the client) as the alphalist needs it. */
 export interface AlphalistAgent {
   tin: string | null;
@@ -155,59 +149,122 @@ export function datDate(iso: string | null | undefined): string {
 }
 
 const num = toDecimalString;
-const quoted = (s: string | null | undefined) => `"${(s ?? "").replace(/"/g, "").toUpperCase()}"`;
+
+/** The regions the BIR's validation module knows, by how the employee record may write them. */
+const REGION_CODES: Record<string, string> = { MIMAROPA: "IV-B", CARAGA: "XIII", BARMM: "ARMM", "4A": "IV-A", "4B": "IV-B", IVA: "IV-A", IVB: "IV-B" };
+const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII"];
+const KNOWN_REGIONS = new Set([...ROMAN.filter((r) => r !== "IV"), "IV-A", "IV-B", "NCR", "ARMM", "CAR"]);
 
 /**
- * taxify exportAlphalistDat:
+ * "Region VI", "REGION VI", "6" → "VI"; null when the BIR's validation module would refuse
+ * it: none given, or one its list does not have (the Negros Island Region is not on it).
+ */
+export function alphalistRegion(region: string | null | undefined): string | null {
+  const v = (region ?? "").toUpperCase().replace(/^REGION\s*/, "").trim();
+  const n = /^\d{1,2}$/.test(v) ? ROMAN[Number(v) - 1] : undefined;
+  const code = n ?? REGION_CODES[v.replace(/[\s-]/g, "")] ?? v;
+  return KNOWN_REGIONS.has(code) ? code : null;
+}
+
+/** A name as the module takes it: capitals, Ñ and accents as plain letters, none of the characters it refuses (" & ' , |). */
+const datName = (s: string | null | undefined) => `"${plainLetters(s).replace(/[^\x20-\x7E]|["&',|]/g, "").replace(/\s+/g, " ").trim().toUpperCase()}"`;
+
+const sumOf = (rows: Centavos[][], i: number) => rows.reduce((a, r) => a + r[i], 0);
+
+/** Tax columns, both schedules: due, withheld by the previous and present employer before the last pay, withheld or refunded in it, and as adjusted. */
+function taxDat(r: AlphalistRow): Centavos[] {
+  const before = r.priorWithheld + r.withheldBeforeLast;
+  return [r.taxDue, r.priorWithheld, r.withheldBeforeLast, Math.max(0, r.taxDue - before), Math.max(0, before - r.taxDue), r.taxDue];
+}
+
+/** Schedule 1 (D1): the 11 previous-employer amounts, the 11 present-employer ones, and the rest. */
+function schedule1Amounts(r: AlphalistRow) {
+  const c = alphaCols(r);
+  // Taxable pay: over the 13th month ceiling, then basic salary net of the contributions, the rest as other compensation.
+  const thirteenth = Math.min(c.c7j, r.thirteenthExcess);
+  const basic = Math.min(c.c7j - thirteenth, Math.max(0, r.basic - c.c7d));
+  return {
+    previous: [c.c12a, 0, c.c12b, c.c12c, c.c12d, c.c12e, c.c12f, c.c12g, c.c12h, c.c12i, c.c12j],
+    present: [c.c7a, 0, c.c7b, c.c7c, c.c7d, c.c7e, c.c7f, basic, thirteenth, c.c7j - thirteenth - basic, c.c7j],
+    totals: [c.c13, c.c13, ...taxDat(r)],
+  };
+}
+
+/** Schedule 2 (D2), minimum wage earners: the previous employer's 14 amounts, then the present employer's gross, wage rates, pay and totals. */
+function schedule2Amounts(r: AlphalistRow) {
+  const c = alphaCols(r);
+  const daily = r.employee.mweDailyRate ?? 0;
+  const yearly = (r.employee.mweMonthlyRate ?? 0) * 12;
+  // Non-taxable pay other than the 13th month, de minimis and contributions: each kind up to what was paid, the wage itself with the other compensation.
+  let left = c.c7e;
+  const take = (paid: Centavos) => {
+    const t = Math.min(left, paid);
+    left -= t;
+    return t;
+  };
+  const premiums = [r.holidayPay, r.overtime, r.nightDifferential, r.hazardPay].map(take);
+  const thirteenth = Math.min(c.c7j, r.thirteenthExcess);
+  return {
+    previous: [c.c12a, 0, 0, 0, 0, 0, c.c12b, c.c12c, c.c12d, c.c12e, c.c12f, c.c12h, c.c12g + c.c12i, c.c12j],
+    gross: c.c7a,
+    rates: [daily, r.employee.mweMonthlyRate ?? 0, yearly],
+    /** Working days a year, in hundredths like the amounts. */
+    factor: daily && yearly ? Math.round(yearly / daily) * 100 : 0,
+    present: [...premiums, c.c7b, c.c7c, c.c7d, left, c.c7f, thirteenth, c.c7j - thirteenth, c.c7j],
+    totals: [c.c13, c.c13, ...taxDat(r)],
+  };
+}
+
+/**
+ * The 1604-C alphalist DAT, in the layout of the BIR's Alphalist Data Entry and Validation
+ * Module, checked on 25 December 2026 against files it accepted (Schedule 1) and against the
+ * module's own rules (both schedules; no accepted Schedule 2 file was at hand):
  *   H1604C,<agent TIN9>,<branch4>,12/31/<year>
- *   D1,1604C,<agent TIN9>,<branch4>,12/31/<year>,<seq>,<employee TIN9>,<branch4>,"<LAST>","<FIRST>","<MIDDLE>",<region>,
- *      <12a>,<12e>,<12b>,<12c>,<12d>,0.00,<12f>,<12g>,<12h>,<12i>,<12j> (previous employer; taxify: 11 × 0.00),<from>,<to>,<7a>,<7e>,<7b>,<7c>,<7d>,0.00,<7f>,<7g>,<7h>,<7i>,<7j>,
- *      <13>,<14>,<15a>,<15b>,<16>,<17a>,<17b>,<18>,<NATIONALITY>,<status>,<reason>,<Y|N>,0.00
- *   C1,1604C,<agent TIN9>,<branch4>,12/31/<year>,<Σ previous-employer fields>,<Σ7a>,<Σ7e>,<Σ7b>,<Σ7c>,<Σ7d>,0.00,<Σ7f>,[13 × 0.00]
- * Schedule 1 rows first, then Schedule 2, numbered in one sequence. File name <TIN9><branch4>1231<year>1604C.DAT.
+ *   D1 (49 fields): D1,1604C,<agent>,12/31/<year>,<seq>,<employee TIN9>,<branch4>,<LAST>,<FIRST>,<MIDDLE>,<region>,
+ *      previous employer: <12a>,<basic/SMW>,<12b>,<12c>,<12d>,<12e>,<12f>,<12g>,<12h>,<12i>,<12j>,<from>,<to>,
+ *      present employer: <7a>,<basic/SMW>,<7b>,<7c>,<7d>,<7e>,<7f>,<7g>,<7h>,<7i>,<7j>,
+ *      <13 taxable, both>,<net taxable>,<tax due>,<withheld, previous>,<withheld, present>,<withheld in December or the last pay>,<refunded>,<as adjusted>,
+ *      <NATIONALITY>,<status>,<reason>,<Y|N>,<PERA tax credit>
+ *   C1 (36 fields): the sums of D1's amounts, without the dates.
+ *   D2 (58 fields) and C2 (44): minimum wage earners, with holiday, overtime, night differential and hazard pay and the wage per day, month and year.
+ * Each schedule is numbered from 1 and followed by its control line. File name <TIN9><branch4>1231<year>1604C.DAT.
  */
 export function alphalistDat(list: Alphalist, agent: AlphalistAgent, year: number): AttachmentFile {
   const ourTin = tin9(agent.tin);
   const ourBranch = branch4(agent.tin);
   const asOf = `12/31/${year}`;
-  const prevTot = { c12a: 0, c12b: 0, c12c: 0, c12d: 0, c12e: 0, c12f: 0, c12g: 0, c12h: 0, c12i: 0, c12j: 0 };
+  const key = ["1604C", ourTin, ourBranch, asOf];
   const lines: string[] = [["H1604C", ourTin, ourBranch, asOf].join(",")];
-  let totGross = 0, tot7e = 0, tot7b = 0, tot7c = 0, tot7d = 0, tot7f = 0;
-  let seq = 0;
-  for (const r of [...list.schedule1, ...list.schedule2]) {
-    seq++;
-    const c = alphaCols(r);
+  const who = (r: AlphalistRow, i: number) => {
     const e = r.employee;
-    totGross += c.c7a; tot7e += c.c7e; tot7b += c.c7b; tot7c += c.c7c; tot7d += c.c7d; tot7f += c.c7f;
-    for (const k of Object.keys(prevTot) as (keyof typeof prevTot)[]) prevTot[k] += c[k];
-    lines.push(
-      [
-        "D1", "1604C", ourTin, ourBranch, asOf,
-        seq, tin9(e.tin), branch4(e.tinBranch, false),
-        quoted(e.lastName), quoted(e.firstName), quoted(e.middleName),
-        e.region ?? "",
-        ...prevDat(c),
-        datDate(e.hireDate) || `01/01/${year}`,
-        datDate(e.separationDate) || `12/31/${year}`,
-        num(c.c7a), num(c.c7e), num(c.c7b), num(c.c7c), num(c.c7d),
-        "0.00", num(c.c7f),
-        num(c.c7g), num(c.c7h), num(c.c7i), num(c.c7j),
-        num(c.c13), num(c.c14), num(c.c15a), num(c.c15b),
-        num(c.c16), num(c.c17a), num(c.c17b), num(c.c18),
-        (e.nationality || "FILIPINO").toUpperCase(), e.employmentStatus || "R", e.separationReason ?? "NA",
-        e.substitutedFiling ? "Y" : "N", "0.00",
-      ].join(","),
-    );
+    return [i + 1, tin9(e.tin), branch4(e.tinBranch, false), datName(e.lastName), datName(e.firstName), datName(e.middleName), alphalistRegion(e.region) ?? ""];
+  };
+  // Employment within the year: from January 1 for someone hired earlier.
+  const dates = (e: Employee) => [
+    e.hireDate && e.hireDate > `${year}-01-01` ? datDate(e.hireDate) : `01/01/${year}`,
+    e.separationDate && e.separationDate <= `${year}-12-31` ? datDate(e.separationDate) : asOf,
+  ];
+  const tail = (e: Employee) => [(e.nationality || "FILIPINO").toUpperCase(), e.employmentStatus || "R", e.separationReason ?? "NA", e.substitutedFiling ? "Y" : "N", "0.00"];
+
+  const one = list.schedule1.map(schedule1Amounts);
+  list.schedule1.forEach((r, i) => {
+    const a = one[i];
+    lines.push(["D1", ...key, ...who(r, i), ...a.previous.map(num), ...dates(r.employee), ...a.present.map(num), ...a.totals.map(num), ...tail(r.employee)].join(","));
+  });
+  if (one.length) {
+    const amounts = one.map((a) => [...a.previous, ...a.present, ...a.totals]);
+    lines.push(["C1", ...key, ...amounts[0].map((_, i) => num(sumOf(amounts, i))), "0.00"].join(","));
   }
-  lines.push(
-    [
-      "C1", "1604C", ourTin, ourBranch, asOf,
-      ...prevDat(prevTot),
-      num(totGross), num(tot7e), num(tot7b), num(tot7c), num(tot7d),
-      "0.00", num(tot7f),
-      ...Array(13).fill("0.00"),
-    ].join(","),
-  );
+
+  const two = list.schedule2.map(schedule2Amounts);
+  list.schedule2.forEach((r, i) => {
+    const a = two[i];
+    lines.push(["D2", ...key, ...who(r, i), ...a.previous.map(num), ...dates(r.employee), num(a.gross), ...a.rates.map(num), num(a.factor), ...a.present.map(num), ...a.totals.map(num), ...tail(r.employee)].join(","));
+  });
+  if (two.length) {
+    const amounts = two.map((a) => [...a.previous, a.gross, ...a.rates, ...a.present, ...a.totals]);
+    lines.push(["C2", ...key, ...amounts[0].map((_, i) => num(sumOf(amounts, i))), "0.00"].join(","));
+  }
   return {
     fileName: `${ourTin}${ourBranch}1231${year}1604C.DAT`,
     contentType: "text/plain; charset=utf-8",

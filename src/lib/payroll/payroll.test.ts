@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import ExcelJS from "exceljs";
 import { describe, expect, it } from "vitest";
 import { PAYROLL_FORMS } from "@/lib/returns/forms/payroll";
@@ -136,12 +134,12 @@ describe("year-end annualization", () => {
   });
 });
 
-/** The fixture employees, as entered in __fixtures__/alphalist-input.json for taxify. */
+/** Two made-up employees: one on the regular rates, one minimum wage earner. */
 function fixtureContext(): PayrollContext {
-  const juan = employee({ id: "a", employeeNo: "1", tin: "111-222-333", hireDate: "2020-03-15", nationality: "" });
+  const juan = employee({ id: "a", employeeNo: "1", tin: "111-222-333", hireDate: "2020-03-15", nationality: "", region: "VI" });
   const maria = employee({
     id: "b", employeeNo: "2", lastName: "Bautista", firstName: "Maria", middleName: null, tin: "444-555-666", nationality: "Filipino",
-    employmentStatus: "C", isMwe: true, region: null, mweDailyRate: P(645), mweMonthlyRate: null, hireDate: "2025-02-01", separationDate: "2025-11-30", separationReason: "T", substitutedFiling: false,
+    employmentStatus: "C", isMwe: true, region: "NCR", mweDailyRate: P(645), mweMonthlyRate: null, hireDate: "2025-02-01", separationDate: "2025-11-30", separationReason: "T", substitutedFiling: false,
   });
   const c = { sssEmployee: 1350, philhealthEmployee: 1000, pagibigEmployee: 200 };
   const mc = { sssEmployee: 675, philhealthEmployee: 375, pagibigEmployee: 200 };
@@ -169,11 +167,9 @@ describe("alphalist (taxify alphalist-report.js)", () => {
     expect(c.c7a).toBe(c.c7f + c.c7j);
   });
 
-  it("writes the DAT exactly as taxify's exportAlphalistDat does", () => {
-    const expected = readFileSync(path.join(import.meta.dirname, "__fixtures__/alphalist-2025.dat"), "utf8");
-    const dat = alphalistDat(list, { tin: "123-456-789-000", name: "Tallo Test Trading, Inc." }, 2025);
-    expect(dat.body).toBe(expected);
-    expect(dat.fileName).toBe("1234567890000123120251604C.DAT");
+  // The DAT itself is tested in alphalist-dat.test.ts.
+  it("names the DAT by TIN, branch and year", () => {
+    expect(alphalistDat(list, { tin: "123-456-789-000", name: "Tallo Test Trading, Inc." }, 2025).fileName).toBe("1234567890000123120251604C.DAT");
   });
 
   it("keeps 7a = 7f + 7j when 13th month pay is over the ceiling (differs from taxify)", () => {
@@ -236,6 +232,14 @@ describe("payroll worksheets", () => {
     expect(line("gross_compensation")).toBe(P(245251.25));
     const files = f1604c.attachments!(c, r).map((a) => a.build());
     expect(files.map((f) => f.fileName)).toEqual(["1234567890000123120251604C.DAT", "1604C_Alphalist_2025_Schedule1.csv", "1604C_Alphalist_2025_Schedule2.csv"]);
+  });
+
+  it("1604-C blocks employees without a region the BIR's module takes", () => {
+    const p = fixtureContext();
+    p.employees = p.employees.map((e) => ({ ...e, region: e.id === "a" ? null : "NIR" }));
+    const errors = f1604c.compute(wctx("1604-C", "2025-01-01", "2025-12-31", p)).errors.join("\n");
+    expect(errors).toMatch(/Dela Cruz.*no region of work/);
+    expect(errors).toMatch(/does not know the region “NIR”/);
   });
 
   it("1604-C blocks employees without a TIN", () => {

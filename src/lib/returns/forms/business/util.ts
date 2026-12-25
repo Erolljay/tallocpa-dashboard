@@ -197,11 +197,12 @@ export function uncodedErrors(docs: SourceDocument[]): string[] {
 // ── TINs and alphalist text (taxify reports/sls-report.js, reports/sawt-report.js) ──
 
 // TIN helpers live in the parties directory module so every DAT file formats TINs alike.
+import { plainLetters } from "@/lib/parties/plain-letters";
 import { tin9, tinDigits } from "@/lib/parties/tin";
 export { tinDigits, tin9, tinDashed } from "@/lib/parties/tin";
 
 /** Keeps letters, digits, spaces, period, hyphen, slash — BIR's Validation Module rejects the rest (taxify `stripSpecial`). */
-export const stripSpecial = (v: string | null | undefined) => (v ?? "").replace(/[^A-Za-z0-9\s.\-/]/g, "");
+export const stripSpecial = (v: string | null | undefined) => plainLetters(v).replace(/[^A-Za-z0-9\s.\-/]/g, "");
 
 /** Detail-row field: quoted when present, fully empty when blank (taxify `qd`). */
 export const qd = (v: string) => (v ? `"${v}"` : "");

@@ -86,8 +86,8 @@ describe("names", () => {
     expect(listNameCols(person)).toEqual(["", "Dela Cruz, Juan Santos"]);
   });
 
-  it("gives DAT name and address columns in upper case without special characters", () => {
-    expect(datNameCols(party({ registered_name: "Ñ & Co., Inc." }))).toEqual({ registeredName: "CO. INC.", lastName: "", firstName: "", middleName: "" });
+  it("gives DAT name and address columns in upper case in plain letters", () => {
+    expect(datNameCols(party({ registered_name: "Peña Co., Inc." }))).toEqual({ registeredName: "PENA CO. INC.", lastName: "", firstName: "", middleName: "" });
     expect(datNameCols(person)).toEqual({ registeredName: "", lastName: "DELA CRUZ", firstName: "JUAN", middleName: "SANTOS" });
     expect(datAddress(party())).toEqual({ address1: "12 RIZAL ST. JARO ILOILO CITY", address2: "5000" });
   });

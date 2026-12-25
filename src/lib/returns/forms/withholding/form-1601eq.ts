@@ -17,7 +17,7 @@ import { priorKey } from "../../source";
 import type { FormModule, ManualInput, WorksheetContext, WorksheetLine, WorksheetResult } from "../../types";
 import { agentBackground, agentErrors } from "./agent";
 import { atcSchedule, detailSchedule, ewtLines, totalsByAtc } from "./ewt";
-import { buildQapRows, qapAgent, qapCsv, qapDat, qapWarnings, quarterMonths } from "./qap";
+import { buildQapRows, qapAgent, qapCsv, qapDatFiles, qapWarnings, quarterMonths } from "./qap";
 
 const MONTH = new Intl.DateTimeFormat("en-PH", { month: "long", year: "numeric", timeZone: "UTC" });
 const monthName = (iso: string) => MONTH.format(new Date(`${iso.slice(0, 10)}T00:00:00Z`));
@@ -150,7 +150,7 @@ export const form1601EQ: FormModule = {
     const rows = buildQapRows(ewtLines(ctx.documents).lines, ctx.filing.periodStart);
     const agent = qapAgent(ctx);
     return [
-      { kind: "qap-dat", label: "QAP · DAT file for eSubmission", build: () => qapDat(rows, agent, ctx.filing.periodStart) },
+      ...qapDatFiles(rows, agent, ctx.filing.periodStart),
       { kind: "qap-csv", label: "QAP · spreadsheet (CSV)", build: () => qapCsv(rows, agent, ctx.filing.periodStart, ctx.filing.periodLabel) },
     ];
   },

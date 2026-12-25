@@ -2,8 +2,6 @@
  * Return worksheets from the Books by tax code (docs/REWORK.md decisions 10–12): the rows of
  * books_return_sources as SourceDocuments, and what each form does with them.
  */
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { fromBooksRow, type BooksSourceRow } from "./source";
 import type { SourceDocument, WorksheetContext, WorksheetResult } from "./types";
@@ -14,7 +12,7 @@ import { buildSawt } from "./forms/business/sawt";
 import { withNonDeductible } from "./forms/business/book-income";
 import { form0619E } from "./forms/withholding/form-0619e";
 import { form1601EQ } from "./forms/withholding/form-1601eq";
-import { buildQapRows, qapDat } from "./forms/withholding/qap";
+import { buildQapRows, qapDatFiles } from "./forms/withholding/qap";
 import { ewtLines } from "./forms/withholding/ewt";
 import { payslipCsv, payslipSchedule } from "./forms/payroll/form-1601c";
 
@@ -169,7 +167,7 @@ describe("SAWT from the Books", () => {
 });
 
 describe("EWT from Purchase Invoices", () => {
-  /** The quarter of the QAP fixture, as the Books give it: EWT codes on Purchase Invoices. */
+  /** A quarter as the Books give it: EWT codes on Purchase Invoices. */
   const Q1 = [
     row("bir_2307_issued", { invoice_id: "j1", month: "2026-01-01", issue_date: "2026-01-15", reference: "A-1", party_name: "ACME Services Corp", party_tin: "111-222-333-00000", atc: "WC158", total: "100000", withholding: "1000" }),
     row("bir_2307_issued", { invoice_id: "f1", month: "2026-02-01", issue_date: "2026-02-10", reference: "A-2", party_name: "ACME Services Corp", party_tin: "111-222-333-00000", atc: "WC158", total: "50000", withholding: "500" }),
@@ -178,10 +176,11 @@ describe("EWT from Purchase Invoices", () => {
     row("bir_2307_issued", { invoice_id: "m2", month: "2026-03-01", issue_date: "2026-03-20", reference: "B-1", party_name: "Beta Lessor Co.", party_tin: "777-888-999-001", atc: "WC100", total: "10000", withholding: "500" }),
   ];
 
-  it("writes the QAP DAT byte for byte as before (taxify's layout)", () => {
-    const expected = readFileSync(path.join(import.meta.dirname, "forms", "withholding", "__fixtures__", "qap-q1-2026.DAT"), "utf8");
-    const file = qapDat(buildQapRows(ewtLines(Q1).lines, "2026-01-01"), { tin: client.tin, rdoCode: client.rdoCode, name: client.name }, "2026-01-01");
-    expect(file.body).toBe(expected);
+  it("writes the QAP DAT files from the Books' withholding codes", () => {
+    const files = qapDatFiles(buildQapRows(ewtLines(Q1).lines, "2026-01-01"), { tin: client.tin, rdoCode: client.rdoCode, name: client.name }, "2026-01-01").map((f) => f.build().body);
+    expect(files).toHaveLength(3);
+    expect(files[0]).toContain('D1,1601EQ,1,111222333,0000,"ACME SERVICES CORP",,,,01/2026,WC158,1.00,100000.00,1000.00');
+    expect(files[1]).toMatch(/C1,1601EQ,\d{9},0000,02\/2026,80000\.00,2000\.00/);
   });
 
   it("gives the 0619-E the month's EWT and its QAP, leaving out a code with nothing withheld", () => {
