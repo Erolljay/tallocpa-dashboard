@@ -9,7 +9,9 @@
 --   payment_verified             approver
 --   payment_rejected             approver
 --   remittance_remitted          approver
+--   documents_missing            approver (20270207000003)
 --   request_from_firm            maker
+--   documents_requested          maker (20270207000003)
 --   meeting_cancelled            maker and approver
 --
 -- What a contact may DO stays client_users.access (20270102000001_contact_access.sql).
@@ -28,8 +30,8 @@ create or replace function private.client_alert_side(p_kind text) returns text
 language sql immutable set search_path = '' as $$
   select case
     when p_kind in ('return_for_client_approval', 'return_query_answered', 'return_filed', 'statement_issued',
-                    'payment_verified', 'payment_rejected', 'remittance_remitted') then 'approver'
-    when p_kind = 'request_from_firm' then 'maker'
+                    'payment_verified', 'payment_rejected', 'remittance_remitted', 'documents_missing') then 'approver'
+    when p_kind in ('request_from_firm', 'documents_requested') then 'maker'
     when p_kind = 'meeting_cancelled' then 'both'
   end
 $$;

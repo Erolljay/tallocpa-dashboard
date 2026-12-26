@@ -52,6 +52,8 @@ export const NOTIFICATION_KINDS = {
 
   request_from_client: { group: "requests", audience: "staff", label: "A client opened a request or replied", action: "Open the request", alert: "A client sent a request or a reply" },
   document_withdrawn: { group: "requests", audience: "staff", label: "A client replaced or deleted a file we returned", action: "Open the document", alert: "A client changed a file we returned" },
+  documents_requested: { group: "requests", audience: "client", label: "Time to send this month's documents (the 20th)", action: "Upload documents", alert: "Time to send your documents for the month", side: "maker" },
+  documents_missing: { group: "requests", audience: "client", label: "The month's documents are still missing before the cutoff", action: "Check the documents", alert: "Your monthly documents may still be missing", side: "approver" },
   request_from_firm: { group: "requests", audience: "client", label: "Tallo CPA sent a request or replied", action: "Open the request", alert: "Tallo CPA sent you a request or a reply", side: "maker" },
   request_assigned: { group: "requests", audience: "staff", label: "A request or ticket was handed to me", action: "Open the request", alert: "A request was handed to you" },
   task_assigned: { group: "requests", audience: "staff", label: "Someone gave me a task", action: "Open the task", alert: "You have a new task" },

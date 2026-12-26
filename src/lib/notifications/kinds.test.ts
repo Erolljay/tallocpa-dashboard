@@ -27,8 +27,8 @@ describe("clientKindsFor", () => {
   });
 
   it("a maker sees only the maker's, a viewer none, and several businesses add up", () => {
-    expect(clientKindsFor(["maker"])).toEqual(["request_from_firm", "meeting_cancelled"]);
+    expect(clientKindsFor(["maker"])).toEqual(["documents_requested", "request_from_firm", "meeting_cancelled"]);
     expect(clientKindsFor(["viewer"])).toEqual([]);
-    expect(clientKindsFor(["viewer", "maker"])).toEqual(["request_from_firm", "meeting_cancelled"]);
+    expect(clientKindsFor(["viewer", "maker"])).toEqual(["documents_requested", "request_from_firm", "meeting_cancelled"]);
   });
 });

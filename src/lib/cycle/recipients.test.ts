@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { makersOf } from "./recipients";
+import { lastReminderTo, makersOf } from "./recipients";
 
 const ana = { user_id: "ana", access: "full", also_maker: false };
 const ben = { user_id: "ben", access: "uploader", also_maker: true };
@@ -15,5 +15,17 @@ describe("who gets the monthly document request", () => {
     expect(makersOf([ana, vic])).toEqual(["ana"]);
     expect(makersOf([vic])).toEqual([]);
     expect(makersOf([])).toEqual([]);
+  });
+});
+
+describe("who gets the email the day before the cutoff", () => {
+  it("the makers, except anyone who just got the approver's reminder for the same documents", () => {
+    expect(lastReminderTo([ana, ben, cora, vic], false)).toEqual(["ben", "cora"]);
+    expect(lastReminderTo([ana, ben, cora, vic], true)).toEqual(["ben"]);
+    // One person who does everything, or no maker at all: they already have it.
+    expect(lastReminderTo([cora], true)).toEqual([]);
+    expect(lastReminderTo([ana], true)).toEqual([]);
+    // A client with only a maker: the approver's reminder reached nobody.
+    expect(lastReminderTo([ben], true)).toEqual(["ben"]);
   });
 });

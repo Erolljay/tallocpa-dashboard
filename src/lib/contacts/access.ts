@@ -25,8 +25,8 @@ export const ROLE_LABEL: Record<ContactRole, string> = {
 
 export const ROLE_HINT: Record<ContactRole, string> = {
   both: "One person who does everything: uploads, approves and pays. Gets every alert.",
-  approver: "Approves returns, pays statements and decides on missing 2307s; may also upload. Gets the return, billing and payment alerts.",
-  maker: "Uploads documents, answers requests, confirms the month and books meetings. Cannot approve or pay. Gets the document request alerts.",
+  approver: "Approves returns, pays statements and decides on missing 2307s; may also upload. Gets the return, billing and payment alerts, and a reminder when the month's documents are still missing.",
+  maker: "Uploads documents, answers requests, confirms the month and books meetings. Cannot approve or pay. Gets the document request alerts and the monthly reminder on the 20th.",
   viewer: "Sees status, returns, reports and statements. Cannot upload, approve or pay. Gets no alerts.",
 };
 

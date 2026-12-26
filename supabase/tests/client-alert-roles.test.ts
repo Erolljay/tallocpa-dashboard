@@ -21,7 +21,8 @@ const BEN = "00000000-0000-0000-0000-00000000fb03";
 const VIC = "00000000-0000-0000-0000-00000000fb04";
 const NAMES: Record<string, string> = { [OWNER]: "owner", [ANA]: "ana", [BEN]: "ben", [VIC]: "vic" };
 
-const APPROVER_KINDS = ["return_for_client_approval", "return_query_answered", "return_filed", "statement_issued", "payment_verified", "payment_rejected", "remittance_remitted"];
+const APPROVER_KINDS = ["return_for_client_approval", "return_query_answered", "return_filed", "statement_issued", "payment_verified", "payment_rejected", "remittance_remitted", "documents_missing"];
+const MAKER_KINDS = ["request_from_firm", "documents_requested"];
 
 describe.skipIf(!url)("maker and approver alerts", () => {
   const admin = new Client({ connectionString: url });
@@ -77,7 +78,7 @@ describe.skipIf(!url)("maker and approver alerts", () => {
   });
 
   it("changes nothing for the contacts and checklists of today", async () => {
-    for (const kind of [...APPROVER_KINDS, "request_from_firm", "meeting_cancelled"]) expect([kind, await reaches(kind)]).toEqual([kind, ["ana", "ben", "owner"]]);
+    for (const kind of [...APPROVER_KINDS, ...MAKER_KINDS, "meeting_cancelled"]) expect([kind, await reaches(kind)]).toEqual([kind, ["ana", "ben", "owner"]]);
     const flags = await db.query("select id, onboarding_alert_steps from public.clients where id = any ($1)", [[client, other]]);
     expect(Object.fromEntries(flags.rows.map((r) => [r.id, r.onboarding_alert_steps]))).toEqual({ [client]: false, [other]: true });
   });
@@ -85,7 +86,7 @@ describe.skipIf(!url)("maker and approver alerts", () => {
   it("sends returns, billing and payments to the approver, document requests to the maker", async () => {
     await people([[ANA, "full", false], [BEN, "uploader", true], [VIC, "viewer", true]]);
     for (const kind of APPROVER_KINDS) expect([kind, await reaches(kind)]).toEqual([kind, ["ana", "owner"]]);
-    expect(await reaches("request_from_firm")).toEqual(["ben", "owner"]);
+    for (const kind of MAKER_KINDS) expect([kind, await reaches(kind)]).toEqual([kind, ["ben", "owner"]]);
     expect(await reaches("meeting_cancelled")).toEqual(["ana", "ben", "owner"]);
   });
 

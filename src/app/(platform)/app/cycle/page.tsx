@@ -19,7 +19,7 @@ export default function CyclePage(props: PageProps<"/app/cycle">) {
     <>
       <PageHeader
         title="Monthly cycle"
-        description="Each client's documents for the month: requested on the 1st, reminded the day before the cutoff, due on the cutoff day. Closing a month moves anything not yet posted to the next month of the same taxable year."
+        description="Each client's documents for the month: requested from the maker on the 20th, the approver reminded 3 days before the cutoff if documents are missing, due on the cutoff day. Closing a month moves anything not yet posted to the next month of the same taxable year."
       />
       <SectionTabs section="inbox" active="cycle" />
       <Suspense fallback={<Skeleton rows={8} />}>
@@ -36,6 +36,7 @@ interface CycleWithClient {
   cutoff_date: string;
   requested_at: string | null;
   reminded_at: string | null;
+  approver_reminded_at: string | null;
   nothing_to_submit_at: string | null;
   missed_cutoff: boolean | null;
   closed_at: string | null;
@@ -156,7 +157,7 @@ async function Cycle({ searchParams }: { searchParams: PageProps<"/app/cycle">["
                       </td>
                       <td className="py-2.5 pr-4 tabular-nums text-text-secondary">
                         {showDate(y.cutoff_date)}
-                        <p className="text-caption-1-regular text-text-tertiary">{y.requested_at ? (y.reminded_at ? "Requested, reminded" : "Requested") : "Not requested yet"}</p>
+                        <p className="text-caption-1-regular text-text-tertiary">{y.requested_at ? (y.reminded_at || y.approver_reminded_at ? "Requested, reminded" : "Requested") : "Not requested yet"}</p>
                       </td>
                       <td className="py-2.5 pr-4">
                         <Badge tone={submissionTone[states[i]]}>{submissionLabel[states[i]]}</Badge>
