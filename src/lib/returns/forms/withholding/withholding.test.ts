@@ -196,7 +196,7 @@ describe("1601-EQ", () => {
   it("offers the QAP as a DAT for each month and a CSV", () => {
     const c = ctx("1601-EQ", "2026-01-01", "2026-03-31", Q1, { priorFigures: prior });
     const att = form1601EQ.attachments!(c, form1601EQ.compute(c));
-    expect(att.map((a) => a.kind)).toEqual(["qap_dat_2026-01", "qap_dat_2026-02", "qap_dat_2026-03", "qap-csv"]);
+    expect(att.map((a) => a.kind)).toEqual(["qap_dat_2026-01", "qap_dat_2026-02", "qap_dat_2026-03", "qap_xlsx", "qap-csv"]);
     expect(att[2].build().fileName).toBe("1234567890000032026" + "1601EQ.DAT");
   });
 });

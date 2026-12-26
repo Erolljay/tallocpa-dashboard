@@ -17,10 +17,15 @@ export interface AtcInfo {
   rate: number;
 }
 
-/** Withholding VAT and percentage tax (government money payments), from taxify shared/tax-codes.js. */
+/**
+ * Withholding VAT and percentage tax (government money payments), rates from taxify
+ * shared/tax-codes.js. The VAT labels follow the wording BIR prints on Form 1600-VT. The 5%
+ * is creditable, not final, from January 1, 2021 (NIRC Sec. 114(C) as amended by
+ * TRAIN; RR 13-2018; RMC 36-2021), which is why it is on a SAWT at all.
+ */
 const BUSINESS_TAX_ATCS: Record<string, AtcInfo> = {
-  WV010: { desc: "Final withholding VAT on goods (government)", rate: 5 },
-  WV020: { desc: "Final withholding VAT on services (government)", rate: 5 },
+  WV010: { desc: "VAT withholding on purchase of goods (government)", rate: 5 },
+  WV020: { desc: "VAT withholding on purchase of services (government)", rate: 5 },
   WB080: { desc: "Percentage tax withheld by government (Sec. 109BB)", rate: 3 },
 };
 

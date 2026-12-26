@@ -13,11 +13,12 @@
  */
 import { backgroundLines, penaltyLines, PENALTY_INPUTS, readNonNegative } from "../../inputs";
 import { formatAmount } from "../../money";
+import { xlsxFile } from "../../bir-sheets";
 import { priorKey } from "../../source";
 import type { FormModule, ManualInput, WorksheetContext, WorksheetLine, WorksheetResult } from "../../types";
 import { agentBackground, agentErrors } from "./agent";
 import { atcSchedule, detailSchedule, ewtLines, totalsByAtc } from "./ewt";
-import { buildQapRows, qapAgent, qapCsv, qapDatFiles, qapWarnings, quarterMonths } from "./qap";
+import { buildQapRows, qapAgent, qapCsv, qapDatFiles, qapSheet, qapWarnings, quarterMonths } from "./qap";
 
 const MONTH = new Intl.DateTimeFormat("en-PH", { month: "long", year: "numeric", timeZone: "UTC" });
 const monthName = (iso: string) => MONTH.format(new Date(`${iso.slice(0, 10)}T00:00:00Z`));
@@ -151,6 +152,7 @@ export const form1601EQ: FormModule = {
     const agent = qapAgent(ctx);
     return [
       ...qapDatFiles(rows, agent, ctx.filing.periodStart),
+      ...(rows.length ? [{ kind: "qap_xlsx", label: "QAP Excel", build: () => xlsxFile(`QAP_1601EQ_${ctx.filing.periodStart.slice(0, 7)}_${ctx.filing.periodEnd.slice(0, 7)}`, [qapSheet(rows, agent, ctx.filing.periodStart)]) }] : []),
       { kind: "qap-csv", label: "QAP · spreadsheet (CSV)", build: () => qapCsv(rows, agent, ctx.filing.periodStart, ctx.filing.periodLabel) },
     ];
   },

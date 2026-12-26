@@ -163,7 +163,7 @@ describe("1701Q", () => {
     const r = form1701Q.compute(ctx);
     expect(amounts(r).cwt_this_quarter).toBe(1_700);
     const att = form1701Q.attachments!(ctx, r);
-    expect(att.map((a) => a.kind)).toEqual(["sawt_dat_2026-01", "sawt_csv"]);
+    expect(att.map((a) => a.kind)).toEqual(["sawt_dat_2026-01", "sawt_xlsx", "sawt_csv"]);
     expect(att[0].build().body).toBe(
       'HSAWT,H1701Q,123456789,0000,"JUAN DELA CRUZ","DELA CRUZ","JUAN","",01/2026,050\r\n' +
         'DSAWT,D1701Q,1,999888777,0000,"ALPHA CO",,,,01/2026,,WI160,2.00,10000.00,200.00\r\n' +

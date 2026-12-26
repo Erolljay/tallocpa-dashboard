@@ -42,6 +42,6 @@ describe("helpers", () => {
     expect(isOwnMessage({ labelIds: ["SENT"], from: "Tallo CPA <attachments@tallocpa.com>" }, "attachments@tallocpa.com")).toBe(true);
     expect(isOwnMessage({ labelIds: ["INBOX", "UNREAD"], from: "'BIR' via eSubmission <attachments@tallocpa.com>" }, "attachments@tallocpa.com")).toBe(false);
     expect(isOwnMessage({ from: "Tallo CPA <attachments@tallocpa.com>" }, "attachments@tallocpa.com")).toBe(true);
-    expect(["qap-dat", "qap-csv", "sls_dat_2027-01", "sawt_csv", "alphalist_dat", "sawt_dat_2027-03"].filter(isDatKind)).toEqual(["qap-dat", "sls_dat_2027-01", "alphalist_dat", "sawt_dat_2027-03"]);
+    expect(["qap-dat", "qap-csv", "sls_dat_2027-01", "sawt_csv", "sls_xlsx", "alphalist_dat", "sawt_dat_2027-03"].filter(isDatKind)).toEqual(["qap-dat", "sls_dat_2027-01", "alphalist_dat", "sawt_dat_2027-03"]);
   });
 });

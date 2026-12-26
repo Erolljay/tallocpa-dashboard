@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireStaff } from "@/lib/auth";
+import { birWorkbook } from "@/lib/returns/bir-xlsx";
 import { LOCKED_STATUSES, loadWorksheet } from "@/lib/returns/load";
 import { supabaseServer } from "@/lib/supabase/server";
 
@@ -24,7 +25,7 @@ export async function GET(_request: NextRequest, ctx: RouteContext<"/app/filings
   if (result.errors.length) return new NextResponse("The worksheet has problems to fix first; see the worksheet page.", { status: 409 });
 
   const file = attachment.build();
-  return new NextResponse(file.body, {
+  return new NextResponse(file.sheets ? await birWorkbook(file.sheets) : file.body, {
     headers: {
       "Content-Type": file.contentType,
       "Content-Disposition": `attachment; filename="${file.fileName.replace(/[^A-Za-z0-9._-]/g, "_")}"`,
