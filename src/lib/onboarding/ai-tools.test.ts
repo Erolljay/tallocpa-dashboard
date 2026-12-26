@@ -39,6 +39,13 @@ describe("onboarding facts for the AI employee", () => {
     expect(items.find((i) => i.key === "team")?.hint).toMatch(/reviewer/);
   });
 
+  it("have the maker, approver and phone alert steps only for clients whose checklist has them", () => {
+    const keys = (over: Partial<AiOnboardingFacts>) => onboardingChecklist(factsFromAi(facts({ portal_users: 1, ...over }), true)).map((i) => i.key);
+    expect(keys({})).not.toContain("client_roles");
+    expect(keys({ alert_steps: false })).not.toContain("phone_alerts");
+    expect(keys({ alert_steps: true })).toEqual(expect.arrayContaining(["client_roles", "phone_alerts"]));
+  });
+
   it("keep when an item was ticked but not who ticked it", () => {
     expect(factsFromAi(facts()).ticks.get("kickoff")).toEqual({ by: "", at: "2026-01-10", note: null });
   });

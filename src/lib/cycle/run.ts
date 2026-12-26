@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { loadEmailBrand } from "@/lib/email/brand";
 import { settingsUrlFor } from "@/lib/email/layout";
 import { sendBrandedEmail } from "./email";
+import { makersOf, type ContactRow } from "./recipients";
 import { cycleMessage, cycleQuarter, type NoticeKind } from "./messages";
 
 interface Due {
@@ -16,7 +17,7 @@ interface Due {
 /**
  * The nightly monthly-cycle step (spec §3.10): opens, marks missed and closes cycles
  * in the database, then emails the day's document requests and reminders to each
- * client's portal users. For a client on the quarterly close (the month is on or after
+ * client's makers (makersOf). For a client on the quarterly close (the month is on or after
  * clients.quarterly_from) the wording has two dates: see messages.ts. A notice is marked sent once emailed; when email is not set
  * up it is marked anyway, since the portal shows the same request.
  */
@@ -45,9 +46,9 @@ export async function runDocumentCycles(admin: SupabaseClient, today: string, si
     try {
       const [{ data: client }, { data: users }] = await Promise.all([
         admin.from("clients").select("name, brand_id, quarterly_from, fiscal_year_end_month").eq("id", n.client_id).single(),
-        admin.from("client_users").select("user_id").eq("client_id", n.client_id),
+        admin.from("client_users").select("user_id, access, also_maker").eq("client_id", n.client_id),
       ]);
-      const to = (await Promise.all((users ?? []).map((u) => emailOf(u.user_id)))).filter((e): e is string => !!e);
+      const to = (await Promise.all(makersOf((users ?? []) as ContactRow[]).map(emailOf))).filter((e): e is string => !!e);
       const clientName = client?.name ?? "your business";
       // On the quarterly close the message carries two dates: the monthly one (payroll, purchases with withholding) and the quarter's.
       const quarter = cycleQuarter(n.period, client?.quarterly_from, client?.fiscal_year_end_month ?? 12);

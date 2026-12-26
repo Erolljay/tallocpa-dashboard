@@ -1,7 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { supabaseServer } from "@/lib/supabase/server";
-import { isNotificationKind, type NotificationKind } from "./kinds";
+import type { NotificationKind } from "./kinds";
 
 /** One row as the bell and the notifications page show it (RLS: the person's own rows only). */
 export interface NotificationItem {
@@ -98,20 +98,21 @@ export async function listNotifications(
   return { rows: rows.slice(0, pageSize), hasMore: rows.length > pageSize, page: p };
 }
 
-/** The kinds this person turned email off for (no row means on). */
-export async function emailOffKinds(userId: string): Promise<Set<NotificationKind>> {
+/**
+ * Email and phone on or off for each of the given kinds (no row means both on). `phone`
+ * is read only where the app sends phone alerts.
+ */
+export async function channelPreferences(
+  userId: string,
+  kinds: readonly NotificationKind[],
+  phone: boolean,
+): Promise<Record<NotificationKind, { email: boolean; phone: boolean }>> {
   const supabase = await supabaseServer();
-  const { data, error } = await supabase.from("notification_preferences").select("kind, email").eq("user_id", userId);
+  const { data, error } = await supabase.from("notification_preferences").select(phone ? "kind, email, phone" : "kind, email").eq("user_id", userId);
   if (error) throw error;
-  const off = new Set<NotificationKind>();
-  for (const row of (data ?? []) as { kind: string; email: boolean }[]) {
-    if (!row.email && isNotificationKind(row.kind)) off.add(row.kind);
-  }
-  return off;
-}
-
-/** Email on or off for each of the given kinds. */
-export async function emailPreferences(userId: string, kinds: readonly NotificationKind[]): Promise<Record<NotificationKind, boolean>> {
-  const off = await emailOffKinds(userId);
-  return Object.fromEntries(kinds.map((k) => [k, !off.has(k)])) as Record<NotificationKind, boolean>;
+  const rows = new Map(((data ?? []) as unknown as { kind: string; email: boolean; phone?: boolean }[]).map((r) => [r.kind, r]));
+  return Object.fromEntries(kinds.map((k) => [k, { email: rows.get(k)?.email ?? true, phone: rows.get(k)?.phone ?? true }])) as Record<
+    NotificationKind,
+    { email: boolean; phone: boolean }
+  >;
 }

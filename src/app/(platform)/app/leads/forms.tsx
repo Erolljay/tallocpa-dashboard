@@ -4,7 +4,7 @@ import { useActionState, useRef, useState } from "react";
 import { Button, Field, Input, Notice, Select, Textarea } from "@/components/ui";
 import { auditIndependenceWarning, bandForSales, JOB_GROUPS, jobField, parseSales, type JobOption } from "@/lib/fees/proposal";
 import { Checkbox } from "@/components/base/checkbox/checkbox";
-import { ACCESS_LABEL, CONTACT_ACCESS } from "@/lib/contacts/access";
+import { CONTACT_ROLES, ROLE_LABEL } from "@/lib/contacts/access";
 import { parsePrice } from "@/lib/fees/schedule";
 import { auditNote } from "@/lib/fees/template";
 import type { Branch } from "@/lib/branches";
@@ -400,9 +400,9 @@ export function ConvertForm({
         </p>
         {portal && (
           <div className="flex flex-wrap items-end gap-3">
-            <Field label="Access" htmlFor="c-portal-access">
-              <Select id="c-portal-access" name="portal_access" defaultValue="full" className="w-44">
-                {CONTACT_ACCESS.map((a) => <option key={a} value={a}>{ACCESS_LABEL[a]}</option>)}
+            <Field label="Role" htmlFor="c-portal-role" hint="Maker sends the documents, approver approves and pays. One person may be both.">
+              <Select id="c-portal-role" name="portal_role" defaultValue="both" className="w-52">
+                {CONTACT_ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
               </Select>
             </Field>
             <Field label="Position (optional)" htmlFor="c-portal-position">

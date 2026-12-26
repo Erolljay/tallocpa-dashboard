@@ -1,7 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireStaff } from "@/lib/auth";
+import { requireOwner, requireStaff } from "@/lib/auth";
+import { isContactRole, rowOf } from "@/lib/contacts/access";
 import { MANUAL_ITEMS } from "@/lib/onboarding/checklist";
 import { CLIENT_FILE_KINDS, CLIENT_FILE_MAX, CLIENT_FILE_TYPES } from "@/lib/onboarding/files";
 import { supabaseServer } from "@/lib/supabase/server";
@@ -64,6 +65,19 @@ export async function tickOnboardingAction(clientId: string, item: string, done:
   if (error) return { error: error.message };
   refresh(clientId);
   return { ok: done ? "Ticked." : "Unticked." };
+}
+
+/** A contact's role for this client: maker, approver, both or viewer. The Owner's alone, like the rest of portal access. */
+export async function saveContactRoleAction(clientId: string, userId: string, role: string): Promise<OnboardingState> {
+  await requireOwner();
+  if (!isContactRole(role)) return { error: "Choose the role." };
+  const supabase = await supabaseServer();
+  const { data, error } = await supabase.from("client_users").update(rowOf(role)).eq("client_id", clientId).eq("user_id", userId).select("user_id");
+  if (error) return { error: `Could not save: ${error.message}` };
+  if (!data?.length) return { error: "This person no longer has access to this client." };
+  refresh(clientId);
+  revalidatePath("/app/contacts", "layout");
+  return { ok: "Saved." };
 }
 
 export interface SalesChannelsInput {

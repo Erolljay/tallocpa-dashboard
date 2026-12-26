@@ -147,6 +147,9 @@ describe.skipIf(!url)("AI Onboarding Officer: checklist, staff load and drafts",
       batchUploads: 0,
       sales: { usesPos: null, manualInvoices: null, posMachines: 0 },
       employees: 0,
+      // A client made now has the maker/approver and phone alert steps; no alert keys are set in tests.
+      alertSteps: true,
+      phoneAlertsReady: false,
       ticks: new Map([["kickoff", { by: OWNER, at: "2026-02-02", note: null }]]),
     });
     expect(Object.fromEntries(r.checklist.map((i) => [i.key, i.state]))).toEqual(Object.fromEntries(expected.map((i) => [i.key, i.state])));

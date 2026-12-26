@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 import { Button, Field, Input, Notice, Select } from "@/components/ui";
-import { ACCESS_HINT, ACCESS_LABEL, CONTACT_ACCESS, type ContactAccess } from "@/lib/contacts/access";
+import { CONTACT_ROLES, ROLE_HINT, ROLE_LABEL, type ContactRole } from "@/lib/contacts/access";
 import {
   addContactBusinessAction,
   createContactAction,
@@ -14,9 +14,9 @@ import {
 
 type Business = { id: string; name: string };
 
-function AccessOptions() {
-  return CONTACT_ACCESS.map((a) => (
-    <option key={a} value={a}>{ACCESS_LABEL[a]}</option>
+function RoleOptions() {
+  return CONTACT_ROLES.map((r) => (
+    <option key={r} value={r}>{ROLE_LABEL[r]}</option>
   ));
 }
 
@@ -49,8 +49,8 @@ export function NewContactForm({ businesses }: { businesses: Business[] }) {
       <Field label="Position (optional)" htmlFor="nc_position" error={e.position}>
         <Input id="nc_position" name="position" placeholder="Owner, bookkeeper…" />
       </Field>
-      <Field label="Access" htmlFor="nc_access" error={e.access} hint={`${ACCESS_LABEL.uploader}: ${ACCESS_HINT.uploader} ${ACCESS_LABEL.viewer}: ${ACCESS_HINT.viewer}`}>
-        <Select id="nc_access" name="access" defaultValue="full"><AccessOptions /></Select>
+      <Field label="Role" htmlFor="nc_role" error={e.role} hint={`${ROLE_LABEL.approver}: ${ROLE_HINT.approver} ${ROLE_LABEL.maker}: ${ROLE_HINT.maker}`}>
+        <Select id="nc_role" name="role" defaultValue="both"><RoleOptions /></Select>
       </Field>
       <div className="flex items-end">
         <Button type="submit" disabled={pending} className="w-full">{pending ? "Adding…" : "Add contact"}</Button>
@@ -76,8 +76,8 @@ export function AddBusinessForm({ userId, businesses }: { userId: string; busine
       <Field label="Position (optional)" htmlFor="ab_position" error={e.position}>
         <Input id="ab_position" name="position" placeholder="Owner, bookkeeper…" />
       </Field>
-      <Field label="Access" htmlFor="ab_access" error={e.access}>
-        <Select id="ab_access" name="access" defaultValue="full"><AccessOptions /></Select>
+      <Field label="Role" htmlFor="ab_role" error={e.role}>
+        <Select id="ab_role" name="role" defaultValue="both"><RoleOptions /></Select>
       </Field>
       <div className="flex items-end">
         <Button type="submit" variant="secondary" disabled={pending} className="w-full">{pending ? "Adding…" : "Give access"}</Button>
@@ -87,8 +87,8 @@ export function AddBusinessForm({ userId, businesses }: { userId: string; busine
   );
 }
 
-/** Position and access level for one business, saved together. */
-export function AccessRowForm({ userId, clientId, clientName, position, access }: { userId: string; clientId: string; clientName: string; position: string | null; access: ContactAccess }) {
+/** Position and role for one business, saved together. */
+export function AccessRowForm({ userId, clientId, clientName, position, role }: { userId: string; clientId: string; clientName: string; position: string | null; role: ContactRole }) {
   const [state, action, pending] = useActionState(updateContactAccessAction.bind(null, userId, clientId), {} as ContactFormState);
   const id = `ar_${clientId}`;
   return (
@@ -97,9 +97,9 @@ export function AccessRowForm({ userId, clientId, clientName, position, access }
         <label htmlFor={`${id}_position`} className="sr-only">Position at {clientName}</label>
         <Input id={`${id}_position`} name="position" defaultValue={position ?? ""} placeholder="Position" />
       </div>
-      <div className="w-36">
-        <label htmlFor={`${id}_access`} className="sr-only">Access to {clientName}</label>
-        <Select id={`${id}_access`} name="access" defaultValue={access}><AccessOptions /></Select>
+      <div className="w-48">
+        <label htmlFor={`${id}_role`} className="sr-only">Role at {clientName}</label>
+        <Select id={`${id}_role`} name="role" defaultValue={role}><RoleOptions /></Select>
       </div>
       <Button type="submit" size="sm" variant="secondary" disabled={pending}>{pending ? "Saving…" : "Save"}</Button>
       {state.ok && <span role="status" className="text-caption-1-regular text-text-secondary">{state.ok}</span>}

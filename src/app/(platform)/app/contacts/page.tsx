@@ -4,7 +4,7 @@ import { Badge, Card, PageHeader, Skeleton } from "@/components/ui";
 import { ListToolbar } from "@/components/application/search/list-search";
 import { byText, pickParam, searchParam } from "@/lib/search/match";
 import { requireStaff } from "@/lib/auth";
-import { ACCESS_LABEL, ACCESS_TONE, CONTACT_ACCESS } from "@/lib/contacts/access";
+import { CONTACT_ROLES, ROLE_LABEL, ROLE_TONE } from "@/lib/contacts/access";
 import { contactMatches, loadContacts } from "@/lib/contacts/load";
 import { supabaseServer } from "@/lib/supabase/server";
 import { SectionTabs } from "@/app/(platform)/app/nav/section-tabs";
@@ -32,7 +32,7 @@ async function Contacts({ searchParams }: Pick<PageProps<"/app/contacts">, "sear
   const me = await requireStaff();
   const sp = await searchParams;
   const search = searchParam(sp.q);
-  const access = pickParam(sp.access, CONTACT_ACCESS);
+  const role = pickParam(sp.role, CONTACT_ROLES);
   const signin = pickParam(sp.signin, ["yes", "no"] as const);
   const sort = pickParam(sp.sort, SORTS.map((s) => s.value));
   const isOwner = me.staff.role === "owner";
@@ -44,7 +44,7 @@ async function Contacts({ searchParams }: Pick<PageProps<"/app/contacts">, "sear
   const time = (c: (typeof contacts)[number]) => (c.lastSignInAt ? Date.parse(c.lastSignInAt) : 0);
   const shown = contacts
     .filter((c) => contactMatches(c, search))
-    .filter((c) => !access || c.businesses.some((b) => b.access === access))
+    .filter((c) => !role || c.businesses.some((b) => b.role === role))
     .filter((c) => !signin || (signin === "yes") === Boolean(c.lastSignInAt))
     .sort((a, b) => {
       switch (sort) {
@@ -55,7 +55,7 @@ async function Contacts({ searchParams }: Pick<PageProps<"/app/contacts">, "sear
         default: return byText(a.fullName, b.fullName);
       }
     });
-  const filtered = Boolean(search || access || signin);
+  const filtered = Boolean(search || role || signin);
 
   return (
     <>
@@ -63,7 +63,7 @@ async function Contacts({ searchParams }: Pick<PageProps<"/app/contacts">, "sear
         title="Contacts"
         description={
           isOwner
-            ? "The people on the client's side who sign in to the portal: one login per email, the businesses each one sees, and what they may do in each."
+            ? "The people on the client's side who sign in to the portal: one login per email, the businesses each one sees, and their role in each: maker, approver or both."
             : "Portal contacts of the clients assigned to you."
         }
       />
@@ -80,7 +80,7 @@ async function Contacts({ searchParams }: Pick<PageProps<"/app/contacts">, "sear
           placeholder="Search name, email, mobile or business"
           className="mb-0"
           filters={[
-            { param: "access", label: "Access", anyLabel: "Any access", options: CONTACT_ACCESS.map((a) => ({ value: a, label: ACCESS_LABEL[a] })) },
+            { param: "role", label: "Role", anyLabel: "Any role", options: CONTACT_ROLES.map((r) => ({ value: r, label: ROLE_LABEL[r] })) },
             { param: "signin", label: "Signed in", anyLabel: "Signed in or not", options: [{ value: "yes", label: "Has signed in" }, { value: "no", label: "Never signed in" }] },
           ]}
           sorts={SORTS}
@@ -97,7 +97,7 @@ async function Contacts({ searchParams }: Pick<PageProps<"/app/contacts">, "sear
               <thead className="border-b border-separator-border bg-background-secondary-default text-body-medium text-text-tertiary">
                 <tr>
                   <th scope="col" className="px-4 py-3 text-start">Contact</th>
-                  <th scope="col" className="px-4 py-3 text-start">Businesses and access</th>
+                  <th scope="col" className="px-4 py-3 text-start">Businesses and role</th>
                   <th scope="col" className="px-4 py-3 text-start">Last sign-in</th>
                 </tr>
               </thead>
@@ -114,7 +114,7 @@ async function Contacts({ searchParams }: Pick<PageProps<"/app/contacts">, "sear
                         {c.businesses.map((b) => (
                           <li key={b.clientId} className="flex flex-wrap items-center gap-2">
                             <span className="text-text-primary">{b.clientName}</span>
-                            <Badge tone={ACCESS_TONE[b.access]}>{ACCESS_LABEL[b.access]}</Badge>
+                            <Badge tone={ROLE_TONE[b.role]}>{ROLE_LABEL[b.role]}</Badge>
                           </li>
                         ))}
                       </ul>

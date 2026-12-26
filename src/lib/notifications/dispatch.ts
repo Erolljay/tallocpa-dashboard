@@ -4,6 +4,7 @@ import { after } from "next/server";
 import { emailConfigured, sendEmail } from "@/lib/cycle/email";
 import { loadEmailBrand, requestOrigin, siteOrigin } from "@/lib/email/brand";
 import { renderEmail, settingsUrlFor } from "@/lib/email/layout";
+import { dispatchPhoneAlerts } from "@/lib/push/dispatch";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { notifyTelegram } from "@/lib/telegram/notify";
 import { isNotificationKind, NOTIFICATION_KINDS } from "./kinds";
@@ -120,7 +121,11 @@ async function drain(origin: string) {
     if (wait > 0) await new Promise((r) => setTimeout(r, wait));
     lastStart = Date.now();
     try {
-      await dispatchNotificationEmails(supabaseAdmin(), origin);
+      const admin = supabaseAdmin();
+      // Phone alerts first: they are quick, and they are the ones people expect at once.
+      const phone = await dispatchPhoneAlerts(admin);
+      if (phone.error) console.error("Phone alerts:", phone.error);
+      await dispatchNotificationEmails(admin, origin);
     } catch (e) {
       console.error("Notification emails:", e instanceof Error ? e.message : e);
       return;
@@ -129,7 +134,7 @@ async function drain(origin: string) {
 }
 
 /**
- * Sends pending notification emails once the current response is done (Next `after`).
+ * Sends pending phone alerts and notification emails once the current response is done (Next `after`).
  * Called from supabaseServer() and the public actions that write with the secret key.
  * Per server instance: at most one dispatch at a time and one start every ~2 s; a call
  * while one runs makes it run once more, so no new row waits for the next trigger.

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CONTACT_ACCESS } from "@/lib/contacts/access";
+import { CONTACT_ROLES } from "@/lib/contacts/access";
 
 const email = z.preprocess((v) => (typeof v === "string" ? v.trim().toLowerCase() : v), z.email("Enter a valid email address."));
 const name = z.string().trim().min(2, "Enter the person's full name.").max(120);
@@ -24,15 +24,15 @@ export const mobile = z.preprocess(
   (v) => (typeof v === "string" ? (v.trim() === "" ? undefined : v.trim().replace(/\s+/g, " ")) : v),
   z.string().regex(/^[0-9+() -]{7,30}$/, "Enter a mobile number, e.g. 0917 123 4567.").optional(),
 );
-/** What a contact may do for a business; full when the form leaves it out. */
-const access = z.preprocess((v) => (v === "" || v == null ? undefined : v), z.enum(CONTACT_ACCESS, "Choose the access level.").default("full"));
+/** A contact's role for a business; maker and approver when the form leaves it out. */
+const role = z.preprocess((v) => (v === "" || v == null ? undefined : v), z.enum(CONTACT_ROLES, "Choose the role.").default("both"));
 
 export const clientUserSchema = z.object({
   full_name: name,
   email,
   mobile,
   position,
-  access,
+  role,
 });
 
 /** A new contact from Clients → Contacts: the person and their first business. */
@@ -44,11 +44,11 @@ export const newContactSchema = clientUserSchema.extend({
 export const contactLinkSchema = z.object({
   client_id: z.uuid("Choose a business."),
   position,
-  access,
+  role,
 });
 
-/** Changing what a contact may do for one business. */
-export const contactAccessSchema = z.object({ position, access });
+/** Changing a contact's position and role for one business. */
+export const contactAccessSchema = z.object({ position, role });
 
 /** A contact's own details, the same on every business they are linked to. */
 export const contactDetailsSchema = z.object({ full_name: name, mobile });

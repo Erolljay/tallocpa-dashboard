@@ -36,7 +36,7 @@ export async function NotificationsView({ audience, userId, searchParams }: { au
             <MarkAllReadButton disabled={unread === 0} />
             <LinkButton href={notificationSettingsHref(audience)} variant="secondary" size="sm">
               <RiSettings3Line aria-hidden className="size-[18px]" />
-              Email settings
+              Notification settings
             </LinkButton>
           </>
         }
