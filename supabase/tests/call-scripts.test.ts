@@ -429,7 +429,7 @@ describe.skipIf(!url)("Prospect Briefs and call scripts: the queue, the Research
       expect((await callAs("marketing_team", "save_prospect_brief", { lead_id: leadB, business_summary: "A bakery in Molo since 1990.", sources })).error?.message).toMatch(/Unknown tool/);
       expect((await callAs("marketing_team", "read_lead", { lead_id: leadB })).error?.message).toMatch(/Unknown tool/);
       // The templates are firm reference: any AI employee may be given them.
-      expect((await data("marketing_team", "call_script_template", { kind: "kickoff" })).version).toBe("v1");
+      expect((await data("marketing_team", "call_script_template", { kind: "kickoff" })).version).toBe("v1.1");
     });
   });
 
