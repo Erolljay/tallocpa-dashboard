@@ -6,5 +6,5 @@ const base = (audience: BellAudience) => (audience === "staff" ? "/app" : "/port
 /** The full list. */
 export const notificationsHref = (audience: BellAudience) => `${base(audience)}/notifications`;
 
-/** Personal email settings (the notification emails' footer links here). */
+/** Personal phone alert and email settings (the notification emails' footer links here). */
 export const notificationSettingsHref = (audience: BellAudience) => `${base(audience)}/settings/notifications`;

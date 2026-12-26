@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Badge, Card, LinkButton, Notice, PageHeader, peso, Skeleton } from "@/components/ui";
 import { requireStaff } from "@/lib/auth";
-import { ACCESS_LABEL, ACCESS_TONE, isContactAccess } from "@/lib/contacts/access";
+import { ROLE_LABEL, ROLE_TONE, roleOf } from "@/lib/contacts/access";
 import type { Branch } from "@/lib/branches";
 import { months, portalAccessEndsOn, statusLabel, statusTone, taxpayerTypeLabel } from "@/lib/clients/labels";
 import { showDate } from "@/lib/filings/labels";
@@ -56,7 +56,7 @@ async function ClientDetail({ params, searchParams }: Pick<PageProps<"/app/clien
     supabase.from("staff_assignments").select("user_id, role, staff_profiles(full_name)").eq("client_id", id),
     supabase.from("service_lines").select("code, name").eq("available", true).order("sort_order"),
     isOwner ? supabase.from("staff_profiles").select("user_id, full_name, role, branch_id").eq("active", true).order("full_name") : Promise.resolve({ data: [] }),
-    supabase.from("client_users").select("user_id, full_name, mobile, position, access").eq("client_id", id).order("full_name"),
+    supabase.from("client_users").select("user_id, full_name, mobile, position, access, also_maker").eq("client_id", id).order("full_name"),
     supabase.from("client_parties").select("party_id, role, last_seen, parties(display_name, tin, branch_code)").eq("client_id", id).order("last_seen", { ascending: false }).limit(10),
     supabase.from("branches").select("id, code, name, address, active").order("name"),
     supabase.from("registration_cases").select("id, kind, period_year, details, status, opened_at").eq("client_id", id).order("opened_at", { ascending: false }),
@@ -377,7 +377,7 @@ async function ClientDetail({ params, searchParams }: Pick<PageProps<"/app/clien
             <ul className="divide-y divide-separator-border text-body-regular">
               {portalUsers.data!.map((u) => {
                 const info = portalEmailOf.get(u.user_id);
-                const access = isContactAccess(u.access) ? u.access : "full";
+                const role = roleOf(u);
                 const others = otherCount.get(u.user_id) ?? 0;
                 return (
                   <li key={u.user_id} className="flex items-center justify-between gap-4 py-2">
@@ -385,7 +385,7 @@ async function ClientDetail({ params, searchParams }: Pick<PageProps<"/app/clien
                       <p className="flex flex-wrap items-center gap-2">
                         <Link href={`/app/contacts/${u.user_id}`} className="text-body-medium text-text-primary hover:underline">{u.full_name}</Link>
                         {u.position ? <span className="text-text-secondary">{u.position}</span> : null}
-                        <Badge tone={ACCESS_TONE[access]}>{ACCESS_LABEL[access]}</Badge>
+                        <Badge tone={ROLE_TONE[role]}>{ROLE_LABEL[role]}</Badge>
                       </p>
                       <p className="text-caption-1-regular text-text-tertiary">
                         <bdi dir="ltr">{info?.email ?? "—"}</bdi>{u.mobile ? <> · <bdi dir="ltr">{u.mobile}</bdi></> : null}{info && !info.last_sign_in_at ? " · has not signed in yet" : ""}

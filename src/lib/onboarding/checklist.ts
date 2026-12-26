@@ -33,6 +33,10 @@ export interface OnboardingFacts {
   /** How the client issues invoices, asked at onboarding: null until asked. */
   sales: { usesPos: boolean | null; manualInvoices: boolean | null; posMachines: number };
   employees: number;
+  /** The checklist has the maker/approver and phone alert steps (clients.onboarding_alert_steps: clients made since they exist). */
+  alertSteps: boolean;
+  /** The app can send phone alerts (its keys are set). */
+  phoneAlertsReady: boolean;
   /** Manual ticks: item → who and when. */
   ticks: Map<string, { by: string; at: string; note: string | null }>;
 }
@@ -53,10 +57,12 @@ export interface OnboardingItem {
 export const ONBOARDING_GROUPS = ["Engagement", "Registration", "Client access", "Books", "Payroll", "Kickoff"] as const;
 
 /** Keys of the items staff tick; set_onboarding_item accepts these. */
-export const MANUAL_ITEMS = ["bir_access", "prior_returns", "kickoff"] as const;
+export const MANUAL_ITEMS = ["client_roles", "phone_alerts", "bir_access", "prior_returns", "kickoff"] as const;
 
 /** Labels of the items staff tick; their ticks and notes also show in the client's Notes. */
 export const MANUAL_ITEM_LABELS: Record<(typeof MANUAL_ITEMS)[number], string> = {
+  client_roles: "Maker and approver chosen",
+  phone_alerts: "Phone alerts turned on",
   bir_access: "BIR eFiling access arranged",
   prior_returns: "Returns already filed this year",
   kickoff: "Kickoff meeting held",
@@ -95,7 +101,17 @@ export function onboardingChecklist(f: OnboardingFacts): OnboardingItem[] {
     ),
     auto("team", "Registration", "Preparer and reviewer assigned", f.preparer && f.reviewer, f.preparer && f.reviewer ? "Both assigned." : `Assign the ${[!f.preparer && "preparer", !f.reviewer && "reviewer"].filter(Boolean).join(" and ")} under Team.`, c),
     auto("portal", "Client access", "Portal user invited", f.portalUsers > 0, f.portalUsers ? `${f.portalUsers} portal user${f.portalUsers === 1 ? "" : "s"}.` : "Invite the client's contact person to the portal.", c),
+    ...(f.alertSteps
+      ? [manual("client_roles", "Client access", MANUAL_ITEM_LABELS.client_roles, "Ask who sends the documents (maker) and who approves returns and pays (approver); in a small business one person is both. Each gets only their own alerts.", `${c}/onboarding#roles`, f.portalUsers === 0)]
+      : []),
     auto("portal_login", "Client access", "Client signed in to the portal", f.portalSignedIn, f.portalSignedIn ? "Signed in at least once." : "Walk the client through the first sign-in.", null, f.portalUsers === 0),
+    ...(f.alertSteps
+      ? [manual(
+          "phone_alerts", "Client access", MANUAL_ITEM_LABELS.phone_alerts,
+          f.phoneAlertsReady ? "Help each contact put the app on their phone and turn on alerts, with the steps below." : "Not needed yet: phone alerts are not set up in the app.",
+          `${c}/onboarding#alerts`, f.portalUsers === 0 || !f.phoneAlertsReady,
+        )]
+      : []),
     auto("upload_link", "Client access", "Upload link made", f.uploadLink, f.uploadLink ? "Pin it in the client's Viber or Messenger group." : "Make the upload link under Overview and pin it in the client's group chat.", c),
     manual("bir_access", "Client access", MANUAL_ITEM_LABELS.bir_access,"eBIRForms or eFPS: how returns will be filed and paid. Do not store passwords here.", null),
     auto("chart", "Books", "Chart of accounts and books start", f.booksStart != null, f.booksStart ? `Books start ${f.booksStart}.` : "Set up the chart of accounts and the books start.", `${c}/books`),

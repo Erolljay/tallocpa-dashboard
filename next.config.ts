@@ -24,16 +24,17 @@ const nextConfig: NextConfig = {
           { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
         ],
       },
-      // The client portal's service worker (public/portal-sw.js): always fetch the
-      // latest copy, so a fix reaches installed phones on their next visit.
-      {
-        source: "/portal-sw.js",
+      // The service workers of the client portal and the staff app, and the phone alert part
+      // they share: always fetch the latest copy, so a fix reaches installed phones on their
+      // next visit.
+      ...["/portal-sw.js", "/staff-sw.js", "/push-alerts.js"].map((source) => ({
+        source,
         headers: [
           { key: "Content-Type", value: "application/javascript; charset=utf-8" },
           { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
           { key: "Content-Security-Policy", value: "default-src 'self'; script-src 'self'" },
         ],
-      },
+      })),
     ]);
   },
   partialPrefetching: true,

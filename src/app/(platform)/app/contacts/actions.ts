@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireOwner } from "@/lib/auth";
 import { formToObject } from "@/lib/clients/schema";
+import { rowOf } from "@/lib/contacts/access";
 import { grantClientAccess } from "@/lib/contacts/grant";
 import { contactAccessSchema, contactLinkSchema, contactDetailsSchema, newContactSchema } from "@/lib/people/schema";
 import { supabaseServer } from "@/lib/supabase/server";
@@ -48,14 +49,14 @@ export async function addContactBusinessAction(userId: string, _: ContactFormSta
     full_name: existing.full_name,
     mobile: existing.mobile,
     position: parsed.data.position ?? null,
-    access: parsed.data.access,
+    ...rowOf(parsed.data.role),
   });
   if (error) return { error: error.code === "23505" ? "This contact already has access to that business." : `Could not add: ${error.message}` };
   refresh(userId, parsed.data.client_id);
   return { ok: "Access given. They see this business the next time they open the portal." };
 }
 
-/** Changes a contact's position and access level for one business. */
+/** Changes a contact's position and role for one business. */
 export async function updateContactAccessAction(userId: string, clientId: string, _: ContactFormState, form: FormData): Promise<ContactFormState> {
   await requireOwner();
   const parsed = contactAccessSchema.safeParse(formToObject(form));
@@ -63,7 +64,7 @@ export async function updateContactAccessAction(userId: string, clientId: string
   const supabase = await supabaseServer();
   const { data, error } = await supabase
     .from("client_users")
-    .update({ position: parsed.data.position ?? null, access: parsed.data.access })
+    .update({ position: parsed.data.position ?? null, ...rowOf(parsed.data.role) })
     .eq("user_id", userId)
     .eq("client_id", clientId)
     .select("user_id");

@@ -131,3 +131,25 @@ export function telegramEnv(): TelegramEnv | null {
   if (!token || !username || !webhookSecret) return null;
   return { token, username, webhookSecret };
 }
+
+/**
+ * Phone alerts (docs/SETUP.md, "Phone alerts"). Optional: null until the Owner sets the
+ * key pair, and the app then shows nothing about phone alerts and sends none.
+ *
+ *   VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY   the pair from scripts/generate-vapid-keys.mjs; never change
+ *                                         them afterwards, or everyone must turn alerts on again
+ *   VAPID_SUBJECT                         optional; who Apple or Google may contact about our alerts,
+ *                                         mailto: or https: (default https://tallocpa.com)
+ */
+export interface PushEnv {
+  publicKey: string;
+  privateKey: string;
+  subject: string;
+}
+
+export function pushEnv(): PushEnv | null {
+  const publicKey = process.env.VAPID_PUBLIC_KEY?.trim();
+  const privateKey = process.env.VAPID_PRIVATE_KEY?.trim();
+  if (!publicKey || !privateKey) return null;
+  return { publicKey, privateKey, subject: process.env.VAPID_SUBJECT?.trim() || "https://tallocpa.com" };
+}

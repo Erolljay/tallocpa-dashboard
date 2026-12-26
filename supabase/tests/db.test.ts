@@ -913,11 +913,14 @@ describe.skipIf(!url)("database", () => {
         // 23 November: November is open for documents, due 5 December.
         expect((await db.query(`select public.run_document_cycles('2026-11-23') r`)).rows[0].r).toEqual({ opened: 2, missed: 0, closed: 0, standing: 0 });
         expect(await cycle(clientA, "2026-11-01")).toMatchObject({ cutoff_date: "2026-12-05", missed_cutoff: null, closed: false });
-        // No request while the month is still running; on 1 December both clients get one.
-        expect(await notices("2026-11-23")).toEqual([]);
-        expect(await notices("2026-12-01")).toEqual(["A:request", "B:request"]);
-        await db.query(`update public.document_cycles set requested_at = '2026-12-01 08:00+08'`);
-        expect(await notices("2026-12-02")).toEqual([]);
+        // From the 20th of the month itself both clients get the request.
+        expect(await notices("2026-11-19")).toEqual([]);
+        expect(await notices("2026-11-20")).toEqual(["A:request", "B:request"]);
+        await db.query(`update public.document_cycles set requested_at = '2026-11-23 08:00+08'`);
+        expect(await notices("2026-12-01")).toEqual([]);
+        // Three days before the cutoff, the approver's.
+        expect(await notices("2026-12-02")).toEqual(["A:approver_missing", "B:approver_missing"]);
+        await db.query(`update public.document_cycles set approver_reminded_at = '2026-12-02 08:00+08'`);
 
         // Client A sends one receipt on 3 December (still in review) and one posted; B sends nothing.
         const open = await doc(clientA, "2026-11-01", "2026-11-01", "received", "2026-12-03 09:00+08");

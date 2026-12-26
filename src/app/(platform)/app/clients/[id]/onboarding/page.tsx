@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { RiCheckboxCircleFill, RiCheckboxBlankCircleLine, RiIndeterminateCircleLine } from "@remixicon/react";
 import { AiDraftsPanel } from "@/components/ai/ai-drafts-panel";
+import { PhoneStepsList } from "@/components/application/notifications/phone-steps";
 import { ScriptCard } from "@/components/scripts/script-cards";
 import { Badge, Card, LinkButton, Notice, PageHeader, Skeleton } from "@/components/ui";
 import { DRAFT_KINDS as ONBOARDING_DRAFT_KINDS } from "@/lib/onboarding/ai-tools";
@@ -11,12 +12,13 @@ import { statusLabel, statusTone } from "@/lib/clients/labels";
 import { ONBOARDING_GROUPS, onboardingChecklist, onboardingProgress } from "@/lib/onboarding/checklist";
 import { CLIENT_FILE_KINDS } from "@/lib/onboarding/files";
 import { loadOnboarding } from "@/lib/onboarding/load";
+import { alertMessage } from "@/lib/push/steps";
 import { loadScript } from "@/lib/scripts/load";
 import { supabaseServer } from "@/lib/supabase/server";
 import { cx } from "@/utils/cx";
 import { ClientTabs } from "../client-tabs";
 import { StatusButton } from "../forms";
-import { ClientFileForm, RemoveFileButton, SalesChannelsForm, TickForm } from "./forms";
+import { ClientFileForm, ClientRolesForm, CopyAlertSteps, RemoveFileButton, SalesChannelsForm, TickForm } from "./forms";
 
 export default function OnboardingPage(props: PageProps<"/app/clients/[id]/onboarding">) {
   return (
@@ -42,7 +44,7 @@ async function Onboarding({ params, searchParams }: Pick<PageProps<"/app/clients
   const supabase = await supabaseServer();
   const { data: client } = await supabase.from("clients").select("id, name, code, status, fiscal_year_end_month").eq("id", id).maybeSingle();
   if (!client) notFound();
-  const [{ facts, files, accepted, machines }, { data: team }, { data: staff }, { data: openCase }] = await Promise.all([
+  const [{ facts, files, accepted, machines, contacts }, { data: team }, { data: staff }, { data: openCase }] = await Promise.all([
     loadOnboarding(supabase, id, client.fiscal_year_end_month),
     supabase.from("staff_assignments").select("user_id").eq("client_id", id),
     supabase.from("staff_profiles").select("user_id, full_name"),
@@ -120,6 +122,36 @@ async function Onboarding({ params, searchParams }: Pick<PageProps<"/app/clients
         </Card>
 
         <AiDraftsPanel clientId={id} kinds={[...ONBOARDING_DRAFT_KINDS]} path={`/app/clients/${id}/onboarding`} title="Suggested by the Onboarding Officer" />
+
+        <div id="roles" className="scroll-mt-6">
+          <Card title="Maker and approver">
+            <p className="mb-2 text-body-regular text-text-secondary">
+              Ask the client who sends the documents (maker) and who approves returns and pays (approver). In a small business one person is usually both. Each
+              person gets only the alerts meant for them.
+            </p>
+            {contacts.length ? (
+              <ClientRolesForm key={contacts.map((c) => c.userId).join()} clientId={id} contacts={contacts} isOwner={isOwner} />
+            ) : (
+              <p className="text-body-regular text-text-secondary">
+                Nobody from the client can sign in yet. Add them on the <Link href={`/app/clients/${id}`} className="underline">Overview</Link> under Portal contacts.
+              </p>
+            )}
+          </Card>
+        </div>
+
+        {facts.phoneAlertsReady && (
+          <div id="alerts" className="scroll-mt-6">
+            <Card title="Phone alerts for the client">
+              <div className="space-y-4">
+                <p className="text-body-regular text-text-secondary">
+                  Go through these with each contact on their own phone. When alerts are on, have them tap Send a test alert, then mark the step done above.
+                </p>
+                <PhoneStepsList appName="Tallo CPA" />
+                <CopyAlertSteps message={alertMessage(client.name)} />
+              </div>
+            </Card>
+          </div>
+        )}
 
         <div id="kickoff">
           <ScriptCard

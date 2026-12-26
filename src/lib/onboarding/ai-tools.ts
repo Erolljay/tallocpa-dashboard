@@ -10,6 +10,7 @@
 import { z } from "zod";
 import { saveDraft, type DraftLine } from "@/lib/ai/drafts";
 import { clientRef, findClient, notYours } from "@/lib/clients/ai-tools";
+import { pushEnv } from "@/lib/env";
 import { TEMPLATES, type TemplateCode } from "@/lib/ledger/types";
 import { defineTool, ToolRefusal } from "@/lib/mcp/tool";
 import type { Queryable } from "@/lib/mcp/types";
@@ -36,6 +37,8 @@ export interface AiOnboardingFacts {
   portal_signed_in: boolean;
   /** Added by migration 20270112000001: the client has an upload link. */
   upload_link?: boolean;
+  /** Added by migration 20270207000002: the checklist has the maker/approver and phone alert steps. */
+  alert_steps?: boolean;
   books_start: string | null;
   opening_posted: boolean;
   batch_uploads: number;
@@ -47,7 +50,7 @@ export interface AiOnboardingFacts {
 }
 
 /** The app's checklist facts from what the database function returns. Pure. */
-export function factsFromAi(f: AiOnboardingFacts): OnboardingFacts {
+export function factsFromAi(f: AiOnboardingFacts, phoneAlertsReady = false): OnboardingFacts {
   return {
     clientId: f.client_id,
     files: { proposal: Number(f.files.proposal), contract: Number(f.files.contract), contractSigned: f.files.contract_signed },
@@ -66,6 +69,8 @@ export function factsFromAi(f: AiOnboardingFacts): OnboardingFacts {
     batchUploads: Number(f.batch_uploads),
     sales: { usesPos: f.uses_pos ?? null, manualInvoices: f.manual_invoices ?? null, posMachines: Number(f.pos_machines ?? 0) },
     employees: Number(f.employees),
+    alertSteps: f.alert_steps === true,
+    phoneAlertsReady,
     // The AI employee sees when an item was ticked, not who ticked it.
     ticks: new Map((f.ticks ?? []).map((t) => [t.item, { by: "", at: String(t.at).slice(0, 10), note: t.note }])),
   };
@@ -77,7 +82,7 @@ async function readFacts(db: Queryable, clientId: string): Promise<AiOnboardingF
 }
 
 const checklistOf = (facts: AiOnboardingFacts) => {
-  const items = onboardingChecklist(factsFromAi(facts));
+  const items = onboardingChecklist(factsFromAi(facts, pushEnv() !== null));
   return { items, progress: onboardingProgress(items) };
 };
 

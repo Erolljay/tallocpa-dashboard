@@ -13,8 +13,18 @@ import { quarterDates, quarterName, quarterOf } from "@/lib/periods/quarter";
 const dayFmt = new Intl.DateTimeFormat("en-PH", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" });
 const showDay = (iso: string) => dayFmt.format(new Date(`${iso}T00:00:00Z`));
 
-/** "payroll_reminder": other documents of the month came in, the payroll did not (quarterly close; migration 20270122000012). */
-export type NoticeKind = "request" | "reminder" | "payroll_reminder";
+/**
+ * "request": the maker's, on the 20th of the month itself. "approver_missing" and
+ * "approver_rest": the approver's, three days before the cutoff, when nothing or only the
+ * first weeks came in (migration 20270207000003). "reminder": the last email, the day before
+ * the cutoff. "payroll_reminder": other documents of the month came in, the payroll did not
+ * (quarterly close; migration 20270122000012).
+ */
+export type NoticeKind = "request" | "approver_missing" | "approver_rest" | "reminder" | "payroll_reminder";
+
+/** Sent as a notification (bell, phone and email), so without a greeting; the others are emails only. */
+export const isNotification = (kind: NoticeKind): kind is "request" | "approver_missing" | "approver_rest" =>
+  kind === "request" || kind === "approver_missing" || kind === "approver_rest";
 
 /** The quarter a cycle month belongs to, for the two-date wording. */
 export interface CycleQuarter {
@@ -39,13 +49,18 @@ export function twoDates(month: string, due: string, quarter: CycleQuarter, tomo
   return `Payroll and purchases with withholding tax for ${month} are needed by ${tomorrow ? "tomorrow, " : ""}${due}. Other documents of the quarter (${quarter.name}) are due by ${showDay(quarter.cutoff)}.`;
 }
 
+const hello = (kind: NoticeKind) => (isNotification(kind) ? [] : ["Hello,", ""]);
+const thanks = (kind: NoticeKind) => (isNotification(kind) ? [] : ["", "Thank you,", "Tallo CPA"]);
+
 export function cycleMessage(
   kind: NoticeKind,
-  p: { clientName: string; period: string; cutoff: string; portalUrl: string; quarter?: CycleQuarter | null },
+  p: { clientName: string; period: string; cutoff: string; portalUrl: string; quarter?: CycleQuarter | null; today?: string },
 ): EmailContent {
   const month = showMonth(p.period);
   const due = showDay(p.cutoff);
   if (kind === "payroll_reminder") return payrollMessage(p, month, due);
+  if (kind === "approver_missing" || kind === "approver_rest") return approverMessage(kind, p, month, due);
+  if (kind === "request" && p.today && p.today.slice(0, 7) === p.period.slice(0, 7)) return earlyRequest(p, month, due);
   if (p.quarter) return quarterlyMessage(kind, { ...p, quarter: p.quarter }, month, due);
   const subject = kind === "request" ? `${month} documents for ${p.clientName} — due ${due}` : `Reminder: ${month} documents are due tomorrow`;
   const lead =
@@ -53,17 +68,14 @@ export function cycleMessage(
       ? `Please send ${p.clientName}'s ${month} documents by ${due}.`
       : `We have not received ${p.clientName}'s ${month} documents yet. They are due tomorrow, ${due}.`;
   const bodyText = [
-    "Hello,",
-    "",
+    ...hello(kind),
     lead,
     "",
     "Upload sales invoices, purchase and expense receipts, and BIR 2307s from your phone or computer.",
     "",
     "If there were no transactions this month, open the portal and tap \"Nothing to submit\".",
     "Documents sent after the cutoff are counted in the next month and may carry a late-submission fee.",
-    "",
-    "Thank you,",
-    "Tallo CPA",
+    ...thanks(kind),
   ].join("\n");
   return {
     subject,
@@ -74,7 +86,46 @@ export function cycleMessage(
   };
 }
 
-/** The same request and reminder for a client on the quarterly close: two dates, and the month as a reminder only. */
+/** The maker's request while the month is still running (the 20th): the first and second week now, the rest by the cutoff. */
+function earlyRequest(p: { clientName: string; portalUrl: string; quarter?: CycleQuarter | null }, month: string, due: string): EmailContent {
+  const now = `Please send ${p.clientName}'s ${month} documents from the first and second week now.`;
+  const lead = p.quarter ? now : `${now} The rest are due by ${due}.`;
+  const bodyText = [
+    lead,
+    ...(p.quarter ? ["", twoDates(month, due, p.quarter)] : []),
+    "",
+    "Upload sales invoices, purchase and expense receipts, and BIR 2307s from your phone or computer. You do not need to wait for the month to end.",
+    "",
+    "If the month ends with no transactions, open the portal and tap \"Nothing to submit\".",
+  ].join("\n");
+  return { subject: `Time to send ${p.clientName}'s ${month} documents`, heading: `Time to send your ${month} documents`, preheader: lead, bodyText, action: { label: "Upload documents", url: p.portalUrl } };
+}
+
+/** The approver's reminder three days before the cutoff: nothing came in, or only the first weeks did. */
+function approverMessage(
+  kind: "approver_missing" | "approver_rest",
+  p: { clientName: string; portalUrl: string; quarter?: CycleQuarter | null },
+  month: string,
+  due: string,
+): EmailContent {
+  const what = `${p.clientName}'s ${month} documents`;
+  const missing = kind === "approver_missing";
+  const lead = missing ? `We have not received ${what} yet.` : `We have some of ${what}, and nothing since the month ended.`;
+  const first = p.quarter ? lead : `${lead} ${missing ? "They are" : "The rest are"} due by ${due}.`;
+  const bodyText = [
+    first,
+    ...(p.quarter ? ["", twoDates(month, due, p.quarter)] : []),
+    "",
+    "Please check with the person who sends them, or send them yourself from your phone or computer.",
+    "",
+    missing
+      ? "If there were no transactions this month, open the portal and tap \"Nothing to submit\"."
+      : `If everything is in, open the portal and confirm that you have sent everything for ${month}.`,
+  ].join("\n");
+  const subject = missing ? `${what} have not come in yet` : `Some of ${what} may still be missing`;
+  return { subject, heading: subject, preheader: first, bodyText, action: { label: "Check the documents", url: p.portalUrl } };
+}
+
 /** The payroll is the one thing missing: the client sent other documents of the month. */
 function payrollMessage(p: { clientName: string; portalUrl: string }, month: string, due: string): EmailContent {
   const lead = `We have ${p.clientName}'s other ${month} documents. The payroll for ${month} is still needed by ${due}.`;
@@ -101,6 +152,7 @@ function payrollMessage(p: { clientName: string; portalUrl: string }, month: str
   };
 }
 
+/** The same request and reminder for a client on the quarterly close: two dates, and the month as a reminder only. */
 function quarterlyMessage(
   kind: NoticeKind,
   p: { clientName: string; portalUrl: string; quarter: CycleQuarter },
@@ -110,8 +162,7 @@ function quarterlyMessage(
   const dates = twoDates(month, due, p.quarter, kind === "reminder");
   const lead = kind === "request" ? dates : `We have not received ${p.clientName}'s ${month} documents yet. ${dates}`;
   const bodyText = [
-    "Hello,",
-    "",
+    ...hello(kind),
     lead,
     "",
     "We need the payroll and those purchases each month for your monthly withholding tax returns (0619-E and 1601-C).",
@@ -120,9 +171,7 @@ function quarterlyMessage(
     "Upload them from your phone or computer.",
     "",
     "If there were no transactions this month, open the portal and tap \"Nothing to submit\".",
-    "",
-    "Thank you,",
-    "Tallo CPA",
+    ...thanks(kind),
   ].join("\n");
   return {
     subject:

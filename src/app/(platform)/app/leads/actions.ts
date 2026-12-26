@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireOwner, requireOwnerOrReviewer } from "@/lib/auth";
 import { cancelReason } from "@/lib/calendar/cancel";
-import { isContactAccess } from "@/lib/contacts/access";
+import { isContactRole } from "@/lib/contacts/access";
 import { contactLogin, linkContact } from "@/lib/contacts/grant";
 import { formToObject } from "@/lib/clients/schema";
 import { cancelDiscoveryCall } from "@/lib/calendar/cancel-server";
@@ -234,8 +234,8 @@ export async function convertLeadAction(leadId: string, _: LeadState, form: Form
   // Portal access for the lead's contact person: their login is found or made first, so
   // a problem with it stops here, before the client is created.
   const portal = form.get("portal") === "on";
-  const access = text(form, "portal_access") || "full";
-  if (portal && !isContactAccess(access)) return { error: "Choose the portal access." };
+  const role = text(form, "portal_role") || "both";
+  if (portal && !isContactRole(role)) return { error: "Choose the portal role." };
   let contact: { userId: string; fullName: string; mobile: string | undefined; position: string | undefined } | null = null;
   if (portal) {
     const { data: lead } = await supabase.from("leads").select("contact_name, email, mobile").eq("id", leadId).maybeSingle();
@@ -278,8 +278,8 @@ export async function convertLeadAction(leadId: string, _: LeadState, form: Form
     clientId = data as string;
   }
   let portalError = "";
-  if (contact && isContactAccess(access)) {
-    const linked = await linkContact(supabase, contact.userId, { full_name: contact.fullName, mobile: contact.mobile, position: contact.position, access, client_id: clientId });
+  if (contact && isContactRole(role)) {
+    const linked = await linkContact(supabase, contact.userId, { full_name: contact.fullName, mobile: contact.mobile, position: contact.position, role, client_id: clientId });
     if ("error" in linked) portalError = linked.error;
     revalidatePath("/app/contacts");
     revalidatePath(`/app/contacts/${contact.userId}`);

@@ -2,19 +2,21 @@ import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
 import { RiLogoutBoxRLine } from "@remixicon/react";
 import { Bell, BellFallback } from "@/components/application/notifications/bell";
-import { PortalApp } from "@/components/application/pwa/portal-app";
+import { InstallApp } from "@/components/application/pwa/install-app";
 import { IdleWatcher } from "@/components/application/session/idle-watcher";
 import { ThemeToggle } from "@/components/application/theme/theme-toggle";
 import { Lockup } from "@/components/brand/lockup";
 import { Notice } from "@/components/ui";
-import { canAct } from "@/lib/contacts/access";
+import { canAct, roleOf } from "@/lib/contacts/access";
+import { myRoles } from "@/lib/contacts/my-roles";
 import { isDemoRequest } from "@/lib/demo/mode";
+import { pushEnv } from "@/lib/env";
 import { showDate } from "@/lib/filings/labels";
 import { BusinessSwitcher } from "./business/business-switcher";
 import { portalContext } from "./client-context";
 import { PortalNav } from "./nav/portal-nav";
 
-/* The portal installs as a phone app (Add to Home Screen): see src/components/application/pwa/portal-app.tsx. */
+/* The portal installs as a phone app (Add to Home Screen): see src/components/application/pwa/install-app.tsx. */
 export const metadata: Metadata = {
   manifest: "/portal.webmanifest",
   appleWebApp: { capable: true, title: "Tallo CPA", statusBarStyle: "default" },
@@ -61,7 +63,7 @@ export default function PortalLayout({ children }: LayoutProps<"/portal">) {
       </header>
       <main className="mx-auto w-full max-w-3xl flex-1 px-4 pt-6 pb-28 sm:pb-10 print:max-w-none print:p-0">
         <Suspense fallback={null}>
-          <PortalApp />
+          <InstallApp audience="client" alerts={pushEnv() !== null} />
         </Suspense>
         <Suspense fallback={null}>
           <DemoNotice />
@@ -143,10 +145,11 @@ async function BusinessBar() {
   const { id, all, active } = await portalContext();
   if (all.length < 2) return null;
   const name = id.clients[0]?.fullName;
+  const roles = await myRoles(id.userId);
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-wrap items-center gap-x-3 gap-y-1 px-4 pb-3 sm:pb-1">
       {name && <p className="text-body-regular text-text-secondary">{name}</p>}
-      <BusinessSwitcher businesses={all.map((c) => ({ id: c.id, name: c.name, access: c.access }))} activeId={active?.id ?? null} />
+      <BusinessSwitcher businesses={all.map((c) => ({ id: c.id, name: c.name, role: c.accessEndsOn ? "viewer" : (roles.get(c.id) ?? roleOf(c)) }))} activeId={active?.id ?? null} />
     </div>
   );
 }

@@ -20,6 +20,8 @@ const facts = (over: Partial<OnboardingFacts> = {}): OnboardingFacts => ({
   sales: { usesPos: null, manualInvoices: null, posMachines: 0 },
   employees: 0,
   ticks: new Map(),
+  alertSteps: false,
+  phoneAlertsReady: true,
   ...over,
 });
 const state = (f: OnboardingFacts) => Object.fromEntries(onboardingChecklist(f).map((i) => [i.key, i.state]));
@@ -71,5 +73,20 @@ describe("onboarding checklist", () => {
     expect(state(facts({ sales: { usesPos: false, manualInvoices: true, posMachines: 0 } }))["sales_channels"]).toBe("done");
     const item = onboardingChecklist(facts({ sales: { usesPos: true, manualInvoices: true, posMachines: 2 } })).find((i) => i.key === "sales_channels")!;
     expect(item.hint).toBe("POS, 2 machines; manual invoices on request.");
+  });
+
+  it("asks who is maker and approver, and for phone alerts, only on checklists that have those steps", () => {
+    expect(Object.keys(state(facts()))).not.toContain("client_roles");
+    const f = facts({ alertSteps: true, portalUsers: 2 });
+    const items = onboardingChecklist(f);
+    expect(items.map((i) => i.key).filter((k) => ["portal", "client_roles", "portal_login", "phone_alerts", "upload_link"].includes(k))).toEqual(["portal", "client_roles", "portal_login", "phone_alerts", "upload_link"]);
+    expect(state(f)).toMatchObject({ client_roles: "todo", phone_alerts: "todo" });
+    const tick = { by: "u", at: "2027-01-10", note: null };
+    expect(state({ ...f, ticks: new Map([["client_roles", tick], ["phone_alerts", tick]]) })).toMatchObject({ client_roles: "done", phone_alerts: "done" });
+  });
+
+  it("leaves both steps out of the count until there is someone to ask, and phone alerts until the app can send them", () => {
+    expect(state(facts({ alertSteps: true }))).toMatchObject({ client_roles: "na", phone_alerts: "na" });
+    expect(state(facts({ alertSteps: true, portalUsers: 1, phoneAlertsReady: false }))).toMatchObject({ client_roles: "todo", phone_alerts: "na" });
   });
 });

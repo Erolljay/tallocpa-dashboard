@@ -33,14 +33,23 @@ export async function markAllRead(): Promise<NotificationActionResult> {
   return markRead();
 }
 
-/** Turns one kind's email on or off for the signed-in person. The bell always shows every kind. */
-export async function setEmailPreference(kind: string, on: boolean): Promise<NotificationActionResult> {
+/** Turns one kind's email or phone alert on or off for the signed-in person. */
+async function setPreference(kind: string, on: boolean, save: (supabase: Awaited<ReturnType<typeof supabaseServer>>) => PromiseLike<{ error: { message: string } | null }>): Promise<NotificationActionResult> {
   if (typeof kind !== "string" || !isNotificationKind(kind)) return { ok: false, error: "Unknown kind of notification." };
   if (typeof on !== "boolean") return { ok: false, error: "Choose on or off." };
-  const supabase = await supabaseServer();
-  const { error } = await supabase.rpc("set_notification_email", { p_kind: kind, p_email: on });
+  const { error } = await save(await supabaseServer());
   if (error) return { ok: false, error: error.message };
   revalidatePath("/app/settings/notifications");
   revalidatePath("/portal/settings/notifications");
   return { ok: true };
+}
+
+/** One kind's email on or off. The bell always shows every kind. */
+export async function setEmailPreference(kind: string, on: boolean): Promise<NotificationActionResult> {
+  return setPreference(kind, on, (supabase) => supabase.rpc("set_notification_email", { p_kind: kind, p_email: on }));
+}
+
+/** One kind's phone alert on or off, on every device the person turned alerts on for. */
+export async function setPhonePreference(kind: string, on: boolean): Promise<NotificationActionResult> {
+  return setPreference(kind, on, (supabase) => supabase.rpc("set_notification_phone", { p_kind: kind, p_phone: on }));
 }

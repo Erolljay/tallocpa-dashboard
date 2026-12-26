@@ -73,3 +73,50 @@ describe("the payroll reminder", () => {
     expect(m.action).toEqual({ label: "Send the payroll", url: "https://x/portal/upload" });
   });
 });
+
+describe("the maker's reminder on the 20th", () => {
+  const p = { clientName: "Client A", period: "2026-12-01", cutoff: "2027-01-05", portalUrl: "https://x/portal/upload" };
+
+  it("asks for the first and second week while the month is still running", () => {
+    const m = cycleMessage("request", { ...p, today: "2026-12-20" });
+    expect(m.subject).toBe("Time to send Client A's December 2026 documents");
+    expect(m.preheader).toBe("Please send Client A's December 2026 documents from the first and second week now. The rest are due by Tuesday, January 5.");
+    expect(m.bodyText).toContain("You do not need to wait for the month to end.");
+    expect(m.bodyText).toContain("If the month ends with no transactions");
+  });
+
+  it("asks for the whole month once it has ended", () => {
+    expect(cycleMessage("request", { ...p, today: "2027-01-01" })).toEqual(cycleMessage("request", p));
+  });
+
+  it("keeps the two dates on the quarterly close", () => {
+    const m = cycleMessage("request", { ...p, today: "2026-12-20", quarter: cycleQuarter("2026-12-01", "2026-10-01", 12) });
+    expect(m.bodyText).toContain("needed by Tuesday, January 5. Other documents of the quarter (October to December 2026) are due by Sunday, January 10.");
+    expect(m.bodyText).toContain("You do not need to wait for the month to end.");
+  });
+});
+
+describe("the approver's reminder three days before the cutoff", () => {
+  const p = { clientName: "Client A", period: "2026-12-01", cutoff: "2027-01-05", portalUrl: "https://x/portal/upload" };
+
+  it("says nothing came in, without a fee or a demand", () => {
+    const m = cycleMessage("approver_missing", p);
+    expect(m.subject).toBe("Client A's December 2026 documents have not come in yet");
+    expect(m.preheader).toBe("We have not received Client A's December 2026 documents yet. They are due by Tuesday, January 5.");
+    expect(m.bodyText).toContain("Nothing to submit");
+    expect(m.bodyText).not.toMatch(/fee|—/);
+  });
+
+  it("asks for the rest when some came in", () => {
+    const m = cycleMessage("approver_rest", p);
+    expect(m.subject).toBe("Some of Client A's December 2026 documents may still be missing");
+    expect(m.bodyText).toContain("by Tuesday, January 5");
+    expect(m.bodyText).toContain("If everything is in");
+  });
+
+  it("names both dates on the quarterly close", () => {
+    const m = cycleMessage("approver_missing", { ...p, quarter: cycleQuarter("2026-12-01", "2026-10-01", 12) });
+    expect(m.bodyText).toContain("Payroll and purchases with withholding tax for December 2026 are needed by Tuesday, January 5.");
+    expect(m.bodyText).toContain("due by Sunday, January 10");
+  });
+});

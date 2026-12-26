@@ -72,6 +72,23 @@ Returns, payments, requests, leads and bookings each notify the people who act n
 
 Emails leave right after the action that caused them (the app sends them once the page has answered). As a safety net, also send any that are waiting once a minute: in Supabase → **Integrations → Cron**, add a job every minute (`* * * * *`) of type **HTTP request**: `GET https://app.tallocpa.com/api/cron/notifications` with the header `Authorization: Bearer <CRON_SECRET>`. Without it, a waiting email goes out with the next action anyone takes in the app, or with the 7:00 am job at the latest. An email not sent within 3 days is dropped (the bell has shown it).
 
+### Phone alerts (optional)
+
+The bell's notifications also reach a person's phone, for staff and clients, through the app itself: no Google Play or App Store. Each person puts the app on their Home Screen and turns alerts on there (Notification settings → Phone alerts, with the steps for iPhone and Android). Until the keys below are set, the app shows nothing about phone alerts and sends none.
+
+1. Make the key pair once: `node scripts/generate-vapid-keys.mjs`. Do not paste the private key in a chat or save it in the repository.
+2. In Vercel → Settings → Environment Variables (Production), add `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`. Optional: `VAPID_SUBJECT`, who Apple or Google may contact about our alerts (default `https://tallocpa.com`). Redeploy.
+3. **Never change the keys afterwards.** New keys stop every phone until its owner turns alerts on again.
+4. **Sign-in from the Home Screen app needs the 6-digit code in the Magic Link email** (section 2, "Branded sign-in emails"): the emailed link opens the browser, not the app. Check that the live template has the code, or that people sign in with Google.
+5. **Set the every-minute job above** (`/api/cron/notifications`). Most alerts leave right after the action that caused them; one caused by an AI employee or a database job waits for the next action anyone takes in the app, or the 7:00 am job, unless this job runs.
+
+Try it on your own phone first: turn alerts on, tap *Send a test alert*. The test goes to that device only.
+
+- **What an alert says:** fixed wording per kind ("A return needs your approval"), never a client's name or an amount, because a lock screen is seen by others. The wording is `alert` in `src/lib/notifications/kinds.ts`. Tapping it opens the page after sign-in. Alerts keep coming while the person is signed out.
+- **Who gets which on the client's side:** the client's **approver** gets the return, billing, payment and remittance alerts; the **maker** gets the document requests; one person may be both, chosen per client (Clients → Onboarding → *Maker and approver*, or Contacts). A client with no maker: its document requests go to the approver. The routing is in `supabase/migrations/20270207000002_client_alert_roles.sql` and covers the bell, email and Telegram too. Monthly documents: the **maker** is asked on the **20th** of the month itself (the first and second week), the **approver** 3 days before the client's cutoff when documents are still missing (bell, phone and email, sent by the 7:00 am job), and the maker gets a last email the day before the cutoff when nothing came in, unless the same person already got the approver's.
+- **iPhone:** iOS 16.4 or later, and only from the app on the Home Screen.
+- An alert is tried 3 times and never sent more than a day late. Turning alerts off on a phone, or removing the app, forgets that phone.
+
 ### Sign-out after no activity
 
 Staff are signed out after **30 minutes** without activity and clients after **15 minutes**, with a one-minute warning and a **Stay signed in** button. Activity in any tab counts for all tabs; a browser left closed past the limit is signed out on its next visit. The limits are in `src/lib/session/idle.ts`.

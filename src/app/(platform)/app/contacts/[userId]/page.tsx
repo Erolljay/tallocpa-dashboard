@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { RiArrowLeftSLine } from "@remixicon/react";
 import { Badge, Card, PageHeader, Skeleton } from "@/components/ui";
 import { requireStaff } from "@/lib/auth";
-import { ACCESS_HINT, ACCESS_LABEL, ACCESS_TONE, CONTACT_ACCESS, isContactAccess } from "@/lib/contacts/access";
+import { CONTACT_ROLES, ROLE_HINT, ROLE_LABEL, ROLE_TONE, roleOf } from "@/lib/contacts/access";
 import { loadContacts } from "@/lib/contacts/load";
 import { supabaseServer } from "@/lib/supabase/server";
 import { SectionTabs } from "@/app/(platform)/app/nav/section-tabs";
@@ -26,8 +26,8 @@ interface AuditRow {
   at: string;
   actor: string | null;
   action: "INSERT" | "UPDATE" | "DELETE";
-  old_row: { client_id?: string; access?: string; position?: string | null } | null;
-  new_row: { client_id?: string; access?: string; position?: string | null } | null;
+  old_row: { client_id?: string; access?: string; also_maker?: boolean; position?: string | null } | null;
+  new_row: { client_id?: string; access?: string; also_maker?: boolean; position?: string | null } | null;
 }
 
 async function Contact({ params }: Pick<PageProps<"/app/contacts/[userId]">, "params">) {
@@ -55,14 +55,14 @@ async function Contact({ params }: Pick<PageProps<"/app/contacts/[userId]">, "pa
   ]);
   const actorOf = new Map((actors ?? []).map((a) => [a.user_id, a.full_name]));
   const clientOf = new Map((historyClients ?? []).map((c) => [c.id, c.name]));
-  const levelOf = (v: string | undefined) => (isContactAccess(v) ? ACCESS_LABEL[v] : "Full access");
+  const roleLabel = (row: AuditRow["new_row"]) => ROLE_LABEL[roleOf(row)];
 
   const describe = (e: AuditRow): string | null => {
     const business = clientOf.get(e.new_row?.client_id ?? e.old_row?.client_id ?? "") ?? "a business";
-    if (e.action === "INSERT") return `Given ${levelOf(e.new_row?.access).toLowerCase()} to ${business}`;
+    if (e.action === "INSERT") return `Given access to ${business} as ${roleLabel(e.new_row).toLowerCase()}`;
     if (e.action === "DELETE") return `Access to ${business} removed`;
     const changes: string[] = [];
-    if ((e.old_row?.access ?? "full") !== (e.new_row?.access ?? "full")) changes.push(`${levelOf(e.old_row?.access)} → ${levelOf(e.new_row?.access)}`);
+    if (roleOf(e.old_row) !== roleOf(e.new_row)) changes.push(`${roleLabel(e.old_row)} → ${roleLabel(e.new_row)}`);
     if ((e.old_row?.position ?? null) !== (e.new_row?.position ?? null)) changes.push(`position ${e.new_row?.position ? `“${e.new_row.position}”` : "cleared"}`);
     return changes.length ? `${business}: ${changes.join(", ")}` : null;
   };
@@ -92,7 +92,7 @@ async function Contact({ params }: Pick<PageProps<"/app/contacts/[userId]">, "pa
               <thead className="border-b border-separator-border text-body-medium text-text-tertiary">
                 <tr>
                   <th scope="col" className="px-1 py-2 text-start">Business</th>
-                  <th scope="col" className="px-1 py-2 text-start">{isOwner ? "Position and access" : "Access"}</th>
+                  <th scope="col" className="px-1 py-2 text-start">{isOwner ? "Position and role" : "Role"}</th>
                   {isOwner && <th scope="col" className="px-1 py-2 text-end"><span className="sr-only">Remove</span></th>}
                 </tr>
               </thead>
@@ -105,10 +105,10 @@ async function Contact({ params }: Pick<PageProps<"/app/contacts/[userId]">, "pa
                     </td>
                     <td className="px-1 py-3">
                       {isOwner ? (
-                        <AccessRowForm userId={contact.userId} clientId={b.clientId} clientName={b.clientName} position={b.position} access={b.access} />
+                        <AccessRowForm userId={contact.userId} clientId={b.clientId} clientName={b.clientName} position={b.position} role={b.role} />
                       ) : (
                         <span className="flex flex-wrap items-center gap-2">
-                          <Badge tone={ACCESS_TONE[b.access]}>{ACCESS_LABEL[b.access]}</Badge>
+                          <Badge tone={ROLE_TONE[b.role]}>{ROLE_LABEL[b.role]}</Badge>
                           {b.position && <span className="text-text-secondary">{b.position}</span>}
                         </span>
                       )}
@@ -123,11 +123,11 @@ async function Contact({ params }: Pick<PageProps<"/app/contacts/[userId]">, "pa
               </tbody>
             </table>
           </div>
-          <dl className="mt-4 grid gap-2 border-t border-separator-border pt-4 sm:grid-cols-3">
-            {CONTACT_ACCESS.map((a) => (
-              <div key={a}>
-                <dt><Badge tone={ACCESS_TONE[a]}>{ACCESS_LABEL[a]}</Badge></dt>
-                <dd className="mt-1 text-caption-1-regular text-text-secondary">{ACCESS_HINT[a]}</dd>
+          <dl className="mt-4 grid gap-2 border-t border-separator-border pt-4 sm:grid-cols-2">
+            {CONTACT_ROLES.map((r) => (
+              <div key={r}>
+                <dt><Badge tone={ROLE_TONE[r]}>{ROLE_LABEL[r]}</Badge></dt>
+                <dd className="mt-1 text-caption-1-regular text-text-secondary">{ROLE_HINT[r]}</dd>
               </div>
             ))}
           </dl>

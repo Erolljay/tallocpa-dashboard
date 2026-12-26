@@ -1,14 +1,14 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { ensureLogin } from "@/lib/people/accounts";
-import type { ContactAccess } from "./access";
+import { rowOf, type ContactRole } from "./access";
 
 export interface GrantInput {
   email: string;
   full_name: string;
   mobile?: string;
   position?: string;
-  access: ContactAccess;
+  role: ContactRole;
   client_id: string;
 }
 
@@ -26,7 +26,7 @@ export async function contactLogin(asOwner: SupabaseClient, email: string): Prom
 }
 
 /**
- * Links a login to a business at the given level. A contact already linked elsewhere
+ * Links a login to a business in the given role. A contact already linked elsewhere
  * keeps one mobile number: a new one given here is saved on all their businesses, and
  * none given keeps the one on file.
  */
@@ -39,7 +39,7 @@ export async function linkContact(asOwner: SupabaseClient, userId: string, input
     full_name: input.full_name,
     mobile,
     position: input.position ?? null,
-    access: input.access,
+    ...rowOf(input.role),
   });
   if (error) return { error: error.code === "23505" ? "That person already has access to this business." : `Could not add: ${error.message}` };
   if (input.mobile) await asOwner.from("client_users").update({ mobile: input.mobile }).eq("user_id", userId);
@@ -47,7 +47,7 @@ export async function linkContact(asOwner: SupabaseClient, userId: string, input
 }
 
 /**
- * Links a contact (found or created by email) to a business at the given level.
+ * Links a contact (found or created by email) to a business in the given role.
  * Owner-only callers; the database's client_users policy enforces it.
  */
 export async function grantClientAccess(asOwner: SupabaseClient, input: GrantInput): Promise<{ userId: string } | { error: string }> {

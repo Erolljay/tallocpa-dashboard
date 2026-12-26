@@ -18,7 +18,7 @@ describe("the call script templates", () => {
 
   it("name their version", () => {
     expect(DISCOVERY_TEMPLATE.version).toBe("v1");
-    expect(KICKOFF_TEMPLATE.version).toBe("v1");
+    expect(KICKOFF_TEMPLATE.version).toBe("v1.1");
     expect(templateVersion("Template V2.1 (1 Jan 2027)")).toBe("v2.1");
     expect(templateVersion("no version")).toBeNull();
   });
@@ -47,7 +47,8 @@ describe("the call script templates", () => {
     expect(s[5].questions[0]).toBe("[list: COR, permits, registered invoice samples, last returns and proofs of payment, 2307s, BIR notices, bank statements, …]");
     expect(s[7].questions).toEqual(["[e.g. VAT registration if approaching the threshold, books type change, who signs returns, authority for the firm to act — SPA or Secretary's Certificate]"]);
     expect(s[9].questions).toEqual(["Read back the action list: who · what · by when.", "Next touchpoint: [date]."]);
-    expect(questionCount(s)).toBe(27);
+    expect(s[8].questions[1]).toMatch(/^Maker and approver: /);
+    expect(questionCount(s)).toBe(28);
   });
 
   it("lists the bracketed parts still to fill, once each, without checkboxes or the notes above the script", () => {

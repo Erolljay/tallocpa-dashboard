@@ -133,7 +133,7 @@ describe.skipIf(!url)("Open quarter on the upload link and Telegram", () => {
     it("goes to a client with employees who sent other documents but no payroll", async () => {
       await db.query(`update public.clients set status = 'active' where id = $1`, [molo]);
       await db.query(`delete from public.document_cycles where client_id = $1`, [molo]);
-      await db.query(`insert into public.document_cycles (client_id, period, cutoff_date, requested_at) values ($1, '2026-11-01', '2026-12-05', '2026-12-01 08:00+08')`, [molo]);
+      await db.query(`insert into public.document_cycles (client_id, period, cutoff_date, requested_at, approver_reminded_at) values ($1, '2026-11-01', '2026-12-05', '2026-11-20 08:00+08', '2026-12-02 08:00+08')`, [molo]);
       employee = (await db.query(`insert into public.employees (client_id, last_name, first_name) values ($1, 'Cruz', 'Lea') returning id`, [molo])).rows[0].id;
       // Nothing sent at all: the usual reminder.
       expect(await due("2026-12-04")).toEqual(["reminder"]);

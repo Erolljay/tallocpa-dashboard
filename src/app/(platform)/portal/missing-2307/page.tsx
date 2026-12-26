@@ -69,7 +69,7 @@ async function Missing() {
                   {r.closed ? (
                     <Badge tone="neutral">{r.claim === "stop" ? "Not claimed" : "Claimed"} · annual return filed</Badge>
                   ) : !canApprove(accessFor(clients, client.id)) ? (
-                    <Badge tone="neutral">{r.claim === "stop" ? "Not to be claimed" : r.claim === "keep" ? "To be claimed" : "Waiting for a full-access contact"}</Badge>
+                    <Badge tone="neutral">{r.claim === "stop" ? "Not to be claimed" : r.claim === "keep" ? "To be claimed" : "Waiting for your approver"}</Badge>
                   ) : (
                     <Decision invoiceId={r.invoice_id} claim={r.claim} />
                   )}

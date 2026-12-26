@@ -1,6 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { isContactAccess, type ContactAccess } from "./access";
+import { roleOf, type ContactRole } from "./access";
 
 export interface ContactBusiness {
   clientId: string;
@@ -8,7 +8,7 @@ export interface ContactBusiness {
   clientCode: string;
   clientStatus: string;
   position: string | null;
-  access: ContactAccess;
+  role: ContactRole;
   since: string;
 }
 
@@ -28,6 +28,7 @@ interface Row {
   mobile: string | null;
   position: string | null;
   access: string;
+  also_maker: boolean;
   created_at: string;
   clients: { name: string; code: string; status: string } | null;
 }
@@ -39,7 +40,7 @@ interface Row {
 export async function loadContacts(supabase: SupabaseClient, userId?: string): Promise<Contact[]> {
   let query = supabase
     .from("client_users")
-    .select("user_id, client_id, full_name, mobile, position, access, created_at, clients(name, code, status)")
+    .select("user_id, client_id, full_name, mobile, position, access, also_maker, created_at, clients(name, code, status)")
     .order("full_name")
     .limit(5000);
   if (userId) query = query.eq("user_id", userId);
@@ -65,7 +66,7 @@ export async function loadContacts(supabase: SupabaseClient, userId?: string): P
       clientCode: r.clients?.code ?? "",
       clientStatus: r.clients?.status ?? "",
       position: r.position,
-      access: isContactAccess(r.access) ? r.access : "full",
+      role: roleOf(r),
       since: r.created_at,
     });
   }

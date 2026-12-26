@@ -2,10 +2,12 @@
 
 import { createClient } from "@supabase/supabase-js";
 import { useRouter } from "next/navigation";
-import { useActionState, useRef, useState } from "react";
+import { useActionState, useRef, useState, useTransition } from "react";
+import { RiCheckLine, RiFileCopyLine } from "@remixicon/react";
 import { Button, Field, Input, Notice, Select } from "@/components/ui";
+import { CONTACT_ROLES, noApprover, noMaker, ROLE_HINT, ROLE_LABEL, type ContactRole } from "@/lib/contacts/access";
 import { CLIENT_FILE_KINDS, type ClientFileKind } from "@/lib/onboarding/files";
-import { addClientFile, removeClientFileAction, saveSalesChannelsAction, startClientFileUpload, tickOnboardingAction, type OnboardingState, type SalesChannelsInput } from "./actions";
+import { addClientFile, removeClientFileAction, saveContactRoleAction, saveSalesChannelsAction, startClientFileUpload, tickOnboardingAction, type OnboardingState, type SalesChannelsInput } from "./actions";
 
 /** Attach a proposal, the signed contract or another file. The file goes straight to storage, then it is recorded. */
 export function ClientFileForm({ clientId }: { clientId: string }) {
@@ -188,6 +190,98 @@ export function SalesChannelsForm({
       {canWork && <Button onClick={save} disabled={saving}>{saving ? "Saving…" : "Save"}</Button>}
       {state.error && <Notice tone="blocked">{state.error}</Notice>}
       {state.ok && <Notice tone="done">{state.ok}</Notice>}
+    </div>
+  );
+}
+
+export interface RoleContact {
+  userId: string;
+  fullName: string;
+  position: string | null;
+  role: ContactRole;
+}
+
+/**
+ * Asked at onboarding (Owner, 26 December 2026): on the client's side, who is the maker,
+ * who is the approver, or is one person both? Each choice saves at once; only the Owner
+ * changes it. It decides what the person may do and whose alerts they get.
+ */
+export function ClientRolesForm({ clientId, contacts, isOwner }: { clientId: string; contacts: RoleContact[]; isOwner: boolean }) {
+  const [roles, setRoles] = useState<Record<string, ContactRole>>(() => Object.fromEntries(contacts.map((c) => [c.userId, c.role])));
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  const chosen = contacts.map((c) => roles[c.userId] ?? c.role);
+
+  const change = (userId: string, role: ContactRole) => {
+    const before = roles[userId];
+    setRoles((r) => ({ ...r, [userId]: role }));
+    setError(null);
+    setSaved(null);
+    start(async () => {
+      const r = await saveContactRoleAction(clientId, userId, role);
+      if (r.error) {
+        setRoles((x) => ({ ...x, [userId]: before }));
+        setError(r.error);
+      } else setSaved(userId);
+    });
+  };
+
+  return (
+    <div className="space-y-4">
+      <ul className="divide-y divide-separator-border">
+        {contacts.map((c) => {
+          const role = roles[c.userId] ?? c.role;
+          return (
+            <li key={c.userId} className="flex flex-wrap items-center justify-between gap-3 py-3">
+              <div className="min-w-0 flex-1">
+                <p className="text-body-medium text-text-primary">
+                  {c.fullName}
+                  {c.position && <span className="text-body-regular text-text-secondary"> · {c.position}</span>}
+                </p>
+                <p className="text-caption-1-regular text-text-secondary">{ROLE_HINT[role]}</p>
+              </div>
+              {isOwner ? (
+                <div className="flex items-center gap-2">
+                  {saved === c.userId && <span role="status" className="text-caption-1-regular text-text-secondary">Saved</span>}
+                  <Select aria-label={`Role of ${c.fullName}`} value={role} disabled={pending} onChange={(e) => change(c.userId, e.target.value as ContactRole)} className="w-52">
+                    {CONTACT_ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
+                  </Select>
+                </div>
+              ) : (
+                <span className="text-body-medium text-text-primary">{ROLE_LABEL[role]}</span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {noApprover(chosen) && <Notice tone="blocked">Nobody here can approve. Returns, billing and payment alerts will reach no one until one person is an approver.</Notice>}
+      {noMaker(chosen) && !noApprover(chosen) && <Notice tone="waiting">Nobody here is the maker, so document requests go to the approver.</Notice>}
+      {error && <Notice tone="blocked">{error}</Notice>}
+      {!isOwner && <p className="text-caption-1-regular text-text-tertiary">Only the Owner changes these.</p>}
+    </div>
+  );
+}
+
+/** Copies the phone alert steps, ready to paste in the client's group chat. Staff send it themselves. */
+export function CopyAlertSteps({ message }: { message: string }) {
+  const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(message);
+      setState("copied");
+      setTimeout(() => setState("idle"), 2000);
+    } catch {
+      setState("failed");
+    }
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <Button variant="secondary" size="sm" onClick={copy}>
+        {state === "copied" ? <RiCheckLine aria-hidden className="size-4" /> : <RiFileCopyLine aria-hidden className="size-4" />}
+        {state === "copied" ? "Copied" : "Copy the steps as a message"}
+      </Button>
+      {state === "failed" && <span role="alert" className="text-caption-1-regular text-text-error-primary">Copy did not work here. Select the steps and copy them.</span>}
     </div>
   );
 }

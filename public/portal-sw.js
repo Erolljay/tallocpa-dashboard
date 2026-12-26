@@ -1,14 +1,16 @@
 /*
  * Client portal service worker (registered with scope /portal by
- * src/components/application/pwa/portal-app.tsx).
+ * src/components/application/pwa/install-app.tsx).
  *
  * It caches NOTHING that belongs to a client: portal pages, files and data always
  * come from the network, so a shared or lost phone never holds a copy of anyone's
- * books. Its only job is to show a friendly "You're offline" page when a portal
- * page cannot load, instead of the browser's error screen.
+ * books. It shows a friendly "You're offline" page when a portal page cannot load,
+ * instead of the browser's error screen, and receives phone alerts (push-alerts.js).
  *
  * Bump VERSION when portal-offline.html or the icons change.
  */
+importScripts("/push-alerts.js");
+
 const VERSION = "v1";
 const CACHE = `tallo-portal-shell-${VERSION}`;
 const SHELL = ["/portal-offline.html", "/app-icons/icon-192.png"];

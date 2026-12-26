@@ -1,6 +1,8 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { RiLogoutBoxRLine } from "@remixicon/react";
 import { Bell, BellFallback } from "@/components/application/notifications/bell";
+import { InstallApp } from "@/components/application/pwa/install-app";
 import { IdleWatcher } from "@/components/application/session/idle-watcher";
 import { ThemeToggle } from "@/components/application/theme/theme-toggle";
 import { Avatar } from "@/components/base/avatar/avatar";
@@ -11,10 +13,18 @@ import { getIdentity, getModuleAccess } from "@/lib/auth";
 import { CLIENT_SUB_HREF, clientSubsFor } from "@/lib/clients/switch";
 import { worksOnClients } from "@/lib/clients/work-clients";
 import { inboxPendingCount } from "@/lib/documents/pending-count";
+import { pushEnv } from "@/lib/env";
 import { InboxCountBadge, NavLinks, NavLinksFallback, type NavKey } from "./nav/app-nav";
 import { SECTIONS } from "./nav/section-tabs";
 import { SidebarToggle } from "./nav/sidebar-toggle";
 import { CommandSearch } from "@/components/application/search/command-search";
+
+/* The staff app installs as a phone app too (Add to Home Screen): see src/components/application/pwa/install-app.tsx. */
+export const metadata: Metadata = {
+  manifest: "/app.webmanifest",
+  appleWebApp: { capable: true, title: "TalloCPA OS", statusBarStyle: "default" },
+  icons: { apple: "/app-icons/apple-touch-icon.png" },
+};
 
 const nav = ["home", "clients", "inbox", "filings", "registrations"] as const satisfies readonly NavKey[];
 /** A place without section tabs, and its one page (Registrations is its own place: Owner, 9 December 2026). */
@@ -75,6 +85,9 @@ export default function AppLayout({ children }: LayoutProps<"/app">) {
       </aside>
       {/* A page that needs the room (the Inbox registers) marks a part of it data-wide: the page then uses the full width. */}
       <main className="mx-auto w-full max-w-6xl min-w-0 flex-1 px-4 py-6 sm:px-8 md:py-8 has-[[data-wide]]:max-w-none print:max-w-none print:p-0">
+        <Suspense fallback={null}>
+          <InstallApp audience="staff" alerts={pushEnv() !== null} />
+        </Suspense>
         {children}
       </main>
       <div className="border-t border-separator-border px-4 py-3 md:hidden print:hidden">

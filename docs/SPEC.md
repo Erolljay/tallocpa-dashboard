@@ -253,8 +253,8 @@ Prepared (Staff)
 
 Per client per month:
 
-1. Day 1 — automatic document request (email + portal).
-2. Reminders on the 1st and 4th; cutoff on the **5th** (per client, can be changed).
+1. The **20th** of the month itself — automatic document request to the client's maker, for the first and second week (portal, phone and email; Q118).
+2. Three days before the cutoff, a reminder to the approver when documents are still missing; the day before, a last email to the maker when nothing came in. Cutoff on the **5th** of the next month (per client, can be changed).
 3. Client uploads → OCR → staff review → posting → computation → return → sign-off chain → filing → proof to client.
 
 **Cutoff and carry-forward rules** (months before the quarterly close; superseded from October 2026 by the second table below):

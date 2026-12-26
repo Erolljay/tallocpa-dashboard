@@ -1,24 +1,38 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useSyncExternalStore } from "react";
 import { Divider } from "@/components/base/divider/divider";
+import { isStandalone } from "@/components/application/pwa/device";
 import { SocialButton } from "@/components/base/social-button/social-button";
 import { Button, Field, Input, Notice } from "@/components/ui";
 import { sendSignInEmail, signInWithGoogle, verifySignInCode, type SignInState } from "./actions";
 
+const neverChanges = () => () => {};
+
 export function SignInForm({ next }: { next: string }) {
   const [emailState, sendAction, sending] = useActionState(sendSignInEmail, { step: "email" } as SignInState);
   const [codeState, verifyAction, verifying] = useActionState(verifySignInCode, { step: "email" } as SignInState);
+  // In the app opened from the home screen, the emailed link would open the browser instead: ask for the code first.
+  const installed = useSyncExternalStore(neverChanges, isStandalone, () => false);
   const state = codeState.step === "code" || codeState.error ? codeState : emailState;
 
   if (state.step === "code") {
     return (
       <div className="flex flex-col gap-4">
         <Notice tone="done">
-          If <strong>{state.email}</strong> has an account, we sent it a sign-in link. Open it on this device, in this browser.
+          {installed ? (
+            <>
+              If <strong>{state.email}</strong> has an account, we sent it an email. Type its 6-digit code below to sign in here, in the app; the link in it opens your
+              browser instead.
+            </>
+          ) : (
+            <>
+              If <strong>{state.email}</strong> has an account, we sent it a sign-in link. Open it on this device, in this browser.
+            </>
+          )}
         </Notice>
-        <details className="group text-body-regular" open={Boolean(state.error)}>
-          <summary className="cursor-pointer text-button-ghost-foreground">The email has a 6-digit code instead?</summary>
+        <details className="group text-body-regular" open={installed || Boolean(state.error)}>
+          <summary className="cursor-pointer text-button-ghost-foreground">{installed ? "Enter the 6-digit code" : "The email has a 6-digit code instead?"}</summary>
           <form action={verifyAction} className="mt-4 flex flex-col gap-4">
             <input type="hidden" name="email" value={state.email} />
             <input type="hidden" name="next" value={next} />

@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { RiBuilding2Line, RiCheckLine, RiExpandUpDownLine, RiStackLine } from "@remixicon/react";
 import { Dropdown, DropdownDivider, DropdownGroup, DropdownItem, DropdownPopover, DropdownTrigger } from "@/components/base/dropdown/dropdown";
-import { ACCESS_LABEL, type ContactAccess } from "@/lib/contacts/access";
+import { ROLE_LABEL, type ContactRole } from "@/lib/contacts/access";
 import { cx } from "@/utils/cx";
 import { switchBusinessAction } from "./actions";
 import { ALL_BUSINESSES } from "./constants";
@@ -11,7 +11,7 @@ import { ALL_BUSINESSES } from "./constants";
 export interface SwitcherBusiness {
   id: string;
   name: string;
-  access: ContactAccess;
+  role: ContactRole;
 }
 
 /**
@@ -54,7 +54,7 @@ export function BusinessSwitcher({ businesses, activeId }: { businesses: Switche
                 <RiBuilding2Line aria-hidden className="size-4 shrink-0 text-foreground-icon-secondary" />
                 <span className="flex min-w-0 flex-1 flex-col text-start">
                   <span className="truncate text-body-medium text-text-primary">{b.name}</span>
-                  <span className="text-caption-1-regular text-text-tertiary">{ACCESS_LABEL[b.access]}</span>
+                  <span className="text-caption-1-regular text-text-tertiary">{ROLE_LABEL[b.role]}</span>
                 </span>
                 {b.id === activeId && <RiCheckLine aria-hidden className="size-4 shrink-0 text-foreground-icon-primary" />}
               </DropdownItem>

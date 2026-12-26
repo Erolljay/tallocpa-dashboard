@@ -1,6 +1,6 @@
 # Onboarding kick-off agenda — Tallo CPA
 
-Template v1 (30 Nov 2026), for the Owner's review. Used for every new client's kick-off
+Template v1.1 (26 Dec 2026), for the Owner's review. Used for every new client's kick-off
 meeting after the engagement is signed. The Onboarding Officer fills the **[bracketed]**
 parts from the Client Brief, the COR, the discovery call minutes, the onboarding checklist
 and the industry playbook. Length: about 60 minutes. Do not re-ask what the discovery call
@@ -78,10 +78,13 @@ From the onboarding checklist and the **[industry]** playbook:
 - **[e.g. VAT registration if approaching the threshold, books type change, who signs
   returns, authority for the firm to act — SPA or Secretary's Certificate]**
 
-## 9. Portal and contacts (3 minutes)
+## 9. Portal and contacts (5 minutes)
 
 - Portal invites: who gets access, and to which businesses.
-- Day-to-day contact and approver of returns.
+- Maker and approver: who sends us the documents, and who approves the returns and pays?
+  One person may be both. Each gets only the alerts meant for them.
+- Phone alerts: put the app on each contact's phone and turn on alerts together (steps on
+  the Onboarding tab).
 
 ## 10. Recap and next steps (2 minutes)
 

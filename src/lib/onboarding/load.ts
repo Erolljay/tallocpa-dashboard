@@ -1,6 +1,8 @@
 import "server-only";
 /** Gathers the facts behind a client's onboarding checklist (src/lib/onboarding/checklist.ts). Runs as the signed-in staff member. */
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { roleOf } from "@/lib/contacts/access";
+import { pushEnv } from "@/lib/env";
 import type { OnboardingFacts } from "./checklist";
 
 export interface ClientFileRow {
@@ -25,7 +27,7 @@ export interface PosMachine {
 export async function loadOnboarding(db: SupabaseClient, clientId: string, fiscalYearEndMonth: number) {
   const count = (q: PromiseLike<{ count: number | null }>) => q.then((r) => r.count ?? 0);
   const salesQ = Promise.all([
-    db.from("clients").select("uses_pos, manual_invoices").eq("id", clientId).maybeSingle(),
+    db.from("clients").select("uses_pos, manual_invoices, onboarding_alert_steps").eq("id", clientId).maybeSingle(),
     db.from("client_pos_machines").select("id, min, serial_no, ptu_number, branch, z_frequency").eq("client_id", clientId).eq("active", true).order("min"),
   ]);
   const [files, { data: ticks }, { data: eng }, { data: reg }, obligations, payrollOb, { data: team }, { data: users }, { data: books }, opening, batches, employees, uploadLinks] = await Promise.all([
@@ -36,7 +38,7 @@ export async function loadOnboarding(db: SupabaseClient, clientId: string, fisca
     count(db.from("obligations").select("id", { count: "exact", head: true }).eq("client_id", clientId)),
     count(db.from("obligations").select("id", { count: "exact", head: true }).eq("client_id", clientId).eq("form", "1601-C")),
     db.from("staff_assignments").select("role").eq("client_id", clientId),
-    db.from("client_users").select("user_id").eq("client_id", clientId),
+    db.from("client_users").select("user_id, full_name, position, access, also_maker").eq("client_id", clientId).order("full_name"),
     db.from("client_books").select("books_start").eq("client_id", clientId).maybeSingle(),
     count(db.from("journal_entries").select("id", { count: "exact", head: true }).eq("client_id", clientId).eq("source", "opening").eq("status", "posted")),
     count(db.from("batch_uploads").select("id", { count: "exact", head: true }).eq("client_id", clientId)),
@@ -80,10 +82,13 @@ export async function loadOnboarding(db: SupabaseClient, clientId: string, fisca
     batchUploads: batches,
     sales: { usesPos: sales?.uses_pos ?? null, manualInvoices: sales?.manual_invoices ?? null, posMachines: machines.length },
     employees,
+    alertSteps: sales?.onboarding_alert_steps ?? false,
+    phoneAlertsReady: pushEnv() !== null,
     ticks: new Map(((ticks ?? []) as { item: string; note: string | null; done_by: string; done_at: string }[]).map((t) => [t.item, { by: t.done_by, at: String(t.done_at).slice(0, 10), note: t.note }])),
   };
   const accepted = funnel
     ? { token: funnel.token as string, acceptedAt: String(funnel.accepted_at), acceptedName: funnel.accepted_name as string, acceptedPosition: funnel.accepted_position as string | null }
     : null;
-  return { facts, files: fileRows, accepted, machines };
+  const contacts = (users ?? []).map((u) => ({ userId: u.user_id as string, fullName: u.full_name as string, position: u.position as string | null, role: roleOf(u) }));
+  return { facts, files: fileRows, accepted, machines, contacts };
 }
