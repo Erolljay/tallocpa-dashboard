@@ -20,6 +20,7 @@ function refresh(clientId?: string) {
   if (clientId) revalidatePath(`/app/collections/${clientId}`);
   revalidatePath("/app/collections/statements/[id]", "page");
   revalidatePath("/portal/billing", "layout");
+  revalidatePath("/app/approvals", "layout");
 }
 
 /**
@@ -28,8 +29,7 @@ function refresh(clientId?: string) {
  * bill, by the Owner only. The date defaults to today in Manila.
  */
 export async function runBillingAction(clientId: string | null, _: MoneyState, form: FormData): Promise<MoneyState> {
-  if (clientId) await requireBilling("edit");
-  else await requireOwner();
+  const me = clientId ? await requireBilling("edit") : await requireOwner();
   const d = date.safeParse(text(form.get("billing_date")) || manilaToday());
   if (!d.success) return { error: d.error.issues[0].message };
   const supabase = await supabaseServer();
@@ -37,8 +37,10 @@ export async function runBillingAction(clientId: string | null, _: MoneyState, f
   if (error) return { error: error.message };
   refresh(clientId ?? undefined);
   const n = Number(data ?? 0);
-  if (clientId) return { ok: n ? "This month's statement was issued or updated." : "Nothing ready to bill." };
-  return { ok: n === 0 ? "Nothing ready to bill." : `${n} statement${n === 1 ? "" : "s"} issued or updated.` };
+  // The Owner's bill for one client goes out at once; any other waits for the Owner's check (20270209000001).
+  const waits = !me.staff || me.staff.role !== "owner";
+  if (clientId) return { ok: !n ? "Nothing ready to bill." : waits ? "The bill is made. It waits for the Owner's check before the client sees it." : "This month's statement was issued or updated." };
+  return { ok: n === 0 ? "Nothing ready to bill." : `${n} bill${n === 1 ? "" : "s"} made. They wait for your check in Approvals before the clients see them.` };
 }
 
 const depositSchema = z.object({
@@ -203,4 +205,24 @@ export async function newBillAction(state: MoneyState, form: FormData): Promise<
   const clientId = text(form.get("client_id"));
   if (!z.uuid().safeParse(clientId).success) return { error: "Choose the client." };
   return addChargeAction(clientId, state, form);
+}
+
+/** Takes a fee or charge typed by hand off a bill still waiting for the Owner's check (migration 20270209000001). */
+export async function removeHeldChargeAction(dueId: string, clientId: string): Promise<MoneyState> {
+  await requireBilling("edit");
+  const supabase = await supabaseServer();
+  const { error } = await supabase.rpc("remove_held_charge", { p_due: dueId });
+  if (error) return { error: error.message };
+  refresh(clientId);
+  return { ok: "Taken off the bill." };
+}
+
+/** The pod fixed a bill the Owner sent back: it waits for the check again. */
+export async function resubmitBillAction(soaId: string, clientId: string): Promise<MoneyState> {
+  await requireBilling("edit");
+  const supabase = await supabaseServer();
+  const { error } = await supabase.rpc("resubmit_bill", { p_soa: soaId });
+  if (error) return { error: error.message };
+  refresh(clientId);
+  return { ok: "Sent for the Owner's check." };
 }

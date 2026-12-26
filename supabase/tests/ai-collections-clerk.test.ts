@@ -69,9 +69,9 @@ describe.skipIf(!url)("AI Collections Clerk: receivables, payment habits, ready 
     }
   }
   const addSoa = async (client: string, code: string, billing: string, due: string) =>
-    (await db.query(`insert into public.soas (client_id, billing_date, reference, due_on) values ($1, $2, $3, $4) returning id`, [client, billing, `${code}-${billing}`, due])).rows[0].id as string;
+    (await db.query(`insert into public.soas (client_id, billing_date, reference, due_on, released_at) values ($1, $2, $3, $4, now()) returning id`, [client, billing, `${code}-${billing}`, due])).rows[0].id as string;
   const addDue = async (client: string, soaId: string | null, description: string, amount: number, due: string) =>
-    (await db.query(`insert into public.client_dues (client_id, soa_id, kind, description, amount, due_on) values ($1, $2, 'other', $3, $4, $5) returning id`, [client, soaId, description, amount, due])).rows[0].id as string;
+    (await db.query(`insert into public.client_dues (client_id, soa_id, kind, description, amount, due_on, checked_at) values ($1, $2, 'other', $3, $4, $5, now()) returning id`, [client, soaId, description, amount, due])).rows[0].id as string;
   const pay = async (client: string, due: string, received: string, amount: number) => {
     const dep = (await db.query(`insert into public.client_deposits (client_id, received_on, amount, method, reference, bir_invoice_number) values ($1, $2, $3, 'transfer', 'BANK-REF-SECRET', '0042') returning id`, [client, received, amount])).rows[0].id;
     await db.query(`insert into public.payment_allocations (deposit_id, due_id, amount) values ($1, $2, $3)`, [dep, due, amount]);
@@ -266,7 +266,7 @@ describe.skipIf(!url)("AI Collections Clerk: receivables, payment habits, ready 
     const feb = await addSoa(jaro, "TC-9981", "2026-02-10", "2026-02-15");
     const line = async (kind: string, description: string, amount: number, extra: { contribution?: string; period?: string; filing?: string } = {}) =>
       (await db.query(
-        `insert into public.client_dues (client_id, soa_id, kind, description, amount, due_on, contribution, period_month, filing_instance_id) values ($1, $2, $3, $4, $5, '2026-02-15', $6, $7, $8) returning id`,
+        `insert into public.client_dues (client_id, soa_id, kind, description, amount, due_on, contribution, period_month, filing_instance_id, checked_at) values ($1, $2, $3, $4, $5, '2026-02-15', $6, $7, $8, now()) returning id`,
         [jaro, feb, kind, description, amount, extra.contribution ?? null, extra.period ?? null, extra.filing ?? null],
       )).rows[0].id as string;
     const tax = await line("tax", "Tax due, 1601-C 2026-01", 10000, { filing });

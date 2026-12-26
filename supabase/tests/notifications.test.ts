@@ -172,18 +172,14 @@ describe.skipIf(!url)("notifications", () => {
 
   it("covers payments and statements", async () => {
     const soa = (await acting(OWNER, `insert into public.soas (client_id, billing_date, reference, due_on, created_by) values ($1, '2027-05-01', 'TC-9901-2027-05-01', '2027-05-15', $2) returning id`, [client, OWNER])).rows[0].id;
-    // The statement's items come in the same run; the notice counts them at commit.
-    await db.query("begin");
-    await db.query(`insert into public.soas (client_id, billing_date, reference, due_on) values ($1, '2027-06-01', 'TC-9901-2027-06-01', '2027-06-15')`, [client]);
-    await db.query(
-      `insert into public.client_dues (client_id, soa_id, kind, description, amount, due_on)
-       select $1, id, 'other', 'June bookkeeping', 5000, '2027-06-15' from public.soas where reference = 'TC-9901-2027-06-01'`,
-      [client],
-    );
-    await db.query("commit");
+    // The client is told once the Owner has checked the bill (20270209000001), with its items counted.
+    const june = (await db.query(`insert into public.soas (client_id, billing_date, reference, due_on) values ($1, '2027-06-01', 'TC-9901-2027-06-01', '2027-06-15') returning id`, [client])).rows[0].id;
+    await db.query(`insert into public.client_dues (client_id, soa_id, kind, description, amount, due_on) values ($1, $2, 'other', 'June bookkeeping', 5000, '2027-06-15')`, [client, june]);
+    expect(await latest("statement_issued")).toEqual([]);
+    await acting(OWNER, `select public.check_bills(jsonb_build_array(jsonb_build_object('id', $1::uuid, 'total', 5000)), false)`, [june]);
     const statements = await latest("statement_issued");
-    expect(statements.map((r) => r.user_id)).toEqual([CLIENT_USER, CLIENT_USER]);
-    expect(statements[1].title).toBe("New statement of account: ₱5,000.00");
+    expect(statements.map((r) => r.user_id)).toEqual([CLIENT_USER]);
+    expect(statements[0].title).toBe("New statement of account: ₱5,000.00");
 
     const proof = (await acting(CLIENT_USER,
       `insert into public.payment_proofs (client_id, soa_id, amount, paid_on, reference, storage_path, file_name, mime_type, submitted_by)

@@ -12,6 +12,8 @@ export interface StatementLine {
   paid: number;
   open: number;
   waived: boolean;
+  /** Waiting for the Owner's check (20270209000001): the client does not see it. */
+  held: boolean;
 }
 
 export interface PayAccount {
@@ -107,13 +109,17 @@ export interface Statement {
   openItems: OpenStatementItem[];
 }
 
-/** Everything a statement shows. RLS decides who may read it (Owner, the client's own users). */
-export async function loadStatement(supabase: SupabaseClient, soaId: string): Promise<Statement | null> {
+/**
+ * Everything a statement shows. RLS decides who may read it (Owner, the client's own users).
+ * `asClient` leaves out what waits for the Owner's check: needed where the secret key reads
+ * past RLS (the share link).
+ */
+export async function loadStatement(supabase: SupabaseClient, soaId: string, { asClient = false }: { asClient?: boolean } = {}): Promise<Statement | null> {
   const { data: soa } = await supabase.from("soas").select("id, reference, billing_date, billing_month, due_on, client_id").eq("id", soaId).maybeSingle();
   if (!soa) return null;
   const [{ data: client }, { data: dues }, { data: credits }, { data: statements }] = await Promise.all([
     supabase.from("clients").select("id, name, code, tin, registered_address, brand_id").eq("id", soa.client_id).single(),
-    supabase.from("due_balances").select("id, soa_id, kind, description, due_on, amount, paid, open_amount, waived_at").eq("client_id", soa.client_id).order("due_on"),
+    supabase.from("due_balances").select("id, soa_id, kind, description, due_on, amount, paid, open_amount, waived_at, checked_at").eq("client_id", soa.client_id).order("due_on"),
     supabase.from("deposit_balances").select("unallocated").eq("client_id", soa.client_id).gt("unallocated", 0),
     supabase.from("soas").select("id, billing_date, created_at").eq("client_id", soa.client_id),
   ]);
@@ -128,10 +134,11 @@ export async function loadStatement(supabase: SupabaseClient, soaId: string): Pr
     loadPayments(supabase, { soaId: soa.id }),
   ]);
 
-  const all = dues ?? [];
+  const all = (dues ?? []).filter((d) => !asClient || d.checked_at);
+  if (asClient && !all.some((d) => d.soa_id === soa.id)) return null;
   const lines: StatementLine[] = all
     .filter((d) => d.soa_id === soa.id)
-    .map((d) => ({ id: d.id, kind: d.kind, description: d.description, due_on: d.due_on, amount: Number(d.amount), paid: Number(d.paid), open: Number(d.open_amount), waived: Boolean(d.waived_at) }));
+    .map((d) => ({ id: d.id, kind: d.kind, description: d.description, due_on: d.due_on, amount: Number(d.amount), paid: Number(d.paid), open: Number(d.open_amount), waived: Boolean(d.waived_at), held: !d.checked_at && !d.waived_at }));
   // Earlier = issued before this statement; a share link to an old statement never shows later months.
   const self = (statements ?? []).find((x) => x.id === soa.id);
   const earlierIds = new Set(

@@ -78,6 +78,11 @@ async function Queue() {
 
   return (
     <div className="space-y-6">
+      {owner && q.toApprove.length > 0 && (
+        <Notice tone="waiting">
+          Approvals lists these by pod, with your exceptions first and the rest to approve together. <Link href="/app/approvals" className="font-medium underline">Open Approvals</Link>
+        </Notice>
+      )}
       {owner && (
         <Section title="Waiting for your final approval" hint="Client has approved. Check payment, then approve." rows={q.toApprove} today={today} nameOf={nameOf} amended={flagOf} empty="Nothing waiting for your approval." />
       )}
