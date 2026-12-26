@@ -212,13 +212,14 @@ export function sawtCsv(ctx: WorksheetContext, form: SawtForm | SawtAnnualForm, 
 
 /**
  * One month of the SAWT as an Excel list, a sheet like the one the BIR's Alphalist Data
- * Entry program exports (its export steps; not yet compared with a real export).
+ * Entry program exports (its export steps; not yet compared with a real export). That program
+ * writes "FOR THE MONTH OF" the return period on an annual SAWT too, so the tab says it is the year's.
  */
-export function sawtSheet(ctx: WorksheetContext, form: SawtForm | SawtAnnualForm, mk: string, rows: SawtRow[]): BirSheet {
+export function sawtSheet(ctx: WorksheetContext, form: SawtForm | SawtAnnualForm, mk: string, rows: SawtRow[], tab?: string): BirSheet {
   const f = filerOf(ctx);
   const month = `${MONTH_NAMES[Number(mk.slice(5, 7)) - 1]} ${mk.slice(0, 4)}`;
   return {
-    name: month,
+    name: tab ?? month,
     title: [
       `BIR FORM ${form}`,
       "SUMMARY ALPHALIST OF WITHHOLDING TAXES (SAWT)",
@@ -271,7 +272,7 @@ export function sawtAnnualAttachments(ctx: WorksheetContext, form: SawtAnnualFor
   const name = `${MONTH_NAMES[Number(mk.slice(5, 7)) - 1]} ${mk.slice(0, 4)}`;
   return [
     { kind: `sawt_dat_${mk}`, label: `SAWT DAT — year ended ${name}`, build: () => sawtDat(ctx, form, mk, rows) },
-    { kind: "sawt_xlsx", label: "SAWT Excel", build: () => xlsxFile(`SAWT_${form}_${start.slice(0, 7)}_${mk}`, [sawtSheet(ctx, form, mk, rows)]) },
+    { kind: "sawt_xlsx", label: "SAWT Excel", build: () => xlsxFile(`SAWT_${form}_${start.slice(0, 7)}_${mk}`, [sawtSheet(ctx, form, mk, rows, `Year ended ${name}`)]) },
     { kind: "sawt_csv", label: "SAWT (CSV)", build: () => sawtCsv(ctx, form, start, yearEnd, rows) },
   ];
 }

@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import { columnTotals, sheetLayout, type BirSheet } from "./bir-sheets";
 import { topDatFiles } from "./dat-files";
 import { ctxFor, doc, purchase, sale } from "./forms/business/testing";
+import { form1702RT } from "./forms/business/annual";
+import { form1702Q } from "./forms/business/income";
+import { form2551Q } from "./forms/business/percentage";
 import { form2550Q } from "./forms/business/vat";
 import { form1601EQ } from "./forms/withholding/form-1601eq";
 import type { FormModule, WorksheetContext } from "./types";
@@ -74,6 +77,66 @@ describe("the SAWT Excel list", () => {
     expect(sheets.map(totals).reduce(add)).toEqual([centavos(csv[6]), centavos(csv[8])]);
     expect(sheets[0].title[1]).toBe("SUMMARY ALPHALIST OF WITHHOLDING TAXES (SAWT)");
     expect(sheets[0].rows[0]).toEqual([{ number: 1 }, "555-666-777-0000", "CITY AGENCY", "", "WV010", "VAT withholding on purchase of goods (government)", { amount: 2_000_000 }, { rate: 5 }, { amount: 100_000 }]);
+  });
+});
+
+describe("the SAWT of each return, from the same 2307s", () => {
+  // A government customer withholds both income tax (WC158) and VAT (WV010) on one sale.
+  const agency = { partyName: "City Agency", partyTin: "555-666-777-00000" };
+  const beta = { partyName: "Beta Corp.", partyTin: "222-333-444-00000" };
+  const documents = [
+    doc("bir_2307_received", { month: "2026-02", ...beta, atc: "WC100", total: 20_000, withholding: 1_000 }),
+    doc("bir_2307_received", { month: "2026-07", ...agency, atc: "WC158", total: 60_000, withholding: 600 }),
+    doc("bir_2307_received", { month: "2026-07", ...agency, atc: "WV010", total: 60_000, withholding: 3_000 }),
+    doc("bir_2307_received", { month: "2026-09", ...beta, atc: "WC100", total: 30_000, withholding: 1_500 }),
+    doc("bir_2307_received", { month: "2026-09", ...agency, atc: "WB080", total: 10_000, withholding: 300 }),
+  ];
+  /** Each DAT's file name with its rows, and each Excel sheet's tab and form with its rows. */
+  const sawtOf = (form: FormModule, name: string, periodStart: string, periodEnd: string, vatRegistered = true) => {
+    const ctx = ctxFor({ form: name, periodStart, periodEnd, documents, client: { vatRegistered } });
+    const built = form.attachments!(ctx, form.compute(ctx)).filter((a) => a.kind.startsWith("sawt_")).map((a) => ({ kind: a.kind, ...a.build() }));
+    const dats = built.filter((a) => a.kind.startsWith("sawt_dat_"));
+    const xlsx = built.find((a) => a.kind === "sawt_xlsx")!;
+    return {
+      dat: dats.map((d) => [d.fileName, ...d.body.split("\r\n").filter((l) => l.startsWith("DSAWT,")).map((l) => {
+        const c = l.replace(/"[^"]*"/, "").split(",");
+        return `${c[1]} ${c[9]} ${c[11]} ${centavos(c[14])}`;
+      })]),
+      excel: xlsx.sheets!.map((s) => [s.name, s.title[0], ...s.rows.map((r) => `${String(r[4])} ${(r[8] as { amount: number }).amount}`)]),
+      excelName: xlsx.fileName,
+    };
+  };
+
+  it("2550Q: only the VAT withheld, by month of the quarter", () => {
+    expect(sawtOf(form2550Q, "2550Q", "2026-07-01", "2026-09-30")).toEqual({
+      dat: [["00012345600000720262550Q.DAT", "D2550Q 07/2026 WV010 300000"]],
+      excel: [["July 2026", "BIR FORM 2550Q", "WV010 300000"]],
+      excelName: "SAWT_2550Q_2026-07_2026-09.xlsx",
+    });
+  });
+
+  it("2551Q: only the percentage tax withheld", () => {
+    expect(sawtOf(form2551Q, "2551Q", "2026-07-01", "2026-09-30", false)).toEqual({
+      dat: [["00012345600000920262551Q.DAT", "D2551Q 09/2026 WB080 30000"]],
+      excel: [["September 2026", "BIR FORM 2551Q", "WB080 30000"]],
+      excelName: "SAWT_2551Q_2026-07_2026-09.xlsx",
+    });
+  });
+
+  it("1702Q: only the income tax withheld in the quarter, by month", () => {
+    expect(sawtOf(form1702Q, "1702Q", "2026-07-01", "2026-09-30")).toEqual({
+      dat: [["00012345600000720261702Q.DAT", "D1702Q 07/2026 WC158 60000"], ["00012345600000920261702Q.DAT", "D1702Q 09/2026 WC100 150000"]],
+      excel: [["July 2026", "BIR FORM 1702Q", "WC158 60000"], ["September 2026", "BIR FORM 1702Q", "WC100 150000"]],
+      excelName: "SAWT_1702Q_2026-07_2026-09.xlsx",
+    });
+  });
+
+  it("1702-RT: the whole year's income tax withheld in one file, apart from the quarters'", () => {
+    expect(sawtOf(form1702RT, "1702-RT", "2026-01-01", "2026-12-31")).toEqual({
+      dat: [["00012345600001220261702.DAT", "D1702 12/2026 WC100 250000", "D1702 12/2026 WC158 60000"]],
+      excel: [["Year ended December 2026", "BIR FORM 1702", "WC100 250000", "WC158 60000"]],
+      excelName: "SAWT_1702_2026-01_2026-12.xlsx",
+    });
   });
 });
 
