@@ -172,7 +172,7 @@ export interface ModuleAccess {
   clientScope: ClientScope;
   levels: Record<ModuleKey, AccessLevel>;
   /**
-   * The staff training (migration 20270207000001_staff_training.sql): whether the person may
+   * The staff training (migration 20270208000001_staff_training.sql): whether the person may
    * open it, and whether "training before work" holds them back from the working pages.
    */
   training: { open: boolean; blocked: boolean };

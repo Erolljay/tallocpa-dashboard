@@ -1,5 +1,5 @@
 /**
- * Staff knowledge base and training (migration 20270207000001_staff_training.sql):
+ * Staff knowledge base and training (migration 20270208000001_staff_training.sql):
  *
  *   - it starts closed, with the rule off and no certificate approved: staff read nothing
  *     and nobody is held back;

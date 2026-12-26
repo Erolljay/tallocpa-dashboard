@@ -1,5 +1,5 @@
 /**
- * "Training before work" (migration 20270207000001_staff_training.sql): what stays open to
+ * "Training before work" (migration 20270208000001_staff_training.sql): what stays open to
  * a staff member who has not finished their training. The database decides who is held
  * (private.training_blocked); the proxy uses this to decide which pages that covers.
  */
