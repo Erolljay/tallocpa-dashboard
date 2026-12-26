@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { RiArrowRightSLine, RiBarChartBoxLine, RiFilter3Line, RiMegaphoneLine, RiSettings4Line, RiTeamLine } from "@remixicon/react";
+import { RiArrowRightSLine, RiBarChartBoxLine, RiFilter3Line, RiGraduationCapLine, RiMegaphoneLine, RiSettings4Line, RiTeamLine } from "@remixicon/react";
 import { PageHeader, Skeleton } from "@/components/ui";
 import { requireOwnerOrReviewer } from "@/lib/auth";
 
@@ -10,6 +10,7 @@ const PLACES = [
   { href: "/app/leads", label: "Leads", hint: "Inquiries, discovery calls, quotes and proposals until the client signs.", icon: RiFilter3Line },
   { href: "/app/firm/marketing", label: "Marketing", hint: "Campaign links for Facebook posts and ads, and which ones bring leads and clients.", icon: RiMegaphoneLine },
   { href: "/app/staff", label: "Staff", hint: "Who works on which clients, and each person's load.", icon: RiTeamLine },
+  { href: "/app/training/manage", label: "Staff training", hint: "Who has finished, the certificate, and training before work.", icon: RiGraduationCapLine },
   { href: "/app/scores", label: "Scores", hint: "On-time filing and turnaround, per person.", icon: RiBarChartBoxLine },
   { href: "/app/settings", label: "Settings", hint: "Brand, fees, branches and the acting approver.", icon: RiSettings4Line },
 ] as const;

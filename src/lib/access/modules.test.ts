@@ -61,6 +61,14 @@ describe("staff access modules", () => {
     expect(owner.levels.billing).toBe("edit");
   });
 
+  it("holds back only staff the database says must finish their training", () => {
+    const training = (role: string, given?: unknown) => parseModuleAccess({ role, client_scope: "assigned", levels: {}, training: given })!.training;
+    expect(training("staff", { open: true, blocked: true })).toEqual({ open: true, blocked: true });
+    expect(training("owner", { open: false, blocked: true })).toEqual({ open: true, blocked: false });
+    // Before the migration there is no answer: nobody is held back.
+    expect(training("reviewer")).toEqual({ open: false, blocked: false });
+  });
+
   it("lets a request through by level: View reads, Edit changes", () => {
     const a = parseModuleAccess({ role: "staff", client_scope: "assigned", levels: { books: "view", leads: "none" } })!;
     expect(requestAllowed(a, "/app/clients/x/books", false)).toBeNull();

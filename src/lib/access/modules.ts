@@ -171,16 +171,23 @@ export interface ModuleAccess {
   role: "owner" | "reviewer" | "staff";
   clientScope: ClientScope;
   levels: Record<ModuleKey, AccessLevel>;
+  /**
+   * The staff training (migration 20270207000001_staff_training.sql): whether the person may
+   * open it, and whether "training before work" holds them back from the working pages.
+   */
+  training: { open: boolean; blocked: boolean };
 }
 
 /** Reads public.my_module_access(); a module the database does not list keeps its default (Edit, or No access for Billing). */
 export function parseModuleAccess(raw: unknown): ModuleAccess | null {
   if (!raw || typeof raw !== "object") return null;
-  const r = raw as { role?: unknown; client_scope?: unknown; levels?: unknown };
+  const r = raw as { role?: unknown; client_scope?: unknown; levels?: unknown; training?: { open?: unknown; blocked?: unknown } | null };
   if (r.role !== "owner" && r.role !== "reviewer" && r.role !== "staff") return null;
   const given = (r.levels && typeof r.levels === "object" ? r.levels : {}) as Record<string, unknown>;
   const levels = Object.fromEntries(MODULE_KEYS.map((k) => [k, r.role === "owner" ? "edit" : isLevel(given[k]) ? given[k] : defaultLevel(k)])) as Record<ModuleKey, AccessLevel>;
-  return { role: r.role, clientScope: r.client_scope === "all" ? "all" : "assigned", levels };
+  // The Owner is never held back, whatever the database says; no answer means the rule is off.
+  const training = { open: r.role === "owner" || r.training?.open === true, blocked: r.role !== "owner" && r.training?.blocked === true };
+  return { role: r.role, clientScope: r.client_scope === "all" ? "all" : "assigned", levels, training };
 }
 
 /**

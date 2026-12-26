@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { moduleForPath, moduleLabel, parseModuleAccess, requestAllowed } from "@/lib/access/modules";
+import { heldForTraining, TRAINING_HOME } from "@/lib/training/gate";
 import { DEMO_COOKIE, DEMO_COOKIE_MAX_AGE, DEMO_HEADER, isDemoPath } from "@/lib/demo/constants";
 import { IDLE_COOKIE, IDLE_COOKIE_MAX_AGE, formatIdleCookie, idleAudienceFor, isIdle } from "@/lib/session/idle";
 
@@ -75,11 +76,16 @@ export async function proxy(request: NextRequest) {
 
   // Staff access by module (Settings → Staff access): a module set to No access does not
   // open; one set to View opens, but nothing on it can be changed (server actions and any
-  // other non-GET request). Only paths that belong to a module cost the extra lookup.
-  if (signedIn && moduleForPath(path)) {
+  // other non-GET request). The same answer says whether "training before work" holds the
+  // person: then only the training, their notifications and sign-out open.
+  if (signedIn && (moduleForPath(path) || heldForTraining(path))) {
     const { data: raw } = await supabase.rpc("my_module_access");
     const access = parseModuleAccess(raw);
     const changes = request.method !== "GET" && request.method !== "HEAD";
+    if (access?.training.blocked && heldForTraining(path)) {
+      if (changes) return new NextResponse("Finish your training first. Open Training to continue.", { status: 403 });
+      return redirectKeepingCookies(request, response, TRAINING_HOME);
+    }
     const refused = access ? requestAllowed(access, path, changes) : null;
     if (refused) {
       if (changes) {

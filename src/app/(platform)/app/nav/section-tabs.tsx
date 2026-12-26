@@ -7,7 +7,7 @@ import { cx } from "@/utils/cx";
 
 /*
  * The pages that sit under one sidebar place (rework, 25 November 2026): Home has
- * My work, tasks and the team calendar, Clients has contacts, customers and suppliers and requests (Registrations is its own place, without tabs),
+ * My work, tasks, the team calendar and the staff training (shown once the Owner opens it), Clients has contacts, customers and suppliers and requests (Registrations is its own place, without tabs),
  * Filings has Review, the SSS, PhilHealth and Pag-IBIG remittances, BIR mail, the Audit page (audit risk and audit cases, step 10) and the BIR audit rules (read by all staff; the Owner approves and sets thresholds). BoardUI underline tabs, as links so each page keeps its URL.
  */
 export const SECTIONS = {
@@ -16,6 +16,7 @@ export const SECTIONS = {
     { key: "work", label: "My work", href: "/app/work" },
     { key: "tasks", label: "Tasks", href: "/app/tasks" },
     { key: "calendar", label: "Team calendar", href: "/app/calendar" },
+    { key: "training", label: "Training", href: "/app/training" },
   ],
   clients: [
     { key: "clients", label: "Clients", href: "/app/clients" },
@@ -53,12 +54,14 @@ async function TabsFor<S extends Section>({ section, active, hide = [] }: { sect
   return <Tabs section={section} active={active} hide={[...hide, ...(await closedTabs(section))]} />;
 }
 
-/** The tabs of a section whose module is set to No access for the signed-in person. */
+/** The tabs of a section whose module is set to No access for the signed-in person, and Training until it is open to them. */
 async function closedTabs<S extends Section>(section: S): Promise<TabKey<S>[]> {
   const access = await getModuleAccess();
-  if (!access) return [];
-  return (SECTIONS[section] as readonly { key: string; href: string }[])
+  const tabs = SECTIONS[section] as readonly { key: string; href: string }[];
+  if (!access) return tabs.filter((t) => t.key === "training").map((t) => t.key as TabKey<S>);
+  return tabs
     .filter((t) => {
+      if (t.key === "training") return !access.training.open;
       const m = moduleForPath(t.href);
       return m !== null && access.levels[m] === "none";
     })
