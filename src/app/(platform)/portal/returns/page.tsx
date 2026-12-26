@@ -5,7 +5,9 @@ import { filingStatusLabel, filingStatusTone, showDate } from "@/lib/filings/lab
 import { isNilReturn } from "@/lib/filings/sign-off";
 import { SignOffActions } from "../../app/filings/sign-off-actions";
 import { accessNote, canApprove } from "@/lib/contacts/access";
+import { loadPaymentLock } from "@/lib/portal/payment-lock";
 import { accessFor, portalContext } from "../client-context";
+import { PaymentLockNote } from "../reports/payment-lock-note";
 
 export default function PortalReturns() {
   return (
@@ -49,6 +51,9 @@ async function Returns() {
       ])
     : [{ data: [] as { id: string; filing_instance_id: string; doc_type: string }[] }, { data: [] as { id: string; filing_instance_id: string; kind: string }[] }];
   const several = clients.length > 1;
+  // While a bill is past due the filed copies are held (migration 20270210000001); approving a return is not.
+  const locks = new Map(await Promise.all(clients.map(async (c) => [c.id, await loadPaymentLock(supabase, c.id)] as const)));
+  const held = clients.filter((c) => locks.get(c.id)?.filedReturns);
 
   return (
     <div className="space-y-8">
@@ -85,6 +90,7 @@ async function Returns() {
       {recent.length > 0 && (
         <section className="space-y-3">
           <h2 className="text-title-3-semibold text-text-primary">Your returns</h2>
+          {held.map((c) => <PaymentLockNote key={c.id} lock={{ ...locks.get(c.id)!, statements: false }} business={several ? c.name : undefined} />)}
           <ul className="divide-y divide-separator-border rounded-3xl border border-border-button-default bg-background-primary-default text-body-regular">
             {recent.map((r) => {
               const mine = (files ?? []).filter((f) => f.filing_instance_id === r.id);
@@ -99,6 +105,7 @@ async function Returns() {
                     </Badge>
                   </div>
                   <p className="text-caption-1-regular text-text-secondary">{several && r.clients ? `${r.clients.name} · ` : ""}{r.filing_reference ? `Ref. ${r.filing_reference}` : `Due ${showDate(r.due_date)}`}</p>
+                  {r.status === "filed" && locks.get(r.client_id)?.filedReturns && <p className="text-caption-1-regular text-text-tertiary">Filed copy locked until the past due bill is paid</p>}
                   {(kept.length > 0 || mine.length > 0) && (
                     <p className="flex flex-wrap gap-3 text-caption-1-regular">
                       {kept.map((f) => (

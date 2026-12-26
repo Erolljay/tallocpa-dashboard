@@ -123,6 +123,30 @@ export async function voidDepositAction(clientId: string, depositId: string, _: 
   return { ok: "Payment voided." };
 }
 
+/** Opens one client's portal until a date though a bill is past due (portal payment lock, 20270210000001). */
+export async function openPortalLockAction(clientId: string, _: MoneyState, form: FormData): Promise<MoneyState> {
+  await requireOwner();
+  const until = date.safeParse(text(form.get("until")));
+  if (!until.success) return { error: until.error.issues[0].message };
+  const supabase = await supabaseServer();
+  const { error } = await supabase.rpc("open_portal_lock", { p_client: clientId, p_until: until.data, p_reason: text(form.get("reason")) });
+  if (error) return { error: error.message };
+  refresh(clientId);
+  revalidatePath("/portal", "layout");
+  return { ok: "Opened." };
+}
+
+/** Ends the exception: the lock applies again while a bill is past due. */
+export async function closePortalLockAction(clientId: string): Promise<MoneyState> {
+  await requireOwner();
+  const supabase = await supabaseServer();
+  const { error } = await supabase.rpc("close_portal_lock", { p_client: clientId });
+  if (error) return { error: error.message };
+  refresh(clientId);
+  revalidatePath("/portal", "layout");
+  return { ok: "The lock applies again." };
+}
+
 export async function waiveDueAction(clientId: string, dueId: string, _: MoneyState, form: FormData): Promise<MoneyState> {
   await requireOwner();
   const supabase = await supabaseServer();

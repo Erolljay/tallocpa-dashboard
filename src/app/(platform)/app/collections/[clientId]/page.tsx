@@ -11,8 +11,9 @@ import { ageOpenItems, dueKindLabel, methodLabel, readyReasonLabel, toCents, tot
 import { showMonth } from "@/lib/documents/labels";
 import { showDate } from "@/lib/filings/labels";
 import { manilaToday } from "@/lib/filings/run";
+import { heldWhat, loadPaymentLock } from "@/lib/portal/payment-lock";
 import { supabaseServer } from "@/lib/supabase/server";
-import { AddChargeForm, ApplyCreditButton, RecordDepositForm, RemittedForm, RunBillingForm, VoidDepositForm, WaiveDueForm } from "../forms";
+import { AddChargeForm, ApplyCreditButton, PortalLockForm, RecordDepositForm, RemittedForm, RunBillingForm, VoidDepositForm, WaiveDueForm } from "../forms";
 
 export default function ClientCollectionsPage(props: PageProps<"/app/collections/[clientId]">) {
   return (
@@ -62,7 +63,7 @@ async function Detail({ params }: Pick<PageProps<"/app/collections/[clientId]">,
   const { data: client } = await supabase.from("clients").select("id, name, code, payment_mode, brand_id").eq("id", clientId).maybeSingle();
   if (!client) notFound();
 
-  const [ready, dues, deposits, soas, accounts, staff, remittance, brand, advanced] = await Promise.all([
+  const [ready, dues, deposits, soas, accounts, staff, remittance, brand, advanced, lock] = await Promise.all([
     // Decision 16c: what a billing run would bill for this client today.
     supabase.rpc("ready_to_bill", { p_date: today }).eq("client_id", clientId),
     supabase.from("due_balances").select("id, soa_id, kind, description, due_on, amount, paid, open_amount, waived_at, waive_reason, filing_instance_id").eq("client_id", clientId).order("due_on").order("created_at"),
@@ -78,6 +79,8 @@ async function Detail({ params }: Pick<PageProps<"/app/collections/[clientId]">,
     supabase.from("brands").select("display_name").eq("id", client.brand_id).maybeSingle(),
     // Returns whose tax we advance to the BIR for the client (migration 20270129000001).
     supabase.from("filing_instances").select("id").eq("client_id", clientId).eq("bir_payment", "firm_advances"),
+    // What the client's portal holds for a past due bill (20270210000001).
+    loadPaymentLock(supabase, clientId),
   ]);
 
   const allDues = (dues.data ?? []) as Due[];
@@ -96,6 +99,8 @@ async function Detail({ params }: Pick<PageProps<"/app/collections/[clientId]">,
   // Decision 16: tax and contribution items with money received, newest first; held until remitted.
   const remitItems = ((remittance.data ?? []) as RemittanceItem[]).filter((r) => Number(r.received) > 0 || (r.kind === "contribution" && r.remitted));
   const held = totalHeld(remitItems.map((r) => ({ client_id: clientId, held: r.held }))).total;
+
+  const locked = heldWhat(lock);
 
   return (
     <>
@@ -144,6 +149,17 @@ async function Detail({ params }: Pick<PageProps<"/app/collections/[clientId]">,
             )}
           </Card>
         </div>
+
+        {(locked || lock.openUntil) && (
+          <Card title="Client portal" actions={<Badge tone={locked ? "blocked" : "waiting"}>{locked ? "Locked" : `Open until ${showDate(lock.openUntil!)}`}</Badge>}>
+            <p className="mb-3 text-body-regular text-text-secondary">
+              {locked
+                ? `${locked} are locked in this client's portal: ${peso.format(lock.pastDue)} is past due${lock.reference ? ` on ${lock.reference}` : ""}. They open when the payment is verified.`
+                : `You opened this client's portal though a bill is past due: ${lock.reason}`}
+            </p>
+            {me.owner && <PortalLockForm clientId={client.id} today={today} openUntil={lock.openUntil} />}
+          </Card>
+        )}
 
         <div className={me.owner ? "grid gap-6 lg:grid-cols-[1.3fr_1fr]" : "grid gap-6"}>
           {me.owner && (

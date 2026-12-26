@@ -9,6 +9,7 @@ import { manilaToday } from "@/lib/filings/run";
 import { HolidayForm, HolidayYearForm, RemoveHolidayButton, RuleEditor } from "./forms";
 import { NightlyBatchSwitch } from "@/components/ocr/nightly-batch-switch";
 import { dayOrdinal } from "@/lib/ocr/timing";
+import { PortalLockSwitches } from "./portal-lock-form";
 import { AddPaymentAccountForm, EditPaymentAccountForm, MoveAccountButtons, PaymentDaysForm, ReplaceQrForm, ToggleAccountButton } from "./payment-forms";
 
 export default function SettingsPage() {
@@ -68,6 +69,10 @@ export default function SettingsPage() {
       <div className="h-6" />
       <Suspense fallback={<Skeleton rows={4} />}>
         <PaymentSettings />
+      </Suspense>
+      <div className="h-6" />
+      <Suspense fallback={<Skeleton rows={3} />}>
+        <PortalLockSettings />
       </Suspense>
       <div className="h-6" />
       <Suspense fallback={<Skeleton rows={10} />}>
@@ -225,6 +230,26 @@ async function DeadlineSettings() {
 }
 
 /** Bank and e-wallet accounts shown under "Pay now" on statements, with their QR codes. */
+/** What the client portal holds while a bill is past due (migration 20270210000001). */
+async function PortalLockSettings() {
+  const owner = await requireOwner();
+  const supabase = await supabaseServer();
+  const { data: brand } = await supabase.from("brands").select("portal_lock_filed_returns, portal_lock_statements").eq("id", owner.staff.brandId).single();
+  const filedReturns = Boolean(brand?.portal_lock_filed_returns);
+  const statements = Boolean(brand?.portal_lock_statements);
+  return (
+    <Card title="Portal lock for past due bills" actions={<Badge tone={filedReturns || statements ? "done" : "neutral"}>{filedReturns && statements ? "Filed returns and statements" : filedReturns ? "Filed returns" : statements ? "Statements" : "Off"}</Badge>}>
+      <p className="mb-3 text-body-regular text-text-secondary">
+        While a bill is past due, the client&apos;s portal holds what you switch on here. It opens as soon as you verify the payment. A bill not yet due locks nothing. Returns waiting for approval, Billing, Home, uploads, books, 2307s, 2316s and the open quarter&apos;s provisional statements always stay open.
+      </p>
+      <p className="mb-4 text-body-regular text-text-secondary">
+        Filed returns are records a taxpayer must keep and show the BIR, so give a client their copy when they ask, or open that client&apos;s portal under Collections.
+      </p>
+      <PortalLockSwitches filedReturns={filedReturns} statements={statements} />
+    </Card>
+  );
+}
+
 async function PaymentSettings() {
   const owner = await requireOwner();
   const supabase = await supabaseServer();
