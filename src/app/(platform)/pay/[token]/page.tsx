@@ -33,7 +33,7 @@ async function Shared({ params }: Pick<PageProps<"/pay/[token]">, "params">) {
   const supabase = supabaseAdmin();
   const { data: soa } = await supabase.from("soas").select("id").eq("share_token", token).maybeSingle();
   if (!soa) notFound();
-  const s = await loadStatement(supabase, soa.id);
+  const s = await loadStatement(supabase, soa.id, { asClient: true });
   if (!s) notFound();
   // Ad hoc job clients often have no portal sign-in: they send the proof back on Messenger or email instead.
   const { count } = await supabase.from("client_users").select("user_id", { count: "exact", head: true }).eq("client_id", s.client.id);

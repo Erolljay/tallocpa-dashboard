@@ -4,6 +4,7 @@ import { Chip } from "@/components/base/badges/chip";
 import { BirMailAlert } from "@/components/bir-mail/panels";
 import { Card, LinkButton, Notice, PageHeader, peso, Skeleton } from "@/components/ui";
 import { delegationState, lastDay, type Delegation } from "@/lib/acting/period";
+import { loadBills, loadReturns } from "@/lib/approvals/load";
 import { requireStaff } from "@/lib/auth";
 import { addDays } from "@/lib/deadlines/dates";
 import { showMonth } from "@/lib/documents/labels";
@@ -34,6 +35,9 @@ export default function DashboardPage({ searchParams }: PageProps<"/app">) {
       </Suspense>
       <Suspense fallback={null}>
         <OwnerBirMail />
+      </Suspense>
+      <Suspense fallback={null}>
+        <ApprovalsNotice />
       </Suspense>
       <Suspense fallback={null}>
         <AmendmentNotice />
@@ -97,6 +101,27 @@ async function OwnerBirMail() {
   const me = await requireStaff();
   if (me.staff.role !== "owner") return null;
   return <BirMailAlert />;
+}
+
+/** Returns and bills waiting for the Owner, by pod (migration 20270209000002). */
+async function ApprovalsNotice() {
+  const me = await requireStaff();
+  if (me.staff.role !== "owner") return null;
+  const supabase = await supabaseServer();
+  const [returns, bills] = await Promise.all([loadReturns(supabase), loadBills(supabase)]);
+  const approve = returns.rows.filter((r) => r.can_approve).length;
+  const check = bills.rows.filter((b) => !b.returned_at).length;
+  if (!approve && !check) return null;
+  return (
+    <div className="mb-6">
+      <Notice tone="waiting">
+        Waiting for you:{" "}
+        {approve > 0 && <Link href="/app/approvals" className="font-medium underline">{approve} return{approve === 1 ? "" : "s"} to approve</Link>}
+        {approve > 0 && check > 0 && " and "}
+        {check > 0 && <Link href="/app/approvals/bills" className="font-medium underline">{check} bill{check === 1 ? "" : "s"} to check</Link>}.
+      </Notice>
+    </div>
+  );
 }
 
 /** Book amendments waiting for the Owner's approval (spec §4.3, Q30). */

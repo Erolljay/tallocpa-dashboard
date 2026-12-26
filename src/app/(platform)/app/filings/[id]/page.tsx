@@ -3,6 +3,7 @@ import Link from "next/link";
 import { cx } from "@/utils/cx";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { ClientFlag } from "@/components/clients/client-flag";
 import { Badge, Card, Notice, PageHeader, peso, Skeleton } from "@/components/ui";
 import { requireStaff, getModuleAccess } from "@/lib/auth";
 import { esubmissionLabel, esubmissionTone, filingStatusLabel, filingStatusTone, showDate, type EsubmissionState } from "@/lib/filings/labels";
@@ -159,6 +160,8 @@ async function Filing({ params }: { params: PageProps<"/app/filings/[id]">["para
   const catchUpPeriod = client.catch_up_through != null && f.period_end <= client.catch_up_through && status === "not_started";
   const assignedAs = (team ?? []).filter((t) => t.user_id === me.userId).map((t) => t.role);
   const isOwnerViewer = me.staff.role === "owner";
+  // The reviewer's word to the Owner that this client is not following the system (20270209000002).
+  const { data: flagRow } = await supabase.from("client_flags").select("note").eq("client_id", f.client_id).is("cleared_at", null).maybeSingle();
   const recorded = catchUpPeriod && f.catch_up_recorded_at != null;
   const canRecord = catchUpPeriod && (isOwnerViewer || assignedAs.length > 0);
   const canConfirm = recorded && (isOwnerViewer || (assignedAs.includes("reviewer") && f.catch_up_recorded_by !== me.userId));
@@ -389,6 +392,8 @@ async function Filing({ params }: { params: PageProps<"/app/filings/[id]">["para
           )}
 
           {f.form === "1601-C" && <MonthRemittances clientId={f.client_id} month={`${f.period_start.slice(0, 7)}-01`} />}
+
+          {(isOwnerViewer || assignedAs.includes("reviewer")) && <ClientFlag clientId={client.id} clientName={client.name} note={flagRow?.note ?? null} />}
 
           <NotesPanel clientId={f.client_id} anchor={{ type: "filing", id: f.id, label: `${f.form} ${f.period_label}` }} path={`/app/filings/${f.id}`} title="Notes on this return" />
 

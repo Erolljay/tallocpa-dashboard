@@ -65,7 +65,7 @@ async function Detail({ params }: Pick<PageProps<"/app/collections/[clientId]">,
   const [ready, dues, deposits, soas, accounts, staff, remittance, brand, advanced] = await Promise.all([
     // Decision 16c: what a billing run would bill for this client today.
     supabase.rpc("ready_to_bill", { p_date: today }).eq("client_id", clientId),
-    supabase.from("due_balances").select("id, soa_id, kind, description, due_on, amount, paid, open_amount, waived_at, waive_reason, filing_instance_id").eq("client_id", clientId).order("due_on").order("created_at"),
+    supabase.from("due_balances").select("id, soa_id, kind, description, due_on, amount, paid, open_amount, waived_at, waive_reason, filing_instance_id, checked_at").eq("client_id", clientId).order("due_on").order("created_at"),
     supabase.from("deposit_balances").select("id, received_on, amount, allocated, unallocated, method, reference, bir_invoice_number, note, voided_at, void_reason, payment_account_id, deposited_by").eq("client_id", clientId).order("received_on", { ascending: false }),
     supabase.from("soas").select("id, reference, billing_date, billing_month, due_on").eq("client_id", clientId).order("billing_date", { ascending: false }),
     supabase.from("brand_payment_accounts").select("id, institution, account_number, purpose, active").eq("brand_id", client.brand_id).order("sort_order").order("institution"),
@@ -313,7 +313,7 @@ async function Detail({ params }: Pick<PageProps<"/app/collections/[clientId]">,
                       <span className="text-text-secondary">{showMonth(s.billing_month)}</span>
                     </div>
                     {/* The latest statement carries everything still open: the one to send the client. */}
-                    {i === 0 && (
+                    {(dues.data ?? []).some((d) => d.soa_id === s.id && !d.checked_at && !d.waived_at) ? <Badge tone="waiting">Waiting for the Owner&apos;s check</Badge> : i === 0 && (
                       <ShareLink
                         soaId={s.id}
                         message={shareMessage({ soa: s, client, brand: { display_name: brand.data?.display_name ?? "" }, totalDue: statementDue })}
