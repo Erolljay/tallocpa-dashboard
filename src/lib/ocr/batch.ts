@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { DOC_TYPES, type DocType } from "@/lib/documents/labels";
 import { isSplittable, MAX_BUNDLE_PAGES, pdfPageCount } from "./bundle";
+import { booksMonthLabel } from "./dates";
 import { ocrBatchFromEnv, ocrRequest, ocrResult, type BatchItem, type BatchRequest, type ReadKind } from "./gemini";
 import type { OcrProvider } from "./provider";
 import { runOcr, SKIP } from "./run";
@@ -167,11 +168,11 @@ export async function submitQueued(admin: SupabaseClient, budget = { left: INSTA
   const { data: settings } = await admin.from("ocr_settings").select("nightly_batch").maybeSingle();
   const { data: rows } = await admin
     .from("ocr_queue")
-    .select("document_id, documents(id, client_id, storage_path, mime_type, doc_type, status, bundle_id)")
+    .select("document_id, documents(id, client_id, storage_path, mime_type, doc_type, status, bundle_id, document_month, period)")
     .is("batch_name", null)
     .order("queued_at")
     .limit(SEND_PER_RUN);
-  type Doc = { id: string; client_id: string; storage_path: string | null; mime_type: string; doc_type: string; status: string; bundle_id: string | null };
+  type Doc = { id: string; client_id: string; storage_path: string | null; mime_type: string; doc_type: string; status: string; bundle_id: string | null; document_month: string | null; period: string | null };
   const waiting = ((rows ?? []) as unknown as { document_id: string; documents: Doc | null }[]);
 
   if (settings && !settings.nightly_batch) {
@@ -201,7 +202,7 @@ export async function submitQueued(admin: SupabaseClient, budget = { left: INSTA
       instant.push(d.id);
       continue;
     }
-    const { parts, schema } = ocrRequest(kind, { bytes, mimeType: d.mime_type, docTypeHint: DOC_TYPES[d.doc_type as DocType] ?? d.doc_type });
+    const { parts, schema } = ocrRequest(kind, { bytes, mimeType: d.mime_type, docTypeHint: DOC_TYPES[d.doc_type as DocType] ?? d.doc_type, booksMonth: booksMonthLabel(d.document_month ?? d.period) });
     ready.push({ key: batchKey(d.client_id, d.id), documentId: d.id, parts, schema, kind, bytes: Math.ceil(bytes.length * 4 / 3) });
   }
 

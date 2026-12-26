@@ -180,6 +180,8 @@ export function ReviewForm(props: { documentId: string; docType: string; mode: "
           {OCR_FIELDS.map((f) => {
             // Flags and JSON lists (withholding by ATC) have their own controls.
             if (f.kind === "flag" || f.kind === "json") return null;
+            // The date as OCR read it: shown under the date, and sent back unchanged so it is kept.
+            if (f.kind === "printed") return props.fields[f.key] ? <input key={f.key} type="hidden" form={formId} name={f.key} value={props.fields[f.key] ?? ""} /> : null;
             if (invoiceLayout && FIGURE_KEYS.has(f.key)) return null;
             // No invoice / no TIN: the party fields stay on screen, greyed out, and are not sent.
             const off = !props.canAct || (noTin && PARTY_KEYS.has(f.key));
@@ -201,7 +203,7 @@ export function ReviewForm(props: { documentId: string; docType: string; mode: "
             const wide = f.key === "party_name" || f.key === "party_address";
             return (
               <div key={f.key} className={cx(wide && "sm:col-span-2", low && "rounded-lg bg-status-yellow-background p-2")}>
-                <Field label={`${f.label}${required ? " *" : ""}${low ? ` · ${Math.round((conf ?? 0) * 100)}% sure` : ""}`} htmlFor={id} error={issue || undefined}>
+                <Field label={`${f.label}${required ? " *" : ""}${low ? ` · ${Math.round((conf ?? 0) * 100)}% sure` : ""}`} htmlFor={id} error={issue || undefined} hint={f.key === "date" && props.fields.date_printed ? `On the document: ${props.fields.date_printed}` : undefined}>
                   {f.kind === "doc_type" ? (
                     <Select id={id} form={formId} name={f.key} defaultValue={props.fields[f.key] ?? ""} disabled={off}>
                       <option value="">—</option>

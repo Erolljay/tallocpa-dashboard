@@ -9,6 +9,10 @@ import { parsePrintedDate } from "./dates";
 export const OCR_FIELDS = [
   { key: "doc_type", label: "Document type", kind: "doc_type" },
   { key: "date", label: "Date", kind: "date" },
+  // The date exactly as OCR read it (before it became YYYY-MM-DD), so the reviewer can see
+  // what the document shows when its year was set from the books (./dates booksYearDate).
+  // Kept by normalizeFields, never asked of OCR, never typed.
+  { key: "date_printed", label: "Date as printed", kind: "printed", ocr: false },
   { key: "number", label: "Document number", kind: "text" },
   // The "Date Issued" in the printer's box at the foot of an invoice (its BIR Authority to
   // Print): the invoice cannot be dated before it, so it catches a misread year.
@@ -162,6 +166,10 @@ function sumLines(lines: WithholdingLine[]): string {
 /** Tidies what a provider read: amounts to two decimals, TINs dashed, dates as printed → YYYY-MM-DD (month first; ./dates). */
 export function normalizeFields(f: OcrFields): OcrFields {
   const out: OcrFields = { ...f };
+  // What OCR read for the date, before it is turned into YYYY-MM-DD below (a date already
+  // in that form, as saved or typed, is not "as printed").
+  const rawDate = f.date == null ? null : String(f.date).trim();
+  out.date_printed = f.date_printed?.trim() || (rawDate && !/^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : null);
   for (const def of OCR_FIELDS) {
     const v = f[def.key];
     if (def.kind === "amount") out[def.key] = normalizeAmount(v);
