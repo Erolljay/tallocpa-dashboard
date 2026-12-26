@@ -10,7 +10,7 @@
  * D…, C…), with the return period the fiscal year-end month (MM/YYYY).
  */
 import { branchOfTin, payeeKeyOf } from "@/lib/parties/tin";
-import { ALPHALIST_PARTY_COLUMNS, amounts, xlsxFile, type BirSheet } from "../../bir-sheets";
+import { ALPHALIST_PARTY_COLUMNS, xlsxFile, type BirSheet } from "../../bir-sheets";
 import { grossUp } from "../../money";
 import { withholdingEntries } from "../../source";
 import type { AttachmentFile, Centavos, SourceDocument, WorksheetContext, WorksheetSchedule } from "../../types";
@@ -211,19 +211,20 @@ export function sawtCsv(ctx: WorksheetContext, form: SawtForm | SawtAnnualForm, 
 }
 
 /**
- * One month of the SAWT as an Excel list, a sheet like the one the BIR's Alphalist Data
- * Entry program exports (its export steps; not yet compared with a real export). That program
- * writes "FOR THE MONTH OF" the return period on an annual SAWT too, so the tab says it is the year's.
+ * The return's SAWT as an Excel list: one sheet, one line per withholding agent and ATC for the
+ * whole period (Owner, 26 December 2026: no monthly tabs). Laid out by the export steps of the
+ * BIR's Alphalist Data Entry program; not yet compared with a real export. That program heads
+ * every SAWT "FOR THE MONTH OF" its return period; a list of more than one month is headed the
+ * way the program heads the QAP, "FOR THE QUARTER ENDING", and an annual one "FOR THE YEAR ENDING".
  */
-export function sawtSheet(ctx: WorksheetContext, form: SawtForm | SawtAnnualForm, mk: string, rows: SawtRow[], tab?: string): BirSheet {
+export function sawtSheet(ctx: WorksheetContext, form: SawtForm | SawtAnnualForm, period: "QUARTER" | "YEAR", end: string, rows: SawtRow[]): BirSheet {
   const f = filerOf(ctx);
-  const month = `${MONTH_NAMES[Number(mk.slice(5, 7)) - 1]} ${mk.slice(0, 4)}`;
   return {
-    name: tab ?? month,
+    name: "SAWT",
     title: [
       `BIR FORM ${form}`,
       "SUMMARY ALPHALIST OF WITHHOLDING TAXES (SAWT)",
-      `FOR THE MONTH OF ${month.toUpperCase().replace(" ", ", ")}`,
+      `FOR THE ${period} ENDING ${MONTH_NAMES[Number(end.slice(5, 7)) - 1].toUpperCase()}, ${end.slice(0, 4)}`,
       "", "",
       `TIN : ${f.tin9}-0000`,
       `PAYEE'S NAME: ${f.name.toUpperCase()}`,
@@ -241,11 +242,10 @@ export function sawtSheet(ctx: WorksheetContext, form: SawtForm | SawtAnnualForm
   };
 }
 
-/** Attachment entries: one DAT per month of the period with withholding, the same months as sheets of one Excel file, plus the period CSV. */
+/** Attachment entries: one DAT per month of the period with withholding, one Excel list and one CSV for the whole period. */
 export function sawtAttachments(ctx: WorksheetContext, form: SawtForm, sawt: SawtResult, start: string, end: string) {
   if (!sawt.rows.length) return [];
   const out: { kind: string; label: string; build(): AttachmentFile }[] = [];
-  const sheets: (() => BirSheet)[] = [];
   for (const mk of monthsBetween(start, end)) {
     const mRows = sawt.rows
       .map((r) => ({ ...r, base: r.months[mk]?.base ?? 0, withheld: r.months[mk]?.withheld ?? 0 }))
@@ -253,9 +253,9 @@ export function sawtAttachments(ctx: WorksheetContext, form: SawtForm, sawt: Saw
     if (!mRows.length) continue;
     const name = `${MONTH_NAMES[Number(mk.slice(5, 7)) - 1]} ${mk.slice(0, 4)}`;
     out.push({ kind: `sawt_dat_${mk}`, label: `SAWT DAT — ${name}`, build: () => sawtDat(ctx, form, mk, mRows) });
-    sheets.push(() => sawtSheet(ctx, form, mk, mRows));
   }
-  if (sheets.length) out.push({ kind: "sawt_xlsx", label: "SAWT Excel", build: () => xlsxFile(`SAWT_${form}_${start.slice(0, 7)}_${end.slice(0, 7)}`, sheets.map((s) => s())) });
+  const rows = sawt.rows.filter((r) => r.base !== 0 || r.withheld !== 0);
+  if (rows.length) out.push({ kind: "sawt_xlsx", label: "SAWT Excel", build: () => xlsxFile(`SAWT_${form}_${start.slice(0, 7)}_${end.slice(0, 7)}`, [sawtSheet(ctx, form, "QUARTER", end, rows)]) });
   out.push({ kind: "sawt_csv", label: "SAWT (CSV)", build: () => sawtCsv(ctx, form, start, end, sawt.rows) });
   return out;
 }
@@ -272,7 +272,7 @@ export function sawtAnnualAttachments(ctx: WorksheetContext, form: SawtAnnualFor
   const name = `${MONTH_NAMES[Number(mk.slice(5, 7)) - 1]} ${mk.slice(0, 4)}`;
   return [
     { kind: `sawt_dat_${mk}`, label: `SAWT DAT — year ended ${name}`, build: () => sawtDat(ctx, form, mk, rows) },
-    { kind: "sawt_xlsx", label: "SAWT Excel", build: () => xlsxFile(`SAWT_${form}_${start.slice(0, 7)}_${mk}`, [sawtSheet(ctx, form, mk, rows, `Year ended ${name}`)]) },
+    { kind: "sawt_xlsx", label: "SAWT Excel", build: () => xlsxFile(`SAWT_${form}_${start.slice(0, 7)}_${mk}`, [sawtSheet(ctx, form, "YEAR", yearEnd, rows)]) },
     { kind: "sawt_csv", label: "SAWT (CSV)", build: () => sawtCsv(ctx, form, start, yearEnd, rows) },
   ];
 }

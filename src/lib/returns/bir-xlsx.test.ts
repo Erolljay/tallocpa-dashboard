@@ -28,6 +28,21 @@ describe("the BIR-style workbooks", () => {
     expect([ws.getCell("F15").numFmt, ws.getCell("F19").font.bold, ws.getCell("F15").font.bold ?? false]).toEqual(["###,###,###,##0.00", true, false]);
   });
 
+  it("writes a quarter's SAWT on one sheet, headed by its form, with bold headings", async () => {
+    const c = (month: string, atc: string, total: number, withholding: number) => doc("bir_2307_received", { month, partyName: "City Agency", partyTin: "555-666-777-00000", atc, total, withholding });
+    const ctx = ctxFor({
+      form: "2550Q", periodStart: "2026-10-01", periodEnd: "2026-12-31", client: { name: "Sample Trading", tin: "123-456-789-00000", vatRegistered: true },
+      documents: [c("2026-10", "WV010", 10_000, 500), c("2026-11", "WV010", 6_000, 300), c("2026-12", "WV020", 4_000, 200), c("2026-12", "WC158", 10_000, 100)],
+    });
+    const wb = await read(form2550Q, ctx, "sawt_xlsx");
+    expect(wb.worksheets.map((w) => w.name)).toEqual(["SAWT"]);
+    const ws = wb.worksheets[0];
+    expect([ws.getCell("A1").value, ws.getCell("A3").value]).toEqual(["BIR FORM 2550Q", "FOR THE QUARTER ENDING DECEMBER, 2026"]);
+    for (const k of ["A1", "A2", "A3", "A7", "A11", "E11", "I11", "I14", "I19"]) expect([k, ws.getCell(k).font.bold]).toEqual([k, true]);
+    expect([16, 17].map((r) => ["A", "E", "G", "I"].map((c) => ws.getCell(`${c}${r}`).value))).toEqual([[1, "WV010", 16_000, 800], [2, "WV020", 4_000, 200]]);
+    expect([ws.getCell("A19").value, ws.getCell("I19").value, ws.getCell("A21").value]).toEqual(["Grand Total :", { formula: "SUM(I16:I17)", result: 1_000 }, "END OF REPORT"]);
+  });
+
   it("places the QAP where the Alphalist Data Entry program does", async () => {
     const ctx = ctxFor({
       form: "1601-EQ", periodStart: "2026-01-01", periodEnd: "2026-03-31", client: { name: "Sample Trading", tin: "123-456-789-00000" },
