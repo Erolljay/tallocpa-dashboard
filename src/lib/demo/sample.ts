@@ -226,6 +226,7 @@ export function demoData(today: string): { tables: Tables; rpcs: Rpcs } {
       { role: "reviewer", full_name: "Tallo CPA reviewer", email: null, photo_url: null },
     ],
     portal_meeting_host: () => null,
+    portal_payment_lock: () => null,
     books_2307_data: (args) => sample2307(String(args.p_from), String(args.p_to), [twoBack, lastMonth]),
     payroll_2316_data: () => ({
       client: { id: c, name: DEMO_BUSINESS, tin: "000-000-000-00000", rdo_code: "074", registered_address: "Sample address, Iloilo City" },

@@ -1,4 +1,4 @@
-import { RiArrowRightSLine } from "@remixicon/react";
+import { RiArrowRightSLine, RiLockLine } from "@remixicon/react";
 import { loadOpenQuarter } from "@/lib/portal/quarter";
 import { quarterName } from "@/lib/periods/quarter";
 import Link from "next/link";
@@ -8,11 +8,13 @@ import { BOOK_KINDS, BOOK_TITLES } from "@/lib/ledger/books";
 import { periodTitle, REPORT_KINDS, type ReportKind } from "@/lib/ledger/statements";
 import { loadPortalBooks, portalBooksClient } from "@/lib/portal/books";
 import { filedYears, groupFiledReturns, type FiledFileRow, type FiledReturnRow, type LegacyFileRow } from "@/lib/portal/filed-returns";
+import { loadPaymentLock } from "@/lib/portal/payment-lock";
 import { booksYears, lockedMonths, yearToDatePeriods, type StatementHold } from "@/lib/portal/report-periods";
 import { cx } from "@/utils/cx";
 import { portalContext } from "../client-context";
 import { HeldNote } from "./held-note";
 import { ParamSelect } from "./param-select";
+import { PaymentLockNote } from "./payment-lock-note";
 import { emptyClass, linkClass, listClass, monthLabel, pickClient, reportsHref, rowLi } from "./shared";
 
 export default function PortalReports(props: PageProps<"/portal/reports">) {
@@ -30,6 +32,8 @@ const when = (iso: string) => new Intl.DateTimeFormat("en-PH", { dateStyle: "med
  * months whose returns the client has approved (Owner, option b), the loose-leaf
  * books for locked months, filed returns per year per tax type with
  * the scanned copy, the 2307s and the released 2316s. No payroll or BIR-list sections.
+ * While a bill is past due the finished statements and the filed returns' copies are held
+ * (migration 20270210000001); the open quarter's provisional statements stay.
  */
 async function Reports({ searchParams }: Pick<PageProps<"/portal/reports">, "searchParams">) {
   const q = await searchParams;
@@ -44,12 +48,13 @@ async function Reports({ searchParams }: Pick<PageProps<"/portal/reports">, "sea
     );
   }
   const clientId = picked.id;
-  const [client, books, { data: filings }, { data: releases }, { data: released }] = await Promise.all([
+  const [client, books, { data: filings }, { data: releases }, { data: released }, lock] = await Promise.all([
     portalBooksClient(supabase, clientId),
     loadPortalBooks(supabase, clientId),
     supabase.from("filing_instances").select("id, client_id, form, period_label, period_end, filing_reference").eq("client_id", clientId).eq("status", "filed").order("period_end", { ascending: false }).limit(500),
     supabase.from("payroll_2316_releases").select("year, released_at").eq("client_id", clientId).order("year", { ascending: false }),
     supabase.from("client_reports").select("id, kind, period_end, note, released_at").eq("client_id", clientId).order("period_end", { ascending: false }).order("kind").limit(24),
+    loadPaymentLock(supabase, clientId),
   ]);
   const fye = client?.fiscal_year_end_month ?? 12;
   const months = lockedMonths(books?.booksStart ?? null, books?.lockedThrough ?? null);
@@ -79,7 +84,9 @@ async function Reports({ searchParams }: Pick<PageProps<"/portal/reports">, "sea
         )}
       </div>
 
-      <Statements clientId={client1} closed={months} holds={books?.statementHolds ?? []} fye={fye} released={(released ?? []) as Released[]} openName={openName} />
+      <PaymentLockNote lock={lock} />
+
+      <Statements locked={lock.statements} clientId={client1} closed={months} holds={books?.statementHolds ?? []} fye={fye} released={(released ?? []) as Released[]} openName={openName} />
 
       <Section title="Filed returns" description="Each return we filed for you, with its scanned copy (the return, proof of payment and attachments) and the BIR's validation report." action={years.length > 1 && year != null ? (
         <ParamSelect name="year" label="Year" value={String(year)} options={years.map((y) => ({ value: String(y), label: String(y) }))} className="w-28" />
@@ -99,7 +106,9 @@ async function Reports({ searchParams }: Pick<PageProps<"/portal/reports">, "sea
                         {r.filing_reference && <span className="block text-caption-1-regular text-text-tertiary">Ref. {r.filing_reference}</span>}
                       </span>
                       <span className="flex flex-wrap gap-x-4 gap-y-1">
-                        {r.copyHref ? (
+                        {lock.filedReturns ? (
+                          <Locked />
+                        ) : r.copyHref ? (
                           <a href={r.copyHref} target="_blank" rel="noopener" className={cx(linkClass, "pointer-coarse:py-2")}>Scanned copy</a>
                         ) : (
                           <span className="text-caption-1-regular text-text-tertiary">Copy to follow</span>
@@ -150,7 +159,7 @@ interface Released {
   released_at: string;
 }
 
-function Statements({ clientId, closed, holds, fye, released, openName }: { clientId: string | null; closed: string[]; holds: StatementHold[]; fye: number; released: Released[]; openName: string | null }) {
+function Statements({ locked, clientId, closed, holds, fye, released, openName }: { locked: boolean; clientId: string | null; closed: string[]; holds: StatementHold[]; fye: number; released: Released[]; openName: string | null }) {
   // Each taxable year, through its newest month the client may see (closed, its returns approved): Q1 to Q4 and the total.
   const latest = booksYears(yearToDatePeriods(closed, holds, fye), fye).map((y) => ({ label: y.label, month: y.months[y.months.length - 1], complete: y.complete }));
   return (
@@ -163,7 +172,21 @@ function Statements({ clientId, closed, holds, fye, released, openName }: { clie
           </li>
         </ul>
       )}
-      {latest.length === 0 ? (
+      {locked ? (
+        latest.length > 0 && (
+          <ul className={listClass}>
+            {latest.map(({ label, complete, month }) => (
+              <li key={label} className="flex items-center justify-between gap-3 px-4 py-3">
+                <span className="min-w-0">
+                  <span className="block text-body-medium text-text-secondary">{label} · {openName ? "finished quarters" : "Q1 to Q4"}</span>
+                  <span className="block text-caption-1-regular text-text-tertiary">{complete ? "The whole year" : `Through ${monthLabel(month)}`}</span>
+                </span>
+                <Locked />
+              </li>
+            ))}
+          </ul>
+        )
+      ) : latest.length === 0 ? (
         closed.length === 0 && !openName ? <p className={emptyClass}>Your statements appear here once we close the first month of your books.</p> : null
       ) : (
         <ul className={listClass}>
@@ -242,6 +265,16 @@ function Section({ title, description, action, children }: { title: string; desc
       </div>
       {children}
     </section>
+  );
+}
+
+/** In place of a link that opens once the past due bill is paid. */
+function Locked() {
+  return (
+    <span className="flex shrink-0 items-center gap-1.5 text-caption-1-regular text-text-tertiary">
+      <RiLockLine aria-hidden className="size-4 text-foreground-icon-tertiary" />
+      Locked
+    </span>
   );
 }
 

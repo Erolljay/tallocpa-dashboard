@@ -59,6 +59,10 @@ export function yearQuarters(endMonth: string, fyeMonth: number, booksStart: str
   });
 }
 
+/** The same columns with only the open quarter (from its first day on) shown: for `openOnly` below. */
+export const openQuarterColumns = (columns: QuarterColumn[], openFrom: string): QuarterColumn[] =>
+  columns.map((c) => (c.start < openFrom ? { ...c, shown: false, partial: false } : c));
+
 /**
  * The trial-balance reads one quarter column stands on, each with the report it is read
  * as (the portal's database checks each against the client's approvals): a whole quarter
@@ -100,9 +104,14 @@ const blank = (n: number) => Array<null>(n).fill(null);
 /**
  * The statements in quarter columns. `quarters[i]` is the trial balance of quarter i
  * (its column's dates), or null when the column is not shown.
+ *
+ * `openOnly`: the open quarter alone, for a client whose finished statements are held for
+ * a past due bill (portal_trial_balance_live, migration 20270210000001). The year's total
+ * is left out, since it would add up the open quarter only, and the balance sheet's income
+ * lines are named for what they hold.
  */
-export function buildQuarterView(opts: { columns: QuarterColumn[]; quarters: (StatementRow[] | null)[]; yearEndMonth: boolean }): QuarterView {
-  const { columns } = opts;
+export function buildQuarterView(opts: { columns: QuarterColumn[]; quarters: (StatementRow[] | null)[]; yearEndMonth: boolean; openOnly?: boolean }): QuarterView {
+  const { columns, openOnly = false } = opts;
   const shown = columns.map((c) => c.shown);
   // Year to the end of each quarter (the balance sheet and the year to date).
   const cumulative: StatementRow[][] = [];
@@ -150,11 +159,11 @@ export function buildQuarterView(opts: { columns: QuarterColumn[]; quarters: (St
   for (const k of allKeys.filter((k) => sectionOf(k) === "equity")) equity = add(equity, sfpLine(k));
   const priorIncome = pos.map((p) => p.priorIncome);
   if (nonZero(priorIncome.map((x, i) => (shownBs[i] ? x : 0)))) {
-    posLines.push({ label: "Income of prior years not yet closed", amounts: mask(priorIncome), kind: "line" });
+    posLines.push({ label: openOnly ? "Income of earlier periods" : "Income of prior years not yet closed", amounts: mask(priorIncome), kind: "line" });
     equity = add(equity, priorIncome);
   }
   const income = pos.map((p) => p.income);
-  posLines.push({ label: "Net income (loss) for the year to date", amounts: mask(income), kind: "line" });
+  posLines.push({ label: openOnly ? "Net income (loss) of this quarter so far" : "Net income (loss) for the year to date", amounts: mask(income), kind: "line" });
   equity = add(equity, income);
   posLines.push({ label: "Total equity", amounts: mask(equity), kind: "subtotal" });
   const totalLe = add(liabilities, equity);
@@ -162,7 +171,7 @@ export function buildQuarterView(opts: { columns: QuarterColumn[]; quarters: (St
 
   // ── Profit and loss: each quarter, then the year to date ──
   const mv = [...opts.quarters.map((rows) => movement(rows ?? [])), movement(ytd)];
-  const shownPl = [...shown, true];
+  const shownPl = [...shown, !openOnly];
   const maskPl = (xs: Centavos[]): (Centavos | null)[] => xs.map((x, i) => (shownPl[i] ? x : null));
   const n = mv.length;
   const pnlKeys = ordered(mv.flatMap((c) => [...c.keys()]));

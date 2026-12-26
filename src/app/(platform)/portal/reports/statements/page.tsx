@@ -8,6 +8,7 @@ import { quarterViewFrom } from "@/lib/ledger/data";
 import { clientQuarterView } from "@/lib/ledger/quarter-view";
 import { taxableYearStart } from "@/lib/periods/quarter";
 import { loadPortalBooks, loadPortalTrialBalance, loadPortalTrialBalanceLive, portalBooksClient } from "@/lib/portal/books";
+import { loadPaymentLock } from "@/lib/portal/payment-lock";
 import { loadOpenQuarter } from "@/lib/portal/quarter";
 import { provisionalPeriods } from "@/lib/portal/report-periods";
 import { quarterName } from "@/lib/periods/quarter";
@@ -17,6 +18,7 @@ import { lockedMonths, yearToDatePeriods } from "@/lib/portal/report-periods";
 import { portalContext } from "../../client-context";
 import { HeldNote } from "../held-note";
 import { ParamSelect } from "../param-select";
+import { PaymentLockNote } from "../payment-lock-note";
 import { emptyClass, linkClass, monthLabel, pickClient, reportsHref } from "../shared";
 
 export default function PortalStatements(props: PageProps<"/portal/reports/statements">) {
@@ -34,17 +36,19 @@ export default function PortalStatements(props: PageProps<"/portal/reports/state
  * level of reporting). No month or quarter view: the client picks how far into the year. Only closed months whose returns the client has approved can be chosen
  * (yearToDatePeriods); the database refuses anything else (portal_trial_balance).
  * Months waiting for the client's approval are named, with a link to the return.
+ * While a bill is past due only the open quarter shows, in its own column: no finished
+ * quarter beside it and no year to date (migration 20270210000001).
  */
 async function Statements({ searchParams }: Pick<PageProps<"/portal/reports/statements">, "searchParams">) {
   const q = await searchParams;
   const { supabase, clients, all } = await portalContext();
   const picked = pickClient(clients, q.client, all);
   if (!picked) notFound();
-  const [client, books] = await Promise.all([portalBooksClient(supabase, picked.id), loadPortalBooks(supabase, picked.id)]);
+  const [client, books, lock] = await Promise.all([portalBooksClient(supabase, picked.id), loadPortalBooks(supabase, picked.id), loadPaymentLock(supabase, picked.id)]);
   if (!client) notFound();
   const closed = lockedMonths(books?.booksStart ?? null, books?.lockedThrough ?? null);
   const holds = books?.statementHolds ?? [];
-  const closedPeriods = yearToDatePeriods(closed, holds, client.fiscal_year_end_month).reverse();
+  const closedPeriods = lock.statements ? [] : yearToDatePeriods(closed, holds, client.fiscal_year_end_month).reverse();
   // The open quarter, as the books stand now: provisional until we close it (its newest month).
   const quarter = books ? await loadOpenQuarter(supabase, picked.id) : null;
   const today = manilaToday();
@@ -56,7 +60,8 @@ async function Statements({ searchParams }: Pick<PageProps<"/portal/reports/stat
       <div className="space-y-6">
         {back}
         <h1 className="text-title-1-medium text-text-primary">Financial statements</h1>
-        {closed.length === 0 ? (
+        <PaymentLockNote lock={lock} />
+        {lock.statements ? null : closed.length === 0 ? (
           <p className={emptyClass}>Your statements appear here once we close the first month of your books.</p>
         ) : (
           <HeldNote holds={holds} />
@@ -70,6 +75,7 @@ async function Statements({ searchParams }: Pick<PageProps<"/portal/reports/stat
   const view = await quarterViewFrom(
     (from, to, kind) => (provisional ? loadPortalTrialBalanceLive(supabase, client.id, from, to) : loadPortalTrialBalance(supabase, client.id, from, to, kind)),
     client.fiscal_year_end_month, month.slice(0, 7), books?.booksStart ?? null,
+    lock.statements && quarter ? { from: quarter.start } : undefined,
   ).then(clientQuarterView, (e: unknown) => ({ error: e instanceof Error ? e.message : "Could not load the statements." }));
   const { count: pending } = provisional && quarter
     ? await supabase.from("documents").select("id", { count: "exact", head: true }).eq("client_id", client.id).in("status", ["received", "under_review"]).gte("document_month", quarter.start).lte("document_month", quarter.end)
@@ -90,6 +96,7 @@ async function Statements({ searchParams }: Pick<PageProps<"/portal/reports/stat
         <div className="flex flex-wrap gap-3">
           <ParamSelect name="month" label="Through" value={month.slice(0, 7)} options={periods.map((p) => ({ value: p.month.slice(0, 7), label: `${yearLabel(p.month)}, through ${monthLabel(p.month)}${p.provisional ? " (provisional)" : ""}` }))} className="min-w-0 flex-1 sm:flex-none sm:w-80" />
         </div>
+        <PaymentLockNote lock={lock} />
         {provisional && quarter ? (
           <Notice tone="waiting">
             The books of {quarterName(quarter.start, quarter.end)} are still open, so its figures are provisional: they change as we record your documents, and quarter-end adjustments are not in them yet.
@@ -109,11 +116,11 @@ async function Statements({ searchParams }: Pick<PageProps<"/portal/reports/stat
           <header className="space-y-1 text-center">
             <p className="text-title-3-semibold text-text-primary">{client.name}</p>
             {client.tin && <p className="text-body-regular text-text-secondary">TIN {client.tin}</p>}
-            <p className="text-body-medium text-text-secondary">{yearLabel(month)}, through {monthLabel(month)}</p>
+            <p className="text-body-medium text-text-secondary">{lock.statements && quarter ? quarterName(quarter.start, quarter.end) : yearLabel(month)}, through {monthLabel(month)}</p>
             <div className="flex justify-center print:hidden"><PrintButton /></div>
           </header>
-          <StatementTable layout="summary" slots={5} title="Profit and Loss" subtitle={view.complete ? "By quarter and for the year" : `By quarter, and the year through ${monthLabel(month)}`} s={view.income} />
-          <StatementTable layout="summary" slots={5} title="Balance Sheet" subtitle="As of the end of each quarter, and as of the last day covered" s={view.position} />
+          <StatementTable layout="summary" slots={5} title="Profit and Loss" subtitle={lock.statements ? "The open quarter only" : view.complete ? "By quarter and for the year" : `By quarter, and the year through ${monthLabel(month)}`} s={view.income} />
+          <StatementTable layout="summary" slots={5} title="Balance Sheet" subtitle={lock.statements ? "As of the last day covered" : "As of the end of each quarter, and as of the last day covered"} s={view.position} />
           <p className="text-center text-caption-1-regular text-text-tertiary">{provisional ? "Provisional: from your books while the quarter is still open. Not for filing or submission." : "Prepared from your books by Tallo CPA, for months we have closed."}</p>
         </div>
       )}

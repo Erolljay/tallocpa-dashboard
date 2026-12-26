@@ -12,7 +12,7 @@ import type { BooksReader } from "./loose-leaf";
 import type { OpeningItem } from "./opening";
 import { defaultCashFlow, type CashFlowClass } from "./cash-flow";
 import { buildStatements, reportPeriod, taxableYearStart, type ReportKind, type StatementRow } from "./statements";
-import { buildQuarterView, composeTrialBalances, quarterSegments, yearQuarters, type QuarterView } from "./quarter-view";
+import { buildQuarterView, composeTrialBalances, openQuarterColumns, quarterSegments, yearQuarters, type QuarterView } from "./quarter-view";
 import type { AccountType, Book, Centavos, Control, EntrySource, LedgerAccount, NormalSide, TemplateCode } from "./types";
 
 export interface BooksClient {
@@ -455,9 +455,12 @@ export async function quarterViewFrom(
   fyeMonth: number,
   endMonth: string,
   booksStart: string | null,
+  /** Only the columns from this day on (the open quarter's first day): the earlier quarters are not read at all, nor is the year. */
+  openOnly?: { from: string },
 ): Promise<QuarterView> {
-  const columns = yearQuarters(endMonth, fyeMonth, booksStart);
-  const yearEndMonth = Number(endMonth.slice(5, 7)) === fyeMonth;
+  const all = yearQuarters(endMonth, fyeMonth, booksStart);
+  const columns = openOnly ? openQuarterColumns(all, openOnly.from) : all;
+  const yearEndMonth = !openOnly && Number(endMonth.slice(5, 7)) === fyeMonth;
   const toRows = (rows: TbRowOut[]): StatementRow[] => rows.map((r) => ({ code: r.code, name: r.name, fsLine: r.fsLine, cashFlow: r.cashFlow, opening: r.opening, debit: r.debit, credit: r.credit, closing: r.closing }));
   const [quarters] = await Promise.all([
     Promise.all(columns.map(async (q) => {
@@ -469,7 +472,7 @@ export async function quarterViewFrom(
     // The whole year is read once more as the annual report, so the portal checks the year's own approvals.
     yearEndMonth ? tb(columns[0].start, columns[3].end, "annual") : Promise.resolve(null),
   ]);
-  return buildQuarterView({ columns, quarters, yearEndMonth });
+  return buildQuarterView({ columns, quarters, yearEndMonth, openOnly: Boolean(openOnly) });
 }
 
 /** Staff: the Books Summary in quarter columns, from the ledger itself. */

@@ -10,8 +10,10 @@ import {
   approveLateSurchargeAction,
   waiveLateSurchargeAction,
   clearRemittedAction,
+  closePortalLockAction,
   markRemittedAction,
   newBillAction,
+  openPortalLockAction,
   recordDepositAction,
   runBillingAction,
   voidDepositAction,
@@ -265,6 +267,32 @@ export function VoidDepositForm({ clientId, depositId }: { clientId: string; dep
 
 export function WaiveDueForm({ clientId, dueId }: { clientId: string; dueId: string }) {
   return <ReasonAction label="Waive" confirm="Waive the Rest" reasonLabel="Why it is waived" action={waiveDueAction.bind(null, clientId, dueId)} />;
+}
+
+/** The Owner opens one client's portal until a date, with a reason, or ends that. */
+export function PortalLockForm({ clientId, today, openUntil }: { clientId: string; today: string; openUntil: string | null }) {
+  const [state, open, pending] = useActionState(openPortalLockAction.bind(null, clientId), {} as MoneyState);
+  const [closeState, close, closing] = useActionState(closePortalLockAction.bind(null, clientId), {} as MoneyState);
+  if (openUntil) {
+    return (
+      <form action={close} className="flex flex-wrap items-center gap-3">
+        <Button type="submit" variant="secondary" size="sm" disabled={closing}>{closing ? "Saving…" : "Lock Again"}</Button>
+        <Result state={closeState} />
+      </form>
+    );
+  }
+  return (
+    <form action={open} className="flex flex-wrap items-end gap-3">
+      <Field label="Open until" htmlFor="portal-until">
+        <Input id="portal-until" name="until" type="date" min={today} required />
+      </Field>
+      <Field label="Why" htmlFor="portal-reason">
+        <Input id="portal-reason" name="reason" placeholder="e.g. needs the return for a bank loan" required />
+      </Field>
+      <Button type="submit" variant="secondary" size="sm" disabled={pending}>{pending ? "Opening…" : "Open for This Client"}</Button>
+      <Result state={state} />
+    </form>
+  );
 }
 
 /** Approve or waive (with a reason) a late-submission surcharge waiting for the Owner. */
