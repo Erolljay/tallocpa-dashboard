@@ -57,6 +57,10 @@ language sql stable security definer set search_path = '' as $$
   join public.soas s on s.id = d.soa_id
   left join lateral (select sum(a.amount) as paid from public.payment_allocations a where a.due_id = d.id) p on true
   where d.client_id = p_client and d.waived_at is null
+    -- A bill the Owner has not checked yet (client_dues.checked_at, 20270209000001) is not
+    -- shown to the client, so it never counts. Read through jsonb because that column may
+    -- come before or after this migration: without it, every billed item was sent.
+    and (to_jsonb(d) -> 'checked_at') is distinct from 'null'::jsonb
     and d.amount > coalesce(p.paid, 0)
     and greatest(s.due_on, d.due_on) < private.manila_today()
 $$;

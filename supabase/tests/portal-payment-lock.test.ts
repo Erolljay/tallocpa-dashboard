@@ -53,6 +53,8 @@ describe.skipIf(!url)("portal payment lock", () => {
   const switches = (filedReturns: boolean, statements: boolean) => as(OWNER, `select public.set_portal_payment_lock($1, $2)`, [filedReturns, statements]);
   /** Sets the statement's due date, days from today in Manila. */
   const dueIn = (days: number) => db.query(`update public.soas set due_on = private.manila_today() + $2::int where id = $1`, [soa, days]);
+  /** The Owner's check on each bill (20270209000001), where that migration is in. */
+  const hasCheck = async () => (await db.query(`select 1 from information_schema.columns where table_schema = 'public' and table_name = 'client_dues' and column_name = 'checked_at'`)).rows.length > 0;
   const lock = async (user = USER_A, client = clientA) => (await as(user, `select public.portal_payment_lock($1) as l`, [client])).rows[0].l as Record<string, unknown>;
 
   const copies = (user = USER_A) => count(user, `public.filing_files where client_id = $1`, [clientA]);
@@ -133,6 +135,7 @@ describe.skipIf(!url)("portal payment lock", () => {
     // One statement with one retainer.
     soa = (await db.query(`insert into public.soas (client_id, billing_date, reference, due_on) values ($1, '2026-11-01', 'TC-9951-2026-11', '2026-11-06') returning id`, [clientA])).rows[0].id;
     retainer = (await db.query(`insert into public.client_dues (client_id, soa_id, kind, description, amount, due_on, period_month) values ($1, $2, 'retainer', 'Monthly retainer', 3000, '2026-11-06', '2026-11-01') returning id`, [clientA, soa])).rows[0].id;
+    if (await hasCheck()) await db.query(`update public.soas set released_at = now() where id = $1`, [soa]);
   });
 
   // Each test starts with the bill unpaid and past due, and both switches on.
@@ -141,6 +144,7 @@ describe.skipIf(!url)("portal payment lock", () => {
     await db.query(`delete from public.client_deposits`);
     await db.query(`delete from public.portal_lock_openings`);
     await db.query(`update public.client_dues set waived_at = null, waived_by = null, waive_reason = null, due_on = '2026-11-06' where id = $1`, [retainer]);
+    if (await hasCheck()) await db.query(`update public.client_dues set checked_at = now() where id = $1`, [retainer]);
     await dueIn(-1);
     await switches(true, true);
   });
@@ -345,5 +349,24 @@ describe.skipIf(!url)("portal payment lock", () => {
     await expect(as(OWNER, `select public.open_portal_lock($1, private.manila_today() - 1, 'x')`, [clientA])).rejects.toThrow(/today or later/);
     await expect(as(OWNER, `select public.open_portal_lock($1, private.manila_today(), ' ')`, [clientA])).rejects.toThrow(/Say why/);
     await expect(as(USER_A, `select private.portal_payment_locked($1, 'statements')`, [clientA])).rejects.toThrow(/permission denied/);
+  });
+
+  // Last, because it adds the column where the bill check (20270209000001) is not in yet.
+  it("never counts a bill the Owner has not checked, whichever migration comes first", async () => {
+    expect(await copies()).toBe(0);
+    await db.query(`alter table public.client_dues add column if not exists checked_at timestamptz`);
+    await db.query(`update public.client_dues set checked_at = null where id = $1`, [retainer]);
+    await expectOpen();
+    expect(await lock()).toMatchObject({ filed_returns: false, statements: false, statement_id: null });
+    expect(Number((await lock()).past_due)).toBe(0);
+    // Beside a checked item past due, only the checked one counts.
+    const other = (await db.query(`insert into public.client_dues (client_id, soa_id, kind, description, amount, due_on, checked_at) values ($1, $2, 'other', 'Annual registration', 500, '2026-11-06', now()) returning id`, [clientA, soa])).rows[0].id;
+    expect(await copies()).toBe(0);
+    expect(Number((await lock()).past_due)).toBe(500);
+    await db.query(`delete from public.client_dues where id = $1`, [other]);
+    await expectOpen();
+    await db.query(`update public.client_dues set checked_at = now() where id = $1`, [retainer]);
+    expect(await copies()).toBe(0);
+    expect(Number((await lock()).past_due)).toBe(3000);
   });
 });
