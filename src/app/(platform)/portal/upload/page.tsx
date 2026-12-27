@@ -6,6 +6,7 @@ import { TelegramLinkButton, TelegramUnlinkButton } from "@/components/telegram/
 import { NothingToSubmitButton } from "@/components/cycle-forms";
 import { AnchorButton, Badge, Card, LinkButton, Notice, Skeleton } from "@/components/ui";
 import { monthChoices, nextCutoff, quarterChoices } from "@/lib/documents/cutoff";
+import { emailFinderFor } from "@/lib/email-finder/enabled";
 import { loadOpenQuarter } from "@/lib/portal/quarter";
 import { quarterName } from "@/lib/periods/quarter";
 import { showMonth, STREAMS, type DocType, type Stream } from "@/lib/documents/labels";
@@ -82,6 +83,7 @@ async function Upload({ searchParams }: Pick<PageProps<"/portal/upload">, "searc
   const { data: links } = telegram.length
     ? await supabase.from("telegram_links").select("chat_id, client_id, username").in("client_id", telegram.map((c) => c.id)).eq("user_id", id.userId)
     : { data: [] as { chat_id: number; client_id: string; username: string | null }[] };
+  const finder = await emailFinderFor(supabase, ids);
   const types = STREAMS[stream].types as readonly DocType[];
 
   return (
@@ -151,6 +153,15 @@ async function Upload({ searchParams }: Pick<PageProps<"/portal/upload">, "searc
 
       {(stream === "sales" || stream === "purchases") && (
         <ExcelUpload stream={stream} clients={clients.map((x) => ({ id: x.id, name: x.name }))} supabase={supabase} />
+      )}
+
+      {finder && (
+        <Card title="Find invoices in your email">
+          <p className="mb-4 text-body-regular text-text-secondary">
+            Connect your Gmail or Outlook, check the invoices it finds, and send only the ones you choose. The search runs on your own device: we never see the rest of your email.
+          </p>
+          <LinkButton href="/portal/upload/email" variant="secondary">Find invoices</LinkButton>
+        </Card>
       )}
 
       {telegram.length > 0 && (

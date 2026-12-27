@@ -13,6 +13,7 @@ import { caseKindLabel } from "@/lib/registration/steps";
 import { PARTY_ROLES, type PartyRole } from "@/lib/parties/format";
 import { supabaseServer } from "@/lib/supabase/server";
 import { telegramEnv } from "@/lib/env";
+import { EmailFinderCard } from "@/components/email-finder/client-card";
 import { TelegramSwitch, TelegramUnlinkButton } from "@/components/telegram/telegram-link";
 import { UploadLinkControls } from "@/components/upload-link/upload-link-controls";
 import { StandingSwitches } from "@/components/requests/standing-forms";
@@ -363,6 +364,8 @@ async function ClientDetail({ params, searchParams }: Pick<PageProps<"/app/clien
             <p className="text-body-regular text-text-secondary">{standingOf.size ? [...standingOf.keys()].map((k) => (k === "arap_update" ? "AR/AP update" : "Bank statements")).join(" · ") : "None."}</p>
           )}
         </Card>
+
+        <EmailFinderCard db={supabase} clientId={id} canWork={canWork} />
 
         {(isOwner || client.portal_net_income_card) && (
           <Card title="Net income on the portal" actions={<Badge tone={client.portal_net_income_card ? "done" : "neutral"}>{client.portal_net_income_card ? "On" : "Off"}</Badge>}>

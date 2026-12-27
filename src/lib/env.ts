@@ -131,3 +131,22 @@ export function telegramEnv(): TelegramEnv | null {
   if (!token || !username || !webhookSecret) return null;
   return { token, username, webhookSecret };
 }
+
+/**
+ * The expense finder (docs/EXPENSE-FINDER.md): a client finds invoices in their own email,
+ * in their own browser. Optional: null until one is set, and the portal shows nothing.
+ * Client ids only, which are public; there is no secret, since the server never signs in to a mailbox.
+ *
+ *   EMAIL_FINDER_GOOGLE_CLIENT_ID     Google Cloud, OAuth client of type "Web application" (Gmail)
+ *   EMAIL_FINDER_MICROSOFT_CLIENT_ID  Microsoft Entra, app registration of type "Single-page application" (Outlook)
+ */
+export interface EmailFinderEnv {
+  google: string | null;
+  microsoft: string | null;
+}
+
+export function emailFinderEnv(): EmailFinderEnv | null {
+  const google = process.env.EMAIL_FINDER_GOOGLE_CLIENT_ID || null;
+  const microsoft = process.env.EMAIL_FINDER_MICROSOFT_CLIENT_ID || null;
+  return google || microsoft ? { google, microsoft } : null;
+}

@@ -5,7 +5,7 @@ const base = { nightly: true, source: "link", docType: "purchase_receipt", today
 
 describe("ocrTiming", () => {
   it("leaves a client's own uploads for the night's batch", () => {
-    for (const source of ["portal", "link", "telegram"]) expect(ocrTiming({ ...base, source })).toBe("tonight");
+    for (const source of ["portal", "link", "telegram", "email"]) expect(ocrTiming({ ...base, source })).toBe("tonight");
   });
 
   it("reads at once during the cutoff days, the 1st to the 10th", () => {
@@ -21,7 +21,6 @@ describe("ocrTiming", () => {
   it("reads staff and batch uploads and payroll at once, and everything when the batch is off", () => {
     expect(ocrTiming({ ...base, source: "staff" })).toBe("now");
     expect(ocrTiming({ ...base, source: "batch" })).toBe("now");
-    expect(ocrTiming({ ...base, source: "email" })).toBe("now");
     expect(ocrTiming({ ...base, docType: "payroll" })).toBe("now");
     expect(ocrTiming({ ...base, nightly: false })).toBe("now");
   });
