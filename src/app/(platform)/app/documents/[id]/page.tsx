@@ -37,7 +37,7 @@ import { CwtMatch } from "./cwt-match";
 import { ZoomPreview } from "./zoom-preview";
 import { ZReadingDocument } from "./z-reading";
 import { AttachBatchImage } from "@/components/attach-batch-image";
-import { clerkLines, withClerkCategories, type ClerkLine } from "@/lib/documents/clerk-prefill";
+import { clerkSuggestion, withClerkCategories, withClerkWithholding, type ClerkLine } from "@/lib/documents/clerk-prefill";
 import { AiDraftsPanel } from "@/components/ai/ai-drafts-panel";
 import { ClerkCorrection } from "@/components/auto-approval/clerk-correction";
 import { AutoApprovalNotice } from "@/components/auto-approval/document-notice";
@@ -97,8 +97,9 @@ async function Review({ params }: { params: PageProps<"/app/documents/[id]">["pa
   const lock = posted ? lockingFiling(doc.client_id, doc.document_month, (filed ?? []) as LockFiling[], lockKind(doc.doc_type, ext?.approved_fields ?? ext?.fields)) : null;
   const read = (ext?.approved_fields ?? ext?.fields ?? {}) as OcrFields;
   // Until a person approves it, the Document Clerk's own lines fill in the VAT categories (parts and service apart); staff check them.
-  const clerk = !ext?.approved_at && ["received", "under_review"].includes(doc.status) ? await clerkLines(supabase, doc.id) : null;
-  const fields = clerk ? withClerkCategories(read, clerk, doc.doc_type) : read;
+  const clerk = !ext?.approved_at && ["received", "under_review"].includes(doc.status) ? await clerkSuggestion(supabase, doc.id) : null;
+  const coded = withClerkWithholding(read, clerk?.withheld ?? null);
+  const fields = clerk?.lines ? withClerkCategories(coded, clerk.lines, doc.doc_type) : coded;
   const confidence = (ext?.approved_fields ? {} : ext?.confidence ?? {}) as OcrConfidence;
 
   // Duplicate: another approved document of this client with the same supplier TIN and number.
@@ -125,7 +126,7 @@ async function Review({ params }: { params: PageProps<"/app/documents/[id]">["pa
   const client = doc.clients as unknown as { name: string } | null;
   const invoiceDoc = doc.doc_type === "sales_invoice" || doc.doc_type === "purchase_receipt";
   const [booking, inBooks, vatWindows] = await Promise.all([
-    loadBooking(supabase, doc, entry?.id ?? null, fields, clerk),
+    loadBooking(supabase, doc, entry?.id ?? null, fields, clerk?.lines ?? null),
     posted && BOOKED_TYPES.includes(doc.doc_type)
       ? supabase.rpc("document_books_status", { p_documents: [doc.id] }).then(({ data }) => ((data ?? []) as BooksStatusRow[])[0] ?? null)
       : Promise.resolve(null),

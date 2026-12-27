@@ -17,8 +17,15 @@ export interface ClerkLine {
   tax_basis: string;
 }
 
-/** The lines of the clerk's open suggestion on a document, only when they add up; else null. */
-export async function clerkLines(supabase: SupabaseClient, documentId: string): Promise<ClerkLine[] | null> {
+export interface ClerkSuggestion {
+  /** Only when they add up. */
+  lines: ClerkLine[] | null;
+  /** Tax the document shows as withheld, with the clerk's codes (withheldOn). */
+  withheld: { rows: { atc: string; amount: string | null }[] } | null;
+}
+
+/** The clerk's open suggestion on a document. */
+export async function clerkSuggestion(supabase: SupabaseClient, documentId: string): Promise<ClerkSuggestion> {
   const { data } = await supabase
     .from("ai_drafts")
     .select("payload, ai_employees!inner(key)")
@@ -30,8 +37,16 @@ export async function clerkLines(supabase: SupabaseClient, documentId: string): 
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
-  const p = data?.payload as { lines?: ClerkLine[]; adds_up?: boolean } | undefined;
-  return p?.adds_up && Array.isArray(p.lines) && p.lines.length ? p.lines : null;
+  const p = data?.payload as { lines?: ClerkLine[]; adds_up?: boolean; withheld?: ClerkSuggestion["withheld"] } | undefined;
+  return { lines: p?.adds_up && Array.isArray(p.lines) && p.lines.length ? p.lines : null, withheld: p?.withheld?.rows?.length ? p.withheld : null };
+}
+
+/** The figures with the clerk's withholding codes, where the document shows tax withheld and no code yet. The amount stays as read. */
+export function withClerkWithholding(f: OcrFields, w: ClerkSuggestion["withheld"]): OcrFields {
+  if (!w || f.atc || f.withholding_lines || !(Number(f.withholding ?? 0) > 0)) return f;
+  if (w.rows.length === 1) return { ...f, atc: w.rows[0].atc };
+  if (w.rows.some((r) => !(Number(r.amount ?? 0) > 0))) return f;
+  return { ...f, atc: w.rows[0].atc, withholding_lines: JSON.stringify(w.rows.map((r) => ({ atc: r.atc, amount: r.amount }))) };
 }
 
 /** The figures with the clerk's VAT categories. Amounts change only by being shared between categories: VATable, VAT and total stay as read. */

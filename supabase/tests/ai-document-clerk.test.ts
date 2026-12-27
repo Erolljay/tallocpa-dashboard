@@ -204,6 +204,17 @@ describe.skipIf(!url)("AI Document Clerk: review queue, readings, duplicates, su
     expect(wrong.result?.content[0].text).toMatch(/Tax code IVAT12-S cannot go on this document: use NVP/);
   });
 
+  it("tax the document shows as withheld gets its code, apart from the VAT category", async () => {
+    const kept = (await db.query(`select fields from public.extractions where document_id = $1`, [doc.waiting])).rows[0].fields;
+    await db.query(`update public.extractions set fields = fields || '{"vatable": "1000.00", "vat": "120.00", "total": "1120.00", "withholding": "10.00", "party_kind": "non_individual"}'::jsonb where document_id = $1`, [doc.waiting]);
+    const r = (await call("suggest_document_review", { document_id: doc.waiting, period: "2026-01-01", account_code: expense.code, reason: "Office supplies, with 1% withheld." })).result?.structuredContent as { for_reviewer: { label: string; value: string }[] };
+    expect(r.for_reviewer.find((s) => s.label === "Tax withheld")?.value).toMatch(/^₱10\.00 withheld · WC158 /);
+    const { rows } = await db.query(`select payload->'withheld' as w, payload->'lines'->0->>'tax_code' as vat from public.ai_drafts where subject_id = $1 and status = 'open'`, [doc.waiting]);
+    expect(rows[0]).toMatchObject({ vat: "NVP", w: { amount: "10.00", basis: "rate", rows: [{ atc: "WC158", amount: "10.00" }] } });
+    await db.query(`update public.extractions set fields = $2 where document_id = $1`, [doc.waiting, JSON.stringify(kept)]);
+    await call("suggest_document_review", { document_id: doc.waiting, doc_type: "purchase_receipt", period: "2026-01-01", account_code: expense.code, reason: "Type and month are right as sent." });
+  });
+
   it("lists again an open suggestion of its own that has no VAT category yet", async () => {
     type Listed = { already_suggested: number; documents: { id: string; needs_codes: boolean }[] };
     const strip = (sql: string) => db.query(`update public.ai_drafts set payload = ${sql} where subject_id = $1 and status = 'open' returning payload`, [doc.waiting]);

@@ -10,7 +10,7 @@
  * only at Full access.
  */
 import { z } from "zod";
-import { codeDocument, CodingError, itemWords, lineWords, vatChoice, type CodingAccount, type DocumentCoding, type ProposedLine } from "@/lib/documents/clerk-codes";
+import { codeDocument, CodingError, itemWords, lineWords, vatChoice, withheldWords, type CodingAccount, type DocumentCoding, type ProposedLine } from "@/lib/documents/clerk-codes";
 import { saveDraft } from "@/lib/ai/drafts";
 import { clientRef, findClient, notYours } from "@/lib/clients/ai-tools";
 import { CLIENT_DOC_TYPES, DOC_TYPES, showMonth, type DocType } from "@/lib/documents/labels";
@@ -37,6 +37,7 @@ interface DocRow extends Record<string, unknown> {
   client_id: string;
   client_code: string;
   client: string;
+  taxpayer_type: string;
   doc_type: string;
   period: string;
   document_month: string | null;
@@ -57,7 +58,7 @@ interface DocRow extends Record<string, unknown> {
 /** One of the AI employee's clients' documents, or a refusal (not visible, or not there). */
 async function loadDocument(db: Queryable, id: string): Promise<DocRow> {
   const { rows } = await db.query<DocRow>(
-    `select d.id, d.client_id, c.code as client_code, c.name as client, d.doc_type, d.period::text, d.document_month::text,
+    `select d.id, d.client_id, c.code as client_code, c.name as client, c.taxpayer_type, d.doc_type, d.period::text, d.document_month::text,
             d.late, d.prior_year, d.file_name, d.status, d.return_reason, d.client_reply, d.created_at,
             x.status as ocr_status, x.fields, x.confidence, x.approved_fields, x.error as ocr_error
      from public.documents d join public.clients c on c.id = d.client_id
@@ -314,7 +315,7 @@ export const readDocument = defineTool({
             staff_booked_before: coding.history,
             staff_corrected_you: coding.corrections,
             top_withholding_agent: coding.top_withholding_agent ?? "not set by staff",
-            withholding_codes: d.doc_type === "purchase_receipt" ? coding.tax_codes.filter((t) => t.kind === "withholding").map((t) => ({ code: t.code, name: t.name })) : undefined,
+            withholding_codes: d.doc_type === "purchase_receipt" || fields.withholding || fields.atc ? coding.tax_codes.filter((t) => t.kind === "withholding").map((t) => ({ code: t.code, name: t.name })) : undefined,
           }
         : null,
       chart_of_accounts: chart ?? "Needs Full books access.",
@@ -328,14 +329,14 @@ export const suggestDocumentReview = defineTool({
   name: "suggest_document_review",
   title: "Suggest a review",
   description:
-    "Save your suggestion for one waiting document as a draft for the reviewer: the document type, the period (first of the month), the account and VAT category to book it to (Full books access), that it duplicates another document, and/or a note to the client if it should go back. Give your reason. The reviewer accepts or rejects it; nothing changes until a person acts. A new suggestion for the same document replaces your earlier one. Give account_code and tax_code on every readable sale or purchase, also with no history: your best choice from the items and the supplier's name and business (a repair shop's invoice with VAT is IVAT12-S, parts are IVAT12-OG). The app marks it as a guess and staff decide. When one invoice shows parts and service apart, give one entry in `lines` for each.",
+    "Save your suggestion for one waiting document as a draft for the reviewer: the document type, the period (first of the month), the account and VAT category to book it to (Full books access), that it duplicates another document, and/or a note to the client if it should go back. Give your reason. The reviewer accepts or rejects it; nothing changes until a person acts. A new suggestion for the same document replaces your earlier one. Give account_code and tax_code on every readable sale or purchase, also with no history: your best choice from the items and the supplier's name and business (a repair shop's invoice with VAT is IVAT12-S, parts are IVAT12-OG). The app marks it as a guess and staff decide. When one invoice shows parts and service apart, give one entry in `lines` for each. Tax the document shows as withheld gets its withholding code (ATC) from the app, apart from the VAT category.",
   input: z.object({
     document_id: docId,
     doc_type: z.enum(CLIENT_DOC_TYPES as [DocType, ...DocType[]]).optional().describe("Suggested document type"),
     period: z.string().regex(PERIOD, "Use the first of the month, YYYY-MM-01.").optional().describe("Suggested period, YYYY-MM-01"),
     account_code: z.string().trim().min(1).max(20).optional().describe("Suggested account code from the client's chart"),
     tax_code: z.string().trim().min(2).max(20).optional().describe("VAT category for account_code, from coding.tax_codes_allowed"),
-    withholding_code: z.string().trim().min(2).max(20).optional().describe("Only if tax is withheld on it: from coding.withholding_codes"),
+    withholding_code: z.string().trim().min(2).max(20).optional().describe("Only if tax is withheld on it: from coding.withholding_codes. When the document shows tax withheld (fields.withholding, fields.atc), the app works out the code itself: give one only where you know better, e.g. a professional's fee"),
     lines: z
       .array(
         z.object({
@@ -393,11 +394,15 @@ export const suggestDocumentReview = defineTool({
       if (coding) {
         const fields = (d.approved_fields ?? d.fields ?? {}) as OcrFields;
         try {
-          const coded = codeDocument({ docType: d.doc_type, fields, coding, accounts, ruleAccount: (await loadRule(db, d, fields))?.account.code ?? null, proposed });
+          const coded = codeDocument({ docType: d.doc_type, fields, coding, accounts, ruleAccount: (await loadRule(db, d, fields))?.account.code ?? null, proposed, clientIndividual: d.taxpayer_type === "individual" });
           coded.lines.forEach((l, i) => {
-            summary.push({ label: coded.lines.length > 1 ? `Line ${i + 1}` : "Account", value: lineWords(l) });
+            summary.push({ label: coded.lines.length > 1 ? `Line ${i + 1}` : "Account", value: lineWords(l, Boolean(coded.withheld)) });
             if (l.withholding_note) summary.push({ label: "Withholding", value: l.withholding_note });
           });
+          if (coded.withheld) {
+            summary.push({ label: "Tax withheld", value: withheldWords(coded.withheld) });
+            data.withheld = coded.withheld;
+          }
           if (coded.issues.length) summary.push({ label: "Check", value: coded.issues.join(" ") });
           data.lines = coded.lines;
           data.adds_up = coded.adds_up;

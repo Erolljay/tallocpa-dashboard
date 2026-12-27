@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { codeDocument, CodingError, lineWords, vatChoice, withholdingFor, type CodingAccount, type DocumentCoding, type ProposedLine } from "./clerk-codes";
+import { codeDocument, CodingError, lineWords, vatChoice, withheldWords, withholdingFor, type CodingAccount, type DocumentCoding, type ProposedLine } from "./clerk-codes";
 import type { OcrFields } from "@/lib/ocr/fields";
 
 const acc = (code: string, name: string, template_key: string, fs_line = "operating_expenses"): CodingAccount => ({ id: `a${code}`, code, name, template_key, fs_line });
@@ -8,7 +8,7 @@ const tax_codes = [
   ["OVAT12", "Output VAT 12%", "output_vat"], ["VES", "VAT Exempt Sales", "vat_exempt_sales"], ["NVS", "Non-VAT Sales", "non_vat_sales"],
   ["IVAT12-CG", "Input VAT 12% (Capital Goods)", "input_vat_capital"], ["IVAT12-OG", "Input VAT 12% (Other Goods)", "input_vat_goods"], ["IVAT12-S", "Input VAT 12% (Services)", "input_vat_services"],
   ["VEP", "VAT Exempt Purchases", "vat_exempt_purchases"], ["ZRP", "Zero-Rated Purchases", "zero_rated_purchases"], ["NVP", "Non-VAT Purchases", "non_vat_purchases"], ["NR", "No invoice", "not_reported_purchases"],
-  ...["WC100", "WI100", "WC158", "WC160", "WI158", "WI160", "WC010", "WI010"].map((x) => [x, x, "withholding"]),
+  ...["WC100", "WI100", "WC158", "WC160", "WI158", "WI160", "WC010", "WC011", "WI010", "WI011"].map((x) => [x, x, "withholding"]),
 ].map(([code, name, kind]) => ({ id: `t-${code}`, code, name, kind }));
 const coding = (over: Partial<DocumentCoding> = {}): DocumentCoding => ({ client_vat_registered: true, top_withholding_agent: false, purchases_from_supplier: 0, tax_codes, history: [], corrections: [], ...over });
 const vatReceipt: OcrFields = { vatable: "1000.00", vat: "120.00", total: "1120.00", party_kind: "non_individual" };
@@ -116,5 +116,74 @@ describe("withholdingFor", () => {
 describe("lineWords", () => {
   it("tells the reviewer what is a guess", () => {
     expect(lineWords(code([{ account_code: "6100", what: "Labor" }]).lines[0])).toBe("Labor: 6100 Repairs and Maintenance (a guess) · Input VAT 12% (Services) (a guess) · 1,000.00 before VAT");
+  });
+});
+
+describe("tax the document shows as withheld", () => {
+  const big: OcrFields = { vatable: "50000.00", vat: "6000.00", total: "56000.00", party_kind: "non_individual" };
+  const of = (account: string, over: OcrFields, party?: Partial<OcrFields>) => code([{ account_code: account }], { ...big, ...over, ...party });
+
+  it("is null when the document shows none, and the line keeps its if-it-applies code", () => {
+    expect(of("6050", {})).toMatchObject({ withheld: null });
+  });
+
+  it("takes the ATC as printed, apart from the VAT category", () => {
+    const d = of("6050", { withholding: "500", atc: "wc 158" });
+    expect(d).toMatchObject({ withheld: { amount: "500.00", basis: "printed", note: null, rows: [{ atc: "WC158", amount: "500.00" }] }, lines: [{ tax_code: "IVAT12-OG", withholding_code: "WC158", withholding_note: null }] });
+    expect(withheldWords(d.withheld!)).toBe("₱500.00 withheld · WC158 (as printed)");
+  });
+
+  it("works the code out from the rate: 1% goods, 2% services, 5% rent, professionals by payee", () => {
+    for (const [account, amount, party, atc] of [
+      ["6050", "500.00", "non_individual", "WC158"], ["6100", "1000.00", "non_individual", "WC160"], ["6010", "2500.00", "individual", "WI100"],
+      ["6020", "5000.00", "non_individual", "WC010"], ["6020", "7500.00", "non_individual", "WC011"], ["6020", "2500.00", "individual", "WI010"], ["6020", "5000.00", "individual", "WI011"],
+    ]) {
+      expect(of(account, { withholding: amount }, { party_kind: party }).withheld, `${account} ${amount} ${party}`).toMatchObject({ basis: "rate", rows: [{ atc, amount }] });
+    }
+  });
+
+  it("gives no code, and says why, when none fits or the app does not have it", () => {
+    expect(of("6050", { withholding: "1500" }).withheld).toMatchObject({ rows: [], note: "The tax withheld is 3% of the amount before VAT, which fits no usual code for what was bought. Staff choose." });
+    expect(of("6120", { withholding: "1000" }).withheld).toMatchObject({ rows: [], note: "The tax withheld is 2% of the amount before VAT: WC120 Contractors, 2%, not among the app's withholding codes yet." });
+    expect(of("6120", { withholding: "1000", atc: "WC120" }).withheld).toMatchObject({ rows: [], note: "The document shows WC120 Contractors, 2%, which is not among the app's withholding codes yet." });
+    expect(code([{ account_code: "6050" }], { withholding: "10" }).withheld).toMatchObject({ rows: [], note: "The amounts before VAT were not read, so staff choose the code." });
+  });
+
+  it("says when the printed code does not agree with the payee or the amount", () => {
+    expect(of("6050", { withholding: "900", atc: "WI158" }).withheld?.note).toBe("Check the code: it is for an individual, not this payee; 1% of the amount before VAT is not the tax withheld.");
+  });
+
+  it("counts the rate on the amount before VAT, also where the client keeps the VAT in its cost", () => {
+    const d = code([{ account_code: "6050" }], { ...big, withholding: "500" }, { client_vat_registered: false });
+    expect(d).toMatchObject({ lines: [{ tax_code: "NVP", amount: "56000.00", withholding_code: "WC158" }], withheld: { rows: [{ atc: "WC158", amount: "500.00" }] } });
+  });
+
+  it("splits it between parts at 1% and labor at 2%, adding up to the amount shown", () => {
+    const f: OcrFields = { ...big, withholding: "700.01" };
+    const lines = [{ account_code: "6050", tax_code: "IVAT12-OG", amount: 30000 }, { account_code: "6100", tax_code: "IVAT12-S", amount: 20000 }];
+    expect(code(lines, f)).toMatchObject({ withheld: { basis: "rate", rows: [{ atc: "WC158", amount: "300.00" }, { atc: "WC160", amount: "400.01" }] }, lines: [{ withholding_code: "WC158" }, { withholding_code: "WC160" }] });
+    // On the labor alone.
+    expect(code(lines, { ...big, withholding: "400" })).toMatchObject({ withheld: { rows: [{ atc: "WC160", amount: "400.00" }] }, lines: [{ withholding_code: null }, { withholding_code: "WC160" }] });
+  });
+
+  it("on a sale, the payee is the client: an ambiguous rate goes to staff", () => {
+    const sale = (withholding: string, clientIndividual: boolean) =>
+      codeDocument({ docType: "sales_invoice", fields: { ...big, withholding }, coding: coding(), accounts, ruleAccount: null, proposed: [{ account_code: "6050" }], clientIndividual }).withheld;
+    expect(sale("500", false)).toMatchObject({ rows: [{ atc: "WC158" }] });
+    expect(sale("1000", false)).toMatchObject({ rows: [{ atc: "WC160" }], note: expect.stringMatching(/It can also be WC120/) });
+    expect(sale("2500", true)).toMatchObject({ rows: [], note: "The tax withheld is 5% of the amount before VAT, which fits WI100 Rentals - property/personal, 5% or WI010 Professional fees, <=3M, 5%. Staff choose." });
+  });
+
+  it("keeps the clerk's own choice, and says when its rate does not give the amount", () => {
+    const f: OcrFields = { ...big, withholding: "1000" };
+    expect(code([{ account_code: "6050", withholding_code: "WC160" }], f).withheld).toMatchObject({ basis: "clerk", note: null, rows: [{ atc: "WC160" }] });
+    expect(code([{ account_code: "6050", withholding_code: "WC158" }], f).withheld?.note).toBe("The rate of this code does not give the tax withheld on the document: check it.");
+    expect(() => code([{ account_code: "6050", withholding_code: "VEP" }], f)).toThrow(/not one of the withholding codes/);
+  });
+
+  it("tells the reviewer it was withheld, not that it may be", () => {
+    const d = of("6100", { withholding: "1000" });
+    expect(lineWords(d.lines[0], true)).toMatch(/tax withheld under WC160/);
+    expect(withheldWords(d.withheld!)).toBe("₱1,000.00 withheld · WC160. Worked out from the rate (2% of the amount before VAT): check it.");
   });
 });

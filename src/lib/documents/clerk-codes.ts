@@ -18,9 +18,12 @@
  *   withholding               RR 2-98 Sec. 2.57.2 as amended by RR 11-2018 and RR 14-2018:
  *                             a top withholding agent's 1% goods / 2% services apply only
  *                             where no other rate does (rent, professionals, contractors)
+ *   tax shown as withheld     its code is the ATC (src/lib/returns/atc.ts), kept apart from
+ *                             the VAT category (Owner, 27 December 2026)
  */
 import { splitInclusive } from "./invoice-figures";
 import type { OcrFields, ReadItem } from "@/lib/ocr/fields";
+import { ATC_MASTER } from "@/lib/returns/atc";
 
 export type Basis = "rule" | "history" | "guess";
 export interface CodingAccount { id: string; code: string; name: string; template_key: string | null; fs_line: string | null }
@@ -104,6 +107,106 @@ export function withholdingKind(key: string | null): "rent" | "professional" | "
   return null;
 }
 
+/** Income tax the document itself shows as withheld, and its code (the ATC), apart from the VAT category. */
+export interface Withheld {
+  /** As printed; null when only the ATC was read. */
+  amount: string | null;
+  /** One row a code; empty when the app cannot tell which, and staff choose. */
+  rows: { atc: string; name: string; tax_code_id: string; amount: string | null }[];
+  /** `printed`: the ATC is on the document. `rate`: worked out from the amount withheld. `clerk`: the AI employee chose it. */
+  basis: "printed" | "rate" | "clerk" | null;
+  note: string | null;
+}
+type Net = { a: CodingAccount; code: string; amount: number | null };
+
+const rateOf = (atc: string) => ATC_MASTER[atc]?.rate ?? null;
+const atcWords = (atc: string) => `${atc} ${ATC_MASTER[atc].desc}, ${ATC_MASTER[atc].rate}%`;
+
+/**
+ * The code for tax the document shows as withheld. The ATC as printed; else the one whose
+ * rate gives the amount withheld on the lines' amounts before VAT. More than one fits, or
+ * none: no code, and a note says why. `payee` is who receives the income: the supplier on a
+ * purchase, the client itself on a sale.
+ */
+export function withheldOn(f: OcrFields, coding: Pick<DocumentCoding, "tax_codes">, lines: Net[], sale: boolean, payee: "individual" | "non_individual" | null, chosen: (string | null)[] = []): Withheld | null {
+  const withheld = c(f.withholding);
+  const atc = (f.atc ?? "").toUpperCase().replace(/[\s-]/g, "");
+  const printed = ATC_MASTER[atc] ? atc : null;
+  if (!(n(withheld) > 0) && !printed) return null;
+  const amount = n(withheld) > 0 ? n(withheld) : null;
+  const inApp = new Map(coding.tax_codes.filter((t) => t.kind === "withholding").map((t) => [t.code, t]));
+  const row = (code: string, x: number | null) => ({ atc: code, name: inApp.get(code)!.name, tax_code_id: inApp.get(code)!.id, amount: x == null ? null : money(x) });
+  const none = (note: string): Withheld => ({ amount: amount == null ? null : money(amount), rows: [], basis: null, note });
+  const known = lines.length > 0 && lines.every((l) => l.amount != null);
+  const net = lines.reduce((t, l) => t + n(l.amount), 0);
+  // Rounding by hand: within a peso, less on a small amount.
+  const near = (x: number, y: number) => Math.abs(x - y) <= Math.min(100, Math.max(2, y * 0.05));
+
+  // One code for each line (null: nothing withheld on it) → the rows, one a code, adding up to the amount shown.
+  const rowsOf = (codes: (string | null)[]) => {
+    const by = new Map<string, number>();
+    codes.forEach((code, i) => code && by.set(code, (by.get(code) ?? 0) + (n(lines[i].amount) * rateOf(code)!) / 100));
+    const out = [...by].map(([code, x]) => [code, Math.round(x)] as const);
+    const sum = out.reduce((t, [, x]) => t + x, 0);
+    return { out, sum, rows: () => out.map(([code, x], i) => row(code, amount == null ? null : i === out.length - 1 ? x + amount - sum : x)) };
+  };
+
+  // What the AI employee chose, for tax this document shows.
+  if (chosen.some(Boolean) && lines.length === chosen.length) {
+    const r = rowsOf(chosen);
+    const one = r.out.length === 1;
+    const fits = amount == null || (known && near(r.sum, amount));
+    if (!fits && !one) return none("The codes suggested do not give the tax withheld on the document. Staff choose them.");
+    return { amount: amount == null ? null : money(amount), rows: one ? [row(r.out[0][0], amount)] : r.rows(), basis: "clerk", note: fits ? null : "The rate of this code does not give the tax withheld on the document: check it." };
+  }
+
+  if (printed) {
+    if (!inApp.has(printed)) return none(`The document shows ${atcWords(printed)}, which is not among the app's withholding codes yet.`);
+    const checks = [
+      payee && ATC_MASTER[printed].payee !== payee ? `it is for ${payee === "individual" ? "a corporation or other entity" : "an individual"}, not this payee` : null,
+      amount != null && known && !near((net * rateOf(printed)!) / 100, amount) && lines.length === 1 ? `${rateOf(printed)}% of the amount before VAT is not the tax withheld` : null,
+    ].filter(Boolean);
+    return { amount: amount == null ? null : money(amount), rows: [row(printed, amount)], basis: "printed", note: checks.length ? `Check the code: ${checks.join("; ")}.` : null };
+  }
+
+  if (!known || !net || amount == null) return none("The amounts before VAT were not read, so staff choose the code.");
+  const w = (code: string) => (payee == null ? [`WI${code}`, `WC${code}`] : [`${payee === "individual" ? "WI" : "WC"}${code}`]);
+  const canBe = (l: Net): string[] => {
+    // A sale does not say what the customer took it for: any of the usual codes.
+    if (sale) return ["158", "160", "100", "120", "010", "011"].flatMap(w);
+    const kind = withholdingKind(l.a.template_key);
+    if (kind === "rent") return w("100");
+    if (kind === "professional") return [...w("010"), ...w("011")];
+    if (kind === "contractor") return w("120");
+    return l.code === "IVAT12-S" || (!l.code.startsWith("IVAT12") && isService(l.a)) ? w("160") : w("158");
+  };
+  // Every line withheld on, or only some of them (tax on the labor, none on the parts).
+  const each = lines.map(canBe);
+  const options = [...new Set(each.flat())];
+  const tries: (string | null)[][] = [
+    ...options.map((o) => each.map((e) => (e.includes(o) ? o : null))),
+    ...(lines.length > 1 && !sale && each.every((e) => e.length === 1) ? [each.map((e) => e[0])] : []),
+  ];
+  const fits = [...new Map(tries.filter((t) => t.some(Boolean) && near(rowsOf(t).sum, amount)).map((t) => [t.join(), t])).values()];
+  const rate = `${Number(((amount / net) * 100).toFixed(2))}% of the amount before VAT`;
+  const usable = fits.filter((t) => t.every((code) => !code || inApp.has(code)));
+  if (usable.length === 1) {
+    const others = [...new Set(fits.filter((t) => t !== usable[0]).flat())].filter((x): x is string => Boolean(x));
+    return { amount: money(amount), rows: rowsOf(usable[0]).rows(), basis: "rate", note: `Worked out from the rate (${rate}): check it.${others.length ? ` It can also be ${others.map(atcWords).join(" or ")}, not among the app's codes yet.` : ""}` };
+  }
+  if (usable.length) return none(`The tax withheld is ${rate}, which fits ${[...new Set(usable.flat())].filter((x): x is string => Boolean(x)).map(atcWords).join(" or ")}. Staff choose.`);
+  if (fits.length) return none(`The tax withheld is ${rate}: ${[...new Set(fits.flat())].filter((x): x is string => Boolean(x)).map(atcWords).join(" or ")}, not among the app's withholding codes yet.`);
+  return none(`The tax withheld is ${rate}, which fits no usual code for what was ${sale ? "sold" : "bought"}. Staff choose.`);
+}
+
+/** For the reviewer: "₱1,000.00 withheld · WC158 Top withholding agent, goods 1%. Worked out from the rate (1% …): check it." */
+export function withheldWords(w: Withheld): string {
+  const peso = (x: string) => `₱${Number(x).toLocaleString("en-PH", { minimumFractionDigits: 2 })}`;
+  const codes = w.rows.map((r) => (w.rows.length > 1 && r.amount ? `${r.name} ${peso(r.amount)}` : r.name)).join(" and ") || "no code yet";
+  const known = w.basis === "printed" ? " (as printed)" : "";
+  return `${w.amount ? `${peso(w.amount)} withheld` : "Amount not read"} · ${codes}${known}${w.note ? `. ${w.note}` : ""}`;
+}
+
 /** The withholding code a purchase line may need, or why none is given. Never applied by itself: staff decide. */
 export function withholdingFor(a: CodingAccount, taxCode: string, coding: DocumentCoding, f: OcrFields, net: number | null): { code: string | null; note: string | null } {
   const w = f.party_kind === "individual" ? "WI" : "WC";
@@ -121,7 +224,7 @@ export function withholdingFor(a: CodingAccount, taxCode: string, coding: Docume
 
 export class CodingError extends Error {}
 
-export interface CodedDocument { lines: CodedLine[]; adds_up: boolean; issues: string[] }
+export interface CodedDocument { lines: CodedLine[]; adds_up: boolean; issues: string[]; /** Tax the document shows as withheld; null when it shows none. */ withheld: Withheld | null }
 
 /** Builds the lines: fills, checks and marks what the AI employee proposed. Throws CodingError on a code the document cannot take. */
 export function codeDocument(input: {
@@ -132,6 +235,8 @@ export function codeDocument(input: {
   /** The account of the client's mapping rule for this document, if one matches. */
   ruleAccount: string | null;
   proposed: ProposedLine[];
+  /** The client is an individual: the payee of its own sales. */
+  clientIndividual?: boolean | null;
 }): CodedDocument {
   const { docType, fields: f, coding, accounts, ruleAccount, proposed } = input;
   const choice = vatChoice(docType, coding, f);
@@ -191,16 +296,30 @@ export function codeDocument(input: {
     }
   }
 
+  for (const p of proposed) {
+    if (p.withholding_code && taxOf.get(p.withholding_code)?.kind !== "withholding") {
+      throw new CodingError(`${p.withholding_code} is not one of the withholding codes: ${coding.tax_codes.filter((x) => x.kind === "withholding").map((x) => x.code).join(", ")}.`);
+    }
+  }
+  const sale = docType === "sales_invoice";
+  const payee = sale ? (input.clientIndividual == null ? null : input.clientIndividual ? "individual" : "non_individual") : f.party_kind === "individual" || f.party_kind === "non_individual" ? f.party_kind : null;
+  // Tax is withheld on the amount before VAT, also for a client that keeps the VAT in its cost.
+  const inCost = vatClient ? 0 : n(c(f.vat));
+  const base = (x: number | null) => (x == null || !inCost || !net ? x : Math.round((x * (net - inCost)) / net));
+  const withheld = withheldOn(f, coding, rows.map((r) => ({ ...r, amount: base(r.amount) })), sale, payee, rows.map((r) => r.p.withholding_code ?? null));
+  // The document says what was withheld: that is the code, on the lines it fits, not a rule of thumb.
+  const lineCode = (r: Net) => {
+    if (!withheld) return null;
+    const codes = withheld.rows.map((x) => x.atc);
+    return codes.length === 1 && rows.length === 1 ? codes[0] : codes.find((x) => withholdingFor(r.a, r.code, { ...coding, top_withholding_agent: true, purchases_from_supplier: 6 }, f, r.amount).code === x) ?? null;
+  };
+
   const usualAccount = history[0]?.account_code ?? null;
   const lines = rows.map(({ p, a, code, amount }): CodedLine => {
     const t = taxOf.get(code)!;
     const pair = history.some((h) => h.account_code === a.code && h.tax_code === code);
-    const w = docType === "purchase_receipt" ? withholdingFor(a, code, coding, f, amount) : { code: null, note: null };
-    let wcode = w.code && taxOf.has(w.code) ? w.code : null;
-    if (p.withholding_code) {
-      if (taxOf.get(p.withholding_code)?.kind !== "withholding") throw new CodingError(`${p.withholding_code} is not one of the withholding codes: ${coding.tax_codes.filter((x) => x.kind === "withholding").map((x) => x.code).join(", ")}.`);
-      wcode = p.withholding_code;
-    }
+    const w = docType === "purchase_receipt" && !withheld ? withholdingFor(a, code, coding, f, base(amount)) : { code: null, note: null };
+    const wcode = withheld ? (p.withholding_code ?? lineCode({ a, code, amount })) : (p.withholding_code ?? (w.code && taxOf.has(w.code) ? w.code : null));
     return {
       account_id: a.id, account_code: a.code, account: a.name,
       tax_code_id: t.id, tax_code: t.code, tax_name: t.name,
@@ -212,18 +331,18 @@ export function codeDocument(input: {
       what: p.what?.trim() || null,
     };
   });
-  return { lines, adds_up: issues.length === 0, issues };
+  return { lines, adds_up: issues.length === 0, issues, withheld };
 }
 
 const BASIS_WORDS: Record<Basis, string> = { rule: "by rule", history: "as staff booked before", guess: "a guess" };
 
 /** One line for the reviewer: "6100 Repairs and Maintenance (a guess) · Input VAT 12% (Services), a guess · 1,000.00 before VAT". */
-export function lineWords(l: CodedLine): string {
+export function lineWords(l: CodedLine, withheld = false): string {
   return [
     `${l.what ? `${l.what}: ` : ""}${l.account_code} ${l.account} (${BASIS_WORDS[l.account_basis]})`,
     `${l.tax_name} (${BASIS_WORDS[l.tax_basis]})`,
     l.amount ? `${Number(l.amount).toLocaleString("en-PH", { minimumFractionDigits: 2 })} before VAT` : null,
-    l.withholding_code ? `withhold ${l.withholding_code}, if it applies` : null,
+    l.withholding_code ? (withheld ? `tax withheld under ${l.withholding_code}` : `withhold ${l.withholding_code}, if it applies`) : null,
   ].filter(Boolean).join(" · ");
 }
 
