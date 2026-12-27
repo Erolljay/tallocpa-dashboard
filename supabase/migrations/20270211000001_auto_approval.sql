@@ -566,6 +566,22 @@ begin
 end;
 $$;
 
+/**
+ * The Inbox's "AI rating" column: the same checks on every waiting document of a client,
+ * whatever the switch says. It only looks: nothing is decided, recorded or booked
+ * (stable: it cannot write). For staff on the client.
+ */
+create or replace function public.auto_approval_ratings(p_client uuid) returns setof jsonb
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not private.is_staff() or not private.can_access_client(p_client) then raise exception 'Client not found' using errcode = 'P0002'; end if;
+  return query
+    select private.auto_approval_check(d.id) from public.documents d
+    where d.client_id = p_client and d.status in ('received', 'under_review')
+    order by d.created_at limit 1000;
+end;
+$$;
+
 /** Staff on the client checked an automatically booked document against its image: it is right. */
 create or replace function public.confirm_auto_approval(p_document uuid) returns void
 language plpgsql security definer set search_path = '' as $$
@@ -625,10 +641,12 @@ grant execute on function public.auto_approval_decide(uuid, jsonb, text[]) to se
 revoke execute on function public.set_auto_approval_mode(text) from public, anon;
 revoke execute on function public.auto_approval_summary() from public, anon;
 revoke execute on function public.auto_approval_list(int) from public, anon;
+revoke execute on function public.auto_approval_ratings(uuid) from public, anon;
 revoke execute on function public.confirm_auto_approval(uuid) from public, anon;
 revoke execute on function public.take_back_auto_approval(uuid, text) from public, anon;
 grant execute on function public.set_auto_approval_mode(text) to authenticated;
 grant execute on function public.auto_approval_summary() to authenticated;
 grant execute on function public.auto_approval_list(int) to authenticated;
+grant execute on function public.auto_approval_ratings(uuid) to authenticated;
 grant execute on function public.confirm_auto_approval(uuid) to authenticated;
 grant execute on function public.take_back_auto_approval(uuid, text) to authenticated;

@@ -44,6 +44,14 @@ Changing a check to let more through starts a new record: raise `private.auto_ap
 
 A document that passed while the rule was only watching stays with staff. It is not booked later.
 
+## The AI rating column
+
+Inbox → Pending, inside a client, has an **AI rating** on every waiting document, whether the switch is off, watching or on. It only looks (`public.auto_approval_ratings`): it decides, records and books nothing.
+
+- **Would pass** or **Needs staff** is what the rule would do now. Go by this.
+- **Read N% clear** is the least clear of the figures the rule books, as the reading rated itself. It is not how likely the entry is right, and not the 95% above.
+- **The reason**, the one to settle first in front.
+
 ## Undo
 
 - **One document:** "Take back" on its page, with a reason. Staff assigned to the client or the Owner can do it. Its entries are voided, it returns to the Inbox, and the rule never decides it again. As for any approved document, this is refused once the month's return is filed.

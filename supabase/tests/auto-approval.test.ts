@@ -16,7 +16,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { Client } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { checkReading, type AutoApprovalFacts } from "../../src/lib/documents/auto-approve";
+import { aiRating, checkReading, type AutoApprovalFacts } from "../../src/lib/documents/auto-approve";
 import { templatePayload } from "../../src/lib/ledger/coa";
 
 const url = process.env.TEST_DATABASE_URL;
@@ -231,6 +231,30 @@ describe.skipIf(!url)("automatic approval of routine documents", () => {
     const d = await upload(receipt({ date: "2026-04-20" }), { month: "2026-04-01" });
     await suggest(d);
     expect((await decide(d)).reasons).toEqual(expect.arrayContaining(["month_locked"]));
+  });
+
+  it("rates every waiting document for its staff, switched off too, and changes nothing", async () => {
+    const good = await upload(receipt());
+    await suggest(good);
+    const other = await upload({ number: "2307-1" }, { docType: "bir_2307_received" });
+    const count = async () => (await db.query(`select (select count(*) from public.auto_approvals)::int as a, (select count(*) from public.journal_entries)::int as j, (select count(*) from public.documents where status = 'posted')::int as p`)).rows[0];
+    const before = await count();
+    const rate = async (u: string) => new Map((await as(u, `select public.auto_approval_ratings($1) as f`, [client])).rows.map((r) => [r.f.document_id as string, aiRating(r.f as AutoApprovalFacts, TODAY)]));
+    for (const m of ["off", "watch", "live"]) {
+      await mode(m);
+      const rated = await rate(PREPARER);
+      expect([...rated.keys()].sort()).toEqual((await db.query(`select id from public.documents where client_id = $1 and status in ('received', 'under_review')`, [client])).rows.map((r) => r.id).sort());
+      expect(rated.get(good), m).toEqual({ clarity: 98, pass: true, reasons: ["Staff booked the last 4 from this supplier or customer the same way"] });
+      expect(rated.get(other)).toMatchObject({ pass: false, reasons: ["Not a sales invoice or a purchase receipt"] });
+    }
+    await mode("watch");
+    expect(await count()).toEqual(before);
+    expect(await docOf(good)).toEqual({ status: "under_review", approved_by: null, approved: false });
+    for (const u of [OUTSIDER, CLIENT_USER, CLERK]) await expect(rate(u), u).rejects.toThrow(/Client not found/);
+    for (const d of [good, other]) {
+      await db.query(`delete from public.ai_drafts where subject_id = $1`, [d]);
+      await db.query(`delete from public.documents where id = $1`, [d]);
+    }
   });
 
   it("an AI employee cannot fill the record: a document suggested again and again counts once", async () => {

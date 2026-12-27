@@ -25,6 +25,8 @@ export interface AutoApprovalFacts {
   document_month: string | null;
   prior_year: boolean;
   reading: { status: string | null; fields: OcrFields; confidence: OcrConfidence };
+  /** How many documents of this supplier or customer people approved, of the last 12. */
+  history?: number;
   vat_registered: boolean;
   account_id: string | null;
   terms: "cash" | "charge" | null;
@@ -103,6 +105,47 @@ export function checkReading(facts: AutoApprovalFacts, today: string): { fields:
   // A VAT client's document with only a total: how much of it carries VAT is a person's call.
   if (facts.vat_registered && !(amount(read.vatable) > 0 || amount(read.vat_exempt) > 0 || amount(read.zero_rated) > 0)) reasons.push("vat_split");
   return { fields, reasons };
+}
+
+/** Documents of one supplier or customer that people must have approved first (c_history in the migration). */
+export const HISTORY_NEEDED = 3;
+
+/** The Inbox's "AI rating" of a waiting document: how clearly it was read, and what the rule would do. */
+export interface AiRating {
+  /** The least clear of the figures the rule books, 0 to 100. NOT how likely the entry is right. Null: not read, or no rating given. */
+  clarity: number | null;
+  pass: boolean;
+  /** Why, the reason that matters most first. On a pass, the one reason it passes. */
+  reasons: string[];
+}
+
+/** What a person should settle first: the document itself, then its figures, then its history. */
+const REASON_ORDER = [
+  "kind", "duplicate", "clerk_flag", "taken_back", "month_locked", "before_books", "late", "no_books", "type_or_month",
+  "unread", "missing", "check", "unsure", "vat_split", "special_amount", "name_differs", "unusual_amount",
+  "new_party", "short_history", "history_varies", "special_history", "account_differs", "no_account", "no_suggestion",
+];
+const rank = (k: string) => (REASON_ORDER.includes(k) ? REASON_ORDER.indexOf(k) : REASON_ORDER.length);
+
+/** Rounded down, so a figure under the bar never shows as on it. */
+export function readingClarity(fields: OcrFields, confidence: OcrConfidence | null | undefined): number | null {
+  const read = READ_FIGURES.filter((k) => has(fields[k])).map((k) => confidence?.[k]);
+  if (read.length === 0 || read.some((c) => c == null)) return null;
+  return Math.floor(Math.min(...read.map(Number)) * 100 + 1e-9);
+}
+
+/** Display only: it runs the rule's checks and decides nothing (public.auto_approval_ratings). */
+export function aiRating(facts: AutoApprovalFacts, today: string): AiRating {
+  const n = facts.history ?? 0;
+  const all = [...new Set([...facts.reasons, ...checkReading(facts, today).reasons])].filter((k) => k !== "not_waiting");
+  // One of a kind says it all: the other checks are about sales invoices and receipts.
+  const keys = all.includes("kind") ? ["kind"] : all.sort((a, b) => rank(a) - rank(b));
+  const words = (k: string) => (k === "short_history" ? `Staff have booked only ${n} of the ${HISTORY_NEEDED} needed from this supplier or customer` : reasonLabel(k));
+  return {
+    clarity: facts.reading.status === "done" ? readingClarity(normalizeFields(facts.reading.fields ?? {}), facts.reading.confidence) : null,
+    pass: keys.length === 0,
+    reasons: keys.length ? keys.map(words) : [`Staff booked the last ${n} from this supplier or customer the same way`],
+  };
 }
 
 /** The summary the settings card shows (public.auto_approval_summary). */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AUTO_APPROVAL_REASONS, checkReading, modeLine, recordLine, suggestedDocument, type AutoApprovalFacts, type AutoApprovalSummary } from "./auto-approve";
+import { aiRating, AUTO_APPROVAL_REASONS, checkReading, modeLine, readingClarity, recordLine, suggestedDocument, type AutoApprovalFacts, type AutoApprovalSummary } from "./auto-approve";
 
 const TODAY = "2026-02-05";
 const fields = { date: "2026-01-15", number: "0042", party_name: "ILOILO OFFICE SUPPLY", party_tin: "123-456-789-00000", vatable: "1000.00", vat: "120.00", total: "1120.00", payment_terms: "charge" };
@@ -127,5 +127,45 @@ describe("suggestedDocument", () => {
     expect(suggestedDocument("document_clerk", { ...call(), method: "tools/list" }, ok)).toBe(null);
     for (const args of [null, {}, { document_id: 5 }, { document_id: "x' or true" }, { document_id: `${id}0` }]) expect(suggestedDocument("document_clerk", call(undefined, args), ok)).toBe(null);
     for (const body of [null, "x", [call()], {}]) expect(suggestedDocument("document_clerk", body, ok)).toBe(null);
+  });
+});
+
+describe("aiRating", () => {
+  it("says a routine document would pass, how clearly it was read, and why", () => {
+    expect(aiRating(facts({ history: 4 }), TODAY)).toEqual({ clarity: 95, pass: true, reasons: ["Staff booked the last 4 from this supplier or customer the same way"] });
+  });
+
+  it("does what the rule does: a pass only when no check of the reading or the database fails", () => {
+    for (const f of [facts(), facts({ reasons: ["duplicate"] }), facts({}, {}, { total: 0.9 }), facts({}, { number: null })]) {
+      expect(aiRating(f, TODAY).pass).toBe(f.reasons.length + checkReading(f, TODAY).reasons.length === 0);
+    }
+  });
+
+  it("puts what a person should settle first in front", () => {
+    expect(aiRating(facts({ history: 1, reasons: ["no_account", "short_history", "duplicate"] }, {}, { total: 0.8 }), TODAY)).toEqual({
+      clarity: 80,
+      pass: false,
+      reasons: ["A possible duplicate", "A figure was not read clearly", "Staff have booked only 1 of the 3 needed from this supplier or customer", "The Document Clerk suggested no account title"],
+    });
+  });
+
+  it("a clear reading alone never passes", () => {
+    expect(aiRating(facts({ reasons: ["new_party"] }, {}, { date: 0.99, number: 0.99, party_tin: 0.99, vatable: 0.99, vat: 0.99, total: 0.99 }), TODAY)).toMatchObject({ clarity: 99, pass: false });
+  });
+
+  it("gives only the one reason for a kind the rule never books", () => {
+    expect(aiRating(facts({ doc_type: "bir_2307_received", reasons: ["kind", "no_suggestion", "new_party"] }), TODAY).reasons).toEqual(["Not a sales invoice or a purchase receipt"]);
+  });
+});
+
+describe("readingClarity", () => {
+  it("is the least clear figure, rounded down so 94.9% never shows as 95%", () => {
+    expect(readingClarity(fields as never, { ...sure, total: 0.949 })).toBe(94);
+    expect(readingClarity(fields as never, { ...sure, total: 0.29 })).toBe(29);
+  });
+  it("is unknown when nothing was read or a figure has no rating", () => {
+    expect(readingClarity({}, sure)).toBe(null);
+    expect(readingClarity(fields as never, { date: 0.98 })).toBe(null);
+    expect(readingClarity(fields as never, null)).toBe(null);
   });
 });
