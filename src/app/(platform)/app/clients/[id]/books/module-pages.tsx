@@ -259,6 +259,7 @@ export async function ReportsIndex({ params, searchParams }: Props) {
     })),
     { title: "BIR 2307 to suppliers", text: "Certificates for the EWT on Purchase Invoices, per quarter, month or transaction; print one or all.", href: booksHref(c.id, "reports", c.month, {}, "/2307") },
     { title: "2307 tracker (from customers)", text: "CWT on Sales Invoices against the 2307s the client sent, per customer and quarter; follow up the missing ones.", href: booksHref(c.id, "reports", c.month, {}, "/cwt-2307") },
+    { title: "Foreign digital services (1600-VT)", text: "Google, Zoom, Canva and the like: each invoice in its currency and in pesos, the 12% VAT withheld, and the month's 1600-VT.", href: booksHref(c.id, "reports", c.month, {}, "/foreign-services") },
     { title: "Books of account, any dates (loose-leaf / manual)", text: "Any book for any date range, printed on ruled pages; the loose-leaf permit.", href: `${b}/tools#books-of-account` },
   ];
   return (

@@ -44,6 +44,7 @@ export async function DocumentsCard({ clientId, clientName, cutoffDay, canAct }:
   const waiting = docs.filter((d) => d.status === "received").length;
 
   return (
+    <div id="documents" className="min-w-0 scroll-mt-6">
     <Card title="Documents" actions={<span className="text-caption-1-regular text-text-tertiary">{waiting ? `${waiting} new` : "Latest 50"}</span>}>
       {docs.length === 0 ? (
         <p className="text-body-regular text-text-secondary">No documents yet.</p>
@@ -87,5 +88,6 @@ export async function DocumentsCard({ clientId, clientName, cutoffDay, canAct }:
         </details>
       )}
     </Card>
+    </div>
   );
 }

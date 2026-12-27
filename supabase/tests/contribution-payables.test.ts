@@ -85,7 +85,7 @@ describe.skipIf(!url)("contribution payables on books set up before", () => {
 
   it("adds the five payables beside the combined accounts, which stay", async () => {
     const rows = (await db.query(
-      `select template_key, code, name, type, normal_side, fs_line, active from public.ledger_accounts where client_id = $1 and code between '2055' and '2070' order by sort_order, code`, [client])).rows;
+      `select template_key, code, name, type, normal_side, fs_line, active from public.ledger_accounts where client_id = $1 and code between '2055' and '2070' and code <> '2056' order by sort_order, code`, [client])).rows;
     expect(rows.map((r) => [r.template_key, r.code, r.name])).toEqual([
       ["wtc_payable", "2055", "Withholding Tax Payable - Compensation"],
       ["government_contributions_payable", "2060", "SSS, PhilHealth and Pag-IBIG Payable"],

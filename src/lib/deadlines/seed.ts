@@ -20,6 +20,9 @@ export const seedDeadlineRules: DeadlineRule[] = [
   // December's return, due 15 January (Owner's decision, BIR 1601-C guidelines).
   { id: "1601C", calendarYear: true, form: "1601-C", frequency: "monthly", periodFilter: "exclude_year_end_month", due: { kind: "day_of_month_after", monthsAfter: 1, day: 10 }, effectiveFrom: FROM, source: UNVERIFIED },
   { id: "1601C-DEC", calendarYear: true, form: "1601-C", frequency: "monthly", periodFilter: "year_end_month_only", due: { kind: "day_of_month_after", monthsAfter: 1, day: 15 }, effectiveFrom: FROM, source: UNVERIFIED },
+  // VAT withheld from non-residents (foreign digital services): the 10th of the next month
+  // (RR 3-2025, Sec. 6(B)(1); the form's guidelines). Opened only for a month that has one.
+  { id: "1600VT", calendarYear: true, form: "1600-VT", frequency: "monthly", periodFilter: "all", due: { kind: "day_of_month_after", monthsAfter: 1, day: 10 }, effectiveFrom: FROM, source: UNVERIFIED },
   // Quarterly.
   { id: "1601EQ", calendarYear: true, form: "1601-EQ", frequency: "quarterly", periodFilter: "all", due: { kind: "day_of_month_after", monthsAfter: 1, day: "last" }, effectiveFrom: FROM, source: UNVERIFIED },
   { id: "2550Q", form: "2550Q", frequency: "quarterly", periodFilter: "all", due: { kind: "day_of_month_after", monthsAfter: 1, day: 25 }, effectiveFrom: FROM, source: UNVERIFIED },

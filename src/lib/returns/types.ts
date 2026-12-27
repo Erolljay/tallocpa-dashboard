@@ -81,6 +81,11 @@ export interface SourceDocument {
    * inferred from a bare total. The id is then the Book invoice's.
    */
   fromBooks?: boolean;
+  /**
+   * A foreign digital service (2550Q, Item 45): "supplier" when the supplier charged the VAT,
+   * else the state of the 1600-VT the client withheld it on.
+   */
+  nonResident?: "supplier" | "filed" | "not_filed";
   /** Non-VAT sales (NVS) or purchases (NVP): the 2551Q's gross sales; on no VAT return or list. */
   nonVat?: Centavos;
   /** Amount of Book invoice lines without a tax code (every line must carry one). */
@@ -92,6 +97,24 @@ export interface SourceDocument {
   cwtFollowedUpAt?: string | null;
   /** CWT with no 2307: the client decided at year end to stop claiming it (decision 12). Left off the SAWT and the tax credits. */
   cwtStopped?: boolean;
+}
+
+/** A foreign digital service whose 12% VAT the client withheld (foreign_services), for the 1600-VT. */
+export interface ForeignVatRow {
+  documentId: string;
+  paidOn: string;
+  supplier: string;
+  tin: string | null;
+  number: string | null;
+  currency: string;
+  /** Paid the supplier, in hundredths of the foreign currency. */
+  foreign: Centavos;
+  rate: number;
+  base: Centavos;
+  vat: Centavos;
+  approved: boolean;
+  /** The figures approved differ from the ones worked out from the pesos paid. */
+  changed: boolean;
 }
 
 /** OSD, itemized, or 8% (individuals only), set per client (clients.income_tax_method). */
@@ -171,6 +194,8 @@ export interface WorksheetContext {
   vatCarryOver?: VatCarryOver | null;
   /** 1601-EQ: the 0619-E of months 1 and 2. */
   ewtRemittances?: EwtRemittance[];
+  /** 1600-VT: the month's foreign digital services with VAT withheld. */
+  foreignVat?: ForeignVatRow[];
   /** 1604-E: the four 1601-EQ of the year, for the summary of remittances. */
   ewtYear?: EwtQuarter[];
   /** 1601-C: the month's payslips (a supporting schedule, not sent to the BIR). */

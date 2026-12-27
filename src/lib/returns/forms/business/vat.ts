@@ -202,6 +202,15 @@ function computeAll(ctx: WorksheetContext): VatData {
   const inputTax = sum(purchases.map((s) => s.vat));
   const purZero = sum(purchases.map((s) => s.zeroRated));
   const purExempt = sum(purchases.map((s) => s.exempt));
+  // Item 45, services rendered by non-residents (foreign digital services whose VAT is claimed):
+  // on the SLP with the other services, on its own line here.
+  const foreign = purchases.filter((s) => s.doc.nonResident && s.vatable > 0);
+  const i45A = sum(foreign.map((s) => s.vatable));
+  const i45B = sum(foreign.map((s) => s.vat));
+  for (const s of foreign) {
+    if (s.doc.nonResident === "not_filed") errors.push(`${docLabel(s.doc)}: its VAT was withheld by the client but that month's 1600-VT is not filed, so there is no input tax to claim yet (RR 3-2025, Sec. 7(C)). File it first, or take the claim off on the invoice's page.`);
+    if (s.doc.nonResident === "supplier") warnings.push(`${docLabel(s.doc)}: the foreign supplier charged the VAT itself and it is claimed on its invoice. Check that the reviewer agreed.`);
+  }
   const capEntered = inp.optionalAmount("purchases_capital_goods");
   const svcEntered = inp.optionalAmount("purchases_services");
   const catTotal = (cat: "capital_goods" | "services") => sum(purchases.map((s) => (cat === "capital_goods" ? s.cat.capital : s.cat.services)));
@@ -316,12 +325,18 @@ function computeAll(ctx: WorksheetContext): VatData {
           line("presumptive_input_tax", "41B", "Presumptive input tax", i41),
           line("other_input_tax", "42B", "Others", i42),
           line("total_prior_input_tax", "43B", "Total (38B to 42B)", i43, { emphasis: "subtotal" }),
-          line("domestic_purchases", "44A", "Domestic purchases (goods & services)", vatablePurch, {
-            basis: `Capital goods ₱${peso(capGoods)}, services ₱${peso(services)}, other goods ₱${peso(otherGoods)}.`,
+          line("domestic_purchases", "44A", "Domestic purchases (goods & services)", vatablePurch - i45A, {
+            basis: `Capital goods ₱${peso(capGoods)}, services ₱${peso(Math.max(services - i45A, 0))}, other goods ₱${peso(otherGoods)}.`,
           }),
-          line("domestic_purchases_input_tax", "44B", "Input tax on domestic purchases", totalCurInTax, {
-            basis: `Capital goods ₱${peso(capInput)}, services ₱${peso(svcInput)}, other goods ₱${peso(otherInput)}.`,
+          line("domestic_purchases_input_tax", "44B", "Input tax on domestic purchases", totalCurInTax - i45B, {
+            basis: `Capital goods ₱${peso(capInput)}, services ₱${peso(Math.max(svcInput - i45B, 0))}, other goods ₱${peso(otherInput)}.`,
           }),
+          ...(i45A > 0
+            ? [
+                line("nonresident_services", "45A", "Services rendered by non-residents", i45A, { basis: `${foreign.length} foreign digital service(s), in pesos.` }),
+                line("nonresident_services_input_tax", "45B", "Input tax on services rendered by non-residents", i45B),
+              ]
+            : []),
           line("zero_rated_purchases", "48A", "Domestic purchases with no input tax (zero-rated)", purZero),
           line("exempt_purchases", "49A", "VAT-exempt purchases", purExempt),
           line("total_current_purchases", "50A", "Total current purchases", totalCurPurch, { emphasis: "subtotal", basis: books ? `Purchase Invoices in the Books by tax code (ND, NR and Non-VAT lines are on no VAT return).` : `${purchases.length} approved purchase receipt(s) in the quarter.` }),

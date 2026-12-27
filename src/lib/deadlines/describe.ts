@@ -30,6 +30,7 @@ export const TAX_TYPE_GROUPS: { label: string; forms: string[] }[] = [
   { label: "Percentage tax", forms: ["2551Q"] },
   { label: "Withholding tax – compensation", forms: ["1601-C", "1604-C"] },
   { label: "Withholding tax – expanded", forms: ["0619-E", "1601-EQ", "1604-E"] },
+  { label: "VAT withheld from non-residents", forms: ["1600-VT"] },
 ];
 
 export function taxTypeOfForm(form: string): string {
