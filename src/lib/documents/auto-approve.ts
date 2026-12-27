@@ -114,6 +114,8 @@ export function checkReading(facts: AutoApprovalFacts, today: string): { fields:
   if (!has(read.number) || !has(read.party_tin) || !has(read.date) || !(amount(read.total) > 0) || missingForApproval(facts.doc_type, fields).length) reasons.push("missing");
   // A VAT client's document with only a total: how much of it carries VAT is a person's call.
   if (facts.vat_registered && !(amount(read.vatable) > 0 || amount(read.vat_exempt) > 0 || amount(read.zero_rated) > 0)) reasons.push("vat_split");
+  // A withholding code with no amount read: tax is withheld, so a person books it (the database sees the amount).
+  if (has(read.atc) && !(amount(read.withholding) > 0)) reasons.push("special_amount");
   return { fields, reasons };
 }
 

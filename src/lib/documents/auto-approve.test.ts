@@ -179,6 +179,15 @@ describe("readingClarity", () => {
   });
 });
 
+describe("tax withheld with no amount read", () => {
+  it("goes to staff", () => {
+    const f = facts({});
+    const read = { ...f, reading: { ...f.reading, fields: { ...f.reading.fields, atc: "WC158" } } };
+    expect(checkReading(f, TODAY).reasons).not.toContain("special_amount");
+    expect(checkReading(read, TODAY).reasons).toContain("special_amount");
+  });
+});
+
 describe("correctionWords", () => {
   it("says what the clerk suggested and what staff booked, lines alike once", () => {
     const parts = { account_code: "6050", account: "Supplies", tax_code: "IVAT12-OG" };

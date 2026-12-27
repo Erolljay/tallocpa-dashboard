@@ -26,8 +26,8 @@ export const OCR_FIELDS = [
   { key: "zero_rated", label: "Zero-rated", kind: "amount" },
   { key: "vat", label: "VAT", kind: "amount" },
   { key: "total", label: "Total", kind: "amount" },
-  { key: "atc", label: "ATC (2307)", kind: "text" },
-  { key: "withholding", label: "Tax withheld (2307)", kind: "amount" },
+  { key: "atc", label: "Withholding code (ATC)", kind: "text" },
+  { key: "withholding", label: "Income tax withheld", kind: "amount" },
   // Slice 4: the rest of the worksheet columns (Owner's decisions 9 and 11).
   { key: "discount", label: "SC/PWD discount", kind: "amount" },
   { key: "vat_withheld", label: "Business tax withheld (government customer)", kind: "amount" },
