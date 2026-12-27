@@ -1,0 +1,105 @@
+import { describe, expect, it } from "vitest";
+import { AUTO_APPROVAL_REASONS, checkReading, modeLine, recordLine, type AutoApprovalFacts, type AutoApprovalSummary } from "./auto-approve";
+
+const TODAY = "2026-02-05";
+const fields = { date: "2026-01-15", number: "0042", party_name: "ILOILO OFFICE SUPPLY", party_tin: "123-456-789-00000", vatable: "1000.00", vat: "120.00", total: "1120.00", payment_terms: "charge" };
+const sure = { date: 0.98, number: 0.97, party_tin: 0.96, vatable: 0.95, vat: 0.95, total: 0.99 };
+
+const facts = (over: Partial<AutoApprovalFacts> = {}, read: Record<string, string | null> = {}, confidence: Record<string, number> = {}): AutoApprovalFacts => ({
+  document_id: "d",
+  draft_id: "s",
+  doc_type: "purchase_receipt",
+  document_month: "2026-01-01",
+  prior_year: false,
+  reading: { status: "done", fields: { ...fields, ...read }, confidence: { ...sure, ...confidence } },
+  vat_registered: true,
+  account_id: "a",
+  terms: "cash",
+  cash_account_id: "11111111-1111-1111-1111-111111111111",
+  slp_category: "other_goods",
+  party: { party_name: "Iloilo Office Supply Inc.", party_address: "JM Basa St., Iloilo City", party_kind: "non_individual" },
+  reasons: [],
+  ...over,
+});
+
+describe("checkReading", () => {
+  it("passes a clear reading, with the figures as read and the rest from the supplier's history", () => {
+    const r = checkReading(facts(), TODAY);
+    expect(r.reasons).toEqual([]);
+    expect(r.fields).toMatchObject({
+      date: "2026-01-15", number: "0042", party_tin: "123-456-789-00000", vatable: "1000.00", vat: "120.00", total: "1120.00",
+      party_name: "Iloilo Office Supply Inc.", party_address: "JM Basa St., Iloilo City",
+      // The reading said "charge"; staff always booked this supplier as cash.
+      payment_terms: "cash", payment_account: "11111111-1111-1111-1111-111111111111", slp_category: "other_goods",
+    });
+  });
+
+  it("needs 95% on every figure it books: 94% is not enough, and no confidence given counts as unsure", () => {
+    expect(checkReading(facts({}, {}, { total: 0.95 }), TODAY).reasons).toEqual([]);
+    expect(checkReading(facts({}, {}, { total: 0.94 }), TODAY).reasons).toEqual(["unsure"]);
+    const f = facts();
+    f.reading.confidence = { ...sure, party_tin: undefined };
+    expect(checkReading(f, TODAY).reasons).toEqual(["unsure"]);
+  });
+
+  it("does not mind an unsure name or terms: those come from the history", () => {
+    expect(checkReading(facts({}, {}, { party_name: 0.3, payment_terms: 0 }), TODAY).reasons).toEqual([]);
+  });
+
+  it("sends a misread year, a wrong VAT, parts that do not add up and a future date to staff", () => {
+    expect(checkReading(facts({}, { date: "2024-01-15" }), TODAY).reasons).toContain("check");
+    expect(checkReading(facts({}, { vat: "100.00" }), TODAY).reasons).toContain("check");
+    expect(checkReading(facts({}, { total: "1500.00" }), TODAY).reasons).toContain("check");
+    expect(checkReading(facts({}, { date: "2026-03-01" }), TODAY).reasons).toContain("check");
+  });
+
+  it("sends a document missing its number, TIN, date, total or the supplier's address to staff", () => {
+    for (const k of ["number", "party_tin", "date", "total"]) expect(checkReading(facts({}, { [k]: null }), TODAY).reasons).toContain("missing");
+    expect(checkReading(facts({ party: { party_name: "Iloilo Office Supply Inc.", party_address: null } }), TODAY).reasons).toContain("missing");
+  });
+
+  it("sends a VAT client's document with only a total to staff, not a non-VAT client's", () => {
+    const only = { vatable: null, vat: null };
+    expect(checkReading(facts({}, only), TODAY).reasons).toEqual(["vat_split"]);
+    expect(checkReading(facts({ vat_registered: false }, only), TODAY).reasons).toEqual([]);
+  });
+
+  it("never passes a document that was not read", () => {
+    for (const status of [null, "pending", "failed"]) {
+      const f = facts();
+      f.reading.status = status;
+      expect(checkReading(f, TODAY).reasons).toEqual(["unread"]);
+    }
+  });
+
+  it("keeps no SLP category on a sale, and no cash account on a charge", () => {
+    expect(checkReading(facts({ doc_type: "sales_invoice" }), TODAY).fields.slp_category).toBeNull();
+    expect(checkReading(facts({ terms: "charge" }), TODAY).fields).toMatchObject({ payment_terms: "charge", payment_account: null });
+  });
+});
+
+describe("the words", () => {
+  const s = (over: Partial<AutoApprovalSummary>, record: Partial<AutoApprovalSummary["record"]> = {}): AutoApprovalSummary => ({
+    mode: "live", booked: 0, to_check: 0, to_staff: 0, ...over, record: { checked: 0, right: 0, wrong: 0, proven: false, needed: 59, ...record },
+  });
+
+  it("says plainly that live books nothing until the record proves it", () => {
+    expect(modeLine(s({}))).toMatch(/still watching: it books nothing/);
+    expect(modeLine(s({}, { checked: 59, right: 59, proven: true, needed: 0 }))).toMatch(/approved and booked/);
+    expect(modeLine(s({ mode: "off" }))).toMatch(/^Off/);
+  });
+
+  it("states the record and what is still needed", () => {
+    expect(recordLine(s({}))).toBe("No record yet. It needs 59 right answers in a row to prove more than 95%.");
+    expect(recordLine(s({}, { checked: 30, right: 29, wrong: 1, needed: 63 }))).toBe("29 of 30 documents right (96.6%). 63 more right answers in a row would prove more than 95%.");
+    expect(recordLine(s({}, { checked: 59, right: 59, proven: true, needed: 0 }))).toBe("59 of 59 documents right (100%). That proves more than 95%.");
+  });
+
+  it("has words for every reason the database gives", async () => {
+    const { readFileSync } = await import("node:fs");
+    const sql = readFileSync(new URL("../../../supabase/migrations/20270211000001_auto_approval.sql", import.meta.url), "utf8");
+    const given = new Set([...sql.matchAll(/why := why \|\| '([a-z_]+)'::text/g)].map((m) => m[1]));
+    expect(given.size).toBeGreaterThan(15);
+    for (const k of [...given, "tax_code", "could_not_book", "unread"]) expect(AUTO_APPROVAL_REASONS[k], k).toBeTruthy();
+  });
+});

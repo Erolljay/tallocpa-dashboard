@@ -38,6 +38,7 @@ import { ZoomPreview } from "./zoom-preview";
 import { ZReadingDocument } from "./z-reading";
 import { AttachBatchImage } from "@/components/attach-batch-image";
 import { AiDraftsPanel } from "@/components/ai/ai-drafts-panel";
+import { AutoApprovalNotice } from "@/components/auto-approval/document-notice";
 import { AddBundleInvoice, BundlePage, ReadBundleAgain, RemoveBundleInvoice } from "./bundle-tools";
 import { DocumentTypeChanger } from "@/components/upload-link/document-type-changer";
 import { LINK_DOC_TYPES, type LinkDocType } from "@/lib/upload-links/shared";
@@ -232,6 +233,7 @@ async function Review({ params }: { params: PageProps<"/app/documents/[id]">["pa
               {canAct && <AddBundleInvoice documentId={doc.id} maxPage={maxPage} defaultPage={doc.bundle_page} />}
             </div>
           )}
+          <AutoApprovalNotice supabase={supabase} documentId={doc.id} status={doc.status} canAct={canAct} locked={Boolean(lock)} />
           {doc.client_reply && <Notice tone="waiting">Client replied: “{doc.client_reply}”</Notice>}
           {!ext && <Notice>OCR has not read this document yet{process.env.GEMINI_API_KEY ? "." : " (no GEMINI_API_KEY is set). You can type the figures yourself."}</Notice>}
           {queued && !ext && (
