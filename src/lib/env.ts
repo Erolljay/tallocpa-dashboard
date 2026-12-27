@@ -131,3 +131,24 @@ export function telegramEnv(): TelegramEnv | null {
   if (!token || !username || !webhookSecret) return null;
   return { token, username, webhookSecret };
 }
+
+/**
+ * Moxie, the CRM where deals are won (docs/SETUP.md, "Moxie won deals"). Optional: null
+ * until set, and the webhook refuses every call.
+ *
+ *   MOXIE_API_KEY         from Moxie, Settings > Apps > Custom API (Enable)
+ *   MOXIE_API_BASE        the API base URL Moxie shows there; defaults to https://api.withmoxie.com
+ *   MOXIE_WEBHOOK_SECRET  any long random string; set as the webhook's Bearer token in Moxie
+ */
+export interface MoxieEnv {
+  apiKey: string;
+  apiBase: string;
+  webhookSecret: string;
+}
+
+export function moxieEnv(): MoxieEnv | null {
+  const apiKey = process.env.MOXIE_API_KEY;
+  const webhookSecret = process.env.MOXIE_WEBHOOK_SECRET;
+  if (!apiKey || !webhookSecret) return null;
+  return { apiKey, webhookSecret, apiBase: (process.env.MOXIE_API_BASE || "https://api.withmoxie.com").replace(/\/+$/, "") };
+}

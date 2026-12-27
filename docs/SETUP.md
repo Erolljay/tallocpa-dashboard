@@ -124,6 +124,17 @@ The team calendar (Home → Team calendar), the lead's booking page (`/book/…`
    - `GOOGLE_WORKSPACE_DOMAIN` (optional) — default `tallocpa.com`. Only accounts of this domain can connect, and each person only the account they sign in with.
 4. What shows: on the team calendar, events on each person's tallocpa.com calendar in full; their private events and personal calendars as **Busy** only. Bookings offer 9:00–17:00 Manila on working days (holidays from the deadline calendar skipped), from 24 hours ahead: 45-minute discovery calls over 14 days, 30-minute client meetings over 21 days.
 
+### Moxie won deals (optional)
+
+Moxie is the CRM for leads, prospects and proposals. When a deal card in Moxie moves into a won stage (Tax Compliance Clients, Bookkeeping Clients, Payroll Outsourcing Clients or Onboarding), the client is created here in **Onboarding**: the lead already in the funnel is picked up (same deal, else same email, else same name) or a new one is opened, the engagements are made with the card's value as the monthly retainer, starting on the 1st of the next month. Billing stays here; Moxie should not invoice won clients. Nothing emails the client. A new business stays at **Won** for its registration. Every event and what came of it is kept in `moxie_events`.
+
+1. In Moxie, **Settings → Apps → Custom API → Enable**. Copy the API key and the API base URL it shows.
+2. In Vercel, set `MOXIE_API_KEY`, `MOXIE_API_BASE` and `MOXIE_WEBHOOK_SECRET` (any long random string), then redeploy.
+3. In Moxie, on the Custom API connection, **Add webhook**: event **OpportunityUpdate**, endpoint `https://<app host>/api/moxie/webhook`, authentication **Bearer** with the `MOXIE_WEBHOOK_SECRET` value. Save, then enable it. Add a second webhook for **OpportunityCreate** if cards are ever created straight into a won stage.
+4. Test with a test card: move it into a won stage and check the client appears under Clients with status Onboarding, and the webhook's delivery history in Moxie shows Delivered.
+
+The won stage ids are listed in `src/lib/moxie/deal.ts`; a stage renamed in Moxie keeps its id, but a new won stage must be added there.
+
 ### Telegram uploads (optional)
 
 Telegram is one more way documents come in, next to the portal, staff uploads, email and batch. It is **off for every client** until staff switch it on for that client (client page → *Telegram uploads* → *Turn on Telegram*). A client without it never sees Telegram in the portal.
