@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { AutoApprovalCard } from "@/components/auto-approval/settings-card";
 import { Badge, Card, Notice, PageHeader, Skeleton } from "@/components/ui";
 import { requireOwner } from "@/lib/auth";
 import { keyState } from "@/lib/ai/credentials";
@@ -109,6 +110,8 @@ async function Employee({ params }: Pick<PageProps<"/app/settings/ai-employees/[
           values={{ supervisor_user_id: ai.supervisor_user_id, books_level: ai.books_level, all_clients: ai.all_clients, daily_limit: ai.daily_limit, monthly_cap: String(ai.monthly_cap) }}
         />
       </Card>
+
+      {ai.key === "document_clerk" && <AutoApprovalCard />}
 
       {ai.client_data && (
         <Card title="Clients">

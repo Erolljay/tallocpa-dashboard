@@ -202,6 +202,17 @@ export async function setIncomeTaxMethodAction(clientId: string, _: FormState, f
   return { ok: true };
 }
 
+/** Whether the BIR lists the client as a top withholding agent: yes, no, or not set. The Owner or staff assigned to the client; the database checks. */
+export async function setTopWithholdingAgentAction(clientId: string, _: FormState, form: FormData): Promise<FormState> {
+  await requireStaff();
+  const v = String(form.get("top_withholding_agent") ?? "");
+  const supabase = await supabaseServer();
+  const { error } = await supabase.rpc("set_top_withholding_agent", { p_client: clientId, p_value: v === "yes" ? true : v === "no" ? false : null });
+  if (error) return { error: error.message };
+  revalidatePath(`/app/clients/${clientId}`);
+  return { ok: true };
+}
+
 export type ClientStatusTarget = "active" | "inactive" | "archived";
 
 export async function setClientStatusAction(clientId: string, status: ClientStatusTarget): Promise<FormState> {

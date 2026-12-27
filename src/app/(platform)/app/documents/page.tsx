@@ -8,6 +8,7 @@ import { ITEM_LOCK_STATUSES, lockKind, lockingFiling, type LockFiling } from "@/
 import { bundleLabel, DOC_TYPES, docStatusTone, showMonth, SOURCE_LABELS, STREAMS, streamOf, type DocType, type Stream } from "@/lib/documents/labels";
 import { manilaToday } from "@/lib/filings/run";
 import { BOOKS_STATUS, booksSummary, statusCounts, type BooksStatusRow } from "@/lib/documents/books-status";
+import { aiRating, type AutoApprovalFacts } from "@/lib/documents/auto-approve";
 import { bulkReadiness, type AccountSource } from "@/lib/documents/bulk";
 import { ACCOUNT_TYPES } from "@/lib/ledger/types";
 import { booksMonthStatus, pendingDocumentTaxCodes, type BooksMonthRow, type PendingTaxCodes } from "@/lib/books/actions";
@@ -444,11 +445,13 @@ async function ClientPending({ rows, clientId, canMove, fyeMonth }: { rows: Row[
       ])
     : [{ data: [] }, { data: [] }];
   const nameOf = new Map([...(clientNames ?? []), ...(staffNames ?? [])].map((u) => [u.user_id as string, u.full_name as string]));
-  const [{ data: books }, { data: accounts }, { data: suggestions }, { data: approved }] = await Promise.all([
+  const [{ data: books }, { data: accounts }, { data: suggestions }, { data: approved }, { data: checks }] = await Promise.all([
     supabase.from("client_books").select("client_id").eq("client_id", clientId).maybeSingle(),
     supabase.from("ledger_accounts").select("id, code, name, type, active, control").eq("client_id", clientId).eq("active", true).order("sort_order").order("code"),
     supabase.rpc("pending_document_accounts", { p_client: clientId }),
     supabase.from("extractions").select("approved_fields, documents!inner(client_id, status)").eq("documents.client_id", clientId).neq("documents.status", "withdrawn").not("approved_fields", "is", null).limit(5000),
+    // What the automatic approval rule would do with each one. It only looks, whatever the switch says.
+    supabase.rpc("auto_approval_ratings", { p_client: clientId }),
   ]);
   // Tax codes per document (rework): suggested from the party default or OCR; a client without books has none.
   const [taxSuggestions, taxCodes] = books
@@ -464,6 +467,7 @@ async function ClientPending({ rows, clientId, canMove, fyeMonth }: { rows: Row[
     }).filter(Boolean),
   );
   const today = manilaToday();
+  const ratings = new Map(((checks ?? []) as AutoApprovalFacts[]).map((f) => [f.document_id, aiRating(f, today)]));
   const pending: PendingRow[] = rows.map((r) => {
     const e = r.extractions;
     const fields = normalizeFields((e?.fields ?? {}) as OcrFields);
@@ -514,6 +518,7 @@ async function ClientPending({ rows, clientId, canMove, fyeMonth }: { rows: Row[
       codes: booked ? codesOf.get(r.id) ?? null : null,
       terms: fields.payment_terms === "charge" ? "charge" : "cash",
       cashAccountId: fields.payment_account ?? null,
+      rating: ratings.get(r.id) ?? null,
     };
   });
   return (
