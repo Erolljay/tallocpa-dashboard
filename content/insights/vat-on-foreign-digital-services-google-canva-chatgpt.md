@@ -28,7 +28,9 @@ Republic Act No. 12023 put foreign digital services under the 12% VAT. The BIR's
 
 ## Who pays the 12% depends on whether the provider knows you're a business
 
-**If the provider has your TIN on file**, the sale is business to business. You, the buyer, withhold the 12% VAT and pay it to the BIR on **BIR Form No. 1600-VT**, within 10 days after the end of the month you withheld it (RR No. 3-2025, Section 6(B); RMC No. 59-2026, Q&A 3). This applies whether your business is VAT-registered or not (RMC No. 47-2025, Q&A 18). It applies even if the invoice shows no VAT (RMC No. 59-2026, Q&A 4).
+**If the provider has your TIN on file**, the sale is business to business. You, the buyer, withhold the 12% VAT and pay it to the BIR on **BIR Form No. 1600-VT**, within 10 days after the end of the month you withheld it (RR No. 3-2025, Section 6(B); RMC No. 59-2026, Q&A 3). It applies even if the invoice shows no VAT (RMC No. 59-2026, Q&A 4).
+
+The law itself, Section 114(D) of the Tax Code as added by RA No. 12023, names VAT-registered buyers as the ones who withhold. The BIR's rules go further and cover non-VAT businesses too (RR No. 3-2025, Section 6(B); RMC No. 47-2025, Q&A 18).
 
 In the BIR's own example in RMC No. 47-2025, a US$112 charge that includes VAT is split this way: US$100 goes to the provider and US$12 goes to the BIR on Form 1600-VT.
 
@@ -38,7 +40,7 @@ In the BIR's own example in RMC No. 47-2025, a US$112 charge that includes VAT i
 
 If you're **VAT-registered**, the VAT you withheld counts as your input VAT. The proof the BIR asks for is your filed Form 1600-VT (RR No. 3-2025, Section 7(C); RMC No. 47-2025, Q&A 28). So the 12% isn't an added cost. It comes back to you when you file your VAT return.
 
-If you're **not VAT-registered**, you still withhold and file the 1600-VT, but you can't claim it as input VAT. It becomes part of the cost of the subscription.
+If you're **not VAT-registered**, the BIR's rules say you still withhold and file the 1600-VT, but you can't claim it as input VAT. It becomes part of the cost of the subscription. Google asks its VAT-registered customers for their TIN, so if you're non-VAT, talk to your accountant before you add yours.
 
 When a provider without your TIN collects the 12% itself, you have no Form 1600-VT to show for it. We haven't found any BIR rule that lets you claim that VAT as input tax, and the only proof the BIR names is the filed 1600-VT. That's the input VAT going to waste.
 
@@ -51,10 +53,18 @@ Even without the VAT, record every subscription your business uses. Two things t
 - **If you itemize deductions**, the subscription is deductible when it's ordinary and necessary for your business and you can back it up (Section 34(A)(1) of the Tax Code). Keep the invoice. RR No. 3-2025 requires the provider's invoice to show your name and TIN, so put your business details in the billing profile.
 - **If you're on the 8% income tax option or the optional standard deduction**, you don't deduct actual expenses, so recording it won't lower your income tax. Record it anyway. Your books should show what the business really spends, and VAT-registered businesses still need the record for the input VAT.
 
+## How to set each account up as a business
+
+Use the registered name, TIN and address on your BIR Certificate of Registration. The change applies only to future invoices, not past ones.
+
+- **Google:** a payments profile is either Individual or Business, and Google says the type can't be changed later. If yours is Individual, create a new Business profile, which Google lets you do at checkout. For Google Workspace, go to Billing, click More, then View payment settings, and enter your TIN under Philippine tax info.
+- **Canva:** on the website, open Settings, then Billing, then Billing details, and enter your Tax ID. A Tax ID alone doesn't remove the VAT, so also click Request tax exemption, pick your country, and enter your business name and Tax ID. If the Philippines isn't on the list, Canva says its support team may be able to grant the exemption.
+- **ChatGPT and Claude:** add your business details and Tax ID in the billing settings. Their help pages don't say how they bill Philippine VAT after you add it, so check your next invoice.
+
 ## What to do before your next bill
 
 1. **List every foreign subscription** your business pays for: Google Workspace, Canva, ChatGPT, Claude, Zoom, cloud storage, Facebook and Google ads.
-2. **Put your business name and TIN** in each billing profile. Google, Canva, OpenAI and Anthropic all say the change applies only to future invoices, not past ones. OpenAI's and Anthropic's help pages show a tax ID field but don't say how they bill Philippine VAT after you add it, so check your next invoice.
+2. **Set each account up as a business** with your TIN, following the steps above. Then check that your next invoice shows your business name and TIN.
 3. **Withhold 12% and file Form 1600-VT** by the 10th day after the end of each month.
 4. **If you're VAT-registered**, claim the withheld VAT as input VAT on your VAT return, backed by the filed 1600-VT.
 5. **Record each subscription** in your books and keep the invoices.
