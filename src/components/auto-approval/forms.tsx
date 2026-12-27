@@ -3,7 +3,7 @@
 import { useActionState, useState, useTransition } from "react";
 import { Button, Field, Input, Notice } from "@/components/ui";
 import type { AutoApprovalMode } from "@/lib/documents/auto-approve";
-import { confirmAutoApprovalAction, runAutoApprovalAction, setAutoApprovalModeAction, takeBackAutoApprovalAction, type AutoApprovalState } from "@/lib/documents/auto-approve-actions";
+import { confirmAutoApprovalAction, explainClerkCorrectionAction, runAutoApprovalAction, setAutoApprovalModeAction, takeBackAutoApprovalAction, type AutoApprovalState } from "@/lib/documents/auto-approve-actions";
 
 const MODES: { mode: AutoApprovalMode; label: string }[] = [
   { mode: "off", label: "Off" },
@@ -59,5 +59,21 @@ export function AutoApprovalCheck({ documentId, checked }: { documentId: string;
       </form>
       {error && <p role="alert" className="text-body-regular text-text-error-primary">{error}</p>}
     </div>
+  );
+}
+
+/** Why staff changed the clerk's codes. Optional: the change itself already teaches it. */
+export function CorrectionReason({ documentId, why }: { documentId: string; why: string | null }) {
+  const [state, action, pending] = useActionState(explainClerkCorrectionAction.bind(null, documentId), {} as AutoApprovalState);
+  return (
+    <form action={action} className="mt-3 flex flex-wrap items-end gap-2">
+      <div className="min-w-56 flex-1">
+        <Field label="Why did it change?" htmlFor="clerk-correction-why" error={state.error}>
+          <Input id="clerk-correction-why" name="why" maxLength={500} defaultValue={why ?? undefined} required />
+        </Field>
+      </div>
+      <Button type="submit" size="sm" variant="secondary" disabled={pending}>{pending ? "Saving…" : "Save"}</Button>
+      {state.ok && <p role="status" className="text-caption-1-regular text-text-tertiary">{state.ok}</p>}
+    </form>
   );
 }

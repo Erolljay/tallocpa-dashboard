@@ -46,11 +46,22 @@ export const OCR_FIELDS = [
   // Several income-tax withholding ATCs on one invoice (Owner, 7 December 2026): a JSON list
   // [{"atc":"WC158","amount":"1000.00"}, …]. When set, `withholding` is their sum and `atc` the
   // first row's ATC, so every reader of the single figures keeps working. Never read by OCR.
+  // What was bought, line by line, so the Document Clerk can choose the account and the VAT
+  // category and split parts from service: a JSON list [{"what","amount","type"}] (parseItems).
+  { key: "items", label: "Items bought", kind: "json" },
+  // "NON-VAT Reg. TIN" (or "not valid for claim of input tax") printed on the receipt.
+  { key: "seller_non_vat", label: "Seller is non-VAT", kind: "flag" },
   { key: "withholding_lines", label: "Withholding tax by ATC", kind: "json", ocr: false },
 ] as const;
 
 /** Fields OCR is asked to read; the rest are chosen on review. */
 export const OCR_READ_FIELDS = OCR_FIELDS.filter((f) => !("ocr" in f && f.ocr === false));
+
+/**
+ * Read to help the Document Clerk, never booked or typed: how sure OCR was of them is not
+ * kept, so an unclear item never holds up a document whose figures are clear.
+ */
+export const HINT_KEYS = ["items", "seller_non_vat"] as const;
 
 /** The purchase categories of the Summary List of Purchases (src/lib/register/parts.ts). */
 export const SLP_CATEGORY_KEYS = ["capital_goods", "other_goods", "services", "zero_rated", "exempt"] as const;
@@ -95,7 +106,10 @@ const value = z.union([z.string(), z.number()]).nullable().optional().transform(
 /** What a provider must return; anything else is rejected rather than saved. */
 export const ocrOutputSchema = z.object({
   fields: z.object(Object.fromEntries(keys.map((k) => [k, value])) as Record<FieldKey, typeof value>),
-  confidence: z.record(z.string(), z.number().min(0).max(1)).default({}),
+  confidence: z
+    .record(z.string(), z.number().min(0).max(1))
+    .default({})
+    .transform((c) => Object.fromEntries(Object.entries(c).filter(([k]) => !(HINT_KEYS as readonly string[]).includes(k)))),
 });
 /** `model` is the model that actually read the document (the fallback, when the main one was busy). */
 export type OcrOutput = { fields: OcrFields; confidence: OcrConfidence; model?: string };
@@ -153,6 +167,36 @@ export function parseWithholdingLines(v: unknown): WithholdingLine[] | null {
   return out;
 }
 
+/** One item on an invoice or receipt, its amount as printed. */
+export interface ReadItem {
+  what: string;
+  amount: string | null;
+  type: "goods" | "service" | null;
+}
+
+/** The items as OCR gives them ("Labor | 1500.00 | service", one per line) or as stored (a JSON list) → at most 30 rows; null when there are none. */
+export function parseItems(v: unknown): ReadItem[] | null {
+  if (typeof v !== "string" || v.trim() === "") return null;
+  let rows: unknown[];
+  try {
+    const j = JSON.parse(v) as unknown;
+    rows = Array.isArray(j) ? j : [];
+  } catch {
+    rows = v.split(/\r?\n/).map((l) => {
+      const [what, amount, type] = l.split("|").map((x) => x.trim());
+      return { what, amount, type };
+    });
+  }
+  const out = rows.flatMap((r): ReadItem[] => {
+    if (r == null || typeof r !== "object") return [];
+    const { what, amount, type } = r as Record<string, unknown>;
+    if (typeof what !== "string" || what.trim() === "") return [];
+    const t = String(type ?? "").toLowerCase();
+    return [{ what: what.trim().slice(0, 120), amount: normalizeAmount(amount == null ? null : String(amount)), type: t.startsWith("serv") ? "service" : t.startsWith("good") ? "goods" : null }];
+  });
+  return out.length ? out.slice(0, 30) : null;
+}
+
 /** Centavo-exact sum of the rows, as "1000.00". */
 function sumLines(lines: WithholdingLine[]): string {
   const c = lines.reduce((a, l) => a + Math.round(Number(l.amount) * 100), 0);
@@ -175,6 +219,8 @@ export function normalizeFields(f: OcrFields): OcrFields {
     if (def.kind === "flag") out[def.key] = v != null && ["1", "true", "on", "yes"].includes(String(v).trim().toLowerCase()) ? "1" : null;
     if (def.kind === "json") out[def.key] = null;
   }
+  const items = parseItems(f.items);
+  if (items) out.items = JSON.stringify(items);
   // Withholding by ATC: kept only when every row reads; then the single figures follow it.
   const lines = parseWithholdingLines(f.withholding_lines);
   if (lines) Object.assign(out, { withholding_lines: JSON.stringify(lines), withholding: sumLines(lines), atc: lines[0].atc });

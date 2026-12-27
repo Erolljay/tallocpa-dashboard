@@ -22,6 +22,8 @@ A document goes to staff unless **all** of these hold.
 
 - **The reading** (`src/lib/documents/auto-approve.ts`): each figure was read with at least 95% confidence, every check on the review page passes, nothing the Books or the BIR lists need is missing, and a VAT client's document shows its VAT breakdown.
 - **The suggestion**: open, with an account title, and no other type, month, duplicate or return suggested.
+- **The codes**: an account title and a VAT category, both known from a rule or from what staff booked before. A guess goes to staff, and so does a VAT category that differs from staff's, an invoice split into several lines, or lines that do not add up.
+- **Withholding**: not rent, a professional or a contractor. From a regular supplier (six purchases or more, this year and last) or from ₱10,000 before VAT, only for a client staff marked as not a top withholding agent.
 - **The supplier or customer** (`private.auto_approval_check`): known by TIN, the name read agrees with it, and people approved at least 3 of its documents for this client. The last 12 were all booked the same way: account title, tax code, cash or charge, cash account and purchase category. The suggested account title is that one.
 - **The amount**: between half the smallest and one and a half times the largest of those documents, with no tax withheld, discount or other deduction.
 - **The month**: open, inside the books, not late or prior-year (books being caught up have no late documents), and not filed.
@@ -52,6 +54,32 @@ Inbox → Pending, inside a client, has an **AI rating** on every waiting docume
 - **Read N% clear** is the least clear of the figures the rule books, as the reading rated itself. It is not how likely the entry is right, and not the 95% above.
 - **The reason**, the one to settle first in front.
 
+- **The account and VAT category** the clerk suggests, one line for each, with "(guess)" where staff have not booked it so before.
+
+## The account and the VAT category
+
+The Document Clerk gives every readable sale or purchase an account title and a VAT category, even with nothing to go by. Unreadable ones still go back to the client for a clearer photo. The clerk chooses; the app (`src/lib/documents/clerk-codes.ts`) says which categories the document can take, checks the lines, and marks how each code is known: **by rule**, **as staff booked before**, or **a guess**. The clerk cannot mark its own guess as known. No tax code was added.
+
+| The document | VAT category |
+|---|---|
+| Purchase with VAT, VAT-registered client | Capital goods (`IVAT12-CG`), other goods (`IVAT12-OG`) or services (`IVAT12-S`), by what was bought. A repair shop's labor is a service. |
+| Purchase with no VAT on it, VAT-registered client | VAT Exempt Purchases (`VEP`), the Owner's rule. A guess unless the receipt prints NON-VAT or an exempt amount. An old `NVP` default for that supplier is ignored. |
+| Purchase, client not VAT-registered | Non-VAT Purchases (`NVP`), VAT kept in the cost: it files no VAT return or purchase list |
+| Zero-rated amount shown | `ZRP`, or `ZRS` on a sale |
+| Sale | `OVAT12`, `VES` or `ZRS` as the invoice shows; `NVS` if the client is not VAT-registered |
+
+- **Parts and service on one invoice:** one line each, with its own account, category, amount before VAT and withholding code. Amounts printed with VAT are brought down to before VAT. If the lines miss the VATable amount or the total, staff settle it. Split invoices always go to staff.
+- **Items bought** are read by OCR from now on (`items`), with "NON-VAT" where the receipt prints it. Documents read earlier have neither until they are read again; the clerk goes by the supplier's name and business.
+- **Withholding** is suggested only where it may apply, and staff always decide. Rent and professional fees come first. A **top withholding agent** withholds 1% on goods and 2% on services where no other rate applies (RR 2-98 Sec. 2.57.2, as amended by RR 11-2018). The mark is on the client's page, blank until staff set it. Contractors (2%, `WC120`/`WI120`) have no code in `tax_codes` yet: the suggestion says so.
+
+On the review page, while a document waits, the clerk's categories, lines and account fill in the form where staff, a mapping rule or the client's history have not. Nothing is saved until a person approves.
+
+### How it learns
+
+`read_document` gives the clerk what **people** approved for that supplier **and that client**, and what they changed on its earlier suggestions, with the reason if they gave one. Its own suggestions and entries booked automatically are never in it, nor another client's. The log is at `/app/documents/automatic`, "What staff corrected". It is worked out from the suggestion and the Books, so only the reason is stored (`clerk_correction_notes`).
+
+Check the history first: a supplier booked under the wrong category before teaches the wrong category.
+
 ## Undo
 
 - **One document:** "Take back" on its page, with a reason. Staff assigned to the client or the Owner can do it. Its entries are voided, it returns to the Inbox, and the rule never decides it again. As for any approved document, this is refused once the month's return is filed.
@@ -67,7 +95,16 @@ These say today that people approve or post everything. They change only if the 
 | `docs/AI-WORKFORCE.md`, principles and hand-offs | AI prepares and never signs; the Document Clerk hands to the preparer; a draft becomes real only when a person accepts it |
 | `src/lib/mcp/resources.ts`, house rule 1 | "You prepare; people decide." Still true for the clerk; needs a line naming the Owner's rule |
 | `suggest_document_review` description and the suggestion panel | Nothing changes until a person acts |
-| `docs/ai-desks/document-clerk` | "You suggest; people decide." The steps also need to always give the account title, and to leave out a type or month that does not change |
+| `docs/ai-desks/document-clerk` | "You suggest; people decide." The steps also need the wording below |
+
+### Proposed wording for the desk steps and the review-queue skill
+
+Not applied. It replaces the **Account** step and part of step 4, on the Owner's yes:
+
+> - **Account and VAT category** (Full books access): give both on every readable sale or purchase, one of `coding.tax_codes_allowed`. Follow `staff_booked_before` and `staff_corrected_you`; else choose from the items, then from the supplier's name and business. The app marks a guess as one.
+> - **Parts and service on one invoice:** use `lines`, one entry each, adding up to the invoice.
+> - **Withholding code:** only if tax is withheld on that line.
+> - Leave out a type or month that is right as sent. Do not skip a document because it has no history: only skip one that already has your suggestion with both codes. `needs_codes` marks those to save again.
 
 ## Before switching it on
 

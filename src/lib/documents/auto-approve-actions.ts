@@ -48,6 +48,18 @@ export async function confirmAutoApprovalAction(documentId: string): Promise<Aut
   return { ok: "Marked as right." };
 }
 
+/** Staff say why they changed the clerk's account or VAT category; it reads this on the supplier's next document. */
+export async function explainClerkCorrectionAction(documentId: string, _: AutoApprovalState, form: FormData): Promise<AutoApprovalState> {
+  await requireStaff();
+  const why = String(form.get("why") ?? "").trim();
+  if (!why) return { error: "Say why it changed." };
+  const supabase = await supabaseServer();
+  const { error } = await supabase.rpc("explain_clerk_correction", { p_document: documentId, p_why: why.slice(0, 500) });
+  if (error) return { error: error.message };
+  refresh();
+  return { ok: "Saved." };
+}
+
 /** Undo: the document goes back to the Inbox, its entries voided, for a person to review. */
 export async function takeBackAutoApprovalAction(documentId: string, _: AutoApprovalState, form: FormData): Promise<AutoApprovalState> {
   await requireStaff();

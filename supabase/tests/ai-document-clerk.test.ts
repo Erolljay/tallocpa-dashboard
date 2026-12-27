@@ -189,8 +189,32 @@ describe.skipIf(!url)("AI Document Clerk: review queue, readings, duplicates, su
   });
 
   it("a new suggestion for the same document replaces the earlier one", async () => {
-    await call("suggest_document_review", { document_id: doc.waiting, doc_type: "purchase_receipt", period: "2026-01-01", reason: "Type and month are right as sent." });
+    await call("suggest_document_review", { document_id: doc.waiting, doc_type: "purchase_receipt", period: "2026-01-01", account_code: expense.code, reason: "Type and month are right as sent." });
     expect((await db.query(`select status from public.ai_drafts where subject_id = $1 order by created_at`, [doc.waiting])).rows.map((x) => x.status)).toEqual(["withdrawn", "open"]);
+  });
+
+  it("a sale or purchase always gets an account and a VAT category; the app fills the category and marks how each is known", async () => {
+    const none = await call("suggest_document_review", { document_id: doc.waiting, period: "2026-01-01", reason: "The month is right as sent." });
+    expect(none.result?.isError).toBe(true);
+    expect(none.result?.content[0].text).toMatch(/account_code and tax_code too, even as a guess/);
+    // Not VAT-registered: all its purchases are Non-VAT Purchases.
+    const { rows } = await db.query(`select payload->'lines' as lines, payload->>'adds_up' as adds_up from public.ai_drafts where subject_id = $1 and status = 'open'`, [doc.waiting]);
+    expect(rows[0]).toMatchObject({ adds_up: "true", lines: [{ account_code: expense.code, account_basis: "guess", tax_code: "NVP", tax_basis: "rule", amount: "1120.00" }] });
+    const wrong = await call("suggest_document_review", { document_id: doc.waiting, account_code: expense.code, tax_code: "IVAT12-S", reason: "Input VAT on services." });
+    expect(wrong.result?.content[0].text).toMatch(/Tax code IVAT12-S cannot go on this document: use NVP/);
+  });
+
+  it("lists again an open suggestion of its own that has no VAT category yet", async () => {
+    type Listed = { already_suggested: number; documents: { id: string; needs_codes: boolean }[] };
+    const strip = (sql: string) => db.query(`update public.ai_drafts set payload = ${sql} where subject_id = $1 and status = 'open' returning payload`, [doc.waiting]);
+    const kept = (await db.query(`select payload from public.ai_drafts where subject_id = $1 and status = 'open'`, [doc.waiting])).rows[0].payload;
+    await strip(`payload - 'lines'`);
+    const again = (await call("documents_to_review")).result?.structuredContent as Listed;
+    expect(again.documents.map((d) => [d.id, d.needs_codes])).toEqual([[doc.waiting, true], [doc.other, false]]);
+    expect(again.already_suggested).toBe(0);
+    await strip(`(payload - 'lines') || '{"return_note": "Please send it again."}'::jsonb`);
+    expect(((await call("documents_to_review")).result?.structuredContent as Listed).documents.map((d) => d.id)).toEqual([doc.other]);
+    await db.query(`update public.ai_drafts set payload = $2 where subject_id = $1 and status = 'open'`, [doc.waiting, JSON.stringify(kept)]);
   });
 
   it("the next run leaves out documents it already suggested on, unless asked", async () => {

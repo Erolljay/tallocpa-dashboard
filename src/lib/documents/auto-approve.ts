@@ -33,6 +33,8 @@ export interface AutoApprovalFacts {
   cash_account_id: string | null;
   slp_category: string | null;
   party: OcrFields;
+  /** The account and VAT category the Document Clerk suggests, by line. */
+  suggested?: { account_code: string; account: string; tax_code: string; tax_name?: string; amount?: string | null; account_basis?: string; tax_basis?: string; withholding_code?: string | null }[] | null;
   /** The database's own reasons to send it to staff. */
   reasons: string[];
 }
@@ -54,6 +56,14 @@ export const AUTO_APPROVAL_REASONS: Record<string, string> = {
   clerk_flag: "The Document Clerk flagged it as a duplicate or to return",
   type_or_month: "The Document Clerk suggests another type or month",
   no_account: "The Document Clerk suggested no account title",
+  no_tax_code: "The Document Clerk gave no VAT category",
+  guess: "The account title or VAT category is a guess: staff have not booked it so before",
+  split: "It has several accounts or VAT categories (such as parts and service)",
+  does_not_add_up: "The lines, the VAT and the total do not agree",
+  tax_code_differs: "The VAT category differs from the one staff used before",
+  withholding_kind: "Tax may have to be withheld (rent, a professional or a contractor)",
+  withholding_due: "The client is a top withholding agent: tax may have to be withheld",
+  withholding_unset: "Set whether the client is a top withholding agent: tax may have to be withheld",
   before_books: "Dated before the books start",
   month_locked: "Its month is locked or filed",
   special_amount: "It has tax withheld, a discount or another deduction",
@@ -117,13 +127,16 @@ export interface AiRating {
   pass: boolean;
   /** Why, the reason that matters most first. On a pass, the one reason it passes. */
   reasons: string[];
+  /** The clerk's account and VAT category, one entry a line; `guess` when staff have not booked it so before. */
+  codes: { account: string; tax: string; withholding: string | null; guess: boolean }[];
 }
 
 /** What a person should settle first: the document itself, then its figures, then its history. */
 const REASON_ORDER = [
   "kind", "duplicate", "clerk_flag", "taken_back", "month_locked", "before_books", "late", "no_books", "type_or_month",
   "unread", "missing", "check", "unsure", "vat_split", "special_amount", "name_differs", "unusual_amount",
-  "new_party", "short_history", "history_varies", "special_history", "account_differs", "no_account", "no_suggestion",
+  "does_not_add_up", "withholding_unset", "withholding_due", "withholding_kind", "split",
+  "new_party", "short_history", "history_varies", "special_history", "account_differs", "tax_code_differs", "no_account", "no_tax_code", "guess", "no_suggestion",
 ];
 const rank = (k: string) => (REASON_ORDER.includes(k) ? REASON_ORDER.indexOf(k) : REASON_ORDER.length);
 
@@ -145,6 +158,12 @@ export function aiRating(facts: AutoApprovalFacts, today: string): AiRating {
     clarity: facts.reading.status === "done" ? readingClarity(normalizeFields(facts.reading.fields ?? {}), facts.reading.confidence) : null,
     pass: keys.length === 0,
     reasons: keys.length ? keys.map(words) : [`Staff booked the last ${n} from this supplier or customer the same way`],
+    codes: (facts.suggested ?? []).map((l) => ({
+      account: `${l.account_code} ${l.account ?? ""}`.trim(),
+      tax: l.tax_code,
+      withholding: l.withholding_code ?? null,
+      guess: l.account_basis === "guess" || l.tax_basis === "guess",
+    })),
   };
 }
 
@@ -191,4 +210,22 @@ export function suggestedDocument(aiKey: string, body: unknown, res: { status: n
   if (call?.method !== "tools/call" || call.params?.name !== "suggest_document_review") return null;
   const id = call.params.arguments?.document_id;
   return typeof id === "string" && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id) ? id : null;
+}
+
+type CorrectionLine = { account_code: string; account?: string | null; tax_code: string | null };
+/** public.clerk_corrections: a document whose account or VAT category staff changed from the clerk's. */
+export interface ClerkCorrectionRow {
+  document_id: string;
+  client_id: string;
+  approved_at: string;
+  suggested: CorrectionLine[];
+  chosen: CorrectionLine[];
+  changed: ("account" | "tax_code")[];
+  why: string | null;
+}
+
+/** "6100 Repairs and Maintenance, IVAT12-S" on each side; lines alike are said once. */
+export function correctionWords(c: Pick<ClerkCorrectionRow, "suggested" | "chosen">) {
+  const say = (lines: CorrectionLine[]) => [...new Set(lines.map((l) => `${`${l.account_code} ${l.account ?? ""}`.trim()}, ${l.tax_code ?? "no VAT category"}`))].join(" and ");
+  return { suggested: say(c.suggested), chosen: say(c.chosen) };
 }

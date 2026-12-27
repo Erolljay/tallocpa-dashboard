@@ -25,7 +25,7 @@ import { EmployerCard } from "./employer-card";
 import { NotesCard } from "./notes-card";
 import { DeleteDialog } from "@/components/delete-dialog";
 import { deleteClientAction } from "../actions";
-import { AssignForm, CatchUpForm, ClientUserForm, EngagementForm, RetainerBillingForm, IncomeTaxMethodForm, PortalNetIncomeSwitch, RemoveAssignmentButton, RemoveClientUserButton, StatusButton } from "./forms";
+import { AssignForm, CatchUpForm, ClientUserForm, EngagementForm, RetainerBillingForm, IncomeTaxMethodForm, PortalNetIncomeSwitch, RemoveAssignmentButton, RemoveClientUserButton, StatusButton, TopWithholdingAgentForm } from "./forms";
 
 export default function ClientPage(props: PageProps<"/app/clients/[id]">) {
   return (
@@ -158,6 +158,11 @@ async function ClientDetail({ params, searchParams }: Pick<PageProps<"/app/clien
 
         <Card title="Income tax">
           <IncomeTaxMethodForm clientId={id} value={client.income_tax_method ?? null} individual={client.taxpayer_type === "individual"} canEdit={canWork} />
+          {!canWork && <p className="mt-3 text-caption-1-regular text-text-tertiary">Only the Owner and staff assigned to this client change it.</p>}
+        </Card>
+
+        <Card title="Withholding on purchases">
+          <TopWithholdingAgentForm clientId={id} value={client.top_withholding_agent ?? null} canEdit={canWork} />
           {!canWork && <p className="mt-3 text-caption-1-regular text-text-tertiary">Only the Owner and staff assigned to this client change it.</p>}
         </Card>
 

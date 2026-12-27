@@ -157,7 +157,7 @@ export function PendingReview({ clientId, rows, accounts, cashAccounts = [], tax
           )}
           {showRatings && (
             <p className="mb-3 text-caption-1-regular text-text-tertiary">
-              AI rating: go by &ldquo;Would pass&rdquo; or &ldquo;Needs staff&rdquo;. The % is only how clearly the AI read the figures, not how sure it is that the entry is right.
+              AI rating: go by &ldquo;Would pass&rdquo; or &ldquo;Needs staff&rdquo;. The % is only how clearly the AI read the figures, not how sure it is that the entry is right. A code marked as a guess is one staff have not booked for that supplier before: it always waits for you.
             </p>
           )}
           {canMove && <MoveBar clientId={clientId} selected={toMove} fyeMonth={fyeMonth} />}
@@ -274,7 +274,7 @@ export function PendingReview({ clientId, rows, accounts, cashAccounts = [], tax
 }
 
 /** What the rule would do with the document, how clearly it was read, and why. */
-function Rating({ rating: { pass, clarity, reasons } }: { rating: AiRating }) {
+function Rating({ rating: { pass, clarity, reasons, codes } }: { rating: AiRating }) {
   const [first, ...more] = reasons;
   return (
     <div className="w-56">
@@ -282,6 +282,16 @@ function Rating({ rating: { pass, clarity, reasons } }: { rating: AiRating }) {
         <Badge tone={pass ? "done" : "waiting"}>{pass ? "Would pass" : "Needs staff"}</Badge>
         <span className="text-caption-1-regular tabular-nums text-text-secondary">{clarity == null ? "Not rated" : `Read ${clarity}% clear`}</span>
       </div>
+      {codes.length > 0 && (
+        <ul className="mt-1 space-y-0.5 text-caption-1-regular text-text-primary">
+          {codes.map((c, i) => (
+            <li key={i}>
+              {c.account} · {c.tax}{c.withholding ? ` · ${c.withholding}` : ""}
+              {c.guess && <span className="text-status-yellow-text"> (guess)</span>}
+            </li>
+          ))}
+        </ul>
+      )}
       <p className="mt-1 text-caption-1-regular text-text-tertiary">{first}</p>
       {more.length > 0 && (
         <details className="mt-0.5 text-caption-1-regular text-text-tertiary">
