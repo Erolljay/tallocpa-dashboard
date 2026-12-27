@@ -120,9 +120,13 @@ async function Overview() {
   const soaRows = (soas.data ?? []) as unknown as { id: string; reference: string; billing_date: string; billing_month: string; due_on: string; client_id: string; clients: { name: string } | null }[];
   const soaIds = soaRows.map((s) => s.id);
   const { data: soaDues } = soaIds.length
-    ? await supabase.from("due_balances").select("soa_id, amount, open_amount").in("soa_id", soaIds)
-    : { data: [] as { soa_id: string; amount: string; open_amount: string }[] };
+    ? await supabase.from("due_balances").select("soa_id, amount, open_amount, checked_at, waived_at").in("soa_id", soaIds)
+    : { data: [] as { soa_id: string; amount: string; open_amount: string; checked_at: string | null; waived_at: string | null }[] };
   const soaTotals = new Map<string, { total: number; open: number }>();
+  // Bills the client does not see yet: they wait for the Owner's check (20270209000001).
+  const heldSoas = new Set((soaDues ?? []).filter((d) => !d.checked_at && !d.waived_at).map((d) => d.soa_id));
+  const { data: sentBackRows } = await supabase.from("bill_returns").select("note, soas(id, client_id, reference, clients(name))").order("returned_at");
+  const sentBack = ((sentBackRows ?? []) as unknown as { note: string; soas: { id: string; client_id: string; reference: string; clients: { name: string } | null } }[]).filter((b) => b.soas && mine(b.soas.client_id));
   for (const d of soaDues ?? []) {
     const t = soaTotals.get(d.soa_id) ?? { total: 0, open: 0 };
     t.total += Number(d.amount);
@@ -143,7 +147,7 @@ async function Overview() {
       description={
         me.owner
           ? "What is ready to bill, what each client owes, and what they have paid."
-          : "Bill the clients assigned to you and send them the statement link. Payments are recorded by the Owner."
+          : "Bill the clients assigned to you. The Owner checks each bill, then you can send the client its link. Payments are recorded by the Owner."
       }
       actions={me.canBill ? <LinkButton href="/app/collections/new">New Bill</LinkButton> : undefined}
     />
@@ -165,6 +169,19 @@ async function Overview() {
             </span>
           ))}
           .
+        </Notice>
+      )}
+
+      {!me.owner && sentBack.length > 0 && (
+        <Notice tone="blocked">
+          <p className="text-body-medium">Bills the Owner sent back</p>
+          <ul className="mt-2 space-y-1">
+            {sentBack.map(({ note, soas: s }) => (
+              <li key={s.id}>
+                <Link href={`/app/collections/statements/${s.id}`} className="text-body-medium underline">{s.clients?.name ?? s.reference}</Link>: {note}
+              </li>
+            ))}
+          </ul>
         </Notice>
       )}
 
@@ -395,7 +412,7 @@ async function Overview() {
                       <td className="px-4 py-3 text-text-secondary">{showMonth(s.billing_month)}</td>
                       <td className="amount px-4 py-3 text-text-primary">{peso.format(t.total)}</td>
                       <td className="px-4 py-3">
-                        {t.open <= 0 ? <Badge tone="done">Paid</Badge> : verifying.has(s.id) ? <Badge tone="waiting">Pending verification</Badge> : t.open < t.total ? <Badge tone="waiting">Partly paid</Badge> : s.due_on < today ? <Badge tone="blocked">Overdue</Badge> : <Badge tone="neutral">Due {showDate(s.due_on)}</Badge>}
+                        {heldSoas.has(s.id) ? <Badge tone="waiting">Waiting for the Owner&apos;s check</Badge> : t.open <= 0 ? <Badge tone="done">Paid</Badge> : verifying.has(s.id) ? <Badge tone="waiting">Pending verification</Badge> : t.open < t.total ? <Badge tone="waiting">Partly paid</Badge> : s.due_on < today ? <Badge tone="blocked">Overdue</Badge> : <Badge tone="neutral">Due {showDate(s.due_on)}</Badge>}
                       </td>
                     </tr>
                   );

@@ -542,7 +542,7 @@ describe.skipIf(!url)("database", () => {
 
         // The credit is used on the next statement (the VAT return, once the client approves it).
         await admin(`update public.filing_instances set status = 'client_approved' where id = $1`, [vat]);
-        await as(OWNER, `select public.run_billing('2027-02-20')`);
+        await as(OWNER, `select public.run_billing('2027-02-20', $1)`, [clientA]);
         expect(await as(OWNER, `select open_amount::text from public.due_balances where filing_instance_id = $1`, [vat])).toEqual([{ open_amount: "7000.00" }]);
 
         await expect(as(OWNER, `select public.void_deposit($1, '')`, [second])).rejects.toThrow(/why the deposit is voided/);
@@ -576,6 +576,9 @@ describe.skipIf(!url)("database", () => {
     it("keeps money to the Owner and the client's own users", async () => {
       await money(async ({ as }) => {
         await as(OWNER, `select public.run_billing('2027-02-10')`);
+        // "Run billing for all" waits for the Owner's check (20270209000001); the client sees it after.
+        expect(await as(CLIENT_USER, `select reference from public.soas`)).toEqual([]);
+        await as(OWNER, `select public.check_bills((select jsonb_agg(jsonb_build_object('id', soa_id, 'total', total)) from public.bills_for_owner()), false)`);
         expect(await as(CLIENT_USER, `select reference from public.soas`)).toEqual([{ reference: "TC-9001-2027-02" }]);
         expect(await as(CLIENT_USER, `select count(*)::int as n from public.due_balances`)).toEqual([{ n: 2 }]);
         expect(await as(STAFF, `select count(*)::int as n from public.client_dues`)).toEqual([{ n: 0 }]);

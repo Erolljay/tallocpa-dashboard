@@ -98,9 +98,9 @@ describe.skipIf(!url)("portal billing", () => {
     for (const p of ["gcash/qr.png", "bpi/qr.png", "old/qr.png", "theirs/qr.png"]) await db.query(`insert into storage.objects (bucket_id, name) values ('payment-qr', $1)`, [p]);
 
     // A statement for Alpha Co with two items: the older is paid first.
-    soaA = (await db.query(`insert into public.soas (client_id, billing_date, reference, due_on) values ($1, '2026-11-10', 'TC-9501-2026-11-10', '2026-11-15') returning id`, [clientA])).rows[0].id;
-    older = (await db.query(`insert into public.client_dues (client_id, soa_id, kind, description, amount, due_on) values ($1, $2, 'other', 'Registration of books', 1000, '2026-11-05') returning id`, [clientA, soaA])).rows[0].id;
-    newer = (await db.query(`insert into public.client_dues (client_id, soa_id, kind, description, amount, due_on) values ($1, $2, 'other', 'Annual registration fee', 2000, '2026-11-15') returning id`, [clientA, soaA])).rows[0].id;
+    soaA = (await db.query(`insert into public.soas (client_id, billing_date, reference, due_on, released_at) values ($1, '2026-11-10', 'TC-9501-2026-11-10', '2026-11-15', now()) returning id`, [clientA])).rows[0].id;
+    older = (await db.query(`insert into public.client_dues (client_id, soa_id, kind, description, amount, due_on, checked_at) values ($1, $2, 'other', 'Registration of books', 1000, '2026-11-05', now()) returning id`, [clientA, soaA])).rows[0].id;
+    newer = (await db.query(`insert into public.client_dues (client_id, soa_id, kind, description, amount, due_on, checked_at) values ($1, $2, 'other', 'Annual registration fee', 2000, '2026-11-15', now()) returning id`, [clientA, soaA])).rows[0].id;
   });
 
   afterAll(async () => {

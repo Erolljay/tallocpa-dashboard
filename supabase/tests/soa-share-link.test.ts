@@ -50,8 +50,8 @@ describe.skipIf(!url)("statement share link", () => {
     // An ad hoc job client: no engagement, just a charge on a statement.
     const client = (await db.query(`insert into public.clients (brand_id, code, name, taxpayer_type) values ($1, 'TC-9961', 'Ad Hoc Co', 'corporation') returning id`, [brand])).rows[0].id;
     await db.query(`insert into public.client_users (client_id, user_id, full_name) values ($1, $2, 'Ana')`, [client, CLIENT]);
-    soa = (await db.query(`insert into public.soas (client_id, billing_date, reference, due_on) values ($1, '2026-11-20', 'TC-9961-2026-11-20', '2026-11-25') returning id`, [client])).rows[0].id;
-    await db.query(`insert into public.client_dues (client_id, soa_id, kind, description, amount, due_on) values ($1, $2, 'other', 'BIR registration', 5000, '2026-11-25')`, [client, soa]);
+    soa = (await db.query(`insert into public.soas (client_id, billing_date, reference, due_on, released_at) values ($1, '2026-11-20', 'TC-9961-2026-11-20', '2026-11-25', now()) returning id`, [client])).rows[0].id;
+    await db.query(`insert into public.client_dues (client_id, soa_id, kind, description, amount, due_on, checked_at) values ($1, $2, 'other', 'BIR registration', 5000, '2026-11-25', now())`, [client, soa]);
   });
 
   afterAll(async () => {

@@ -91,8 +91,8 @@ describe.skipIf(!url)("contact access levels", () => {
        values ($1, $2, '2550Q', 'Q1 2026', '2026-01-01', '2026-03-31', '2550Q', '2026-04-25', '2026-04-25', 'reviewed') returning id`,
       [ob, alpha],
     )).rows[0].id;
-    soa = (await db.query(`insert into public.soas (client_id, billing_date, reference, due_on) values ($1, '2026-11-10', 'TC-9601-2026-11-10', '2026-11-15') returning id`, [alpha])).rows[0].id;
-    await db.query(`insert into public.client_dues (client_id, soa_id, kind, description, amount, due_on) values ($1, $2, 'other', 'Retainer', 1000, '2026-11-05')`, [alpha, soa]);
+    soa = (await db.query(`insert into public.soas (client_id, billing_date, reference, due_on, released_at) values ($1, '2026-11-10', 'TC-9601-2026-11-10', '2026-11-15', now()) returning id`, [alpha])).rows[0].id;
+    await db.query(`insert into public.client_dues (client_id, soa_id, kind, description, amount, due_on, checked_at) values ($1, $2, 'other', 'Retainer', 1000, '2026-11-05', now())`, [alpha, soa]);
     await db.query(`insert into storage.objects (bucket_id, name) values ('payment-proofs', $1)`, [`${alpha}/${soa}/proof.jpg`]);
   });
 

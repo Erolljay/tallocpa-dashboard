@@ -68,8 +68,8 @@ describe.skipIf(!url)("staff billing", () => {
     await db.query(`insert into public.staff_assignments (client_id, user_id, role) values ($1, $2, 'preparer')`, [mine, STAFF]);
     await db.query(`insert into public.client_users (client_id, user_id, full_name) values ($1, $2, 'Ana')`, [mine, CONTACT]);
     for (const [c, code] of [[mine, "TC-9971"], [other, "TC-9972"]]) {
-      const soa = (await db.query(`insert into public.soas (client_id, billing_date, reference, due_on) values ($1, '2026-11-20', $2, '2026-11-25') returning id`, [c, `${code}-2026-11-20`])).rows[0].id;
-      await db.query(`insert into public.client_dues (client_id, soa_id, kind, description, amount, due_on) values ($1, $2, 'other', 'BIR registration', 5000, '2026-11-25')`, [c, soa]);
+      const soa = (await db.query(`insert into public.soas (client_id, billing_date, reference, due_on, released_at) values ($1, '2026-11-20', $2, '2026-11-25', now()) returning id`, [c, `${code}-2026-11-20`])).rows[0].id;
+      await db.query(`insert into public.client_dues (client_id, soa_id, kind, description, amount, due_on, checked_at) values ($1, $2, 'other', 'BIR registration', 5000, '2026-11-25', now())`, [c, soa]);
       // Something ready to bill on DAY for both clients.
       await db.query(`insert into public.client_dues (client_id, kind, description, amount, due_on) values ($1, 'other', 'Appearance fee', 2000, $2::date)`, [c, DAY]);
       if (c === mine) mySoa = soa;

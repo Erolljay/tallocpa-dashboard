@@ -119,18 +119,18 @@ describe.skipIf(!url)("collections: ticked items and cash for remittance", () =>
     )).rows[0].id;
 
     // The statement: retainer, the return's tax, and an SSS contribution; plus a charge not billed yet.
-    soa = (await db.query(`insert into public.soas (client_id, billing_date, reference, due_on) values ($1, '2026-11-10', 'TC-9931-2026-11-10', '2026-11-15') returning id`, [client])).rows[0].id;
+    soa = (await db.query(`insert into public.soas (client_id, billing_date, reference, due_on, released_at) values ($1, '2026-11-10', 'TC-9931-2026-11-10', '2026-11-15', now()) returning id`, [client])).rows[0].id;
     const due = (sql: string, params: unknown[]) => db.query(sql, params).then((r) => r.rows[0].id as string);
     retainer = await due(
-      `insert into public.client_dues (client_id, soa_id, kind, description, amount, due_on, period_month) values ($1, $2, 'retainer', 'Monthly retainer, November 2026', 3000, '2026-11-05', '2026-11-01') returning id`,
+      `insert into public.client_dues (client_id, soa_id, kind, description, amount, due_on, period_month, checked_at) values ($1, $2, 'retainer', 'Monthly retainer, November 2026', 3000, '2026-11-05', '2026-11-01', now()) returning id`,
       [client, soa],
     );
     tax = await due(
-      `insert into public.client_dues (client_id, soa_id, kind, description, amount, due_on, filing_instance_id) values ($1, $2, 'tax', 'Tax due, 0619-E 2026-10', 1000, '2026-11-10', $3) returning id`,
+      `insert into public.client_dues (client_id, soa_id, kind, description, amount, due_on, filing_instance_id, checked_at) values ($1, $2, 'tax', 'Tax due, 0619-E 2026-10', 1000, '2026-11-10', $3, now()) returning id`,
       [client, soa, filing],
     );
     sss = await due(
-      `insert into public.client_dues (client_id, soa_id, kind, description, amount, due_on) values ($1, $2, 'contribution', 'SSS contributions, October 2026', 500, '2026-11-15') returning id`,
+      `insert into public.client_dues (client_id, soa_id, kind, description, amount, due_on, checked_at) values ($1, $2, 'contribution', 'SSS contributions, October 2026', 500, '2026-11-15', now()) returning id`,
       [client, soa],
     );
     unbilled = await due(`insert into public.client_dues (client_id, kind, description, amount, due_on) values ($1, 'other', 'Registration of books', 700, '2026-11-20') returning id`, [client]);
@@ -268,8 +268,8 @@ describe.skipIf(!url)("collections: ticked items and cash for remittance", () =>
 
         // A second client with a contribution paid.
         await db.query("reset role");
-        const soaB = (await q<{ id: string }>(`insert into public.soas (client_id, billing_date, reference, due_on) values ($1, '2026-11-10', 'TC-9932-2026-11-10', '2026-11-15') returning id`, [other]))[0].id;
-        const phic = (await q<{ id: string }>(`insert into public.client_dues (client_id, soa_id, kind, description, amount, due_on) values ($1, $2, 'contribution', 'PhilHealth, October 2026', 250, '2026-11-15') returning id`, [other, soaB]))[0].id;
+        const soaB = (await q<{ id: string }>(`insert into public.soas (client_id, billing_date, reference, due_on, released_at) values ($1, '2026-11-10', 'TC-9932-2026-11-10', '2026-11-15', now()) returning id`, [other]))[0].id;
+        const phic = (await q<{ id: string }>(`insert into public.client_dues (client_id, soa_id, kind, description, amount, due_on, checked_at) values ($1, $2, 'contribution', 'PhilHealth, October 2026', 250, '2026-11-15', now()) returning id`, [other, soaB]))[0].id;
         await signIn(OWNER);
         await db.query(`select public.record_deposit($1, '2026-11-20', 250, null, null, null, null, $2)`, [other, [phic]]);
         expect(await remittance()).toEqual([
