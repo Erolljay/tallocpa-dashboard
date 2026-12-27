@@ -5,7 +5,6 @@
  * future, not before the printer's date issued; prior taxable year goes to exceptions). They warn; the reviewer decides.
  */
 import { dateFarFromMonth } from "./dates";
-import { isForeignSupplier } from "@/lib/foreign-services/suppliers";
 import type { OcrFields } from "./fields";
 
 export interface Issue {
@@ -16,12 +15,8 @@ export interface Issue {
 const TIN = /^\d{3}-\d{3}-\d{3}(-\d{3,5})?$/;
 const num = (v: string | null | undefined) => (v == null || v === "" ? null : Number(v));
 
-export function checkFields(f: OcrFields, ctx: { today: string; duplicateOf?: string | null; priorYear?: boolean; documentMonth?: string | null; foreignEntered?: boolean }): Issue[] {
+export function checkFields(f: OcrFields, ctx: { today: string; duplicateOf?: string | null; priorYear?: boolean; documentMonth?: string | null }): Issue[] {
   const issues: Issue[] = [];
-  // Often billed in dollars: read as pesos it would be booked wrong. Its own page has the panel for it.
-  if (!ctx.foreignEntered && f.doc_type !== "sales_invoice" && isForeignSupplier(f.party_name)) {
-    issues.push({ field: "total", message: "A foreign supplier: check the currency and enter the pesos paid on the document's page." });
-  }
   if (f.party_tin && !TIN.test(f.party_tin)) issues.push({ field: "party_tin", message: "TIN should look like 123-456-789-00000." });
 
   const vatable = num(f.vatable);

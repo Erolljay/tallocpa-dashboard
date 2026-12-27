@@ -2,7 +2,7 @@
 
 One more way documents come in, beside the portal upload, Telegram and the upload link. The client connects **their own email**, the finder lists the **invoices and receipts** in it, and the client sends the ones they choose. What they send goes through the same review as every other document. Off for every client until staff switch it on (client page → *Invoices from email*).
 
-Two staff tools come with it: **Missing receipts**, and **foreign digital services in the SLP**.
+One staff tool comes with it: **Missing receipts**.
 
 ## 1. What the client does
 
@@ -11,7 +11,7 @@ Two staff tools come with it: **Missing receipts**, and **foreign digital servic
 3. It lists the invoices found (ticked), the ones it is not sure of (not ticked), and emails that read like a receipt but have no file. Each file gets a new name, `2026-12-05 Globe Telecom 8841207.pdf`, which the client can change.
 4. The client opens any of them to check, unticks what is personal, and presses *Send*. Files already sent are marked *Sent* and cannot be sent twice.
 
-A sent file is a purchase receipt marked *Email* in the client's Inbox: same storage, OCR, review, return to client, and month rules (migration `20270212000001_expense_finder.sql`).
+A sent file is a purchase receipt marked *Email* in the client's Inbox: same storage, OCR, review, return to client, and month rules (migration `20270213000001_expense_finder.sql`).
 
 How it sorts: by fixed rules on the file name, subject and sender (`src/lib/email-finder/classify.ts`). No AI, so no cost per search. Payslips, bank and card statements, medical and identity papers are never listed.
 
@@ -54,25 +54,8 @@ Sources: Google, [Restricted scope verification](https://developers.google.com/i
 Inbox → Purchases & Expenses → a client → *Missing receipts*. Open or paste the month's bank or card statement (CSV, or cells from Excel). The page matches each payment to one receipt and lists **only the payments with none**.
 
 - **Matched:** the amount (or the amount less tax withheld) agrees, and the invoice is dated from 60 days before to 7 days after the payment. When the bank's description does not name the supplier it says *Amount only: check*.
-- **In dollars:** a foreign supplier's payment at a believable rate. The link opens the invoice with the pesos filled in.
+- **In dollars:** a foreign supplier's payment at a believable rate. The link opens the invoice; entering its pesos comes with foreign digital services in the Books ([docs/FOREIGN-SERVICES.md](FOREIGN-SERVICES.md), a change of its own, best put live first: until then a dollar invoice reads as pesos).
 - **No supplier's receipt:** bank charges, BIR/SSS/PhilHealth/Pag-IBIG, payroll, cash withdrawn, card and loan payments.
 - **Email to the client:** a draft that lists what is missing, to copy, change and send. It is written from the list, with no AI. Nothing is sent by the app.
 
 There is no bank feed: the app has no bank connection today, so the statement is the source. It is read in the browser and not saved.
-
-## 5. Foreign digital services in the SLP (staff)
-
-Google, Zoom, Canva and the like bill in dollars. Read as pesos, they would be booked wrong, so an invoice from a known foreign supplier is held from bulk approval and from the Document Clerk until staff open it. On its page, *Billed in a foreign currency?* takes the currency, the amount, who accounts for the VAT, and the **pesos the card took, or the rate on the day it was paid**. The peso figures then go to the SLP as a purchase of services. The SLP and its DAT file do not change. The foreign amount, currency, rate and invoice stay behind the line (`foreign_services`).
-
-| | VAT-registered client | Non-VAT client |
-|---|---|---|
-| **Supplier charged no VAT** | The client withholds 12% and remits it on BIR Form 1600-VT (ATC WV080) within 10 days after the month of withholding. Input VAT only once staff tick that the 1600-VT is filed. | Withholds it the same way (RMC 47-2025, Q18). The VAT is part of the cost. |
-| **Supplier charged the 12%** | Held for the reviewer: no rule was found that lets the client claim it on the invoice alone. | Part of the cost. |
-
-Basis: Tax Code Sec. 114(D) as added by RA 12023; RR 3-2025 Sec. 6(B)(1) and 7(C); RMC 47-2025 Q18 and Q28; RMO 13-2025 (ATC WV080).
-
-The app never assumes the 1600-VT was filed. Not built yet:
-
-- The app does not prepare the 1600-VT.
-- The April 2024 BIR Form 2550Q has its own line for services by non-residents (Item 45). The app's 2550Q has only Item 44, so these amounts fall there until that line is added. **Check it on the return before filing.**
-- Purchases with no TIN are left off the SLP, as before. A foreign supplier needs its Philippine TIN entered, when it has one.

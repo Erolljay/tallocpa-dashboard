@@ -7,7 +7,7 @@ import { supabaseServer } from "@/lib/supabase/server";
 
 /**
  * Expense finder, step 1 of sending one invoice the client ticked (migration
- * 20270212000001). The rest is the usual upload: the browser puts the file in storage, then
+ * 20270213000001). The rest is the usual upload: the browser puts the file in storage, then
  * finishUpload(). Only what is listed here reaches the server: never the mailbox's token,
  * the sender, the subject or anything about the files that were not sent.
  */

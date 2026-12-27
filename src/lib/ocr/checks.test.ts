@@ -27,13 +27,6 @@ describe("checkFields", () => {
     expect(msgs({ ...ok, date: "2026-12-01" })).toEqual(["date"]);
     expect(msgs(ok, { priorYear: true, duplicateOf: "x" })).toEqual(["date", "number"]);
   });
-  it("holds a foreign supplier's invoice until its pesos are entered", () => {
-    const google = { ...ok, party_name: "Google Cloud Asia Pte. Ltd." };
-    expect(msgs(google)).toEqual(["total"]);
-    expect(msgs(google, { foreignEntered: true })).toEqual([]);
-    expect(msgs({ ...ok, party_name: "Microsoft Philippines, Inc." })).toEqual([]);
-    expect(msgs({ ...google, doc_type: "sales_invoice" })).toEqual([]);
-  });
 });
 
 describe("normalizing what OCR read", () => {

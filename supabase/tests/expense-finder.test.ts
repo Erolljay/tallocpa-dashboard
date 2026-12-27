@@ -1,7 +1,6 @@
 /**
- * Expense finder and foreign digital services (migration 20270212000001_expense_finder.sql):
- * off until staff switch it on for a client; a portal contact sends only what they chose,
- * once; a foreign service's pesos become the figures to approve, and stay behind the document.
+ * Expense finder (migration 20270213000001_expense_finder.sql): off until staff switch it on
+ * for a client; a portal contact sends only what they chose, once.
  *
  * Runs in its own database. `pnpm test:db`.
  */
@@ -9,7 +8,6 @@ import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { Client } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { FOREIGN_CASES } from "../../src/lib/foreign-services/cases";
 
 const url = process.env.TEST_DATABASE_URL;
 const root = path.resolve(import.meta.dirname, "..");
@@ -44,9 +42,6 @@ describe.skipIf(!url)("Expense finder", () => {
   const send = (user: string, key: number, file: number, mime = "application/pdf", size = 1200) =>
     as(user, `select * from public.register_email_document($1, date_trunc('month', now() at time zone 'Asia/Manila')::date, '2026-12-05 Globe 8841207.pdf', $2, $3, $4, $5)`, [client, mime, size, hash(key), hash(file)]).then((r) => r.rows[0]);
   const receive = (id: string) => db.query(`update public.documents set status = 'received' where id = $1`, [id]);
-  const save = (user: string, doc: string, p: { net: string; vat: string; vatBy: string; claimVat: boolean; pesoPaid: string | null }) =>
-    as(user, `select * from public.save_foreign_service($1, 'usd', $2, $3, $4, $5, $6, '2026-12-05')`, [doc, p.net, p.vat, p.vatBy, p.claimVat, p.pesoPaid]);
-  const fields = async (doc: string) => (await db.query(`select fields from public.extractions where document_id = $1`, [doc])).rows[0].fields as Record<string, string | null>;
 
   beforeAll(async () => {
     await admin.connect();
@@ -96,47 +91,5 @@ describe.skipIf(!url)("Expense finder", () => {
   it("takes photos and PDFs under 20 MB only", async () => {
     await expect(send(CONTACT, 9, 9, "text/csv")).rejects.toThrow(/Only photos and PDF/);
     await expect(send(CONTACT, 9, 9, "application/pdf", 20971521)).rejects.toThrow(/under 20 MB/);
-  });
-
-  describe("foreign digital services", () => {
-    let doc: string;
-    beforeAll(async () => {
-      doc = (await send(CONTACT, 20, 20)).id;
-      await receive(doc);
-      await db.query(`insert into public.extractions (document_id, status, fields) values ($1, 'done', '{"party_name":"Canva Pty Ltd","total":"100.00","vatable":"100.00"}') on conflict (document_id) do update set fields = excluded.fields, status = 'done'`, [doc]);
-    });
-
-    it.each(FOREIGN_CASES)("puts the pesos in the figures to approve: $name", async ({ input, net, vat, total, slp }) => {
-      await save(OWNER, doc, input);
-      const f = await fields(doc);
-      expect(f).toMatchObject({ party_name: "Canva Pty Ltd", total, slp_category: slp });
-      expect(slp === "services" ? [f.vatable, f.vatable_services, f.vat, f.vat_exempt] : [f.vatable, f.vatable_services, f.vat, f.vat_exempt]).toEqual(slp === "services" ? [net, net, vat, null] : [null, null, null, total]);
-    });
-
-    it("keeps the pesos when the document is read again", async () => {
-      await save(OWNER, doc, FOREIGN_CASES[0].input);
-      await db.query(`update public.extractions set fields = '{"party_name":"Canva","total":"100.00"}' where document_id = $1`, [doc]);
-      expect(await fields(doc)).toMatchObject({ party_name: "Canva", total: "6524.00" });
-    });
-
-    it("refuses pesos as the currency, a VAT that no one charged, and a claim with no VAT", async () => {
-      await expect(as(OWNER, `select public.save_foreign_service($1, 'PHP', 1, 0, 'client', false, null, null)`, [doc])).rejects.toThrow(/check constraint/);
-      await expect(save(OWNER, doc, { net: "1.00", vat: "0.12", vatBy: "client", claimVat: false, pesoPaid: null })).rejects.toThrow(/check constraint/);
-      await expect(save(OWNER, doc, { net: "1.00", vat: "0.00", vatBy: "none", claimVat: true, pesoPaid: null })).rejects.toThrow(/check constraint/);
-    });
-
-    it("is for the Owner and assigned staff, never the client, and not after approval", async () => {
-      await expect(save(CONTACT, doc, FOREIGN_CASES[0].input)).rejects.toThrow(/not found/);
-      await expect(save(PREPARER, doc, FOREIGN_CASES[0].input)).rejects.toThrow(/not found|assigned/);
-      expect((await as(CONTACT, `select * from public.foreign_services`)).rows).toEqual([]);
-      await expect(as(OWNER, `update public.foreign_services set net = 1 where document_id = $1`, [doc])).rejects.toThrow(/permission denied/);
-      await db.query(`update public.extractions set approved_at = now(), approved_fields = fields where document_id = $1`, [doc]);
-      await expect(save(OWNER, doc, FOREIGN_CASES[1].input)).rejects.toThrow(/waiting for approval/);
-    });
-
-    it("has no policy for AI employees", async () => {
-      const { rows } = await db.query(`select policyname from pg_policies where tablename = 'foreign_services'`);
-      expect(rows.map((r) => r.policyname)).toEqual(["foreign_services_read"]);
-    });
   });
 });

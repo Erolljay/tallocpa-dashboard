@@ -59,6 +59,7 @@ async function Missing({ searchParams }: Pick<PageProps<"/app/documents/missing"
     .order("created_at", { ascending: false })
     .limit(LIMIT);
   const docs = (data ?? []) as unknown as { id: string; file_name: string; extractions: { fields: OcrFields | null; approved_fields: OcrFields | null } | null }[];
+  // The pesos of an invoice in dollars, once foreign digital services are in the Books (docs/FOREIGN-SERVICES.md); none before that.
   const { data: foreign } = await supabase.from("foreign_services").select("document_id, peso_paid").eq("client_id", client.id).not("peso_paid", "is", null);
   const pesos = new Map(((foreign ?? []) as { document_id: string; peso_paid: string | number }[]).map((f) => [f.document_id, toCentavos(f.peso_paid)]));
   const receipts: Receipt[] = docs.map((d) => {
