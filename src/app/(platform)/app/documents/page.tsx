@@ -209,6 +209,7 @@ async function Documents({ searchParams }: Pick<PageProps<"/app/documents">, "se
             {client && tab === "payroll" && (
               <LinkButton href={`/app/clients/${clientId}/payroll/month/${payrollUploadMonth(range, manilaToday())}`} variant="secondary">Upload Excel</LinkButton>
             )}
+            {client && tab === "purchases" && <LinkButton href={`/app/documents/missing?client=${clientId}`} variant="secondary">Missing receipts</LinkButton>}
             <LinkButton href="/app/cycle" variant="secondary">Month status</LinkButton>
           </>
         }

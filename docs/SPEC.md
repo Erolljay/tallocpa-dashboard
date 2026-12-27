@@ -121,6 +121,8 @@ Mobile first, with the Tallo CPA brand. Screens:
 
 Intake channel in v1: **portal upload only** (Q10). **Staff can also upload documents and run OCR on behalf of the clients assigned to them** (e.g. documents handed over in person or sent by email); these go through the same review queue and are marked as staff-uploaded.
 
+**Expense finder (Owner, 27 Dec 2026; Q121).** One more channel, off per client: the contact connects their own email in the portal, and sends the invoices they choose (docs/EXPENSE-FINDER.md).
+
 **Quarterly close (Owner, 1 Dec 2026; Q108–Q110; REWORK.md 18a, 18b, 19b).** From the client's first quarter in the quarterly close (§3.10):
 
 - **One open quarter.** The client works in one quarter, the open one; it moves on when the firm closes it. Home shows the quarter with its three months as a checklist. On Upload the month is chosen inside that quarter; a later month is received and held for the next quarter; a month of a closed quarter is received, the portal says the quarter is closed, and the firm decides (§4.2). The upload link and Telegram offer the same months (migrations 20270122000004 and 20270122000010).

@@ -145,6 +145,10 @@ How it works:
 - **Type first (`/send`):** to send many files of one kind, send `/send` and tap the kind (staff: then the month, this month or the three before it; staff choose the client with `/client` first). The bot confirms, e.g. *Sending as Purchase / expense (for Molo Bakeshop, November 2026)*, and from then on every file is filed straight away as that kind, with no buttons. A single file or an album gets one reply, updated as its files are filed, naming any that could not be sent. Excel or CSV is taken only as Payroll; under any other kind the bot says so and does not file it. `/done` ends it; so do choosing another client and 30 minutes without a file (the next file then gets the usual buttons, with a note that the choice expired). Without `/send`, files get buttons as above.
 - A chat that is not linked cannot send anything. `/unlink` in the bot, or *Unlink* in the app, stops a chat.
 
+### Expense finder (optional)
+
+Clients find invoices in their own Gmail or Outlook, in their own browser, and send the ones they choose. Off until `EMAIL_FINDER_GOOGLE_CLIENT_ID` or `EMAIL_FINDER_MICROSOFT_CLIENT_ID` is set and staff switch it on for a client. Steps, costs and Google's limits: docs/EXPENSE-FINDER.md, part 3.
+
 ### AI employees' connector (docs/AI-WORKFORCE.md)
 
 The TalloCPA OS connector (MCP server) lets AI employees work in the app with their own keys. Each AI employee has its own address, `https://app.tallocpa.com/api/mcp/<key>` (e.g. `/api/mcp/document_clerk`), shown on its page under **Settings → AI Employees**. Its tools run as that AI employee under the database's own rules, so it reads only what the Owner granted and can sign nothing.

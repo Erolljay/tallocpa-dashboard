@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en-PH">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Email connected</title>
+</head>
+<body>
+<!-- Microsoft's sign-in returns here (src/lib/email-finder/sign-in.ts). The answer is in the
+     address fragment, which the browser does not send to the server; it is handed to the
+     Upload page on this device and the window closes. -->
+<p>You can close this window and go back to Tallo CPA.</p>
+<script>
+  var answer = location.hash.slice(1);
+  history.replaceState(null, "", location.pathname);
+  var channel = new BroadcastChannel("email-finder");
+  channel.postMessage(answer);
+  channel.close();
+  setTimeout(function () { window.close(); }, 300);
+</script>
+</body>
+</html>

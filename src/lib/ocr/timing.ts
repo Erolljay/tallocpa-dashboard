@@ -1,13 +1,13 @@
 /**
  * When a new upload is read (migration 20270112000002). Pure.
  *
- * A client's own upload (portal, upload link, Telegram) waits for the night's batch,
+ * A client's own upload (portal, upload link, Telegram, expense finder) waits for the night's batch,
  * about half the price, unless the Owner switched the batch off or it is the cutoff days:
  * the 1st to the firm's instant day (the 10th unless changed in Settings), or to the
  * client's own document cutoff when that is later. Staff uploads,
  * batch uploads and payroll (its own reader) are always read at once.
  */
-export const CLIENT_SOURCES = ["portal", "link", "telegram"] as const;
+export const CLIENT_SOURCES = ["portal", "link", "telegram", "email"] as const;
 
 export function ocrTiming(p: { nightly: boolean; source: string; docType: string; today: string; cutoffDay: number; instantUntilDay: number }): "now" | "tonight" {
   if (!p.nightly) return "now";

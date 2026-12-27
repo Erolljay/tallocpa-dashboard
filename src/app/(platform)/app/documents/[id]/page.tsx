@@ -34,6 +34,9 @@ import { PayrollIntake } from "./payroll-intake";
 import { ColumnMapping, PayrollReadReview, ReadPayrollButton, SheetPreview } from "./payroll-read";
 import { ReviewForm, type Booking } from "./review-form";
 import { CwtMatch } from "./cwt-match";
+import { ForeignServicePanel } from "./foreign-service";
+import { foreignInput, loadForeignService } from "@/lib/foreign-services/load";
+import { isForeignSupplier } from "@/lib/foreign-services/suppliers";
 import { ZoomPreview } from "./zoom-preview";
 import { ZReadingDocument } from "./z-reading";
 import { AttachBatchImage } from "@/components/attach-batch-image";
@@ -45,12 +48,12 @@ import { LINK_DOC_TYPES, type LinkDocType } from "@/lib/upload-links/shared";
 export default function DocumentReviewPage(props: PageProps<"/app/documents/[id]">) {
   return (
     <Suspense fallback={<Skeleton rows={10} />}>
-      <Review params={props.params} />
+      <Review params={props.params} searchParams={props.searchParams} />
     </Suspense>
   );
 }
 
-async function Review({ params }: { params: PageProps<"/app/documents/[id]">["params"] }) {
+async function Review({ params, searchParams }: Pick<PageProps<"/app/documents/[id]">, "params" | "searchParams">) {
   const { id } = await params;
   const me = await requireStaff();
   const supabase = await supabaseServer();
@@ -95,6 +98,10 @@ async function Review({ params }: { params: PageProps<"/app/documents/[id]">["pa
   const fields = (ext?.approved_fields ?? ext?.fields ?? {}) as OcrFields;
   const confidence = (ext?.approved_fields ? {} : ext?.confidence ?? {}) as OcrConfidence;
 
+  // Billed in a foreign currency: the invoice's own amounts, kept behind its peso figures (migration 20270212000001).
+  const purchase = doc.doc_type === "purchase_receipt";
+  const foreign = purchase ? await loadForeignService(supabase, id) : null;
+
   // Duplicate: another approved document of this client with the same supplier TIN and number.
   let duplicateOf: string | null = null;
   if (fields.party_tin && fields.number) {
@@ -115,7 +122,7 @@ async function Review({ params }: { params: PageProps<"/app/documents/[id]">["pa
   // A directory that cannot be read never blocks the review.
   const entry = key ? (await lookupParties(supabase, [fields.party_tin]).catch(() => null))?.get(key) : undefined;
   const resolved = entry ? resolveParty(fields.party_name, fields.party_tin, fields.party_address, entry) : null;
-  const issues = checkFields(fields, { today: manilaToday(), duplicateOf, priorYear: doc.prior_year, documentMonth: doc.document_month });
+  const issues = checkFields(fields, { today: manilaToday(), duplicateOf, priorYear: doc.prior_year, documentMonth: doc.document_month, foreignEntered: Boolean(foreign?.peso_paid) || !purchase });
   const client = doc.clients as unknown as { name: string } | null;
   const invoiceDoc = doc.doc_type === "sales_invoice" || doc.doc_type === "purchase_receipt";
   const [booking, inBooks, vatWindows] = await Promise.all([
@@ -157,7 +164,19 @@ async function Review({ params }: { params: PageProps<"/app/documents/[id]">["pa
       />
       {history}
       {canChangeType && <div className="mb-4"><DocumentTypeChanger documentId={doc.id} current={doc.doc_type as LinkDocType} /></div>}
+      {purchase && canAct && !ext?.approved_at && ["received", "under_review"].includes(doc.status) && (
+        <ForeignServicePanel
+          key={`foreign-${foreign?.updated_at ?? "new"}`}
+          documentId={doc.id}
+          initial={foreignInput(foreign, fields, await searchParams)}
+          saved={Boolean(foreign)}
+          vatRegistered={vatRegistered}
+          asked={isForeignSupplier(fields.party_name)}
+        />
+      )}
       <ReviewForm
+            // New peso figures start the form again with them.
+            key={`figures-${foreign?.updated_at ?? "own"}`}
             documentId={doc.id}
             docType={doc.doc_type}
             fields={fields}
