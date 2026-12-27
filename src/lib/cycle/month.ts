@@ -48,6 +48,7 @@ const PLAIN: Record<string, string> = {
   "1601-C": "withholding tax on wages (1601-C)",
   "0619-E": "expanded withholding tax (0619-E)",
   "0619-F": "final withholding tax (0619-F)",
+  "1600-VT": "monthly remittance of VAT withheld (1600-VT)",
   "1601-EQ": "quarterly expanded withholding tax (1601-EQ)",
   "1601-FQ": "quarterly final withholding tax (1601-FQ)",
   "2550M": "monthly VAT return (2550M)",

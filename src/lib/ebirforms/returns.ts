@@ -338,6 +338,8 @@ function map2550Q(s: Sheet, today: string): Mapped {
     ["domesticPurchase", "domestic_purchases"], ["domesticInputTax", "domestic_purchases_input_tax"], ["totalCurPurchase", "total_current_purchases"], ["totalCurInputTax", "total_current_input_tax"], ["totalAvailInputTax", "total_available_input_tax"],
     ["importCapitalInputTax", "input_tax_deferred_next"], ["inputTaxAttr", "input_tax_exempt_sales"], ["vatRefund", "vat_refund_tcc"], ["inputVatUnpaid", "input_vat_unpaid_payables"], ["otherSpecify56", "other_input_deductions"], ["totalDeductions", "total_input_deductions"],
     ["addInputVat", "input_vat_settled_payables"], ["adjDeductions", "adjusted_input_deductions"], ["totalAllowInputTax", "total_allowable_input_tax"], ["netVatPayable", "net_vat_payable"], ["sched2TotalSales", "total_sales"],
+    // Item 45: on the worksheet only when there is one.
+    ...(s.has("nonresident_services") ? ([["servicesPurchase", "nonresident_services"], ["serviceInputTax", "nonresident_services_input_tax"]] satisfies [string, string][]) : []),
   ];
   const notes = ["Taxpayer classification (micro, small, medium or large)"];
   if (s.a("creditable_vat_withheld") > 0) notes.push("Schedule 3, the withholding agents behind item 16");

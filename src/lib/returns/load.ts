@@ -11,8 +11,9 @@ import "server-only";
 import { moduleForForm } from "./registry";
 import { buildPriorFigures, fromBooksRow, fromRegisterLine, monthOf, taxableYearStart, withDirectoryParty, type BooksSourceRow, type RegisterSourceRow } from "./source";
 import type {
-  Centavos, EwtQuarter, EwtRemittance, FormModule, IncomeTaxMethod, LedgerContext, LedgerMovement, PayslipRow, SourceDocument, TaxpayerType, VatCarryOver, WorksheetContext, WorksheetResult,
+  Centavos, EwtQuarter, EwtRemittance, ForeignVatRow, FormModule, IncomeTaxMethod, LedgerContext, LedgerMovement, PayslipRow, SourceDocument, TaxpayerType, VatCarryOver, WorksheetContext, WorksheetResult,
 } from "./types";
+import { pesoFigures, type VatBy } from "@/lib/foreign-services/pesos";
 import { toCentavos } from "./money";
 import { withNonDeductible, type NonDeductibleRow } from "./forms/business/book-income";
 import { buildStatements, type FinancialStatements } from "@/lib/ledger/statements";
@@ -127,7 +128,7 @@ export async function loadWorksheet(filingId: string, supabase?: Supabase): Prom
   // Months from the books start come from the Books; earlier ones (and clients without Books) from the register.
   const booksFrom = books ? monthOf(String(books.books_start)) : null;
   // Information returns (1604-C) do not come from the Books and wait for no lock.
-  const useBooks = booksFrom != null && booksFrom <= monthOf(f.period_end) && f.form !== "1604-C";
+  const useBooks = booksFrom != null && booksFrom <= monthOf(f.period_end) && f.form !== "1604-C" && f.form !== "1600-VT";
 
   const [{ data: vat }, { data: docRows }, { data: priorRows }, booksRes] = await Promise.all([
     // VAT-registered: an obligation to file 2550Q that is open during the period.
@@ -140,7 +141,7 @@ export async function loadWorksheet(filingId: string, supabase?: Supabase): Prom
       .or(`end_date.is.null,end_date.gte.${f.period_start}`)
       .limit(1),
     // One register (slice 2): the approved documents' figures, as register lines.
-    booksFrom != null && booksFrom <= docsFrom
+    (booksFrom != null && booksFrom <= docsFrom) || f.form === "1600-VT"
       ? Promise.resolve({ data: [] })
       : (async () => {
           const lines = (columns: string) =>
@@ -197,6 +198,15 @@ export async function loadWorksheet(filingId: string, supabase?: Supabase): Prom
     // Business tax withheld by a government customer (WV VAT, WB percentage tax) is not CWT: always claimed.
     for (const s of bookSources) if (ids.has(s.id) && s.docType === "bir_2307_received" && !/^W[VB]/.test(s.taxCode ?? "")) s.cwtStopped = true;
   }
+  // 2550Q, Item 45: which purchases are foreign digital services whose VAT is claimed.
+  if (f.form === "2550Q") {
+    const state = await loadForeignClaims(db, f.client_id);
+    if (state.size) {
+      for (const d of registerDocs) d.source.nonResident = state.get(d.id);
+      const documentOf = new Map(((booksRes.data ?? []) as BooksSourceRow[]).map((r) => [r.invoice_id, r.document_id]));
+      for (const s of bookSources) if (s.docType === "purchase_receipt") s.nonResident = state.get(documentOf.get(s.id) ?? "");
+    }
+  }
   const directory = await lookupParties(db, [...registerDocs.map((d) => d.source.partyTin), ...bookSources.map((s) => s.partyTin)]).catch(() => new Map<string, Party>());
   for (const d of registerDocs) d.source = withDirectoryParty(d.source, directory);
   const sources = [...registerDocs.map((d) => d.source), ...bookSources.map((s) => withDirectoryParty(s, directory))];
@@ -228,6 +238,10 @@ export async function loadWorksheet(filingId: string, supabase?: Supabase): Prom
   };
   if (f.form === "2550Q") ctx.vatCarryOver = await loadVatCarryOver(db, f.id);
   if (f.form === "1601-EQ") ctx.ewtRemittances = await loadEwtRemittances(db, f.id);
+  if (f.form === "1600-VT") {
+    ctx.foreignVat = await loadForeignVat(db, f.client_id, f.period_start, f.period_end);
+    documents.push(...ctx.foreignVat.map(listForeign));
+  }
   if (f.form === "1604-E") ctx.ewtYear = await loadEwtYear(db, f.id);
   if (PAYROLL_FORM_CODES.has(f.form)) ctx.payroll = await loadPayrollContext(db, f.clients.id, f.form, f.period_start, f.period_end);
   if (f.form === "1601-C") ctx.payslips = await loadPayslips(db, f.client_id, f.period_start);
@@ -281,6 +295,57 @@ async function loadEwtRemittances(db: Supabase, filingId: string): Promise<EwtRe
     computed: r.computed,
     remitted: Number(r.remitted),
   }));
+}
+
+/** The foreign digital services paid in a 1600-VT's month whose VAT the client withheld (foreign_services). */
+async function loadForeignVat(db: Supabase, clientId: string, from: string, to: string): Promise<ForeignVatRow[]> {
+  const { data, error } = await db
+    .from("foreign_services")
+    .select("document_id, currency, net, vat, vat_by, claim_vat, peso_paid, paid_on, documents!inner(status, extractions(fields, approved_fields))")
+    .eq("client_id", clientId)
+    .eq("vat_by", "client")
+    .gte("paid_on", from)
+    .lte("paid_on", to)
+    .not("documents.status", "in", "(returned,withdrawn,split)")
+    .order("paid_on")
+    .limit(1000);
+  if (error) throw new Error(`Could not read the foreign digital services: ${error.message}`);
+  type Fields = Record<string, string | null>;
+  type Ext = { fields: Fields | null; approved_fields: Fields | null };
+  type Row = { document_id: string; currency: string; net: string | number; vat: string | number; vat_by: VatBy; claim_vat: boolean; peso_paid: string | number | null; paid_on: string; documents: { status: string; extractions: Ext | Ext[] | null } };
+  return ((data ?? []) as unknown as Row[]).flatMap((r) => {
+    const p = pesoFigures({ currency: r.currency, net: num(r.net), vat: num(r.vat), vatBy: r.vat_by, claimVat: r.claim_vat, pesoPaid: num(r.peso_paid), paidOn: r.paid_on });
+    if (!p) return [];
+    const ext = Array.isArray(r.documents.extractions) ? r.documents.extractions[0] : r.documents.extractions;
+    const approved = r.documents.status === "posted" && ext?.approved_fields != null;
+    const f = ext?.approved_fields ?? ext?.fields ?? {};
+    return [{
+      documentId: r.document_id, paidOn: String(r.paid_on).slice(0, 10), supplier: f.party_name ?? "No supplier name", tin: f.party_tin ?? null, number: f.number ?? null,
+      currency: r.currency, foreign: num(r.net) + num(r.vat), rate: p.rate, base: p.net, vat: p.vat, approved, changed: approved && num(f.total) !== p.total,
+    }];
+  });
+}
+
+/** One foreign digital service in the worksheet's list of sources. */
+const listForeign = (r: ForeignVatRow): ListedDocument => ({
+  id: r.documentId,
+  fileName: "",
+  label: `${r.supplier}${r.number ? ` ${r.number}` : ""}`,
+  href: `/app/documents/${r.documentId}`,
+  source: {
+    id: r.documentId, docType: "purchase_receipt", month: monthOf(r.paidOn), date: r.paidOn, number: r.number, partyName: r.supplier, partyTin: r.tin, partyAddress: null,
+    vatable: r.base, vatExempt: 0, zeroRated: 0, vat: r.vat, total: r.base + r.vat, atc: null, withholding: 0,
+  },
+});
+
+/** Foreign digital services whose VAT is claimed: by document, who charged it and whether its 1600-VT is filed. */
+async function loadForeignClaims(db: Supabase, clientId: string): Promise<Map<string, NonNullable<SourceDocument["nonResident"]>>> {
+  const { data } = await db.from("foreign_services").select("document_id, vat_by, paid_on").eq("client_id", clientId).eq("claim_vat", true);
+  const rows = (data ?? []) as { document_id: string; vat_by: VatBy; paid_on: string | null }[];
+  if (rows.length === 0) return new Map();
+  const { data: filed } = await db.from("filing_instances").select("period_start, period_end").eq("client_id", clientId).eq("form", "1600-VT").eq("status", "filed");
+  const periods = (filed ?? []) as { period_start: string; period_end: string }[];
+  return new Map(rows.map((r) => [r.document_id, r.vat_by === "supplier" ? "supplier" : periods.some((p) => r.paid_on != null && r.paid_on >= p.period_start && r.paid_on <= p.period_end) ? "filed" : "not_filed"]));
 }
 
 /** The four 1601-EQ of a 1604-E's year (database function ewt_year_remittances). */

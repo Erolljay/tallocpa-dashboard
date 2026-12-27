@@ -77,6 +77,8 @@ const liabilities = (advancesFrom: string): Spec[] => [
   ["percentage_tax_payable", "2040", "Percentage Tax Payable", "liability", "accrued_liabilities", null, { control: "percentage_tax_payable" }],
   ["ewt_payable", "2050", "Withholding Tax Payable - Expanded", "liability", "accrued_liabilities", null, { control: "ewt_payable" }],
   ["wtc_payable", "2055", "Withholding Tax Payable - Compensation", "liability", "accrued_liabilities"],
+  // The 12% VAT withheld on foreign digital services, until the 1600-VT is paid.
+  ["vat_withheld_payable", "2056", "VAT Withheld Payable - Non-residents", "liability", "accrued_liabilities"],
   // One payable per agency and kind, as the payroll's columns (Owner, December 2026): payroll
   // credits each, and the client's payment of each statement item debits its own. Books set
   // up earlier keep their combined 2060 / 2065 accounts for what was booked to them.

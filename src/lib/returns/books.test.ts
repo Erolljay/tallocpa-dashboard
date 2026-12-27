@@ -87,6 +87,21 @@ describe("2550Q from the Books", () => {
     row("purchase_receipt", { invoice_id: "p2", month: "2026-03-01", party_name: "Iloilo Supply", party_tin: "444-555-666-00000", slp_category: "other_goods", vatable: "400", vat: "48", total: "448" }),
   ];
 
+  it("puts foreign services whose VAT is claimed on Item 45, not in the domestic purchases", () => {
+    const foreign = { ...row("purchase_receipt", { invoice_id: "p9", month: "2026-02-01", party_name: "Canva Pty Ltd", party_tin: "009-888-777-00000", slp_category: "services", vatable: "5825", vat: "699", total: "6524" }) };
+    const of = (nonResident: "filed" | "not_filed" | "supplier") => form2550Q.compute(ctx("2550Q", "2026-01-01", "2026-03-31", [...docs, { ...foreign, nonResident }], { vatCarryOver: null }));
+    const plain = form2550Q.compute(ctx("2550Q", "2026-01-01", "2026-03-31", [...docs, foreign], { vatCarryOver: null }));
+    const r = of("filed");
+    expect(r.errors).toEqual([]);
+    expect(byKey(r)).toMatchObject({ domestic_purchases: 170000, domestic_purchases_input_tax: 20400, nonresident_services: 582500, nonresident_services_input_tax: 69900 });
+    expect(lineOf(r, "nonresident_services")?.line).toBe("45A");
+    expect(lineOf(plain, "nonresident_services")).toBeUndefined();
+    // The totals are the same either way.
+    for (const key of ["total_current_input_tax", "total_allowable_input_tax", "total_amount_payable"]) expect(byKey(r)[key]).toBe(byKey(plain)[key]);
+    expect(of("not_filed").errors).toEqual([expect.stringMatching(/1600-VT is not filed/)]);
+    expect(of("supplier").warnings).toEqual(expect.arrayContaining([expect.stringMatching(/foreign supplier charged the VAT itself/)]));
+  });
+
   it("takes sales, purchases by SLP column and the VAT withheld (WV) from the tax codes, with no assumption", () => {
     const r = form2550Q.compute(ctx("2550Q", "2026-01-01", "2026-03-31", docs, { vatCarryOver: null }));
     expect(r.errors).toEqual([]);

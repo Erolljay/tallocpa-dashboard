@@ -168,6 +168,10 @@ describe("business tax returns", () => {
       inputTaxCarried: "500.00", totalAllowInputTax: "6,500.00", netVatPayable: "5,500.00", excessInputTax: "5,500.00", totalPayable: "5,500.00", Pg2TaxPayer: "SAMPLE TRADING", dateFiled: "2026/04/20",
     });
     expect(file.notes.join()).toMatch(/item 49 is for importations/);
+
+    // Item 45: a foreign digital service whose VAT was withheld and remitted.
+    const foreign = { ...purchase({ month: "2026-03", partyName: "Canva Pty Ltd", partyTin: "009-888-777-00000", vatable: 10_000, vat: 1_200, total: 11_200, slpCategory: "services" }), nonResident: "filed" as const };
+    expect(make(form2550Q, { ...ctx, documents: [...ctx.documents, foreign] }).f).toMatchObject({ domesticPurchase: "50,000.00", domesticInputTax: "6,000.00", servicesPurchase: "10,000.00", serviceInputTax: "1,200.00", totalPayable: "4,300.00" });
   });
 
   it("2551Q: named by the taxable year's end, and an amended return ends in V1", () => {
