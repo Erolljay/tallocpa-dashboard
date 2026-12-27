@@ -10,6 +10,8 @@ export interface OcrInput {
   mimeType: string;
   /** What the uploader said it is, as a hint. */
   docTypeHint: string;
+  /** The month of the books it was sent for ("November 2026"), as a hint for the date. */
+  booksMonth?: string | null;
 }
 
 export interface OcrProvider {

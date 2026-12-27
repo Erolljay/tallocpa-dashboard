@@ -80,4 +80,20 @@ describe("a date far from the month it was sent for", () => {
     expect(msgs({ date: "2026-11-10" }, { documentMonth: "2026-11-01" })).not.toContain("date");
     expect(msgs({ date: "2026-10-28" }, { documentMonth: "2026-11-01" })).not.toContain("date");
   });
+  it("says when the year came from the books, with what the document shows", () => {
+    const far = checkFields({ ...ok, date: "2026-11-10", date_printed: "11/10/24" }, { today: "2026-11-23" });
+    expect(far.map((i) => i.field)).toEqual(["date"]);
+    expect(far[0].message).toContain("read the year as 2024");
+    const none = checkFields({ ...ok, date: "2026-11-10", date_printed: "11/10" }, { today: "2026-11-23" });
+    expect(none[0].message).toContain("shows no year");
+    expect(msgs({ ...ok, date_printed: "11/10/2026 14:05" })).toEqual([]);
+  });
+});
+
+describe("normalizeFields keeps the date as printed", () => {
+  it("keeps what OCR read and turns the date into YYYY-MM-DD", () => {
+    expect(normalizeFields({ date: "12/14/26 2:05 PM" })).toMatchObject({ date: "2026-12-14", date_printed: "12/14/26 2:05 PM" });
+    expect(normalizeFields({ date: "2026-12-14", date_printed: "12/14/24" })).toMatchObject({ date: "2026-12-14", date_printed: "12/14/24" });
+    expect(normalizeFields({ date: "2026-12-14" }).date_printed).toBeNull();
+  });
 });

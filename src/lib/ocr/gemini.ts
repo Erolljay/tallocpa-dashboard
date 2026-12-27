@@ -14,7 +14,7 @@ const PROMPT = `You read Philippine business documents for an accounting firm: s
 
 Return every field you can read; use null for a field that is not on the document or that you cannot read. Never guess.
 - doc_type: one of ${OCR_DOC_TYPES.join(", ")} ("bir_2307" for Form 2307).
-- date: the document date copied EXACTLY as printed or written (for example "11/27/2026", "11-27-26" or "Nov. 27, 2026"); do not reorder, convert or complete it, and never take the year from today's date. Philippine invoices print dates month first (MM/DD/YYYY). Read each digit of the year carefully.
+- date: the document date copied EXACTLY as printed or written (for example "11/27/2026", "11-27-26" or "Nov. 27, 2026"); do not reorder, convert or complete it, and never take the year from today's date. Philippine invoices print dates month first (MM/DD/YYYY). Read each digit of the year carefully. Copy a time or weekday printed with it as well (for example "12/14/2026 14:05"). If the document shows no year, or you cannot read the year, copy only the month and day you can read (for example "12/14"): never write a year that is not on the document.
 - number: the invoice / receipt / serial number as printed.
 - atp_date: on an invoice or receipt, the "Date Issued" in the printer's box at the foot (beside the BIR ATP / Authority to Print number, the printer's name and the approved serial range), copied EXACTLY as printed like date. It is when the pad was printed, not the document date: never copy one into the other. Null if there is no printer's box.
 - party_name, party_tin, party_address: the OTHER party — the seller on a purchase receipt, the buyer/customer on a sales invoice, the payor (withholding agent) on a 2307.
@@ -169,10 +169,16 @@ export function checkSingle(parsed: unknown) {
  * The parts and reply schema of a reading, shared by the instant call and the nightly
  * batch (lib/ocr/batch.ts), so both ask Gemini exactly the same thing.
  */
+/** Where the document belongs: the date is usually in that month or a little before it. */
+const booksLine = (input: OcrInput) =>
+  input.booksMonth
+    ? ` It was sent for the books of ${input.booksMonth}, so its date is usually in that month or a little before it; still copy the date exactly as printed, digit by digit.`
+    : "";
+
 export function ocrRequest(kind: ReadKind, input: OcrInput): { parts: GeminiPart[]; schema: object } {
   return kind === "many"
-    ? { parts: [{ text: `${MANY_PROMPT}\n\nThe uploader says these are: ${input.docTypeHint}.` }, inlineFile(input.mimeType, input.bytes)], schema: manyResponseSchema }
-    : { parts: [{ text: `${PROMPT}\n\nThe uploader says this is: ${input.docTypeHint}.` }, inlineFile(input.mimeType, input.bytes)], schema: responseSchema };
+    ? { parts: [{ text: `${MANY_PROMPT}\n\nThe uploader says these are: ${input.docTypeHint}.${booksLine(input)}` }, inlineFile(input.mimeType, input.bytes)], schema: manyResponseSchema }
+    : { parts: [{ text: `${PROMPT}\n\nThe uploader says this is: ${input.docTypeHint}.${booksLine(input)}` }, inlineFile(input.mimeType, input.bytes)], schema: responseSchema };
 }
 
 /** A reply's JSON turned into what the provider returns. Throws on the wrong shape. */
