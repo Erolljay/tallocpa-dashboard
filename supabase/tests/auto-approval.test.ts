@@ -43,6 +43,8 @@ describe.skipIf(!url)("automatic approval of routine documents", () => {
   let client: string;
   let n = 0;
   const acct: Record<string, string> = {};
+  const tax: Record<string, string> = {};
+  let usualCode = "";
 
   async function run(role: string, user: string | null, sql: string, params: unknown[] = []) {
     await db.query("begin");
@@ -75,10 +77,12 @@ describe.skipIf(!url)("automatic approval of routine documents", () => {
     await db.query(`insert into public.extractions (document_id, status, fields, confidence) values ($1, 'done', $2, $3)`, [d, JSON.stringify(fields), JSON.stringify(over.confidence ?? SURE)]);
     return d;
   }
+  /** One line of the clerk's suggestion: the usual account and VAT category, as staff booked them. */
+  const line = (over: Record<string, unknown> = {}) => ({ account_id: acct.office_supplies, account_code: usualCode, tax_code_id: tax["IVAT12-OG"], tax_code: "IVAT12-OG", account_basis: "history", tax_basis: "history", amount: "1000.00", ...over });
   /** The Document Clerk's suggestion, through the only way it can write. */
   const suggest = (d: string, payload: Record<string, unknown> = {}) =>
     as(CLERK, `select public.ai_save_draft('document_review', $1, 'documents', $2, $3, 'The usual account for this supplier.')`, [
-      client, d, JSON.stringify({ document_id: d, summary: [], account_id: acct.office_supplies, account_code: "x", ...payload }),
+      client, d, JSON.stringify({ document_id: d, summary: [], account_id: acct.office_supplies, account_code: "x", lines: [line()], adds_up: true, ...payload }),
     ]);
   /** Staff approve and post it on the usual screen, as the review form sends it. */
   const approve = (d: string, fields: Fields, over: { account?: string; user?: string } = {}) =>
@@ -126,6 +130,10 @@ describe.skipIf(!url)("automatic approval of routine documents", () => {
     await db.query(`insert into public.obligations (client_id, form, frequency, start_date) values ($1, '2550Q', 'quarterly', '2020-01-01')`, [client]);
     await as(PREPARER, `select public.setup_books($1, 'stock_corporation', '2026-01-01', $2)`, [client, JSON.stringify(templatePayload("stock_corporation"))]);
     for (const r of (await db.query(`select id, template_key from public.ledger_accounts where client_id = $1`, [client])).rows) acct[r.template_key] = r.id;
+    for (const r of (await db.query(`select id, code from public.tax_codes`)).rows) tax[r.code] = r.id;
+    usualCode = (await db.query(`select code from public.ledger_accounts where id = $1`, [acct.office_supplies])).rows[0].code;
+    // Not a top withholding agent, except where a test says otherwise.
+    await db.query(`update public.clients set top_withholding_agent = false where id = $1`, [client]);
     acct.cash = (await db.query(`select id from public.ledger_accounts where client_id = $1 and control = 'cash' limit 1`, [client])).rows[0].id;
     acct.other = (await db.query(`select id from public.ledger_accounts where client_id = $1 and type = 'expense' and control is null and id <> $2 order by code limit 1`, [client, acct.office_supplies])).rows[0].id;
     await db.query(`insert into public.ai_employees (user_id, brand_id, key, name, department, runs_on, books_level, enabled, all_clients) values ($1, $2, 'document_clerk', 'Document Clerk', 'compliance', 'both', 'full', true, true)`, [CLERK, brand]);
@@ -222,8 +230,72 @@ describe.skipIf(!url)("automatic approval of routine documents", () => {
     expect(await why(receipt(), {}, { confidence: { ...SURE, total: 0.9 } })).toEqual(["unsure"]);
     expect(await why(receipt({ vatable: null, vat: null }))).toEqual(["vat_split"]);
     expect(await why(receipt(), {}, { docType: "bir_2307_received" })).toEqual(expect.arrayContaining(["kind"]));
+    // No automatic approval without a VAT category, on a guess, or with another category than staff's.
+    expect(await why(receipt(), { lines: undefined })).toEqual(["no_tax_code"]);
+    expect(await why(receipt(), { lines: [line({ tax_code_id: null })] })).toEqual(["no_tax_code"]);
+    expect(await why(receipt(), { lines: [line({ account_basis: "guess" })] })).toEqual(["guess"]);
+    expect(await why(receipt(), { lines: [line({ tax_basis: "guess" })] })).toEqual(["guess"]);
+    expect(await why(receipt(), { lines: [line({ tax_code_id: tax["IVAT12-S"] })] })).toEqual(["tax_code_differs"]);
+    // Parts and service on one invoice, or lines that do not add up.
+    expect(await why(receipt(), { lines: [line(), line()] })).toEqual(["split"]);
+    expect(await why(receipt(), { adds_up: false })).toEqual(["does_not_add_up"]);
+    // A payment with its own withholding rate, whoever pays it.
+    const rent = (await db.query(`select id from public.ledger_accounts where client_id = $1 and template_key = 'rent'`, [client])).rows[0].id;
+    expect(await why(receipt(), { account_id: rent, lines: [line({ account_id: rent })] })).toEqual(expect.arrayContaining(["withholding_kind"]));
     // The app cannot book a figure that is not the reading's.
     expect(await why(receipt(), {}, {}, { total: "1.00" })).toEqual(["changed_figure"]);
+  });
+
+  it("a purchase the client may have to withhold on goes to staff until its top withholding agent mark is set, and after if it is one", async () => {
+    // A regular supplier: six or more purchases this year and last.
+    await db.query(`insert into public.book_invoices (client_id, kind, party_id, party_name, issue_date) select i.client_id, 'purchase', i.party_id, i.party_name, '2026-01-15' from (select * from public.book_invoices where client_id = $1 limit 1) i, generate_series(1, 6)`, [client]);
+    for (const [mark, reasons] of [[null, ["withholding_unset"]], [true, ["withholding_due"]], [false, []]] as const) {
+      await db.query(`update public.clients set top_withholding_agent = $2 where id = $1`, [client, mark]);
+      const d = await upload(receipt());
+      await suggest(d);
+      expect((await service(`select public.auto_approval_facts($1) as f`, [d])).rows[0].f.reasons, String(mark)).toEqual(reasons);
+      await db.query(`delete from public.ai_drafts where subject_id = $1`, [d]);
+      await db.query(`delete from public.documents where id = $1`, [d]);
+    }
+    await db.query(`delete from public.book_invoices where client_id = $1 and issue_date = '2026-01-15'`, [client]);
+  });
+
+  it("staff on the client set its top withholding agent mark; nobody else does, and it starts blank", async () => {
+    const mark = async () => (await db.query(`select top_withholding_agent as m from public.clients where id = $1`, [client])).rows[0].m;
+    await as(PREPARER, `select public.set_top_withholding_agent($1, null)`, [client]);
+    expect(await mark()).toBe(null);
+    for (const u of [CLIENT_USER, CLERK, OUTSIDER]) await expect(as(u, `select public.set_top_withholding_agent($1, false)`, [client]), u).rejects.toThrow();
+    expect(await mark()).toBe(null);
+    await as(PREPARER, `select public.set_top_withholding_agent($1, false)`, [client]);
+    expect(await mark()).toBe(false);
+  });
+
+  it("learns only from what people approved, and logs what they changed and why", async () => {
+    const coding = async (d: string, u = CLERK) => (await as(u, `select public.document_coding($1) as c`, [d])).rows[0].c as { history: { account_code: string; tax_code: string; times: number }[]; corrections: { changed: string[]; why: string | null }[] } | null;
+    const f = receipt();
+    const d = await upload(f);
+    const other = (await db.query(`select code from public.ledger_accounts where id = $1`, [acct.other])).rows[0].code;
+    await suggest(d, { account_id: acct.other, lines: [line({ account_id: acct.other, account_code: other, tax_code: "IVAT12-S", tax_code_id: tax["IVAT12-S"], account_basis: "guess", tax_basis: "guess" })] });
+    const before = (await coding(d))!;
+    // Its own guess teaches it nothing.
+    expect(before.history.every((h) => h.tax_code === "IVAT12-OG")).toBe(true);
+    await approve(d, f);
+    const log = async (u: string) => (await as(u, `select document_id, suggested, chosen, changed, why from public.clerk_corrections($1)`, [d])).rows;
+    expect(await log(PREPARER)).toMatchObject([{ document_id: d, changed: ["account", "tax_code"], suggested: [{ account_code: other, tax_code: "IVAT12-S" }], chosen: [{ tax_code: "IVAT12-OG" }], why: null }]);
+    await as(PREPARER, `select public.explain_clerk_correction($1, 'This supplier sells supplies, not repairs.')`, [d]);
+    // The next document from the supplier: one more of staff's own, and the correction with its reason.
+    const next = await upload(receipt());
+    const after = (await coding(next))!;
+    expect(after.history[0]).toMatchObject({ tax_code: "IVAT12-OG", times: before.history[0].times + 1 });
+    expect(after.corrections).toMatchObject([{ changed: ["account", "tax_code"], why: "This supplier sells supplies, not repairs." }]);
+    // Not for a client, other staff, or an AI employee without Full books access; and an AI employee cannot write a reason.
+    expect(await log(OUTSIDER)).toEqual([]);
+    for (const u of [CLIENT_USER, OUTSIDER]) expect(await coding(next, u), u).toBe(null);
+    for (const u of [CLIENT_USER, CLERK, OUTSIDER]) await expect(as(u, `select public.explain_clerk_correction($1, 'x')`, [d]), u).rejects.toThrow();
+    await db.query(`update public.ai_employees set books_level = 'summary' where user_id = $1`, [CLERK]);
+    expect(await coding(next)).toBe(null);
+    await db.query(`update public.ai_employees set books_level = 'full' where user_id = $1`, [CLERK]);
+    await db.query(`delete from public.documents where id = $1`, [next]);
   });
 
   it("leaves a document of a locked month to staff", async () => {
@@ -244,7 +316,7 @@ describe.skipIf(!url)("automatic approval of routine documents", () => {
       await mode(m);
       const rated = await rate(PREPARER);
       expect([...rated.keys()].sort()).toEqual((await db.query(`select id from public.documents where client_id = $1 and status in ('received', 'under_review')`, [client])).rows.map((r) => r.id).sort());
-      expect(rated.get(good), m).toEqual({ clarity: 98, pass: true, reasons: ["Staff booked the last 4 from this supplier or customer the same way"] });
+      expect(rated.get(good), m).toMatchObject({ clarity: 98, pass: true, codes: [{ guess: false }], reasons: ["Staff booked the last 5 from this supplier or customer the same way"] });
       expect(rated.get(other)).toMatchObject({ pass: false, reasons: ["Not a sales invoice or a purchase receipt"] });
     }
     await mode("watch");
@@ -309,6 +381,10 @@ describe.skipIf(!url)("automatic approval of routine documents", () => {
       [`update public.ai_drafts set status = 'accepted', decided_auto = true where subject_id = $1`, [d]],
       [`update public.documents set status = 'posted' where id = $1`, [d]],
       [`update public.extractions set approved_fields = fields where document_id = $1`, [d]],
+      [`select public.explain_clerk_correction($1, 'x')`, [d]],
+      [`insert into public.clerk_correction_notes (document_id, client_id, why, noted_by) select id, client_id, 'x', $2 from public.documents where id = $1`, [d, CLERK]],
+      [`update public.clients set top_withholding_agent = true`, []],
+      [`select public.set_top_withholding_agent($1, true)`, [client]],
       [`update public.ai_employees set books_level = 'full', daily_limit = 9999 where user_id = $1`, [CLERK]],
       [`insert into public.ai_tool_grants (ai_user_id, tool) values ($1, 'ai_task_create')`, [CLERK]],
     ];

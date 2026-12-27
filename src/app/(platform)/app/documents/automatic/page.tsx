@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { Badge, Card, PageHeader, Skeleton } from "@/components/ui";
 import { requireStaff } from "@/lib/auth";
-import { DIFFERENCE_LABELS, modeLine, recordLine, type AutoApprovalSummary } from "@/lib/documents/auto-approve";
+import { correctionWords, DIFFERENCE_LABELS, modeLine, recordLine, type AutoApprovalSummary, type ClerkCorrectionRow } from "@/lib/documents/auto-approve";
 import { supabaseServer } from "@/lib/supabase/server";
 
 export default function AutomaticApprovalPage() {
@@ -11,7 +11,7 @@ export default function AutomaticApprovalPage() {
       <p className="mb-3 text-body-regular">
         <Link href="/app/documents" className="text-button-ghost-foreground hover:underline">Inbox</Link>
       </p>
-      <PageHeader title="Automatic approval" description="What the rule booked, or would have booked, and whether it was right." />
+      <PageHeader title="Automatic approval" description="What the rule booked, or would have booked, whether it was right, and what staff corrected." />
       <Suspense fallback={<Skeleton rows={8} />}>
         <Results />
       </Suspense>
@@ -42,12 +42,14 @@ function outcome(r: Row): { tone: "done" | "blocked" | "waiting" | "neutral"; la
 async function Results() {
   await requireStaff();
   const supabase = await supabaseServer();
-  const [{ data: summary, error }, { data: list }] = await Promise.all([supabase.rpc("auto_approval_summary"), supabase.rpc("auto_approval_list", { p_limit: 100 })]);
+  const [{ data: summary, error }, { data: list }, { data: corrected }] = await Promise.all([supabase.rpc("auto_approval_summary"), supabase.rpc("auto_approval_list", { p_limit: 100 }), supabase.rpc("clerk_corrections", { p_limit: 50 })]);
   if (error || !summary) return <Card><p className="text-body-regular text-text-secondary">Not available.</p></Card>;
   const s = summary as AutoApprovalSummary;
   const rows = (list ?? []) as Row[];
-  const { data: docs } = rows.length
-    ? await supabase.from("documents").select("id, file_name, clients(name)").in("id", rows.map((r) => r.document_id))
+  const corrections = (corrected ?? []) as ClerkCorrectionRow[];
+  const ids = [...new Set([...rows, ...corrections].map((r) => r.document_id))];
+  const { data: docs } = ids.length
+    ? await supabase.from("documents").select("id, file_name, clients(name)").in("id", ids)
     : { data: [] };
   const names = new Map(((docs ?? []) as unknown as { id: string; file_name: string; clients: { name: string } | null }[]).map((d) => [d.id, d]));
   return (
@@ -73,6 +75,26 @@ async function Results() {
                     </p>
                   </div>
                   <Badge tone={o.tone}>{o.label}</Badge>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </Card>
+      <Card title={`What staff corrected (${corrections.length}${corrections.length === 50 ? ", newest" : ""})`}>
+        <p className="mb-3 text-body-regular text-text-secondary">The Document Clerk reads these before it codes the same supplier&apos;s next document for that client.</p>
+        {corrections.length === 0 ? (
+          <p className="text-body-regular text-text-secondary">Nothing yet.</p>
+        ) : (
+          <ul className="flex flex-col divide-y divide-separator-border">
+            {corrections.map((c) => {
+              const w = correctionWords(c);
+              const d = names.get(c.document_id);
+              return (
+                <li key={c.document_id} className="py-2.5 first:pt-0 last:pb-0">
+                  <Link href={`/app/documents/${c.document_id}`} className="text-body-medium text-button-ghost-foreground hover:underline">{d?.file_name ?? "Document"}</Link>
+                  <p className="text-body-regular text-text-primary">Suggested {w.suggested}. Staff booked {w.chosen}.</p>
+                  <p className="text-caption-1-regular text-text-tertiary">{d?.clients?.name ?? ""} · {when.format(new Date(c.approved_at))} · {c.why ?? "No reason given yet"}</p>
                 </li>
               );
             })}

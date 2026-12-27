@@ -6,7 +6,7 @@ import { Button, Field, Input, Notice, Select } from "@/components/ui";
 import type { Branch } from "@/lib/branches";
 import { ACCESS_LABEL, CONTACT_ACCESS } from "@/lib/contacts/access";
 import { StaffOptions } from "../client-form";
-import { addEngagementAction, assignStaffAction, setRetainerBillingAction, removeAssignmentAction, setCatchUpAction, setClientStatusAction, setIncomeTaxMethodAction, setPortalNetIncomeAction, type ClientStatusTarget, type FormState } from "../actions";
+import { addEngagementAction, assignStaffAction, setRetainerBillingAction, removeAssignmentAction, setCatchUpAction, setClientStatusAction, setIncomeTaxMethodAction, setTopWithholdingAgentAction, setPortalNetIncomeAction, type ClientStatusTarget, type FormState } from "../actions";
 import { addClientUserAction, removeClientUserAction, type FormState as StaffFormState } from "../../staff/actions";
 
 export function EngagementForm({ clientId, serviceLines }: { clientId: string; serviceLines: { code: string; name: string }[] }) {
@@ -99,6 +99,25 @@ export function IncomeTaxMethodForm({ clientId, value, individual, canEdit }: { 
           <option value="osd">Optional standard deduction (OSD, 40%)</option>
           <option value="itemized">Itemized deductions</option>
           {individual && <option value="eight_percent">8% on gross sales or receipts</option>}
+        </Select>
+      </Field>
+      {canEdit && <Button type="submit" variant="secondary" disabled={pending}>{pending ? "Saving…" : "Save"}</Button>}
+      {state.error && <div className="sm:col-span-2"><Notice tone="blocked">{state.error}</Notice></div>}
+      {state.ok && <div className="sm:col-span-2"><Notice tone="done">Saved.</Notice></div>}
+    </form>
+  );
+}
+
+/** Whether the client is a top withholding agent (RR 11-2018). Not set: a purchase that may need it goes to staff, never booked automatically. */
+export function TopWithholdingAgentForm({ clientId, value, canEdit }: { clientId: string; value: boolean | null; canEdit: boolean }) {
+  const [state, action, pending] = useActionState(setTopWithholdingAgentAction.bind(null, clientId), {} as FormState);
+  return (
+    <form action={action} className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
+      <Field label="Top withholding agent" htmlFor="top_withholding_agent" hint="On the BIR's list, it withholds 1% on goods and 2% on services, before VAT.">
+        <Select id="top_withholding_agent" name="top_withholding_agent" defaultValue={value == null ? "" : value ? "yes" : "no"} disabled={!canEdit}>
+          <option value="">Not set</option>
+          <option value="yes">Yes</option>
+          <option value="no">No</option>
         </Select>
       </Field>
       {canEdit && <Button type="submit" variant="secondary" disabled={pending}>{pending ? "Saving…" : "Save"}</Button>}

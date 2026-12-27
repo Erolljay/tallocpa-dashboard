@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aiRating, AUTO_APPROVAL_REASONS, checkReading, modeLine, readingClarity, recordLine, suggestedDocument, type AutoApprovalFacts, type AutoApprovalSummary } from "./auto-approve";
+import { aiRating, AUTO_APPROVAL_REASONS, checkReading, modeLine, readingClarity, recordLine, suggestedDocument, type AutoApprovalFacts, type AutoApprovalSummary, correctionWords } from "./auto-approve";
 
 const TODAY = "2026-02-05";
 const fields = { date: "2026-01-15", number: "0042", party_name: "ILOILO OFFICE SUPPLY", party_tin: "123-456-789-00000", vatable: "1000.00", vat: "120.00", total: "1120.00", payment_terms: "charge" };
@@ -132,7 +132,15 @@ describe("suggestedDocument", () => {
 
 describe("aiRating", () => {
   it("says a routine document would pass, how clearly it was read, and why", () => {
-    expect(aiRating(facts({ history: 4 }), TODAY)).toEqual({ clarity: 95, pass: true, reasons: ["Staff booked the last 4 from this supplier or customer the same way"] });
+    expect(aiRating(facts({ history: 4 }), TODAY)).toEqual({ clarity: 95, pass: true, reasons: ["Staff booked the last 4 from this supplier or customer the same way"], codes: [] });
+  });
+
+  it("shows the clerk's account and VAT category, and which are guesses", () => {
+    const l = { account_code: "6100", account: "Repairs and Maintenance", tax_code: "IVAT12-S", account_basis: "history", tax_basis: "guess", withholding_code: null };
+    expect(aiRating(facts({ suggested: [l, { ...l, account_code: "6050", account: "Supplies", tax_code: "IVAT12-OG", tax_basis: "history", withholding_code: "WC158" }], reasons: ["split", "guess"] }), TODAY).codes).toEqual([
+      { account: "6100 Repairs and Maintenance", tax: "IVAT12-S", withholding: null, guess: true },
+      { account: "6050 Supplies", tax: "IVAT12-OG", withholding: "WC158", guess: false },
+    ]);
   });
 
   it("does what the rule does: a pass only when no check of the reading or the database fails", () => {
@@ -146,6 +154,7 @@ describe("aiRating", () => {
       clarity: 80,
       pass: false,
       reasons: ["A possible duplicate", "A figure was not read clearly", "Staff have booked only 1 of the 3 needed from this supplier or customer", "The Document Clerk suggested no account title"],
+      codes: [],
     });
   });
 
@@ -167,5 +176,15 @@ describe("readingClarity", () => {
     expect(readingClarity({}, sure)).toBe(null);
     expect(readingClarity(fields as never, { date: 0.98 })).toBe(null);
     expect(readingClarity(fields as never, null)).toBe(null);
+  });
+});
+
+describe("correctionWords", () => {
+  it("says what the clerk suggested and what staff booked, lines alike once", () => {
+    const parts = { account_code: "6050", account: "Supplies", tax_code: "IVAT12-OG" };
+    expect(correctionWords({ suggested: [parts, parts], chosen: [parts, { account_code: "6100", account: "Repairs and Maintenance", tax_code: "IVAT12-S" }] })).toEqual({
+      suggested: "6050 Supplies, IVAT12-OG",
+      chosen: "6050 Supplies, IVAT12-OG and 6100 Repairs and Maintenance, IVAT12-S",
+    });
   });
 });
