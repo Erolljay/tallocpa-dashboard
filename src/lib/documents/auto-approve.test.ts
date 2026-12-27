@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AUTO_APPROVAL_REASONS, checkReading, modeLine, recordLine, type AutoApprovalFacts, type AutoApprovalSummary } from "./auto-approve";
+import { AUTO_APPROVAL_REASONS, checkReading, modeLine, recordLine, suggestedDocument, type AutoApprovalFacts, type AutoApprovalSummary } from "./auto-approve";
 
 const TODAY = "2026-02-05";
 const fields = { date: "2026-01-15", number: "0042", party_name: "ILOILO OFFICE SUPPLY", party_tin: "123-456-789-00000", vatable: "1000.00", vat: "120.00", total: "1120.00", payment_terms: "charge" };
@@ -101,5 +101,31 @@ describe("the words", () => {
     const given = new Set([...sql.matchAll(/why := why \|\| '([a-z_]+)'::text/g)].map((m) => m[1]));
     expect(given.size).toBeGreaterThan(15);
     for (const k of [...given, "tax_code", "could_not_book", "unread"]) expect(AUTO_APPROVAL_REASONS[k], k).toBeTruthy();
+  });
+});
+
+describe("suggestedDocument", () => {
+  const id = "0f0e0d0c-1111-4222-8333-444455556666";
+  const call = (name = "suggest_document_review", args: unknown = { document_id: id }) => ({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } });
+  const ok = { status: 200, json: { jsonrpc: "2.0", id: 1, result: { content: [] } } };
+
+  it("is the document of a suggestion the Document Clerk saved", () => {
+    expect(suggestedDocument("document_clerk", call(), ok)).toBe(id);
+  });
+
+  it("is nothing when the call was refused or failed", () => {
+    for (const status of [202, 400, 401, 403, 500]) expect(suggestedDocument("document_clerk", call(), { ...ok, status })).toBe(null);
+    expect(suggestedDocument("document_clerk", call(), { status: 200, json: { result: { isError: true, content: [] } } })).toBe(null);
+    expect(suggestedDocument("document_clerk", call(), { status: 200, json: { error: { code: -32602, message: "Unknown tool" } } })).toBe(null);
+    expect(suggestedDocument("document_clerk", call(), { status: 200 })).toBe(null);
+  });
+
+  it("is nothing for another AI employee, another tool or a malformed request", () => {
+    expect(suggestedDocument("batch_reviewer", call(), ok)).toBe(null);
+    expect(suggestedDocument("taskman", call(), ok)).toBe(null);
+    expect(suggestedDocument("document_clerk", call("read_document"), ok)).toBe(null);
+    expect(suggestedDocument("document_clerk", { ...call(), method: "tools/list" }, ok)).toBe(null);
+    for (const args of [null, {}, { document_id: 5 }, { document_id: "x' or true" }, { document_id: `${id}0` }]) expect(suggestedDocument("document_clerk", call(undefined, args), ok)).toBe(null);
+    for (const body of [null, "x", [call()], {}]) expect(suggestedDocument("document_clerk", body, ok)).toBe(null);
   });
 });

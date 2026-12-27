@@ -36,6 +36,8 @@ The reading's own confidence is not an accuracy, so it is only one of the checks
 - **Right:** staff approved the same figures, account title, tax code, terms and cash account; or staff checked a booked one and it was right.
 - **Wrong:** staff changed any of those, returned the document, or took a booked one back.
 
+Each document counts once, however often the clerk suggests on it, so an AI employee cannot fill the record by repeating itself.
+
 It is proven when a record this good would come up 5% of the time or less if the rule were wrong 1 time in 20. That takes 59 right with none wrong, 93 with one wrong, or 124 with two (`private.auto_approval_proven`). One in five booked documents is put aside for a person to check, so the record keeps growing after it is on.
 
 Changing a check to let more through starts a new record: raise `private.auto_approval_rule_version()`.

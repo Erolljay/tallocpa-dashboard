@@ -1,4 +1,5 @@
 import { after, NextResponse, type NextRequest } from "next/server";
+import { suggestedDocument } from "@/lib/documents/auto-approve";
 import { runAutoApproval } from "@/lib/documents/auto-approve-run";
 import { handleMcp } from "@/lib/mcp/handler";
 import { mcpConnector } from "@/lib/mcp/pool";
@@ -28,7 +29,7 @@ export async function POST(request: NextRequest, ctx: RouteContext<"/api/mcp/[ai
   }
   try {
     const res = await handleMcp(conn, { aiKey: ai, authorization: request.headers.get("authorization"), body, now: new Date(), origin: publicOrigin(request) });
-    const suggested = ai === "document_clerk" && res.status === 200 ? suggestedDocument(body) : null;
+    const suggested = suggestedDocument(ai, body, res);
     if (suggested) {
       after(() => runAutoApproval(supabaseAdmin(), 5, suggested).catch((e: Error) => console.error("Automatic approval:", e.message)));
     }
@@ -38,14 +39,6 @@ export async function POST(request: NextRequest, ctx: RouteContext<"/api/mcp/[ai
     console.error("MCP:", e instanceof Error ? e.message : e);
     return NextResponse.json({ jsonrpc: "2.0", id: null, error: { code: -32603, message: "Internal error." } }, { status: 500 });
   }
-}
-
-/** The document a suggest_document_review call is about, or null for any other request. */
-function suggestedDocument(body: unknown): string | null {
-  const call = body as { method?: string; params?: { name?: string; arguments?: { document_id?: unknown } } } | null;
-  if (call?.method !== "tools/call" || call.params?.name !== "suggest_document_review") return null;
-  const id = call.params.arguments?.document_id;
-  return typeof id === "string" && /^[0-9a-f-]{36}$/i.test(id) ? id : null;
 }
 
 /** No server-sent event stream: this server answers each POST directly. */

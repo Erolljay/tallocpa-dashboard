@@ -133,3 +133,19 @@ export function recordLine(s: AutoApprovalSummary): string {
   const share = `${right} of ${plural(checked, "document")} right (${Math.floor((right / checked) * 1000) / 10}%)`;
   return proven ? `${share}. That proves more than 95%.` : `${share}. ${plural(needed, "more right answer")} in a row would prove more than 95%.`;
 }
+
+/**
+ * The document the Document Clerk just saved a suggestion on, or null: the one call that
+ * starts the rule (src/app/api/mcp/[ai]/route.ts). Null for any other AI employee, tool or
+ * request, and when the call was refused or failed. It only says which document to look
+ * at: the database decides, on its own checks (public.auto_approval_decide).
+ */
+export function suggestedDocument(aiKey: string, body: unknown, res: { status: number; json?: unknown }): string | null {
+  if (aiKey !== "document_clerk" || res.status !== 200) return null;
+  const answer = res.json as { result?: { isError?: boolean } } | null | undefined;
+  if (!answer?.result || answer.result.isError) return null;
+  const call = body as { method?: unknown; params?: { name?: unknown; arguments?: { document_id?: unknown } } } | null;
+  if (call?.method !== "tools/call" || call.params?.name !== "suggest_document_review") return null;
+  const id = call.params.arguments?.document_id;
+  return typeof id === "string" && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id) ? id : null;
+}

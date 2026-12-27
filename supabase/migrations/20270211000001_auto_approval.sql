@@ -350,11 +350,14 @@ $$;
  *   waiting  no person has decided or checked it yet (booked ones not checked count here,
  *            so the record never counts the rule's own work as proof);
  *   dropped  the client withdrew it, or it was split: says nothing about the rule.
+ * One answer per document, however often the AI employee suggested on it: otherwise it
+ * could fill the record by repeating itself. Any wrong answer on it counts as wrong.
  */
 create or replace function private.auto_approval_results(p_brand uuid)
 returns table (id uuid, client_id uuid, document_id uuid, created_at timestamptz, booked_at timestamptz, sampled boolean, outcome text, differences text[])
 language sql stable security definer set search_path = '' as $$
-  select a.id, a.client_id, a.document_id, a.created_at, a.booked_at, a.sampled,
+  select distinct on (r.document_id) r.* from (
+    select a.id, a.client_id, a.document_id, a.created_at, a.booked_at, a.sampled,
     case
       when a.taken_back_at is not null then 'wrong'
       -- Booked, then taken back or moved on the usual screens.
@@ -363,14 +366,16 @@ language sql stable security definer set search_path = '' as $$
       when d.status in ('withdrawn', 'split') then 'dropped'
       when d.status = 'returned' then 'wrong'
       when d.status = 'posted' and x.approved_by is not null then case when cardinality(z.diff) = 0 then 'right' else 'wrong' end
-      else 'waiting' end,
-    z.diff
+      else 'waiting' end as outcome,
+    z.diff as differences
   from public.auto_approvals a
   join public.clients c on c.id = a.client_id and c.brand_id = p_brand
   join public.documents d on d.id = a.document_id
   left join public.extractions x on x.document_id = d.id
   left join lateral (select case when d.status = 'posted' and x.approved_by is not null then private.auto_approval_differences(a.plan, d.id) else '{}'::text[] end as diff) z on true
   where a.verdict = 'pass' and a.rule_version = private.auto_approval_rule_version()
+  ) r
+  order by r.document_id, (r.outcome = 'wrong') desc, r.booked_at desc nulls last, r.created_at desc
 $$;
 
 /** The record on the last 300 answers a person decided: {checked, right, wrong, proven, needed}. needed: more right answers in a row to prove it. */

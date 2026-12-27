@@ -233,6 +233,87 @@ describe.skipIf(!url)("automatic approval of routine documents", () => {
     expect((await decide(d)).reasons).toEqual(expect.arrayContaining(["month_locked"]));
   });
 
+  it("an AI employee cannot fill the record: a document suggested again and again counts once", async () => {
+    const before = (await summary()).record;
+    const f = receipt();
+    const d = await upload(f);
+    for (let i = 0; i < 5; i++) {
+      await suggest(d);
+      expect(await decide(d)).toMatchObject({ verdict: "pass", booked: false });
+    }
+    await approve(d, f);
+    expect((await summary()).record).toMatchObject({ checked: before.checked + 1, right: before.right + 1, wrong: 0 });
+  });
+
+  it("an AI employee cannot approve, post, undo, switch the rule on or widen its own rights", async () => {
+    const f = receipt();
+    const d = await upload(f);
+    await suggest(d);
+    const state = async () => ({
+      doc: await docOf(d),
+      draft: (await db.query(`select status, decided_auto from public.ai_drafts where subject_id = $1`, [d])).rows,
+      mode: (await db.query(`select mode, changed_by from public.auto_approval_settings`)).rows,
+      passes: (await db.query(`select count(*)::int as n from public.auto_approvals`)).rows,
+      entries: (await db.query(`select count(*)::int as n from public.journal_entries`)).rows,
+      me: (await db.query(`select books_level, client_data, enabled, daily_limit from public.ai_employees where user_id = $1`, [CLERK])).rows,
+      grants: (await db.query(`select tool from public.ai_tool_grants where ai_user_id = $1 order by tool`, [CLERK])).rows,
+      clients: (await db.query(`select count(*)::int as n from public.ai_assignments where ai_user_id = $1`, [CLERK])).rows,
+    });
+    const before = await state();
+    const tries: [string, unknown[]][] = [
+      // Approve, post, undo.
+      [`select public.approve_document($1, $2, true)`, [d, JSON.stringify(f)]],
+      [`select public.approve_and_post_document($1, $2, true, $3, $4, null)`, [d, JSON.stringify(f), acct.office_supplies, acct.cash]],
+      [`select public.decide_ai_draft(id, true) from public.ai_drafts where subject_id = $1`, [d]],
+      [`select public.unapprove_document($1, 'x')`, [d]],
+      [`select public.confirm_auto_approval($1)`, [d]],
+      [`select public.take_back_auto_approval($1, 'x')`, [d]],
+      // Run the rule, or any part of it.
+      [`select public.auto_approval_facts($1)`, [d]],
+      [`select * from public.auto_approval_queue(20)`, []],
+      [`select public.auto_approval_decide($1, '{}', '{}')`, [d]],
+      [`select private.auto_approval_book($1, '{}')`, [d]],
+      [`select private.auto_approval_check($1)`, [d]],
+      // Switch it on.
+      [`select public.set_auto_approval_mode('live')`, []],
+      // Write to the switch, the record, its suggestion, the document or its own rights.
+      [`insert into public.auto_approval_settings (brand_id, mode) select brand_id, 'live' from public.ai_employees where user_id = $1`, [CLERK]],
+      [`update public.auto_approval_settings set mode = 'live'`, []],
+      [`insert into public.auto_approvals (client_id, document_id, draft_id, rule_version, verdict) select client_id, subject_id, id, 1, 'pass' from public.ai_drafts where subject_id = $1`, [d]],
+      [`update public.auto_approvals set checked_by = $1, checked_at = now()`, [CLERK]],
+      [`delete from public.auto_approvals`, []],
+      [`update public.ai_drafts set status = 'accepted', decided_auto = true where subject_id = $1`, [d]],
+      [`update public.documents set status = 'posted' where id = $1`, [d]],
+      [`update public.extractions set approved_fields = fields where document_id = $1`, [d]],
+      [`update public.ai_employees set books_level = 'full', daily_limit = 9999 where user_id = $1`, [CLERK]],
+      [`insert into public.ai_tool_grants (ai_user_id, tool) values ($1, 'ai_task_create')`, [CLERK]],
+    ];
+    for (const [sql, params] of tries) {
+      // Refused, or it touches nothing: row level security hides what it may not change.
+      const r = await as(CLERK, sql, params).catch(() => null);
+      expect(r?.rowCount ?? 0, sql).toBe(0);
+    }
+    expect(await state()).toEqual(before);
+    await db.query(`delete from public.ai_drafts where subject_id = $1`, [d]);
+    await db.query(`delete from public.documents where id = $1`, [d]);
+  });
+
+  it("takes only the Document Clerk's suggestion: another AI employee's, or a switched-off clerk's, starts nothing", async () => {
+    const d = await upload(receipt());
+    const queued = async () => (await service(`select * from public.auto_approval_queue(500) as id`)).rows.map((r) => r.id).includes(d);
+    await suggest(d);
+    expect(await queued()).toBe(true);
+    await db.query(`update public.ai_employees set key = 'batch_reviewer' where user_id = $1`, [CLERK]);
+    expect(await queued()).toBe(false);
+    expect(await decide(d)).toEqual({ skipped: "no suggestion" });
+    await db.query(`update public.ai_employees set key = 'document_clerk', enabled = false where user_id = $1`, [CLERK]);
+    expect(await queued()).toBe(false);
+    expect(await decide(d)).toEqual({ skipped: "no suggestion" });
+    await db.query(`update public.ai_employees set enabled = true where user_id = $1`, [CLERK]);
+    await db.query(`delete from public.ai_drafts where subject_id = $1`, [d]);
+    await db.query(`delete from public.documents where id = $1`, [d]);
+  });
+
   it("live books nothing until the record proves more than 95%: 59 right in a row", async () => {
     await mode("live");
     for (let i = (await summary()).record.checked; i < 59; i++) {
