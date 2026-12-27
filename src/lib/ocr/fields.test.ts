@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizeFields, OCR_FIELDS, OCR_READ_FIELDS, parseWithholdingLines } from "./fields";
+import { normalizeFields, OCR_FIELDS, OCR_READ_FIELDS, ocrOutputSchema, parseItems, parseWithholdingLines } from "./fields";
 
 describe("withholding_lines (several ATCs on one invoice)", () => {
   it("is a field OCR never reads", () => {
@@ -26,5 +26,20 @@ describe("withholding_lines (several ATCs on one invoice)", () => {
   it("keeps one row with an amount", () => {
     expect(parseWithholdingLines([{ atc: "WC158", amount: "20" }])).toEqual([{ atc: "WC158", amount: "20.00" }]);
     expect(normalizeFields({ withholding_lines: '[{"atc":"WC158","amount":"20"}]' })).toMatchObject({ withholding: "20.00", atc: "WC158" });
+  });
+});
+
+describe("items bought (for the Document Clerk's codes)", () => {
+  const rows = [{ what: "Brake pads", amount: "1500.00", type: "goods" }, { what: "Labor", amount: "800.00", type: "service" }, { what: "Misc", amount: null, type: null }];
+  it("reads one item a line and keeps them as a list, stored or fresh", () => {
+    const f = normalizeFields({ items: "Brake pads | 1,500.00 | goods\nLabor | P800 | Service\nMisc |  |\n | 5 | goods" });
+    expect(parseItems(f.items)).toEqual(rows);
+    expect(normalizeFields(f).items).toBe(f.items);
+    expect(normalizeFields({ items: "null items" }).items).toBe('[{"what":"null items","amount":null,"type":null}]');
+    expect(normalizeFields({ items: "" }).items ?? null).toBeNull();
+  });
+  it("an unclear item never holds up a document whose figures are clear", () => {
+    const base = { document_type: "purchase_receipt", document_type_confidence: 0.99, fields: { items: "Labor | 800 | service", seller_non_vat: "yes", total: "800" }, confidence: { items: 0.4, seller_non_vat: 0.5, total: 0.99 } };
+    expect(ocrOutputSchema.parse(base).confidence).toEqual({ total: 0.99 });
   });
 });

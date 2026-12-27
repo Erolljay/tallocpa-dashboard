@@ -37,7 +37,10 @@ import { CwtMatch } from "./cwt-match";
 import { ZoomPreview } from "./zoom-preview";
 import { ZReadingDocument } from "./z-reading";
 import { AttachBatchImage } from "@/components/attach-batch-image";
+import { clerkLines, withClerkCategories, type ClerkLine } from "@/lib/documents/clerk-prefill";
 import { AiDraftsPanel } from "@/components/ai/ai-drafts-panel";
+import { ClerkCorrection } from "@/components/auto-approval/clerk-correction";
+import { AutoApprovalNotice } from "@/components/auto-approval/document-notice";
 import { AddBundleInvoice, BundlePage, ReadBundleAgain, RemoveBundleInvoice } from "./bundle-tools";
 import { DocumentTypeChanger } from "@/components/upload-link/document-type-changer";
 import { LINK_DOC_TYPES, type LinkDocType } from "@/lib/upload-links/shared";
@@ -92,7 +95,10 @@ async function Review({ params }: { params: PageProps<"/app/documents/[id]">["pa
   const fileHref = doc.bundle_page ? `/files/${doc.id}#page=${doc.bundle_page}` : `/files/${doc.id}`;
   // An approved document stays editable until a return prepared from its kind of document is filed for its month.
   const lock = posted ? lockingFiling(doc.client_id, doc.document_month, (filed ?? []) as LockFiling[], lockKind(doc.doc_type, ext?.approved_fields ?? ext?.fields)) : null;
-  const fields = (ext?.approved_fields ?? ext?.fields ?? {}) as OcrFields;
+  const read = (ext?.approved_fields ?? ext?.fields ?? {}) as OcrFields;
+  // Until a person approves it, the Document Clerk's own lines fill in the VAT categories (parts and service apart); staff check them.
+  const clerk = !ext?.approved_at && ["received", "under_review"].includes(doc.status) ? await clerkLines(supabase, doc.id) : null;
+  const fields = clerk ? withClerkCategories(read, clerk, doc.doc_type) : read;
   const confidence = (ext?.approved_fields ? {} : ext?.confidence ?? {}) as OcrConfidence;
 
   // Duplicate: another approved document of this client with the same supplier TIN and number.
@@ -119,7 +125,7 @@ async function Review({ params }: { params: PageProps<"/app/documents/[id]">["pa
   const client = doc.clients as unknown as { name: string } | null;
   const invoiceDoc = doc.doc_type === "sales_invoice" || doc.doc_type === "purchase_receipt";
   const [booking, inBooks, vatWindows] = await Promise.all([
-    loadBooking(supabase, doc, entry?.id ?? null, fields),
+    loadBooking(supabase, doc, entry?.id ?? null, fields, clerk),
     posted && BOOKED_TYPES.includes(doc.doc_type)
       ? supabase.rpc("document_books_status", { p_documents: [doc.id] }).then(({ data }) => ((data ?? []) as BooksStatusRow[])[0] ?? null)
       : Promise.resolve(null),
@@ -232,6 +238,8 @@ async function Review({ params }: { params: PageProps<"/app/documents/[id]">["pa
               {canAct && <AddBundleInvoice documentId={doc.id} maxPage={maxPage} defaultPage={doc.bundle_page} />}
             </div>
           )}
+          <AutoApprovalNotice supabase={supabase} documentId={doc.id} status={doc.status} canAct={canAct} locked={Boolean(lock)} />
+          {posted && <ClerkCorrection supabase={supabase} documentId={doc.id} canAct={canAct} />}
           {doc.client_reply && <Notice tone="waiting">Client replied: “{doc.client_reply}”</Notice>}
           {!ext && <Notice>OCR has not read this document yet{process.env.GEMINI_API_KEY ? "." : " (no GEMINI_API_KEY is set). You can type the figures yourself."}</Notice>}
           {queued && !ext && (
@@ -524,6 +532,7 @@ async function loadBooking(
   doc: { id: string; client_id: string; doc_type: string; ledger_account_id: string | null; status: string },
   partyId: string | null,
   fields: OcrFields,
+  clerk: ClerkLine[] | null = null,
 ): Promise<Booking | null> {
   if (!BOOKED_TYPES.includes(doc.doc_type)) return null;
   const { data: books } = await supabase.from("client_books").select("client_id").eq("client_id", doc.client_id).maybeSingle();
@@ -545,7 +554,10 @@ async function loadBooking(
         attachAccounts((ruleRows ?? []).map((r) => ruleFromRow(r)), (accounts ?? []).filter((a) => a.active) as { id: string; code: string; name: string }[]),
       );
   const ruleAccount = rule && (accounts ?? []).some((a) => a.id === rule.account.id && a.active) ? rule : null;
-  const accountId = ruleAccount?.account.id ?? (def as string | null) ?? null;
+  // The clerk's account fills in where there is only the default for this kind of document: a rule, the document's own choice, the client's history or a preset come first.
+  const known = Boolean(doc.ledger_account_id || ruleAccount || (history.data ?? []).length || (preset.data as { preset_account_key: string | null } | null)?.preset_account_key);
+  const clerkAccount = !known && clerk?.length && (accounts ?? []).some((a) => a.id === clerk[0].account_id && a.active) ? clerk[0] : null;
+  const accountId = ruleAccount?.account.id ?? clerkAccount?.account_id ?? (def as string | null) ?? null;
   // The Books (rework): suggested tax codes while waiting; the invoice once posted.
   const invoiceKind = doc.doc_type === "sales_invoice" ? "sales" : doc.doc_type === "purchase_receipt" ? "purchase" : null;
   const [codes, taxCodes, { data: posted }] = await Promise.all([
@@ -564,10 +576,17 @@ async function loadBooking(
       ])
     : [{ data: null }, { data: null }];
   const codeById = new Map(taxCodes.map((t) => [t.id, t]));
-  const rows = (postedLines ?? [])
+  const clerkRows = !posted && clerk && clerk.length > 1 && clerk.every((l) => l.amount && (accounts ?? []).some((a) => a.id === l.account_id && a.active))
+    ? clerk.map((l) => ({ account_id: l.account_id, amount: l.amount as string, tax_code_id: l.tax_code_id }))
+    : null;
+  const rows = (postedLines ?? clerkRows ?? [])
     .map((l) => ({ accountId: l.account_id as string, portion: portionOfCode(l.tax_code_id ? codeById.get(l.tax_code_id) : null), amount: String(l.amount) }))
     .filter((r): r is { accountId: string; portion: AllocationPortion; amount: string } => r.portion != null);
-  const source = doc.ledger_account_id
+  const source = clerkRows
+    ? "The Document Clerk split it by line: check each one."
+    : clerkAccount
+    ? `Suggested by the Document Clerk${clerkAccount.account_basis === "guess" ? ", as a guess: check it." : "."}`
+    : doc.ledger_account_id
     ? "Chosen for this document."
     : ruleAccount
       ? `${ruleAccount.label}.`

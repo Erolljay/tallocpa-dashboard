@@ -26,6 +26,8 @@ Return every field you can read; use null for a field that is not on the documen
 - vat_withheld: on a sales invoice or OR, VAT withheld by a government customer (often "Less: withholding VAT" or 5% final VAT); null if none.
 - other_deduction: any other amount deducted from what was received or paid, such as bank or card charges; null if none.
 - payment_terms: on an invoice or receipt, "cash" if it is a cash sale / paid in cash (the "Cash" box is ticked or it is an official receipt for payment), "charge" if it is a charge / credit sale on account (the "Charge" box is ticked, or it shows terms such as "30 days"); null if the document does not say.
+- items: on an invoice or receipt, what was bought or sold, one item per line of text as "description | amount | goods" or "description | amount | service", with the amount as printed on that line. Labor, repair, rent, hauling and professional work are "service"; parts, materials and merchandise are "goods". At most 30 lines; null if no item can be read.
+- seller_non_vat: on a purchase receipt, "yes" only if it prints that the seller is not VAT-registered ("NON-VAT Reg. TIN", or "not valid for claim of input tax"); null if it prints "VAT Reg. TIN" or does not say.
 For each field also give your confidence from 0 to 1 that you read it exactly right.`;
 
 const nullableString = { type: "STRING", nullable: true };

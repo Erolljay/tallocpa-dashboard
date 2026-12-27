@@ -4,6 +4,7 @@ import { RiTelegram2Line } from "@remixicon/react";
 import Link from "next/link";
 import { useActionState, useState } from "react";
 import { Badge, Button, Card } from "@/components/ui";
+import type { AiRating } from "@/lib/documents/auto-approve";
 import type { DocumentCodes, PendingTaxCodes } from "@/lib/books/actions";
 import type { TaxCode } from "@/lib/books/tax-codes";
 import { ACCOUNT_SOURCES, needsConfirming, type AccountSource } from "@/lib/documents/bulk";
@@ -45,6 +46,8 @@ export interface PendingRow {
   /** Cash (invoice + receipt/payment) or charge (invoice only), from the figures. */
   terms: "cash" | "charge";
   cashAccountId: string | null;
+  /** What the automatic approval rule would do with it (display only). Null: not available. */
+  rating: AiRating | null;
 }
 
 type Codes = { lines: Record<string, string | null>; wh: string | null; vw: string | null };
@@ -125,6 +128,7 @@ export function PendingReview({ clientId, rows, accounts, cashAccounts = [], tax
   };
   const allOn = selectable.length > 0 && selectable.every((r) => selected.has(r.id));
   const showTitles = rows.some((r) => r.booked);
+  const showRatings = rows.some((r) => r.rating);
 
   return (
     <Card
@@ -151,9 +155,14 @@ export function PendingReview({ clientId, rows, accounts, cashAccounts = [], tax
               Account title, tax codes and how each goes to the Books are suggested here; change them on the document. A title from the client&apos;s own history can be approved as is; for a firm suggestion, a default or codes read by OCR, tap Confirm or open the document.
             </p>
           )}
+          {showRatings && (
+            <p className="mb-3 text-caption-1-regular text-text-tertiary">
+              AI rating: go by &ldquo;Would pass&rdquo; or &ldquo;Needs staff&rdquo;. The % is only how clearly the AI read the figures, not how sure it is that the entry is right. A code marked as a guess is one staff have not booked for that supplier before: it always waits for you.
+            </p>
+          )}
           {canMove && <MoveBar clientId={clientId} selected={toMove} fyeMonth={fyeMonth} />}
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[56rem] text-body-regular">
+            <table className={cx("w-full text-body-regular", showRatings ? "min-w-[70rem]" : "min-w-[56rem]")}>
               <thead className="text-start text-body-medium text-text-tertiary">
                 <tr>
                   <th scope="col" className="w-8 pb-2 text-start">
@@ -171,6 +180,7 @@ export function PendingReview({ clientId, rows, accounts, cashAccounts = [], tax
                   <th scope="col" className="pb-2 text-start">Month</th>
                   <th scope="col" className="pb-2 text-end">Total</th>
                   {showTitles && <th scope="col" className="pb-2 ps-4 text-start">Account title</th>}
+                  {showRatings && <th scope="col" className="pb-2 text-start">AI rating</th>}
                   <th scope="col" className="pb-2 text-start">OCR</th>
                 </tr>
               </thead>
@@ -246,6 +256,7 @@ export function PendingReview({ clientId, rows, accounts, cashAccounts = [], tax
                           )}
                         </td>
                       )}
+                      {showRatings && <td className="py-2 pe-4">{r.rating ? <Rating rating={r.rating} /> : <span className="text-text-tertiary">—</span>}</td>}
                       <td className="py-2">
                         <Badge tone={r.ocr.tone}>{r.ocr.label}</Badge>
                         {!r.ready && r.reason && r.ocr.label !== r.reason && <p className="mt-1 max-w-48 text-caption-1-regular text-text-tertiary">{r.reason}. Open it to review.</p>}
@@ -259,5 +270,37 @@ export function PendingReview({ clientId, rows, accounts, cashAccounts = [], tax
         </>
       )}
     </Card>
+  );
+}
+
+/** What the rule would do with the document, how clearly it was read, and why. */
+function Rating({ rating: { pass, clarity, reasons, codes } }: { rating: AiRating }) {
+  const [first, ...more] = reasons;
+  return (
+    <div className="w-56">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <Badge tone={pass ? "done" : "waiting"}>{pass ? "Would pass" : "Needs staff"}</Badge>
+        <span className="text-caption-1-regular tabular-nums text-text-secondary">{clarity == null ? "Not rated" : `Read ${clarity}% clear`}</span>
+      </div>
+      {codes.length > 0 && (
+        <ul className="mt-1 space-y-0.5 text-caption-1-regular text-text-primary">
+          {codes.map((c, i) => (
+            <li key={i}>
+              {c.account} · {c.tax}{c.withholding ? ` · ${c.withholding}` : ""}
+              {c.guess && <span className="text-status-yellow-text"> (guess)</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="mt-1 text-caption-1-regular text-text-tertiary">{first}</p>
+      {more.length > 0 && (
+        <details className="mt-0.5 text-caption-1-regular text-text-tertiary">
+          <summary className="cursor-pointer text-button-ghost-foreground">{more.length} more</summary>
+          <ul className="mt-1 list-disc space-y-0.5 ps-4">
+            {more.map((m) => <li key={m}>{m}</li>)}
+          </ul>
+        </details>
+      )}
+    </div>
   );
 }
