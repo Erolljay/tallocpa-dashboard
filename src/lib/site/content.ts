@@ -7,6 +7,8 @@
  * before each filing season; they change by revenue regulation.
  */
 
+import { SEARCHED_FAQ_GROUPS } from "./faq-searched";
+
 export interface Service {
   slug: string;
   name: string;
@@ -248,10 +250,13 @@ export const serviceBySlug = (slug: string) => SERVICES.find((s) => s.slug === s
 export interface Faq {
   q: string;
   a: string[];
+  /** A page on this site with more on the answer, linked under it. */
+  link?: { href: string; label: string };
 }
 
 /** OWNER REVIEW: answers are general information, not advice for a particular taxpayer. */
 export const FAQ_GROUPS: { title: string; items: Faq[] }[] = [
+  ...SEARCHED_FAQ_GROUPS,
   {
     title: "BIR deadlines",
     items: [
@@ -267,9 +272,18 @@ export const FAQ_GROUPS: { title: string; items: Faq[] }[] = [
         a: ["The quarterly VAT return (2550Q) and the quarterly percentage tax return (2551Q) are due on the 25th day after the close of each taxable quarter."],
       },
       {
-        q: "When is the annual income tax return due?",
+        q: "When can I file my income tax return in 2027?",
         a: [
-          "For calendar-year taxpayers, the annual income tax return (1701 or 1702) is due on April 15 of the following year. Corporations on a fiscal year file on the 15th day of the fourth month after their year ends.",
+          "The return you file in 2027 covers your 2026 income and is due on or before April 15, 2027. The Tax Code sets only the last day, so you can file as soon as your 2026 records and withholding certificates are complete.",
+          "The return for your 2027 income comes a year later. It is due on April 15, 2028, which is a Saturday, so it moves to the next working day, Monday, April 17, 2028.",
+          "Corporations on a fiscal year file on or before the 15th day of the fourth month after their year ends. Check your BIR Certificate of Registration (Form 2303) too, because it lists the taxes you are registered for and when each return is due.",
+          "The rules are in Sections 51(C)(1) and 77(B) of the Tax Code, and RMC No. 65-2016 for due dates that fall on a weekend or holiday.",
+        ],
+        link: { href: "/resources/bir-tax-calendar-2027", label: "See every 2027 BIR deadline" },
+      },
+      {
+        q: "When are quarterly income tax returns due?",
+        a: [
           "Quarterly returns for individuals (1701Q) are due on May 15, August 15 and November 15. Quarterly returns for corporations (1702Q) are due 60 days after the close of each of the first three quarters.",
         ],
       },

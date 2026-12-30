@@ -55,7 +55,7 @@ export const SITE_PAGES: { path: string; keyword: string; updated: string; prior
   { path: "/resources/withholding-tax-table", keyword: "BIR withholding tax table", updated: "2026-12-22", priority: 0.8 },
   { path: "/client-portal", keyword: "accounting client portal Philippines", updated: "2026-12-19", priority: 0.9 },
   { path: "/about", keyword: "Iloilo CPA", updated: "2026-12-19", priority: 0.6 },
-  { path: "/faq", keyword: "BIR deadlines and onboarding questions", updated: "2026-12-19", priority: 0.7 },
+  { path: "/faq", keyword: "bookkeeping and BIR tax questions", updated: "2026-12-30", priority: 0.7 },
   { path: "/insights", keyword: "BIR tax updates Philippines", updated: "2026-12-20", priority: 0.7 },
   { path: "/contact", keyword: "Accountant in Iloilo City", updated: "2026-11-26", priority: 0.7 },
   { path: "/privacy", keyword: "privacy notice", updated: "2026-12-19", priority: 0.2 },
