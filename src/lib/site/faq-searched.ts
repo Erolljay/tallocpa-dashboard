@@ -78,7 +78,7 @@ export const SEARCHED_FAQ_GROUPS: { title: string; items: Faq[] }[] = [
       {
         q: "How do I change from non-VAT to VAT?",
         a: [
-          "Update your BIR registration by filing Form 1905 with your RDO. You must register for VAT once your gross sales go over PHP 3 million in any 12 months, or when you have good reason to expect that they will in the next 12 months (Section 236 of the Tax Code).",
+          "Update your BIR registration by filing Form 1905 with your RDO. You must register for VAT once your gross sales go over PHP 3 million in the past 12 months, or when you have good reason to expect that they will in the next 12 months (Section 236 of the Tax Code).",
           "Update within the month after the month you go over. VAT applies from the first day of that month (RR No. 8-2018), so get your VAT invoices ready. If you do not register, you still owe the VAT, without the input tax on your purchases for that period.",
           "Tallo CPA can process the update for you.",
         ],
@@ -87,9 +87,8 @@ export const SEARCHED_FAQ_GROUPS: { title: string; items: Faq[] }[] = [
       {
         q: "Should I choose the 8% income tax rate or the graduated rates?",
         a: [
-          "It depends on your industry and on whether you earn from services or from selling goods. The 8% rate is computed on gross sales with no deductions, so your costs matter: with few expenses it may come out lower, and with high costs the graduated rates may.",
-          "You can choose 8% if you are self-employed or a professional, not VAT-registered, with gross sales of PHP 3 million or less. It replaces both the graduated income tax and the percentage tax. You choose on your first quarter return and cannot change it for that year (Section 24(A)(2)(b) of the Tax Code and RR No. 8-2018).",
-          "For a consultation, message us and we will compute both for you.",
+          "It depends on your industry and on the services or goods you sell. For a consultation, message us.",
+          "You can choose 8% only if you are self-employed or a professional, not VAT-registered, with gross sales of PHP 3 million or less. You choose on your first quarter return, and you cannot change it for that year (Section 24(A)(2)(b) of the Tax Code and RR No. 8-2018).",
         ],
         link: { href: "/contact", label: "Message us" },
       },
