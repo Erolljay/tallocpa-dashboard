@@ -16,8 +16,9 @@ export const SEARCHED_FAQ_GROUPS: { title: string; items: Faq[] }[] = [
       {
         q: "How much is monthly bookkeeping in the Philippines?",
         a: [
-          "It depends on the volume of your documents and on the taxes you file. At Tallo CPA, bookkeeping starts at PHP 1,500 a month for up to 150 documents, and is PHP 2,500 for 151 to 300. We quote larger volumes separately.",
-          "We count your sales invoices, receipts, purchases and 2307s. Our base fee and the returns you file, such as VAT or percentage tax, are added to the bookkeeping fee, and the quote form works out the total for you.",
+          "It depends on the volume of your documents and on the taxes you file. If you only need tax compliance, our fee starts at PHP 2,000 a month. If you also need bookkeeping, it starts at PHP 3,500 a month for up to 150 documents, and PHP 4,500 for 151 to 300. We quote larger volumes separately.",
+          "Your monthly and quarterly BIR returns are included in both. The annual income tax return is priced separately. The fee is higher if you are VAT-registered, withhold taxes or have employees, and the quote form works out your monthly total.",
+          "For the volume, we count your sales invoices, receipts, purchases and 2307s.",
         ],
         link: { href: "/services/bookkeeping", label: "What our bookkeeping covers" },
       },
@@ -96,7 +97,8 @@ export const SEARCHED_FAQ_GROUPS: { title: string; items: Faq[] }[] = [
         q: "When are audited financial statements required?",
         a: [
           "For the BIR, when your gross sales or revenue for the year is more than PHP 3 million. Your books then have to be audited every year by an independent CPA (Section 232 of the Tax Code). This covers sole proprietors as well as corporations.",
-          "Corporations also have the SEC's PHP 3 million limit, which looks at total assets or total liabilities. If either is more than PHP 3 million, the corporation needs audited financial statements even if its revenue is lower. If both are PHP 3 million or less, it files its financial statements with a notarized Statement of Management's Responsibility instead (SEC Memorandum Circular No. 4, series of 2026).",
+          "Corporations also follow the SEC's own limit, which is on total assets or total liabilities. If either is more than PHP 3 million, the SEC requires audited financial statements. If both are PHP 3 million or less, the corporation submits its financial statements with a Statement of Management's Responsibility signed under oath instead. This applies to fiscal years ending on or after December 31, 2025 (SEC Memorandum Circular No. 4, series of 2026).",
+          "The two limits are separate. A corporation under the SEC limit still needs an audit for the BIR if its sales are more than PHP 3 million. Groups A, B and C under SRC Rule 68, and corporations that the SEC treats as vested with public interest, are audited at any size.",
         ],
         link: { href: "/services/audit", label: "Our audit service" },
       },
