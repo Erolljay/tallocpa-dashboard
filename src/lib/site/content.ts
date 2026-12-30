@@ -323,7 +323,7 @@ export const FAQ_GROUPS: { title: string; items: Faq[] }[] = [
       {
         q: "What services does Tallo CPA offer?",
         a: [
-          "We offer bookkeeping, BIR tax compliance, accounting outsourcing, AI and business automation, financial statement audits and agreed-upon procedures. We also do one-off jobs such as registrations and permits.",
+          "We offer cloud accounting, bookkeeping, BIR tax compliance, accounting outsourcing, business process automation, financial statement audits and agreed-upon procedures. We also do one-off jobs such as registrations and permits.",
           "Our office is in Iloilo City, and we serve businesses across the Philippines.",
         ],
         link: { href: "/services", label: "See all our services" },
