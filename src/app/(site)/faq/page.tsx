@@ -5,8 +5,8 @@ import { FAQ_GROUPS } from "@/lib/site/content";
 import { pageMetadata } from "@/lib/site/metadata";
 
 export const metadata = pageMetadata({
-  title: "BIR Filing Deadlines and Onboarding FAQ | Tallo CPA",
-  description: "Answers on BIR filing deadlines (withholding, VAT, percentage tax, income tax, alphalists) and on how working with a CPA firm begins.",
+  title: "Bookkeeping and BIR Tax FAQ, Philippines | Tallo CPA",
+  description: "Answers on bookkeeping fees, BIR filing deadlines (withholding, VAT, percentage tax, income tax) and how working with a CPA firm begins.",
   path: "/faq",
 });
 
@@ -21,8 +21,8 @@ export default async function FaqPage() {
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqLd).replace(/</g, "\\u003c") }} />
       <PageIntro
-        title="BIR deadlines and onboarding: questions"
-        lede="Answers on BIR filing deadlines and on how working with us begins. General information, not advice for your particular case."
+        title="Bookkeeping and BIR tax questions"
+        lede="Answers on bookkeeping, BIR filing deadlines and how working with us begins. General information, not advice for your particular case."
         crumbs={[
           { name: "Home", path: "/" },
           { name: "FAQ", path: "/faq" },
@@ -37,7 +37,7 @@ export default async function FaqPage() {
                 <h2 id={id} className={H2}>
                   {group.title}
                 </h2>
-                {gi === 0 && (
+                {group.title === "BIR deadlines" && (
                   <p className="text-body-regular text-text-secondary">
                     Every due date on one page: <TextLink href="/bir-filing-calendar">the BIR filing calendar</TextLink>.
                   </p>
@@ -54,6 +54,16 @@ export default async function FaqPage() {
                       {f.a.map((p) => (
                         <p key={p}>{p}</p>
                       ))}
+                      {f.guide && (
+                        <p>
+                          <TextLink href={f.guide.href}>{f.guide.label}</TextLink>
+                        </p>
+                      )}
+                      {f.link && (
+                        <p>
+                          <TextLink href={f.link.href}>{f.link.label}</TextLink>
+                        </p>
+                      )}
                     </div>
                   </details>
                 ))}

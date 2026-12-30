@@ -2,10 +2,13 @@
  * Copy for the public website. OWNER REVIEW: every line here is public advertising
  * by a CPA in public practice and falls under the BOA Code of Ethics. It is kept
  * factual on purpose: no testimonials, client names, rankings, statistics, years of
- * experience or prices (fees are shown only by the instant-quote calculator).
+ * experience or prices (fees are shown only by the instant-quote calculator and in
+ * the bookkeeping price answer in faq-searched.ts, whose wording the Owner approved).
  * Check the BIR references (form numbers, due dates) against current issuances
  * before each filing season; they change by revenue regulation.
  */
+
+import { SEARCHED_FAQ_GROUPS } from "./faq-searched";
 
 export interface Service {
   slug: string;
@@ -306,10 +309,60 @@ export const serviceBySlug = (slug: string) => SERVICES.find((s) => s.slug === s
 export interface Faq {
   q: string;
   a: string[];
+  /** A page on this site with more on the answer, linked under it. */
+  link?: { href: string; label: string };
+  /** The software maker's own instructions, linked above it. */
+  guide?: { href: string; label: string };
 }
 
 /** OWNER REVIEW: answers are general information, not advice for a particular taxpayer. */
 export const FAQ_GROUPS: { title: string; items: Faq[] }[] = [
+  {
+    title: "What we do",
+    items: [
+      {
+        q: "What services does Tallo CPA offer?",
+        a: [
+          "We offer bookkeeping, BIR tax compliance, accounting outsourcing, AI and business automation, financial statement audits and agreed-upon procedures. We also do one-off jobs such as registrations and permits.",
+          "Our office is in Iloilo City, and we serve businesses across the Philippines.",
+        ],
+        link: { href: "/services", label: "See all our services" },
+      },
+      {
+        q: "How do you file my BIR returns?",
+        a: [
+          "We prepare each return from your books, and a reviewer on our team checks it. You approve it in the client portal, the CPA gives the final approval, and then we file it with the BIR. We do not file a return until you approve it.",
+          "We set up your filing calendar from your Certificate of Registration (Form 2303), so you know which returns are due and when.",
+        ],
+        link: { href: "/services/tax-compliance", label: "What our tax compliance covers" },
+      },
+      {
+        q: "Can you keep my books and audit them too?",
+        a: [
+          "No. To stay independent, we do not audit financial statements we prepared or books we keep.",
+          "If we keep your books, another CPA has to audit them, and in accounting outsourcing we coordinate with that auditor at year-end. If you want us to be your auditor, someone else has to keep the books and prepare the financial statements.",
+        ],
+        link: { href: "/services/audit", label: "Our audit service" },
+      },
+      {
+        q: "What does accounting outsourcing include?",
+        a: [
+          "We do the monthly close and management reports, keep your payables and receivables records, prepare your payroll records and government remittance schedules, and maintain your fixed asset register. We also coordinate with your auditor at year-end.",
+          "It is for a business that needs a complete accounting function without hiring for each role. If you only need your books recorded every month, bookkeeping is enough.",
+        ],
+        link: { href: "/services/accounting-outsourcing", label: "What outsourcing covers" },
+      },
+      {
+        q: "Do you act as a court-appointed liquidator or receiver?",
+        a: [
+          "Yes. Our practice lead, Eroll Jay C. Tallo, CPA, serves as a court-appointed liquidator and receiver.",
+          "The court makes the appointment, so this work does not go through our quote form. If you have a question about it, message us.",
+        ],
+        link: { href: "/contact", label: "Message us" },
+      },
+    ],
+  },
+  ...SEARCHED_FAQ_GROUPS,
   {
     title: "BIR deadlines",
     items: [
@@ -325,9 +378,18 @@ export const FAQ_GROUPS: { title: string; items: Faq[] }[] = [
         a: ["The quarterly VAT return (2550Q) and the quarterly percentage tax return (2551Q) are due on the 25th day after the close of each taxable quarter."],
       },
       {
-        q: "When is the annual income tax return due?",
+        q: "When can I file my income tax return in 2027?",
         a: [
-          "For calendar-year taxpayers, the annual income tax return (1701 or 1702) is due on April 15 of the following year. Corporations on a fiscal year file on the 15th day of the fourth month after their year ends.",
+          "The return you file in 2027 covers your 2026 income and is due on or before April 15, 2027. The Tax Code sets only the last day, so you can file as soon as your 2026 records and withholding certificates are complete.",
+          "The return for your 2027 income comes a year later. It is due on April 15, 2028, which is a Saturday, so it moves to the next working day, Monday, April 17, 2028.",
+          "Corporations on a fiscal year file on or before the 15th day of the fourth month after their year ends. Check your BIR Certificate of Registration (Form 2303) too, because it lists the taxes you are registered for and when each return is due.",
+          "The rules are in Sections 51(C)(1) and 77(B) of the Tax Code, and RMC No. 65-2016 for due dates that fall on a weekend or holiday.",
+        ],
+        link: { href: "/resources/bir-tax-calendar-2027", label: "See every 2027 BIR deadline" },
+      },
+      {
+        q: "When are quarterly income tax returns due?",
+        a: [
           "Quarterly returns for individuals (1701Q) are due on May 15, August 15 and November 15. Quarterly returns for corporations (1702Q) are due 60 days after the close of each of the first three quarters.",
         ],
       },
