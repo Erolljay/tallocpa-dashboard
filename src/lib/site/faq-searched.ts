@@ -17,7 +17,7 @@ export const SEARCHED_FAQ_GROUPS: { title: string; items: Faq[] }[] = [
         q: "How much is monthly bookkeeping in the Philippines?",
         a: [
           "It depends on the volume of your documents and on the taxes you file. If you only need tax compliance, our fee starts at PHP 2,000 a month. If you also need bookkeeping, it starts at PHP 3,500 a month for up to 150 documents, and PHP 4,500 for 151 to 300. We quote larger volumes separately.",
-          "Your monthly and quarterly BIR returns are included in both. The annual income tax return is priced separately. The fee is higher if you are VAT-registered, withhold taxes or have employees, and the quote form works out your monthly total.",
+          "Your monthly and quarterly BIR returns are included in both. The fee is higher if you are VAT-registered, withhold taxes or have employees, and the quote form works out your monthly total.",
           "For the volume, we count your sales invoices, receipts, purchases and 2307s.",
         ],
         link: { href: "/services/bookkeeping", label: "What our bookkeeping covers" },
