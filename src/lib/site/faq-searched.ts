@@ -76,6 +76,15 @@ export const SEARCHED_FAQ_GROUPS: { title: string; items: Faq[] }[] = [
         link: { href: "/start?status=new", label: "Ask us to help you register" },
       },
       {
+        q: "How do I close my business in the BIR?",
+        a: [
+          "File BIR Form 1905 with the RDO where you are registered. You can file in person, by email from your BIR-registered address, or online through ORUS or the TRRA Portal (RMC No. 47-2026). Bring your unused invoices with a list of them, and your Certificate of Registration and other BIR permits. If you are VAT-registered, add a list of your ending inventory.",
+          "Then file your final returns up to the closing date and pay any tax due. Micro taxpayers with no open cases get their tax clearance within three working days, without a mandatory audit.",
+          "If you stop operating without filing the closure, you stay liable for the returns and the penalties. Tallo CPA can process the closure for you.",
+        ],
+        link: { href: "/contact", label: "Ask us to process it" },
+      },
+      {
         q: "How much is the SSS contribution for voluntary members and OFWs?",
         a: [
           "It depends on the monthly salary credit you pay on. SSS has a separate table for voluntary members and another for land-based OFWs, and the tables in effect since January 2025 are on its website.",
