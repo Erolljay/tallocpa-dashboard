@@ -142,16 +142,18 @@ export const SEARCHED_FAQ_GROUPS: { title: string; items: Faq[] }[] = [
         a: [
           "Choose a start date and save your Excel lists as CSV files. Import your chart of accounts first, then your customers and suppliers, your products and services, and your invoices and bills. Enter your opening balances as of the start date.",
           "Before you move, decide who will keep the new books updated. Cloud accounting is no use if your staff do not use it.",
-          "This is why we suggest automation. Your team keeps working the usual way, the automation gets the data from your receipts and invoices, and a person checks it before it is recorded. Nobody has to type each entry into software or a spreadsheet.",
+          "This is why we suggest automation. Your team keeps working the usual way, the automation gets the data from your receipts and invoices and prepares the entries, and a person approves them before they are posted. Nobody has to type each entry into software or a spreadsheet.",
         ],
         link: { href: "/services/ai-and-business-automation", label: "AI and business automation" },
       },
       {
         q: "Which accounting work can I automate with AI?",
         a: [
-          "Data entry first, and a lot of other accounting work after that. Keep a person in the loop: AI does the data entry, and an accountant reviews it before it counts.",
-          "AI can also flag a wrong TIN or a duplicate invoice, match payments to the invoices and bills they settle, and draft document requests and payment reminders for a person to approve.",
-          "At Tallo CPA, we can help you design your automation and set it up.",
+          "Data entry first. AI reads your receipts and invoices, suggests the account and prepares the entry, and an accountant reviews it before it goes into your books.",
+          "AI can also check the work. It flags a wrong TIN, a VAT that is not 12%, a total that does not add up, a duplicate or an odd date, and it compares a tax return with earlier months and your 2307s.",
+          "It can match bank records and payment emails to the invoices and bills they settle, and BIR confirmations and notices to the right return.",
+          "And it can draft payment reminders, document requests, review memos, BIR registration forms and the setup checklist for a new client.",
+          "Keep a person in the loop. People still do the reviewing, approving, filing, paying and signing. At Tallo CPA, we can help you design your automation and set it up.",
         ],
         link: { href: "/services/ai-and-business-automation", label: "AI and business automation" },
       },
