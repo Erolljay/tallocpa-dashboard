@@ -149,7 +149,7 @@ export const SERVICES: Service[] = [
     keyword: "cloud accounting Iloilo",
     seoTitle: "Cloud Accounting in Iloilo City | Tallo CPA",
     metaDescription: "Cloud accounting setup by a CPA firm in Iloilo City: your books moved online, opening balances checked and your team trained. Clients nationwide.",
-    h1: "Cloud accounting setup",
+    h1: "Cloud accounting setup in Iloilo",
     opening: "We are a digital-first accounting firm in Iloilo City. We move your books from notebooks, spreadsheets or older software to an online accounting system, for businesses in Iloilo and across the Philippines.",
     related: ["business-process-automation", "bookkeeping", "accounting-outsourcing"],
     group: "advisory",
