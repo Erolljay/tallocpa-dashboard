@@ -149,11 +149,9 @@ export const SEARCHED_FAQ_GROUPS: { title: string; items: Faq[] }[] = [
       {
         q: "Which accounting work can I automate with AI?",
         a: [
-          "Data entry first. AI reads your receipts and invoices, suggests the account and prepares the entry, and an accountant reviews it before it goes into your books.",
-          "AI can also check the work. It flags a wrong TIN, a VAT that is not 12%, a total that does not add up, a duplicate or an odd date, and it compares a tax return with earlier months and your 2307s.",
-          "It can match bank records and payment emails to the invoices and bills they settle, and BIR confirmations and notices to the right return.",
-          "And it can draft payment reminders, document requests, review memos, BIR registration forms and the setup checklist for a new client.",
-          "Keep a person in the loop. People still do the reviewing, approving, filing, paying and signing. At Tallo CPA, we can help you design your automation and set it up.",
+          "Data entry, which means recording and classifying your transactions. AI reads your receipts and invoices, gets the details for each entry and suggests the account it belongs to, so your staff do not type them in one by one.",
+          "Keep a person in the loop. An accountant reviews each entry before it is posted to your books.",
+          "At Tallo CPA, we can help you design your automation and set it up.",
         ],
         link: { href: "/services/ai-and-business-automation", label: "AI and business automation" },
       },
