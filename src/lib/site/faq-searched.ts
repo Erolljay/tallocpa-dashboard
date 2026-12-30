@@ -78,7 +78,7 @@ export const SEARCHED_FAQ_GROUPS: { title: string; items: Faq[] }[] = [
       {
         q: "How do I change from non-VAT to VAT?",
         a: [
-          "Update your BIR registration by filing Form 1905 with your RDO. You must register for VAT once your gross sales go over PHP 3 million in the past 12 months, or when you have good reason to expect that they will in the next 12 months (Section 236 of the Tax Code).",
+          "Update your BIR registration by filing Form 1905 with your RDO. You must register for VAT once your gross sales go over PHP 3 million in the past 12 months, or when you have good reason to expect that they will in the next 12 months (Section 236(F) of the Tax Code).",
           "Update within the month after the month you go over. VAT applies from the first day of that month (RR No. 8-2018), so get your VAT invoices ready. If you do not register, you still owe the VAT, without the input tax on your purchases for that period.",
           "Tallo CPA can process the update for you.",
         ],
@@ -91,6 +91,14 @@ export const SEARCHED_FAQ_GROUPS: { title: string; items: Faq[] }[] = [
           "You can choose 8% only if you are self-employed or a professional, not VAT-registered, with gross sales of PHP 3 million or less. You choose on your first quarter return, and you cannot change it for that year (Section 24(A)(2)(b) of the Tax Code and RR No. 8-2018).",
         ],
         link: { href: "/contact", label: "Message us" },
+      },
+      {
+        q: "When are audited financial statements required?",
+        a: [
+          "For the BIR, when your gross sales or revenue for the year is more than PHP 3 million. Your books then have to be audited every year by an independent CPA (Section 232 of the Tax Code). This covers sole proprietors as well as corporations.",
+          "Corporations also have the SEC's PHP 3 million limit, which looks at total assets or total liabilities. If either is more than PHP 3 million, the corporation needs audited financial statements even if its revenue is lower. If both are PHP 3 million or less, it files its financial statements with a notarized Statement of Management's Responsibility instead (SEC Memorandum Circular No. 4, series of 2026).",
+        ],
+        link: { href: "/services/audit", label: "Our audit service" },
       },
       {
         q: "How do I close my business in the BIR?",
