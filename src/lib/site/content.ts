@@ -20,6 +20,8 @@ export interface Service {
   intro: string;
   /** What the engagement covers. */
   includes: string[];
+  /** How the engagement runs, in order (advisory services). */
+  steps?: { title: string; body: string }[];
   /** Who usually engages it. */
   forWhom: string;
   /** Plain notes that matter (scope limits, independence). */
@@ -40,9 +42,10 @@ export interface Service {
   group: ServiceGroup;
 }
 
-export type ServiceGroup = "accounting" | "assurance";
+export type ServiceGroup = "accounting" | "advisory" | "assurance";
 export const SERVICE_GROUPS: Record<ServiceGroup, string> = {
   accounting: "Accounting and tax",
+  advisory: "Advisory",
   assurance: "Assurance",
 };
 
@@ -54,7 +57,7 @@ export const SERVICES: Service[] = [
     metaDescription: "Bookkeeping services from our Iloilo City office, for businesses in Iloilo and nationwide: books of accounts kept in BIR form, reconciled monthly.",
     h1: "Bookkeeping services",
     opening: "Bookkeeping services for Philippine businesses: your sales, purchases and bank activity recorded every month, in books of accounts kept the way the BIR requires.",
-    related: ["tax-compliance", "ai-and-business-automation", "accounting-outsourcing"],
+    related: ["tax-compliance", "cloud-accounting", "accounting-outsourcing"],
     group: "accounting",
     short: "Monthly books, kept current",
     name: "Bookkeeping",
@@ -117,7 +120,7 @@ export const SERVICES: Service[] = [
     metaDescription: "Accounting outsourcing for Philippine businesses: monthly close, payables, receivables and payroll records, and management reports, run by a CPA firm.",
     h1: "Accounting outsourcing",
     opening: "Accounting outsourcing for Philippine businesses: we run the records, reconciliations, monthly close and reports, so you need not build an accounting team.",
-    related: ["bookkeeping", "tax-compliance", "audit"],
+    related: ["bookkeeping", "tax-compliance", "business-process-automation"],
     group: "accounting",
     short: "Your accounting function, run for you",
     name: "Accounting outsourcing",
@@ -139,6 +142,98 @@ export const SERVICES: Service[] = [
     peopleDo: [
       "Staff check each flag and post the entries. Posted entries cannot be changed.",
       "Staff do the reconciliations, the monthly close and the reports.",
+    ],
+  },
+  {
+    slug: "cloud-accounting",
+    keyword: "cloud accounting Iloilo",
+    seoTitle: "Cloud Accounting in Iloilo City | Tallo CPA",
+    metaDescription: "Cloud accounting setup by a CPA firm in Iloilo City: your books moved online, opening balances checked and your team trained. Clients nationwide.",
+    h1: "Cloud accounting setup",
+    opening: "We are a digital-first accounting firm in Iloilo City. We move your books from notebooks, spreadsheets or older software to an online accounting system, for businesses in Iloilo and across the Philippines.",
+    related: ["business-process-automation", "bookkeeping", "accounting-outsourcing"],
+    group: "advisory",
+    short: "Your books, moved online",
+    name: "Cloud accounting setup",
+    shortName: "Cloud accounting",
+    summary: "Your books moved from notebooks, spreadsheets or older software to an online accounting system, with your team trained to use it.",
+    intro:
+      "We look at how you keep your books today, set up an online accounting system around your business, bring in your opening balances and train the people who will use it.",
+    includes: [
+      "Review of how you keep your books today, on paper, in spreadsheets or in older software",
+      "A chart of accounts set up for your business and the returns you file",
+      "Opening balances brought in and checked against your last closed records",
+      "A way to send receipts, invoices and bank statements online, by photo or by file",
+      "Financial reports you can open online",
+      "Training for the people who will use it",
+    ],
+    steps: [
+      { title: "Review", body: "We go through your current records and how they reach your accountant." },
+      { title: "Set up", body: "We build the chart of accounts and decide with you who gets access." },
+      { title: "Move", body: "We bring in your opening balances and check them against your last closed records." },
+      { title: "Train", body: "Your team learns to send documents and read the reports." },
+    ],
+    forWhom: "Businesses in Iloilo and nationwide that still keep their books on paper or in spreadsheets, or whose records sit on one computer in the office.",
+    notes: [
+      "We scope and quote each setup after we see how you keep your books today.",
+      "This service does not cover registering a computerized accounting system (CAS) with the BIR.",
+      "To stay independent, we do not design or run the systems behind financial statements we audit.",
+    ],
+    aiHelps: [
+      "Drafts the setup checklist, with the chart of accounts and opening balances, for our staff to complete.",
+      "Reads the receipts and invoices you send and flags what looks wrong.",
+      "Suggests the account title for each entry from your own history.",
+    ],
+    peopleDo: [
+      "People review your records and check the opening balances.",
+      "Staff check each flag before an entry is posted.",
+      "People train your team.",
+    ],
+  },
+  {
+    slug: "business-process-automation",
+    keyword: "business process automation Iloilo",
+    seoTitle: "Business Process Automation in Iloilo | Tallo CPA",
+    metaDescription: "Business process automation by a CPA firm in Iloilo City: we map how your work runs, then automate the repeated accounting and office steps.",
+    h1: "Business process automation",
+    opening: "We map how the work around your accounting runs today, then automate the steps your team repeats every month. A person still approves what matters. We work with businesses in Iloilo and across the Philippines.",
+    related: ["cloud-accounting", "accounting-outsourcing", "bookkeeping"],
+    group: "advisory",
+    short: "Your process mapped, the repeated steps automated",
+    name: "Business process automation",
+    summary: "Your process mapped step by step, then the repeated work automated, with a person approving what matters.",
+    intro:
+      "We map how your work runs today, agree with you which repeated steps to automate, and build them with the same kind of tools we run in our own firm. A person stays in charge of every approval.",
+    includes: [
+      "A map of how the work runs today: each step, who does it and where it waits",
+      "A list of the steps worth automating and the steps that should stay with a person",
+      "Document intake: receipts and invoices sent by photo, read by OCR and AI, checked by a person before they are recorded",
+      "Matching of payment emails and bank records to the invoices and bills they settle",
+      "Scheduled reminders for documents, deadlines and collections",
+      "AI assistants that draft routine work for a person to approve",
+      "Training for the people who will use it",
+    ],
+    steps: [
+      { title: "Map", body: "We sit with your team and write down each step as it is done today." },
+      { title: "Choose", body: "You decide with us which repeated steps to automate first." },
+      { title: "Build and test", body: "We build each automation, and people test it before your team relies on it." },
+      { title: "Train", body: "Your team learns to run it and to check its work." },
+    ],
+    forWhom: "Businesses whose teams repeat the same steps every month: collecting receipts, chasing documents, matching payments and sending reminders.",
+    notes: [
+      "We scope and quote each automation after we see how your work runs today.",
+      "This service does not cover registering a computerized accounting system (CAS) with the BIR.",
+      "To stay independent, we do not design or run the systems behind financial statements we audit.",
+    ],
+    aiHelps: [
+      "Reads the receipts and invoices you send and flags what looks wrong.",
+      "Matches payment emails and bank records to the invoices and bills they settle.",
+      "Drafts routine messages, such as document requests and payment reminders, for a person to approve.",
+    ],
+    peopleDo: [
+      "People map your process and decide which steps to automate.",
+      "People test each automation before your team uses it.",
+      "People train your staff, and a person approves anything that goes out in your name.",
     ],
   },
   {
@@ -170,45 +265,6 @@ export const SERVICES: Service[] = [
     peopleDo: [
       "People plan the audit and perform the audit procedures.",
       "The CPA applies professional judgment, forms the opinion and signs the auditor's report.",
-    ],
-  },
-  {
-    slug: "ai-and-business-automation",
-    keyword: "AI business automation Philippines",
-    seoTitle: "AI and Business Automation | Tallo CPA",
-    metaDescription: "AI and business automation for Philippine businesses: document intake, payment matching and reminders, with a person approving the work.",
-    h1: "AI and business automation",
-    opening: "AI and business automation for the routine work around your books: reading receipts and invoices, matching payments and sending reminders, with a person approving what matters.",
-    related: ["bookkeeping", "accounting-outsourcing", "tax-compliance"],
-    group: "accounting",
-    short: "Routine work automated, people in charge",
-    name: "AI and business automation",
-    summary: "AI and automation for the routine work around your books, with a person approving the work.",
-    intro:
-      "We look at the steps your team repeats every month and automate the ones that are routine, with the same kind of tools we run in our own firm. A person stays in charge of every approval.",
-    includes: [
-      "Review of the steps your team repeats each month, and which ones are worth automating",
-      "Document intake: receipts and invoices sent by photo, read by OCR and AI, checked by a person before they are recorded",
-      "Matching of payment emails and bank records to the invoices and bills they settle",
-      "Scheduled reminders for documents, deadlines and collections",
-      "AI assistants that draft routine work for a person to approve",
-      "Training for the people who will use it",
-    ],
-    forWhom: "Businesses whose teams repeat the same steps every month: collecting receipts, chasing documents, matching payments and sending reminders.",
-    notes: [
-      "We scope and quote each automation after we see how your work runs today.",
-      "This service does not cover registering a computerized accounting system (CAS) with the BIR.",
-      "To stay independent, we do not design or run the systems behind financial statements we audit.",
-    ],
-    aiHelps: [
-      "Reads the receipts and invoices you send and flags what looks wrong.",
-      "Matches payment emails and bank records to the invoices and bills they settle.",
-      "Drafts routine messages, such as document requests and payment reminders, for a person to approve.",
-    ],
-    peopleDo: [
-      "People map your process and decide which steps to automate.",
-      "People test each automation before your team uses it.",
-      "People train your staff, and a person approves anything that goes out in your name.",
     ],
   },
   {

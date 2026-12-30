@@ -12,7 +12,7 @@
  *              has no industry question
  *   service  → which service page the visitor came from
  *
- * Every other service (audit, AUP, outsourcing, automation) has no package price, so
+ * Every other service (audit, AUP, outsourcing, advisory) has no package price, so
  * its page links to /start?request=<service>, which asks only for the contact details
  * and a message.
  *

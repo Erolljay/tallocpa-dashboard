@@ -58,8 +58,14 @@ describe("firmGraph", () => {
 });
 
 describe("serviceLd", () => {
-  it("gives the audit service the firm's local area", () => {
-    const audit = SERVICES.find((s) => s.slug === "audit")!;
-    expect(serviceLd(audit).areaServed).toEqual(AREA_SERVED);
+  it("gives the services that target Iloilo the firm's local area", () => {
+    for (const slug of ["audit", "cloud-accounting", "business-process-automation"]) {
+      const service = SERVICES.find((s) => s.slug === slug)!;
+      expect(serviceLd(service).areaServed).toEqual(AREA_SERVED);
+    }
+  });
+  it("offers the other services nationwide", () => {
+    const bookkeeping = SERVICES.find((s) => s.slug === "bookkeeping")!;
+    expect(serviceLd(bookkeeping).areaServed).toEqual({ "@type": "Country", name: "Philippines" });
   });
 });

@@ -7,7 +7,7 @@ import { pageMetadata } from "@/lib/site/metadata";
 /* Primary search phrase: "accounting and tax services Philippines". */
 export const metadata = pageMetadata({
   title: "Accounting and Tax Services, Philippines | Tallo CPA",
-  description: "Accounting and tax services in the Philippines: bookkeeping, BIR tax compliance, accounting outsourcing, audit, AI and business automation, and AUP.",
+  description: "Accounting and tax services in the Philippines: bookkeeping, BIR tax compliance, outsourcing, cloud accounting, business process automation and audit.",
   path: "/services",
 });
 
@@ -17,7 +17,7 @@ export default async function ServicesPage() {
     <>
       <PageIntro
         title="Accounting and tax services"
-        lede="Accounting and tax services for businesses across the Philippines, each scoped and quoted on its own."
+        lede="Accounting, tax, advisory and audit services for businesses across the Philippines, each scoped and quoted on its own."
         crumbs={[
           { name: "Home", path: "/" },
           { name: "Services", path: "/services" },
@@ -25,7 +25,7 @@ export default async function ServicesPage() {
       />
       <Section labelledBy="all-services">
         <h2 id="all-services" className={H2}>
-          Six services, two kinds of work
+          Seven services, three kinds of work
         </h2>
         <div className="mt-12 flex flex-col gap-14">
           {(Object.keys(SERVICE_GROUPS) as ServiceGroup[]).map((g) => (

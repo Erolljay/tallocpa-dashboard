@@ -9,7 +9,7 @@ import { RequestForm } from "./request-form";
 
 const KINDS = [
   { value: "package", label: "Tax compliance or bookkeeping", hint: "See your monthly fee right away" },
-  { value: "request", label: "Another service", hint: "Audit, agreed-upon procedures, outsourcing, AI and business automation, and others" },
+  { value: "request", label: "Another service", hint: "Cloud accounting, business process automation, outsourcing, audit, agreed-upon procedures and others" },
 ] as const;
 type Kind = (typeof KINDS)[number]["value"];
 

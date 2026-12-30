@@ -96,6 +96,9 @@ export function firmGraph(brand: SiteBrand, services: Service[]) {
   };
 }
 
+/** Services whose pages target a search in Iloilo; the others are offered nationwide only. */
+const LOCAL_SERVICES = ["audit", "cloud-accounting", "business-process-automation"];
+
 export function serviceLd(s: Service) {
   return {
     "@context": "https://schema.org",
@@ -106,8 +109,7 @@ export function serviceLd(s: Service) {
     description: s.metaDescription,
     url: siteUrl(`/services/${s.slug}`),
     provider: { "@id": FIRM_ID },
-    /* The audit page targets "auditor in Iloilo City"; the other services are offered nationwide. */
-    areaServed: s.slug === "audit" ? AREA_SERVED : { "@type": "Country", name: "Philippines" },
+    areaServed: LOCAL_SERVICES.includes(s.slug) ? AREA_SERVED : { "@type": "Country", name: "Philippines" },
   };
 }
 
