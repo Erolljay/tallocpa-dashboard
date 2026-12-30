@@ -91,8 +91,8 @@ export default async function AiPage() {
               <ButtonLink href="/faq" variant="secondary" className="h-12 px-5">
                 Questions about AI
               </ButtonLink>
-              <ButtonLink href="/services/ai-and-business-automation" variant="secondary" className="h-12 px-5">
-                AI and business automation for your team
+              <ButtonLink href="/services/business-process-automation" variant="secondary" className="h-12 px-5">
+                Business process automation for your team
               </ButtonLink>
             </div>
           </div>

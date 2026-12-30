@@ -10,8 +10,9 @@ const nextConfig: NextConfig = {
       // The portal has no Payroll section (decision 19): released 2316s moved under Reports.
       { source: "/portal/payroll/2316/:clientId/:year", destination: "/portal/reports/2316/:clientId/:year", permanent: true },
       { source: "/portal/payroll/:path*", destination: "/portal/reports", permanent: true },
-      // The CAS implementation service was replaced by AI and business automation.
-      { source: "/services/cas-implementation", destination: "/services/ai-and-business-automation", permanent: true },
+      // The automation service's earlier addresses: it is now Business process automation, under Advisory.
+      { source: "/services/cas-implementation", destination: "/services/business-process-automation", permanent: true },
+      { source: "/services/ai-and-business-automation", destination: "/services/business-process-automation", permanent: true },
     ];
   },
   // The OAuth consent page (AI employees' connectors) must never be framed by another site.

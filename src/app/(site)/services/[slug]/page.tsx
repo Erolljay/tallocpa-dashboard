@@ -78,6 +78,22 @@ async function Service({ params }: { params: Promise<{ slug: string }> }) {
         </div>
       </Section>
 
+      {service.steps && (
+        <Section labelledBy="steps" tone="wash">
+          <h2 id="steps" className={H2}>
+            How it works
+          </h2>
+          <ol className="mt-12 grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-4 lg:gap-6">
+            {service.steps.map((step) => (
+              <li key={step.title} className="flex flex-col gap-3 border-t-2 border-accent-500 pt-5">
+                <h3 className="text-title-3-semibold text-text-primary">{step.title}</h3>
+                <p className="text-body-regular text-text-secondary">{step.body}</p>
+              </li>
+            ))}
+          </ol>
+        </Section>
+      )}
+
       <Section labelledBy="who">
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
           <h2 id="who" className="text-title-2-semibold text-text-secondary lg:col-span-3">

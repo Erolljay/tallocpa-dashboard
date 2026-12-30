@@ -20,7 +20,6 @@ export const metadata = pageMetadata({
 });
 
 const FLOW_ICONS = [RiUploadCloud2Line, RiStackLine, RiFileList3Line, RiCheckDoubleLine, RiSendPlaneLine];
-const GROUP_SPAN: Record<ServiceGroup, string> = { accounting: "lg:col-span-8", assurance: "lg:col-span-4" };
 
 export default async function HomePage() {
   const brand = await getSiteBrand();
@@ -117,9 +116,9 @@ export default async function HomePage() {
         <SectionHeading id="services" title="Services" />
         <div className="mt-12 grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-8">
           {(Object.keys(SERVICE_GROUPS) as ServiceGroup[]).map((g) => (
-            <div key={g} className={cx("flex flex-col gap-4", GROUP_SPAN[g])}>
+            <div key={g} className="flex flex-col gap-4 lg:col-span-4">
               <h3 className="text-body-2-semibold text-text-secondary">{SERVICE_GROUPS[g]}</h3>
-              <ul className={cx("grid grid-cols-1 gap-x-8 gap-y-6", g === "accounting" && "sm:grid-cols-2")}>
+              <ul className="grid grid-cols-1 gap-x-8 gap-y-6 sm:max-lg:grid-cols-2">
                 {SERVICES.filter((s) => s.group === g).map((s) => (
                   <li key={s.slug} className="border-t border-separator-border pt-4 pb-2">
                     <Link

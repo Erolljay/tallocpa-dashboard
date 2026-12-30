@@ -4,7 +4,7 @@ import { CtaLink } from "./cta-link";
 
 /**
  * The quote button on service pages without a package price (audit, AUP, outsourcing,
- * automation). The service is known from the page, so /start goes straight to the
+ * advisory). The service is known from the page, so /start goes straight to the
  * contact details and a message. While the funnel is closed it goes to the contact page.
  * CtaLink adds the visitor's utm/ref.
  */
