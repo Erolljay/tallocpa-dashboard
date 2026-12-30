@@ -29,9 +29,11 @@ export const SEARCHED_FAQ_GROUPS: { title: string; items: Faq[] }[] = [
       {
         q: "Where can I get a copy of my income tax return?",
         a: [
-          "If you are an employee, ask your employer for your BIR Form 2316. It shows your pay and the tax withheld for the year. If you had only one employer and the right tax was withheld, you do not file a return of your own, and the 2316 your employer files takes its place (Section 51-A of the Tax Code).",
-          "If you have a business or practice a profession, you file the return yourself, so your copy is where you filed it: in eBIRForms, or in eFPS if you file there. Keep the BIR's confirmation with it.",
+          "If you are an employee, ask your employer for your BIR Form 2316, the certificate of your pay and the tax withheld for the year. If you had only one employer, no other income and the right tax was withheld, you do not file a return of your own, and the 2316 your employer files takes its place (Section 51-A of the Tax Code).",
+          "If you have a business or practice a profession, you file the return yourself, so your copy is where you filed it: the copy you saved in eBIRForms with the BIR's confirmation email, or your eFPS account.",
+          "We can also prepare and file your returns for you. Our clients open their filed returns in our client portal.",
         ],
+        link: { href: "/client-portal", label: "See the client portal" },
       },
     ],
   },
