@@ -24,7 +24,7 @@ export const SEARCHED_FAQ_GROUPS: { title: string; items: Faq[] }[] = [
     ],
   },
   {
-    title: "BIR records and registration",
+    title: "BIR, SSS and registration",
     items: [
       {
         q: "Where can I get a copy of my income tax return?",
@@ -34,6 +34,45 @@ export const SEARCHED_FAQ_GROUPS: { title: string; items: Faq[] }[] = [
           "We can also prepare and file your returns for you. Our clients open their filed returns in our client portal.",
         ],
         link: { href: "/client-portal", label: "See the client portal" },
+      },
+      {
+        q: "How do I check if a BIR Letter of Authority is legit?",
+        a: [
+          "Open REVIE, the chatbot on the BIR website, and choose the LOA Verifier. Enter your TIN, your registered name and the LOA case number exactly as they appear on the letter (RMC No. 5-2026).",
+          "If the result is LOA NOT FOUND, do not pay anyone or hand over your books yet. Send a copy to the BIR for manual checking, and call us so we can look at it with you. LOA FOUND means the letter is in the BIR's records. It does not settle every question about the audit.",
+        ],
+        link: { href: "/insights/revie-bir-chatbot", label: "How to use REVIE, step by step" },
+      },
+      {
+        q: "How do I check my BIR open cases online?",
+        a: [
+          "We know of no BIR page where you can see your own open cases online. Go to the Revenue District Office (RDO) where you are registered and ask at the information desk inside.",
+          "Tallo CPA can also help you check.",
+        ],
+        link: { href: "/contact", label: "Ask us to help" },
+      },
+      {
+        q: "What is the BIR penalty for late filing?",
+        a: [
+          "Only the BIR can impose the penalties, so do not pay an amount that someone else computed for you. Go to your RDO, have the penalties computed there, then pay at any authorized agent bank (RMC No. 87-2024).",
+          "If tax is due, the surcharge is 25% of the tax (Section 248 of the Tax Code), plus interest of 12% a year until you pay (Section 249). Micro and small taxpayers, with gross sales below PHP 20 million a year, pay a 10% surcharge and 6% interest under RR No. 6-2024. The surcharge is 50% for willful neglect to file or a fraudulent return.",
+        ],
+      },
+      {
+        q: "What do I need to start a business in the Philippines?",
+        a: [
+          "If you are on your own as a sole proprietor, register your business name with the DTI. A corporation or a partnership registers with the SEC.",
+          "You also need to register with the city or municipal hall where the business is located, for your mayor's permit, and with the BIR on or before the day you start (Section 236 of the Tax Code).",
+          "Tallo CPA can help you with these registrations.",
+        ],
+        link: { href: "/start?status=new", label: "Ask us to help you register" },
+      },
+      {
+        q: "How much is the SSS contribution for voluntary members and OFWs?",
+        a: [
+          "It depends on the monthly salary credit you pay on. SSS has a separate table for voluntary members and another for land-based OFWs, and the tables in effect since January 2025 are on its website.",
+        ],
+        link: { href: "https://www.sss.gov.ph/sss-contribution-table/", label: "SSS contribution table (sss.gov.ph)" },
       },
     ],
   },
