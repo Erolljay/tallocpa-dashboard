@@ -148,7 +148,7 @@ export const SERVICES: Service[] = [
     slug: "cloud-accounting",
     keyword: "cloud accounting Iloilo",
     seoTitle: "Cloud Accounting in Iloilo City | Tallo CPA",
-    metaDescription: "Cloud accounting setup by a CPA firm in Iloilo City: your books moved online, opening balances checked and your team trained. Clients nationwide.",
+    metaDescription: "Cloud accounting setup in Iloilo City on Xero, QuickBooks or Tallo CPA Online Accounting: books moved online, balances checked, your team trained.",
     h1: "Cloud accounting setup in Iloilo",
     opening: "We are a digital-first accounting firm in Iloilo City. We move your books from notebooks, spreadsheets or older software to an online accounting system, for businesses in Iloilo and across the Philippines.",
     related: ["business-process-automation", "bookkeeping", "accounting-outsourcing"],
@@ -161,6 +161,7 @@ export const SERVICES: Service[] = [
       "We look at how you keep your books today, set up an online accounting system around your business, bring in your opening balances and train the people who will use it.",
     includes: [
       "Review of how you keep your books today, on paper, in spreadsheets or in older software",
+      "Setup on Xero, QuickBooks or Tallo CPA Online Accounting, whichever suits your business",
       "A chart of accounts set up for your business and the returns you file",
       "Opening balances brought in and checked against your last closed records",
       "A way to send receipts, invoices and bank statements online, by photo or by file",
@@ -169,20 +170,21 @@ export const SERVICES: Service[] = [
     ],
     steps: [
       { title: "Review", body: "We go through your current records and how they reach your accountant." },
-      { title: "Set up", body: "We build the chart of accounts and decide with you who gets access." },
+      { title: "Set up", body: "You choose the software with us, then we build the chart of accounts and agree on who gets access." },
       { title: "Move", body: "We bring in your opening balances and check them against your last closed records." },
       { title: "Train", body: "Your team learns to send documents and read the reports." },
     ],
     forWhom: "Businesses in Iloilo and nationwide that still keep their books on paper or in spreadsheets, or whose records sit on one computer in the office.",
     notes: [
+      "Tallo CPA Online Accounting is a service of our firm: we set it up for you and support you while you use it.",
       "We scope and quote each setup after we see how you keep your books today.",
       "This service does not cover registering a computerized accounting system (CAS) with the BIR.",
       "To stay independent, we do not design or run the systems behind financial statements we audit.",
     ],
     aiHelps: [
       "Drafts the setup checklist, with the chart of accounts and opening balances, for our staff to complete.",
-      "Reads the receipts and invoices you send and flags what looks wrong.",
-      "Suggests the account title for each entry from your own history.",
+      "Reads the receipts and invoices you send us and flags what looks wrong.",
+      "When we keep your books, suggests the account title for each entry from your own history.",
     ],
     peopleDo: [
       "People review your records and check the opening balances.",
