@@ -54,6 +54,11 @@ export default async function FaqPage() {
                       {f.a.map((p) => (
                         <p key={p}>{p}</p>
                       ))}
+                      {f.guide && (
+                        <p>
+                          <TextLink href={f.guide.href}>{f.guide.label}</TextLink>
+                        </p>
+                      )}
                       {f.link && (
                         <p>
                           <TextLink href={f.link.href}>{f.link.label}</TextLink>

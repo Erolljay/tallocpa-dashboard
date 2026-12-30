@@ -252,6 +252,8 @@ export interface Faq {
   a: string[];
   /** A page on this site with more on the answer, linked under it. */
   link?: { href: string; label: string };
+  /** The software maker's own instructions, linked above it. */
+  guide?: { href: string; label: string };
 }
 
 /** OWNER REVIEW: answers are general information, not advice for a particular taxpayer. */
