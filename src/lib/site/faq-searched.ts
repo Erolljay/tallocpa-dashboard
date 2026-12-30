@@ -76,6 +76,24 @@ export const SEARCHED_FAQ_GROUPS: { title: string; items: Faq[] }[] = [
         link: { href: "/start?status=new", label: "Ask us to help you register" },
       },
       {
+        q: "How do I change from non-VAT to VAT?",
+        a: [
+          "Update your BIR registration by filing Form 1905 with your RDO. You must register for VAT once your gross sales go over PHP 3 million in any 12 months, or when you have good reason to expect that they will in the next 12 months (Section 236 of the Tax Code).",
+          "Update within the month after the month you go over. VAT applies from the first day of that month (RR No. 8-2018), so get your VAT invoices ready. If you do not register, you still owe the VAT, without the input tax on your purchases for that period.",
+          "Tallo CPA can process the update for you.",
+        ],
+        link: { href: "/contact", label: "Ask us to process it" },
+      },
+      {
+        q: "Should I choose the 8% income tax rate or the graduated rates?",
+        a: [
+          "It depends on your industry and on whether you earn from services or from selling goods. The 8% rate is computed on gross sales with no deductions, so your costs matter: with few expenses it may come out lower, and with high costs the graduated rates may.",
+          "You can choose 8% if you are self-employed or a professional, not VAT-registered, with gross sales of PHP 3 million or less. It replaces both the graduated income tax and the percentage tax. You choose on your first quarter return and cannot change it for that year (Section 24(A)(2)(b) of the Tax Code and RR No. 8-2018).",
+          "For a consultation, message us and we will compute both for you.",
+        ],
+        link: { href: "/contact", label: "Message us" },
+      },
+      {
         q: "How do I close my business in the BIR?",
         a: [
           "File BIR Form 1905 with the RDO where you are registered. You can file in person, by email from your BIR-registered address, or online through ORUS or the TRRA Portal (RMC No. 47-2026). Bring your unused invoices with a list of them, and your Certificate of Registration and other BIR permits. If you are VAT-registered, add a list of your ending inventory.",
