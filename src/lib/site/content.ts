@@ -214,7 +214,7 @@ export const SERVICES: Service[] = [
       "Training for the people who will use it",
     ],
     steps: [
-      { title: "Map", body: "We sit with your team and write down each step as it is done today." },
+      { title: "Map", body: "We go through the work with your team and write down each step as it is done today." },
       { title: "Choose", body: "You decide with us which repeated steps to automate first." },
       { title: "Build and test", body: "We build each automation, and people test it before your team relies on it." },
       { title: "Train", body: "Your team learns to run it and to check its work." },
