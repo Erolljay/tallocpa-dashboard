@@ -85,6 +85,15 @@ export const SEARCHED_FAQ_GROUPS: { title: string; items: Faq[] }[] = [
         link: { href: "/contact", label: "Ask us to process it" },
       },
       {
+        q: "How do I register my books of accounts in ORUS?",
+        a: [
+          "Log in to ORUS, the BIR's online registration system, open Secondary Registration and choose Register Book of Account. Enter the details of each book and submit. ORUS then gives you a QR stamp, which you paste on the first page of a manual or loose-leaf book (RMC No. 3-2023).",
+          "New businesses register manual books before the deadline of their first quarterly or annual income tax return, whichever comes first. After that, you register a new set before the pages run out, not every year. Loose-leaf books are registered within 15 days after your taxable year ends, and computerized books within 30 days.",
+          "If ORUS is down, you can register at your RDO with the BIR's advisory or a screenshot of the error (RMC No. 4-2026). Tallo CPA can help you register your books.",
+        ],
+        link: { href: "https://bir-cdn.bir.gov.ph/local/pdf/RMC%20No.%203-2023%20Attachment.pdf", label: "The BIR's own ORUS guide (PDF)" },
+      },
+      {
         q: "How much is the SSS contribution for voluntary members and OFWs?",
         a: [
           "It depends on the monthly salary credit you pay on. SSS has a separate table for voluntary members and another for land-based OFWs, and the tables in effect since January 2025 are on its website.",
