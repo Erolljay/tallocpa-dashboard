@@ -151,8 +151,9 @@ export const SEARCHED_FAQ_GROUPS: { title: string; items: Faq[] }[] = [
         a: [
           "Data entry first, and a lot of other accounting work after that. Keep a person in the loop: AI does the data entry, and an accountant reviews it before it counts.",
           "AI can also flag a wrong TIN or a duplicate invoice, match payments to the invoices and bills they settle, and draft document requests and payment reminders for a person to approve.",
+          "At Tallo CPA, we can help you design your automation and set it up.",
         ],
-        link: { href: "/ai", label: "How we use AI" },
+        link: { href: "/services/ai-and-business-automation", label: "AI and business automation" },
       },
     ],
   },
