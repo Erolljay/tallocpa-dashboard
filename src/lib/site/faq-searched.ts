@@ -137,6 +137,15 @@ export const SEARCHED_FAQ_GROUPS: { title: string; items: Faq[] }[] = [
           "Tallo CPA sets up cloud accounting for businesses in Iloilo.",
         ],
       },
+      {
+        q: "How do I move my books from Excel to QuickBooks Online?",
+        a: [
+          "Choose a start date and save your Excel lists as CSV files. Import your chart of accounts first, then your customers and suppliers, your products and services, and your invoices and bills. Enter your opening balances as of the start date.",
+          "Before you move, decide who will keep the new books updated. Cloud accounting is no use if your staff do not use it.",
+          "This is why we suggest automation. Your team keeps working the usual way, the automation gets the data from your receipts and invoices, and a person checks it before it is recorded. Nobody has to type each entry into software or a spreadsheet.",
+        ],
+        link: { href: "/services/ai-and-business-automation", label: "AI and business automation" },
+      },
     ],
   },
 ];
