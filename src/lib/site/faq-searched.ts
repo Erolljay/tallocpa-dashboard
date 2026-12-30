@@ -55,8 +55,15 @@ export const SEARCHED_FAQ_GROUPS: { title: string; items: Faq[] }[] = [
         q: "What is the BIR penalty for late filing?",
         a: [
           "Only the BIR can set the penalties, so an amount that you or anyone else works out is just an estimate. Go to your RDO, have the penalties computed there, then pay at any authorized agent bank (RMC No. 87-2024).",
-          "If tax is due, the surcharge is 25% of the tax (Section 248 of the Tax Code), plus interest of 12% a year until you pay (Section 249). Micro and small taxpayers, with gross sales below PHP 20 million a year, pay a 10% surcharge and 6% interest under RR No. 6-2024. The surcharge is 50% for willful neglect to file or a fraudulent return.",
+          "As a guide, if tax is due the surcharge is 25% of the tax (Section 248 of the Tax Code), plus interest of 12% a year until you pay (Section 249). Micro and small taxpayers, with gross sales below PHP 20 million a year, pay a 10% surcharge and 6% interest under RR No. 6-2024. The surcharge is 50% for willful neglect to file or a fraudulent return.",
           "The BIR usually adds a compromise penalty from its schedule in RMO No. 7-2015, even when no tax is due.",
+        ],
+      },
+      {
+        q: "Do I still pay the BIR annual registration fee?",
+        a: [
+          "No. The Ease of Paying Taxes Act (RA 11976) ended the PHP 500 annual registration fee, and the BIR stopped collecting it on January 22, 2024 (RMC No. 14-2024). You no longer file Form 0605 for it every January.",
+          "Form 0605 itself is still used for some other BIR payments.",
         ],
       },
       {
