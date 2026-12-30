@@ -53,6 +53,7 @@ const nextConfig: NextConfig = {
     "/insights/tags/[tag]": ["./content/insights/*.md"],
     "/insights/card/[slug]": ["./content/insights/*.md"],
     "/sitemap.xml": ["./content/insights/*.md"],
+    "/llms.txt": ["./content/insights/*.md"],
   },
   experimental: {
     // Keep a visited page in the browser for 30 seconds, so going back to a tab you just
