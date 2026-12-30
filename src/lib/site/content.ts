@@ -148,7 +148,7 @@ export const SERVICES: Service[] = [
     slug: "cloud-accounting",
     keyword: "cloud accounting Iloilo",
     seoTitle: "Cloud Accounting in Iloilo City | Tallo CPA",
-    metaDescription: "Cloud accounting setup in Iloilo City on Xero, QuickBooks or Tallo CPA Online Accounting: books moved online, balances checked, your team trained.",
+    metaDescription: "Cloud accounting setup in Iloilo City on Xero, QuickBooks or Tallo Cloud Books: books moved online, balances checked, your team trained.",
     h1: "Cloud accounting setup in Iloilo",
     opening: "We are a digital-first accounting firm in Iloilo City. We move your books from notebooks, spreadsheets or older software to an online accounting system, for businesses in Iloilo and across the Philippines.",
     related: ["business-process-automation", "bookkeeping", "accounting-outsourcing"],
@@ -161,7 +161,7 @@ export const SERVICES: Service[] = [
       "We look at how you keep your books today, set up an online accounting system around your business, bring in your opening balances and train the people who will use it.",
     includes: [
       "Review of how you keep your books today, on paper, in spreadsheets or in older software",
-      "Setup on Xero, QuickBooks or Tallo CPA Online Accounting, whichever suits your business",
+      "Setup on Xero, QuickBooks or Tallo Cloud Books, whichever suits your business",
       "A chart of accounts set up for your business and the returns you file",
       "Opening balances brought in and checked against your last closed records",
       "A way to send receipts, invoices and bank statements online, by photo or by file",
@@ -176,7 +176,7 @@ export const SERVICES: Service[] = [
     ],
     forWhom: "Businesses in Iloilo and nationwide that still keep their books on paper or in spreadsheets, or whose records sit on one computer in the office.",
     notes: [
-      "Tallo CPA Online Accounting is a service of our firm: we set it up for you and support you while you use it.",
+      "Tallo Cloud Books is a service of our firm: we set it up for you and support you while you use it.",
       "We scope and quote each setup after we see how you keep your books today.",
       "This service does not cover registering a computerized accounting system (CAS) with the BIR.",
       "To stay independent, we do not design or run the systems behind financial statements we audit.",
