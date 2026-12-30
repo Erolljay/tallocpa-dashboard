@@ -294,14 +294,6 @@ export const FAQ_GROUPS: { title: string; items: Faq[] }[] = [
         ],
         link: { href: "/services/accounting-outsourcing", label: "What outsourcing covers" },
       },
-      {
-        q: "Do you act as a court-appointed liquidator or receiver?",
-        a: [
-          "Yes. Our practice lead, Eroll Jay C. Tallo, CPA, serves as a court-appointed liquidator and receiver.",
-          "The court makes the appointment, so this work does not go through our quote form. If you have a question about it, message us.",
-        ],
-        link: { href: "/contact", label: "Message us" },
-      },
     ],
   },
   ...SEARCHED_FAQ_GROUPS,
