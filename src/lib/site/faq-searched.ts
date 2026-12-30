@@ -133,7 +133,8 @@ export const SEARCHED_FAQ_GROUPS: { title: string; items: Faq[] }[] = [
       {
         q: "What is cloud accounting, and how does it help a small business?",
         a: [
-          "Cloud accounting is accounting that uses online software, so a business has its books in real time. A small business in Iloilo, for example, can check its sales, unpaid invoices and cash during the month, on the same books its accountant uses.",
+          "Cloud accounting keeps your books online, so you can see your sales, expenses and cash in real time from any device. For a small business, that means fewer surprises at tax time and faster decisions, and your accountant works on the same up-to-date books.",
+          "Tallo CPA sets up cloud accounting for businesses in Iloilo.",
         ],
       },
     ],
