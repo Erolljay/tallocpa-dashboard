@@ -127,4 +127,15 @@ export const SEARCHED_FAQ_GROUPS: { title: string; items: Faq[] }[] = [
       },
     ],
   },
+  {
+    title: "Cloud accounting and automation",
+    items: [
+      {
+        q: "What is cloud accounting, and how does it help a small business?",
+        a: [
+          "Cloud accounting is accounting that uses online software, so a business has its books in real time. A small business in Iloilo, for example, can check its sales, unpaid invoices and cash during the month, on the same books its accountant uses.",
+        ],
+      },
+    ],
+  },
 ];
