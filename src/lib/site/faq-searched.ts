@@ -150,9 +150,9 @@ export const SEARCHED_FAQ_GROUPS: { title: string; items: Faq[] }[] = [
         q: "Which accounting work can I automate with AI?",
         a: [
           "Data entry, which means recording and classifying your transactions. AI reads your receipts and invoices, gets the details for each entry and suggests the account it belongs to, so your staff do not type them in one by one.",
-          "AI can also prepare your subsidiary ledgers, and match your bank transactions with your books for the bank reconciliation.",
+          "AI can also prepare your subsidiary ledgers, match your bank transactions with your books for the bank reconciliation, and flag what does not match.",
           "Keep a person in the loop. An accountant reviews each entry before it is posted to your books, and checks the ledgers and the reconciliation.",
-          "At Tallo CPA, we can help you design your automation and set it up.",
+          "Tallo CPA can review your current workflow and show you how to integrate AI into it. We can then help you design your automation and set it up.",
         ],
         link: { href: "/services/ai-and-business-automation", label: "AI and business automation" },
       },
