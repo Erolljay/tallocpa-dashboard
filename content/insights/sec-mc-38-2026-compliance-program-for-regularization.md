@@ -1,7 +1,7 @@
 ---
-title: Behind on your SEC filings? Settle them for one flat fee in 2027
+title: Compliance Program for Regularization by the SEC
 date: 2027-01-02
-summary: SEC MC No. 38, Series of 2026 runs a Compliance Program for Regularization for all of 2027. Corporations with late or unfiled GIS and AFS for 2026 and earlier pay one fixed fee instead of the fines. Here's who can join, the fees, what to file first and what to check before you choose.
+summary: Under SEC MC No. 38, Series of 2026, corporations with late or unfiled GIS and AFS for 2026 and earlier can pay one fixed fee instead of the fines, anytime in 2027. Here's who can join, the fees, what to file first and what to check before you choose.
 tags: [SEC, Corporate compliance]
 source: SEC Memorandum Circular No. 38, Series of 2026
 issuances:
