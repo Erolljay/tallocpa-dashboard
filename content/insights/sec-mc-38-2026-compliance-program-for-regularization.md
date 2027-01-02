@@ -102,4 +102,54 @@ The circular takes effect once its publication in a newspaper of general circula
 4. Compute the fines you'd pay the regular way and compare them with the program fee.
 5. File your 2026 GIS and 2025 AFS, then accept the terms and pay by June 30 to get the ₱30,000 rate.
 
+## Frequently asked questions
+
+### Do we have to join?
+
+No, it's your choice. But if your corporation has late or unfiled reports and doesn't join by December 31, 2027, the SEC puts it under compliance monitoring and issues a Compliance Order to pay all outstanding fines within 30 days (Sec. 8).
+
+### We're late on just one report. Should we still join?
+
+Not always. One late report may cost less than ₱30,000 the regular way. Compute it first, on your own or with us. Don't ask the SEC to compute it to compare, because requesting compliance monitoring means you can no longer join (Sec. 7(c)).
+
+### We haven't filed anything in years. Do we file every missing report first?
+
+Before accepting the terms, the circular asks only for your 2026 GIS and your 2025 AFS, or your 2026 AFS if you accept from July. The one fee then settles the late filing of all your covered reports for 2026 and earlier, however many years (Sec. 5 and 6(a)).
+
+### Does it fix mistakes in the reports we already filed?
+
+No. The program settles only the late filing and non-filing. Errors, false statements and missing contents can still be fined, and reports of joining corporations can be picked for a post-audit (Sec. 3(b) and 9).
+
+### We accepted the terms in May but can only pay in August. What happens?
+
+You can still join, but the fee becomes ₱50,000, and it must be paid by December 31, 2027 (Sec. 6(b)).
+
+### Can we pay in installments?
+
+No. The fee is paid in full, and it isn't refundable (Sec. 5(c) and 12).
+
+### We're already paying old SEC fines in installments. Can we join?
+
+Yes. What you've already paid isn't refunded or credited, but once you join, you don't have to pay the remaining installments for the covered violations (Sec. 12).
+
+### Our corporation was revoked years ago. Is it too late?
+
+Not yet. You can join until December 31, 2027 by uploading the documents and paying ₱83,060. After that, a revoked corporation that didn't join can no longer have its revocation lifted (Sec. 6(c) and 8(d)). One catch: if your corporate term has expired and wasn't extended or revived, you can't join (Sec. 3(d)(2)).
+
+### We have another application pending with the SEC, like a change of address. Can we still join?
+
+Yes. You can join while it's pending. The other application is handled separately, and you attach your Confirmation of Payment to it (Sec. 7(a)).
+
+### Is a One Person Corporation covered?
+
+Yes. OPCs, branch offices, representative offices and regional headquarters can all join (Sec. 4). If an OPC doesn't join, its fines are computed under SEC MC No. 10, Series of 2026.
+
+### Does joining reset our offense count?
+
+Yes. Starting with the 2027 reporting period, your corporation's next late filing of a report is treated as a first offense (Sec. 11(d)).
+
+### Does this cover our BIR penalties too?
+
+No. The program is for SEC reports only. BIR filings and penalties follow their own rules.
+
 If you need help sorting out your SEC filings or computing whether the program is worth it for your corporation, message us. We'll go through it with you.
