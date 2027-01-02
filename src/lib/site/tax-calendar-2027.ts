@@ -242,7 +242,16 @@ export const RULES: Rule[] = [
     category: "annual",
     rule: "Within 30 days after the end of the taxable year.",
     basis: "RR V-1 Sec. 13; RMC 57-2015",
-    dates: [{ due: iso(1, 30), period: "As of December 31, 2026" }],
+    dates: [
+      {
+        due: iso(1, 30),
+        period: "As of December 31, 2026",
+        override: {
+          date: iso(1, 29),
+          by: "The 30 days end on Saturday, January 30, and the BIR's weekend rule covers returns and payments, so submit by Friday, January 29",
+        },
+      },
+    ],
   },
   {
     id: "e-invoicing",
