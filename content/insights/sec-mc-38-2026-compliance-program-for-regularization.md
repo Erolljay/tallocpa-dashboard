@@ -86,9 +86,11 @@ So compute your fines yourself before you choose, and don't ask the SEC to compu
 
 ## After you join
 
-- Your slate is clean. Starting with the 2027 reporting period, your next late filing of a report counts as a first offense.
+- Your old late filings for 2026 and earlier are settled, and the SEC stops assessing fines on them.
 - From January 1, 2028, the SEC checks filings on its own, for both timeliness and contents, starting with the 2027 GIS and 2027 AFS.
 - If you were paying old fines in installments, you can still join. Past installments aren't refunded or credited, and you stop paying the rest.
+
+Every corporation, whether it joins or not, starts with a clean slate on offense counts: from the 2027 reporting period, the next late filing of a report counts as a first offense.
 
 ## When it starts
 
@@ -106,7 +108,7 @@ The circular takes effect once its publication in a newspaper of general circula
 
 ### Do we have to join?
 
-No, it's your choice. But if your corporation has late or unfiled reports and doesn't join by December 31, 2027, the SEC puts it under compliance monitoring and issues a Compliance Order to pay all outstanding fines within 30 days (Sec. 8).
+No, it's your choice. But if your corporation has late or unfiled reports and doesn't join by December 31, 2027, the SEC puts it under compliance monitoring and issues a Compliance Order to pay all outstanding fines within 30 days. A suspended corporation that doesn't join is treated as revoked, and a revoked one can no longer have its revocation lifted (Sec. 8).
 
 ### We're late on just one report. Should we still join?
 
@@ -134,9 +136,9 @@ Yes. What you've already paid isn't refunded or credited, but once you join, you
 
 ### Our corporation was revoked years ago. Is it too late?
 
-Not yet. You can join until December 31, 2027 by uploading the documents and paying ₱83,060. After that, a revoked corporation that didn't join can no longer have its revocation lifted (Sec. 6(c) and 8(d)). One catch: if your corporate term has expired and wasn't extended or revived, you can't join (Sec. 3(d)(2)).
+Not yet, if it was revoked for not filing its reports. That's the only kind of revocation the program covers (Sec. 4(d)). You can join until December 31, 2027 by uploading the documents and paying ₱83,060. After that, a revoked corporation that didn't join can no longer have its revocation lifted (Sec. 6(c) and 8(d)). One catch: if your corporate term has expired and wasn't extended or revived, you can't join (Sec. 3(d)(2)).
 
-### We have another application pending with the SEC, like a change of address. Can we still join?
+### We have another application pending with the SEC, like a change of corporate name. Can we still join?
 
 Yes. You can join while it's pending. The other application is handled separately, and you attach your Confirmation of Payment to it (Sec. 7(a)).
 
@@ -144,9 +146,9 @@ Yes. You can join while it's pending. The other application is handled separatel
 
 Yes. OPCs, branch offices, representative offices and regional headquarters can all join (Sec. 4). If an OPC doesn't join, its fines are computed under SEC MC No. 10, Series of 2026.
 
-### Does joining reset our offense count?
+### Does our offense count reset?
 
-Yes. Starting with the 2027 reporting period, your corporation's next late filing of a report is treated as a first offense (Sec. 11(d)).
+Every corporation gets a clean slate, whether it joins or not. Starting with the 2027 reporting period, the next late filing of a report is treated as a first offense (Sec. 11(d)). Joining is what settles the old violations. A corporation that doesn't join still owes its fines for 2026 and earlier (Sec. 11(b)).
 
 ### Does this cover our BIR penalties too?
 
