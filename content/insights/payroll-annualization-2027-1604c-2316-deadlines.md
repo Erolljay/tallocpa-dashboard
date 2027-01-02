@@ -31,7 +31,7 @@ These match our [2027 BIR tax calendar](/resources/bir-tax-calendar-2027).
 Before the last payroll of the year, you compute each employee's income tax due on their total taxable compensation for the year, then compare it with the tax you withheld from January to December.
 
 - **You withheld too little:** take the difference from the employee's last pay for the year.
-- **You withheld too much:** give it back to the employee by January 25 of the following year, so by January 25, 2027 for 2026.
+- **You withheld too much:** credit or refund it to the employee by January 25 of the following year, so by January 25, 2027 for 2026 (Sec. 2.79(B)(5)(b) of RR No. 2-98, as amended by RR No. 11-2018). You can then deduct the refund from the withholding tax you remit for that month and the months after.
 - **Employee left before December:** do the annualization on their last pay, and settle any refund or shortfall there.
 
 Under RR No. 2-98, as amended by RR No. 11-2018, it's the employer's job to get the year's withholding right, and the employer answers for tax it should have withheld but didn't.
@@ -74,7 +74,7 @@ Normally by January 31. For 2026 pay, that's February 1, 2027, since January 31 
 
 ### What if I withheld too much tax from an employee?
 
-Refund the excess to the employee by January 25, 2027. If the employee left before December, the refund goes with their last pay.
+Credit or refund the excess to the employee by January 25, 2027, under Sec. 2.79(B)(5)(b) of RR No. 2-98, as amended. If the employee left before December, the refund goes with their last pay. You then deduct what you refunded from the withholding tax you remit, starting with that month.
 
 ### What if I withheld too little?
 
