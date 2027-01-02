@@ -13,9 +13,9 @@ imageAlt: SEC 2027 Compliance Program for Regularization with the ₱30,000, ₱
 draft: false
 ---
 
-**Late ka na sa GIS at AFS? Ngayong 2027, puwede mo na itong ayusin sa isang bayad lang.**
+**Behind on your SEC filings? One fee can settle them all in 2027.**
 
-If your corporation has missed a General Information Sheet (GIS) or Annual Financial Statements (AFS) filing, 2027 is the year to clean it up. Under SEC Memorandum Circular No. 38, Series of 2026, dated December 29, 2026, the SEC is running a Compliance Program for Regularization (CPR). Applications are accepted from January 1 to December 31, 2027.
+If your corporation has missed a General Information Sheet (GIS) or Annual Financial Statements (AFS) filing, this is your chance to clean it up. Under SEC Memorandum Circular No. 38, Series of 2026, dated December 29, 2026, the SEC is running a Compliance Program for Regularization (CPR). Applications are accepted from January 1 to December 31, 2027.
 
 You file what's due, accept the program's terms in eFAST and pay one fixed fee. After that, the SEC treats your late and unfiled reports for 2026 and earlier as settled and stops assessing fines on them. The SEC calls this a final program before regular monitoring resumes in 2028.
 
