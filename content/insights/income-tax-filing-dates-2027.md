@@ -51,8 +51,8 @@ If you're required to attach audited financial statements and other documents, t
 
 ## Other income tax dates in 2027
 
-- **Quarterly returns for individuals (1701Q):** May 15, August 15 and November 15 (Sec. 74(A), NIRC).
-- **Quarterly returns for corporations (1702Q):** within 60 days after each of the first three quarters (Sec. 75 and 77(B), NIRC).
+- **Quarterly returns for individuals (1701Q):** due May 15, August 15 and November 15 (Sec. 74(A), NIRC). In 2027, May 15 is a Saturday and August 15 is a Sunday, so those move to Monday, May 17 and Monday, August 16. November 15 is a Monday.
+- **Quarterly returns for corporations (1702Q):** within 60 days after each of the first three quarters (Sec. 75 and 77(B), NIRC). For calendar-year corporations in 2027, that's May 31 (May 30 is a Sunday), August 31 (August 29 is a Sunday and August 30 is National Heroes Day) and November 29.
 
 You can see every 2027 date in one place on our [2027 BIR tax calendar](/resources/bir-tax-calendar-2027).
 
