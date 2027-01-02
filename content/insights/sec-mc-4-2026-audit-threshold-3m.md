@@ -1,7 +1,7 @@
 ---
 title: "SEC audit threshold is now ₱3 million: who can file unaudited financial statements (SEC MC 4-2026)"
 date: 2027-01-06
-summary: Under SEC MC No. 4, Series of 2026, corporations with total assets or total liabilities of ₱3 million or less no longer need audited financial statements for the SEC. They file FS with a sworn Statement of Management's Responsibility. But the BIR has its own ₱3 million test, based on sales.
+summary: Under SEC MC No. 4, Series of 2026, corporations whose total assets and total liabilities are both ₱3 million or less no longer need audited financial statements for the SEC. They file FS with a sworn Statement of Management's Responsibility. But the BIR has its own ₱3 million test, based on sales.
 tags: [SEC, Audit, Corporate compliance]
 source: SEC Memorandum Circular No. 4, Series of 2026, dated January 20, 2026
 issuances:
@@ -40,7 +40,7 @@ The exemption doesn't apply to companies classified as Group A, B or C under Par
 
 The circular also updates the size categories:
 
-- **Micro entities:** total assets or total liabilities at or below ₱3 million. They can use the income tax basis or PFRS for Small Entities. Their statements must at least include the SMR, a statement of financial position, a statement of income and notes, covering two years where applicable.
+- **Micro entities:** in the circular's words, those with "total assets or total liabilities at or below" ₱3 million. They can use the income tax basis or PFRS for Small Entities. Their statements must at least include the SMR, a statement of financial position, a statement of income and notes, covering two years where applicable.
 - **Small entities:** total assets or total liabilities above ₱3 million and up to ₱100 million.
 
 ## When it applies
